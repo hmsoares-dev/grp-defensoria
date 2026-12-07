@@ -3,8 +3,7 @@
 INSERT INTO comum.unidade_gestora (codigo, nome, criado_por) VALUES
     ('420101', 'COORDENADORIA GERAL DE ADMINISTRAÇÃO - DEFENSORIA GERAL', 'carga-inicial'),
     ('420030', 'FUNDO DE ASSISTÊNCIA JUDICIÁRIA - FAJ', 'carga-inicial'),
-    -- TODO: confirmar o código da UG da EDEPE com a área financeira
-    ('EDEPE', 'ESCOLA DA DEFENSORIA PÚBLICA DO ESTADO - EDEPE', 'carga-inicial');
+    ('420031', 'ESCOLA DA DEFENSORIA PÚBLICA DO ESTADO - EDEPE', 'carga-inicial');
 
 INSERT INTO receita.natureza_receita (codigo, descricao, vigencia_inicio, criado_por) VALUES
     ('1122.01.11', 'TAXA CONTR.FUNDO ASSISTE.JUDIC.-EXTRAJUDICIAIS', DATE '2027-01-01', 'carga-inicial'),

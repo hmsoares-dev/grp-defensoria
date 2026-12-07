@@ -13,6 +13,7 @@ Documento de arquitetura e modelo de dados: https://claude.ai/artifact/1zdmK9ZfW
 | Frontend | React 19 + TypeScript, Vite, TanStack Query/Router, Tailwind CSS |
 | Login | Keycloak (OpenID Connect) federado ao AD da Defensoria |
 | Hospedagem | AWS (ECS Fargate, RDS for PostgreSQL, S3 + CloudFront) |
+| Extrato bancário | Arquivos CNAB 240 |
 
 ## Estrutura
 
@@ -52,13 +53,11 @@ cd frontend && npm test          # componentes React (Vitest)
 
 ## O que já existe
 
-- Esquemas `comum` e `receita`, com carga inicial das 3 UGs do MVP, 34 naturezas de receita e 18 fontes de recurso do sistema atual.
+- Esquemas `comum` e `receita`, com carga inicial das 3 UGs do MVP (420101, 420030 e EDEPE 420031), 34 naturezas de receita e 18 fontes de recurso do sistema atual.
 - API `GET /api/v1/naturezas-receita` e `GET /api/v1/fontes-recurso`, protegida por perfis (CONSULTA, OPERADOR, GESTOR, ADMINISTRADOR).
 - Trilha de auditoria (criado/alterado por e em) e controle de concorrência em todas as tabelas.
 - Telas de consulta de naturezas e fontes no frontend.
 
 ## Pendências
 
-- Confirmar o código da UG da EDEPE (hoje `EDEPE` na carga inicial).
-- Confirmar se os extratos CNAB são 240 ou 400.
 - Acertar com a TI a integração da sessão com o portal Defensoria Online.
