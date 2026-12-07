@@ -1,0 +1,33 @@
+{
+  "realm": "grp",
+  "enabled": true,
+  "roles": {
+    "realm": [
+      { "name": "CONSULTA" },
+      { "name": "OPERADOR" },
+      { "name": "GESTOR" },
+      { "name": "ADMINISTRADOR" }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "grp-frontend",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "redirectUris": ["http://localhost:5173/*"],
+      "webOrigins": ["http://localhost:5173"],
+      "attributes": { "pkce.code.challenge.method": "S256" }
+    }
+  ],
+  "users": [
+    {
+      "username": "admin.grp",
+      "enabled": true,
+      "firstName": "Administrador",
+      "lastName": "Teste",
+      "email": "admin.grp@exemplo.local",
+      "credentials": [{ "type": "password", "value": "trocar-no-primeiro-acesso", "temporary": true }],
+      "realmRoles": ["ADMINISTRADOR"]
+    }
+  ]
+}

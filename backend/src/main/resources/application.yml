@@ -1,0 +1,36 @@
+spring:
+  application:
+    name: grp
+  datasource:
+    url: ${GRP_DB_URL:jdbc:postgresql://localhost:5432/grp}
+    username: ${GRP_DB_USER:grp}
+    password: ${GRP_DB_PASSWORD:grp}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate.jdbc.time_zone: UTC
+  flyway:
+    schemas: comum,receita
+    default-schema: comum
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Realm do Keycloak federado ao AD da Defensoria
+          issuer-uri: ${GRP_OIDC_ISSUER:http://localhost:8180/realms/grp}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html

@@ -1,0 +1,13 @@
+# Backend
+backend/target/
+# Frontend
+frontend/node_modules/
+frontend/dist/
+# IDEs e sistema
+.idea/
+.vscode/
+*.iml
+.DS_Store
+# Segredos locais
+.env
+*.local

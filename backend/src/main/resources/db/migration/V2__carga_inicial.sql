@@ -1,0 +1,63 @@
+-- Carga inicial: UGs do MVP, naturezas de receita e fontes de recurso do sistema atual (decisão de 06/12/2026)
+
+INSERT INTO comum.unidade_gestora (codigo, nome, criado_por) VALUES
+    ('420101', 'COORDENADORIA GERAL DE ADMINISTRAÇÃO - DEFENSORIA GERAL', 'carga-inicial'),
+    ('420030', 'FUNDO DE ASSISTÊNCIA JUDICIÁRIA - FAJ', 'carga-inicial'),
+    -- TODO: confirmar o código da UG da EDEPE com a área financeira
+    ('EDEPE', 'ESCOLA DA DEFENSORIA PÚBLICA DO ESTADO - EDEPE', 'carga-inicial');
+
+INSERT INTO receita.natureza_receita (codigo, descricao, vigencia_inicio, criado_por) VALUES
+    ('1122.01.11', 'TAXA CONTR.FUNDO ASSISTE.JUDIC.-EXTRAJUDICIAIS', DATE '2027-01-01', 'carga-inicial'),
+    ('1321.00.11', 'REMUNERAÇÃO DEPÓSITOS BANCÁRIOS - PRINCIPAL', DATE '2027-01-01', 'carga-inicial'),
+    ('1325.01.01', 'FUNDO DE INVESTIMENTO FINANCE. -FIF - TES 2', DATE '2027-01-01', 'carga-inicial'),
+    ('1325.01.06', 'OUTRAS APLIC. FINANCEIRAS - CONVÊNIO', DATE '2027-01-01', 'carga-inicial'),
+    ('1600.01.99', 'OUTROS SERVIÇOS COMERCIAIS', DATE '2027-01-01', 'carga-inicial'),
+    ('1600.13.01', 'SERVIÇOS DE INSCRIÇÃO EM CONCURSOS PÚBLICOS', DATE '2027-01-01', 'carga-inicial'),
+    ('1600.13.07', 'SERV. DE FOTOCÓPIAS E/OU COPIAS HELIOGRÁFICAS', DATE '2027-01-01', 'carga-inicial'),
+    ('1600.16.01', 'RECEITA DE SERVIÇOS EDUCACIONAIS DO ESTADO', DATE '2027-01-01', 'carga-inicial'),
+    ('1600.99.01', 'OUTROS SERVIÇOS DO ESTADO', DATE '2027-01-01', 'carga-inicial'),
+    ('1722.99.01', 'DOAÇÕES DOS ESTADOS', DATE '2027-01-01', 'carga-inicial'),
+    ('1723.99.01', 'DOAÇÕES DOS MUNICÍPIOS', DATE '2027-01-01', 'carga-inicial'),
+    ('1730.01.01', 'DOAÇÕES DE INSTITUIÇÕES DIVERSAS AO ESTADO', DATE '2027-01-01', 'carga-inicial'),
+    ('1740.01.01', 'DOAÇÕES DO EXTERIOR', DATE '2027-01-01', 'carga-inicial'),
+    ('1750.01.01', 'DOAÇÕES DE PESSOAS FÍSICAS', DATE '2027-01-01', 'carga-inicial'),
+    ('1761.99.01', 'OUTRAS TRANSFERÊNCIAS DE CONVÊNIOS DA UNIÃO', DATE '2027-01-01', 'carga-inicial'),
+    ('1913.99.01', 'MULTAS E JUROS MORA DÍV. AT. EMOL. CUST. EXTRAJ', DATE '2027-01-01', 'carga-inicial'),
+    ('1913.99.02', 'MULTAS/JRS MORA DÍV. AT. EMOL. CUST. EXTJUD - PDD', DATE '2027-01-01', 'carga-inicial'),
+    ('1915.99.01', 'JUROS DE DIVIDAS ATIVAS DIVERSAS DO ESTADO', DATE '2027-01-01', 'carga-inicial'),
+    ('1915.99.02', 'OUT.MULTAS/JRS MORA DÍV.ATIVA NÃO TRIB-PDD', DATE '2027-01-01', 'carga-inicial'),
+    ('1919.50.01', 'MULTAS POR INFRAÇ.DO REGULAMENTO-FIV.DEP.DO ESTADO', DATE '2027-01-01', 'carga-inicial'),
+    ('1921.99.01', 'FED do Instituto Florestal - Sec. Meio Ambiente', DATE '2027-01-01', 'carga-inicial'),
+    ('1922.07.01', 'RECUPERACAO DE DESP.DE EXERCICIOS ANTERIORES', DATE '2027-01-01', 'carga-inicial'),
+    ('1922.99.02', 'DEMAIS RESTITUIÇÕES DO ESTADO', DATE '2027-01-01', 'carga-inicial'),
+    ('1931.99.03', 'REC. DÍV. ATIVA EMOL. CUST. EXTRAJ.', DATE '2027-01-01', 'carga-inicial'),
+    ('1931.99.04', 'REC.DIVIDA ATIV.DE EMOL.CUSTAS EXTRJUD.PDD', DATE '2027-01-01', 'carga-inicial'),
+    ('1931.99.05', 'ACRES.FIN.PARCEL - DIV. ATIV. EMOL. CUST. EXTJU PDD', DATE '2027-01-01', 'carga-inicial'),
+    ('1932.99.01', 'RE.DÍVIDA ATIV.N.TRIB.OUTRAS REC.-PRINCIPAL', DATE '2027-01-01', 'carga-inicial'),
+    ('1932.99.06', 'REC.DIVIDA ATIV.N.TRIB.OUTRAS REC.- PRINCIPAL', DATE '2027-01-01', 'carga-inicial'),
+    ('1932.99.20', 'ACRES.FIN.PARCEL - DIV. AT. N. TRIB.OUT.REC-PDD', DATE '2027-01-01', 'carga-inicial'),
+    ('1932.99.22', 'ACRES. FIN. PARC. DV. AT.N. TRIB. OUT REC PRINCIPAL', DATE '2027-01-01', 'carga-inicial'),
+    ('1990.02.01', 'RECEITA DE HONORARIOS DE ADVOGADOS', DATE '2027-01-01', 'carga-inicial'),
+    ('1990.99.02', 'OUTRAS RECEITAS EVENTUAIS', DATE '2027-01-01', 'carga-inicial'),
+    ('7690.99.11', 'Outros Serviços - Principal intraorçamentária', DATE '2027-01-01', 'carga-inicial'),
+    ('9999.99.99', 'Outras receitas', DATE '2027-01-01', 'carga-inicial');
+
+INSERT INTO receita.fonte_recurso (codigo, descricao, criado_por) VALUES
+    ('001.001.001', 'TESOURO DO ESTADO GERAL', 'carga-inicial'),
+    ('002.001.055', 'Arrecadação + Rendimentos - DEFENSORIA PUBLICA-TX EXTRAJUD.', 'carga-inicial'),
+    ('002.002.541', 'HONORARIOS ADVOGATICIOS-DEF.PUBL.DIVIDA ATIVA', 'carga-inicial'),
+    ('003.001.055', 'Rendimentos - Coordenadoria Geral de Adm.-FAJ-DEFENSORIA PUBLICA', 'carga-inicial'),
+    ('003.001.114', 'FED.ESCOLA DA DEFENS.PÚBL.DO ESTADO-FUNDEPE', 'carga-inicial'),
+    ('041.001.001', 'Tesouro Superavit - Geral', 'carga-inicial'),
+    ('042.001.055', 'FED- Fdo.Assist.Judic- tx extra judic-SUPERAV', 'carga-inicial'),
+    ('043.001.078', 'FID - Fundo Estadual de Defesa dos Interesses Difusos', 'carga-inicial'),
+    ('043.001.114', 'FED-Esc.Defens.Publ. Estado SP-FUNDEPE-SUPERAV', 'carga-inicial'),
+    ('083.001.078', 'Recursos Vinculados - FID - Intra', 'carga-inicial'),
+    ('150.010.001', 'TESOURO - GERAL', 'carga-inicial'),
+    ('175.930.066', 'FED-ESCOLA DA DEFENSORIA PÚBLICA -FUNDEPE', 'carga-inicial'),
+    ('176.020.002', 'FED-FDO.ASSIST.JUDIC.-TAXA EXTRAJUDICIAL Arrecadação + rendimentos', 'carga-inicial'),
+    ('179.920.007', 'HONORÁRIOS ADVOCATÍCIOS -DEFENSORIA PUBL.DÍVIDA ATIVA', 'carga-inicial'),
+    ('250.010.001', 'TESOURO - SUPERÁVIT - GERAL', 'carga-inicial'),
+    ('275.930.066', 'FED-ESCOLA DA DEFENSORIA PÚBLICA -FUNDEPE - SUPERÁVIT FINANCEIRO', 'carga-inicial'),
+    ('276.020.002', 'FDO.ASSIST.JUD.-FAJ-TX EXTRAJUDIC.-SUPERÁVIT FINANCEIRO', 'carga-inicial'),
+    ('279.920.007', 'HONORÁRIOS ADVOC.-DEFENSORIA PUBL-DÍVIDA ATIVA SUPERÁVIT FINANC.', 'carga-inicial');
