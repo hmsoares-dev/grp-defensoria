@@ -1,0 +1,120 @@
+package br.gov.sp.defensoria.grp.receita.dominio;
+
+import br.gov.sp.defensoria.grp.comum.EntidadeAuditavel;
+import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
+import br.gov.sp.defensoria.grp.comum.UnidadeGestora;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+
+/** Receita arrecadada: um registro por crédito (documento) recebido. Correções só por estorno. */
+@Entity
+@Table(schema = "receita", name = "arrecadacao")
+public class Arrecadacao extends EntidadeAuditavel {
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "unidade_gestora_id")
+    private UnidadeGestora unidadeGestora;
+
+    @Column(nullable = false)
+    private short exercicio;
+
+    @Column(nullable = false)
+    private short competencia;
+
+    @Column(name = "data_credito", nullable = false)
+    private LocalDate dataCredito;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "natureza_id")
+    private NaturezaReceita natureza;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "fonte_id")
+    private FonteRecurso fonte;
+
+    @Column(nullable = false, precision = 15, scale = 2)
+    private BigDecimal valor;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "tipo_documento", nullable = false, length = 20)
+    private TipoDocumento tipoDocumento;
+
+    @Column(name = "numero_documento", length = 60)
+    private String numeroDocumento;
+
+    @Column(length = 500)
+    private String historico;
+
+    @Column(nullable = false, length = 15)
+    private String origem = "MANUAL";
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 15)
+    private SituacaoArrecadacao situacao = SituacaoArrecadacao.REGISTRADA;
+
+    @Column(name = "estornado_em")
+    private Instant estornadoEm;
+
+    @Column(name = "estornado_por", length = 100)
+    private String estornadoPor;
+
+    @Column(name = "motivo_estorno", length = 500)
+    private String motivoEstorno;
+
+    protected Arrecadacao() {
+    }
+
+    public Arrecadacao(UnidadeGestora unidadeGestora, LocalDate dataCredito, int competencia,
+                       NaturezaReceita natureza, FonteRecurso fonte, BigDecimal valor,
+                       TipoDocumento tipoDocumento, String numeroDocumento, String historico) {
+        this.unidadeGestora = unidadeGestora;
+        this.dataCredito = dataCredito;
+        this.exercicio = (short) dataCredito.getYear();
+        this.competencia = (short) competencia;
+        this.natureza = natureza;
+        this.fonte = fonte;
+        this.valor = valor;
+        this.tipoDocumento = tipoDocumento;
+        this.numeroDocumento = numeroDocumento;
+        this.historico = historico;
+    }
+
+    /** Estorna o lançamento. O registro continua na base, marcado como estornado, para auditoria. */
+    public void estornar(String motivo, String usuario, Instant quando) {
+        if (situacao == SituacaoArrecadacao.ESTORNADA) {
+            throw new RegraNegocioException("Esta receita já foi estornada.");
+        }
+        if (motivo == null || motivo.isBlank()) {
+            throw new RegraNegocioException("Informe o motivo do estorno.");
+        }
+        this.situacao = SituacaoArrecadacao.ESTORNADA;
+        this.motivoEstorno = motivo.trim();
+        this.estornadoPor = usuario;
+        this.estornadoEm = quando;
+    }
+
+    public UnidadeGestora getUnidadeGestora() { return unidadeGestora; }
+    public short getExercicio() { return exercicio; }
+    public short getCompetencia() { return competencia; }
+    public LocalDate getDataCredito() { return dataCredito; }
+    public NaturezaReceita getNatureza() { return natureza; }
+    public FonteRecurso getFonte() { return fonte; }
+    public BigDecimal getValor() { return valor; }
+    public TipoDocumento getTipoDocumento() { return tipoDocumento; }
+    public String getNumeroDocumento() { return numeroDocumento; }
+    public String getHistorico() { return historico; }
+    public String getOrigem() { return origem; }
+    public SituacaoArrecadacao getSituacao() { return situacao; }
+    public Instant getEstornadoEm() { return estornadoEm; }
+    public String getEstornadoPor() { return estornadoPor; }
+    public String getMotivoEstorno() { return motivoEstorno; }
+}

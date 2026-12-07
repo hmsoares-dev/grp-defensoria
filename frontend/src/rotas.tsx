@@ -1,6 +1,8 @@
 import { createRootRoute, createRoute, createRouter } from '@tanstack/react-router'
 import { Layout } from './layout/Layout'
 import { TabelaClassificacao } from './features/receita/TabelaClassificacao'
+import { ReceitasPage } from './features/receita/ReceitasPage'
+import { NovaReceitaPage } from './features/receita/NovaReceitaPage'
 
 const raiz = createRootRoute({ component: Layout })
 
@@ -15,6 +17,22 @@ const painel = createRoute({
   ),
 })
 
+const receitas = createRoute({
+  getParentRoute: () => raiz,
+  path: '/receitas',
+  validateSearch: (s: Record<string, unknown>): { salvo?: number } => (s.salvo ? { salvo: 1 } : {}),
+  component: function Receitas() {
+    const { salvo } = receitas.useSearch()
+    return <ReceitasPage salvo={Boolean(salvo)} />
+  },
+})
+
+const novaReceita = createRoute({
+  getParentRoute: () => raiz,
+  path: '/receitas/nova',
+  component: NovaReceitaPage,
+})
+
 const naturezas = createRoute({
   getParentRoute: () => raiz,
   path: '/cadastros/naturezas',
@@ -27,7 +45,9 @@ const fontes = createRoute({
   component: () => <TabelaClassificacao titulo="Fontes de recurso" caminho="/fontes-recurso" />,
 })
 
-export const router = createRouter({ routeTree: raiz.addChildren([painel, naturezas, fontes]) })
+export const router = createRouter({
+  routeTree: raiz.addChildren([painel, receitas, novaReceita, naturezas, fontes]),
+})
 
 declare module '@tanstack/react-router' {
   interface Register {
