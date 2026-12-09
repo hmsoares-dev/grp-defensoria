@@ -26,6 +26,10 @@ docs/       Decisões de arquitetura (ADRs)
 
 ## Como rodar localmente
 
+**No Windows, o jeito mais fácil:** com o Docker Desktop instalado, dê dois cliques em `iniciar-grp.cmd` (na pasta do projeto). Ele abre o Docker se precisar, sobe banco, backend e frontend e abre http://localhost:5173. Para desligar, `parar-grp.cmd`.
+
+Passo a passo manual:
+
 Pré-requisitos: Java 25, Node 24, Docker.
 
 ```bash
