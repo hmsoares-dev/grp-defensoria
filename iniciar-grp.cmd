@@ -29,7 +29,7 @@ docker compose -f infra\docker-compose.yml up -d postgres
 curl -s -o nul http://localhost:8080/actuator/health
 if errorlevel 1 (
   echo Subindo o backend em segundo plano...
-  powershell -NoProfile -Command "Start-Process -WindowStyle Hidden -WorkingDirectory '%~dp0backend' -FilePath 'cmd.exe' -ArgumentList '/c mvnw.cmd spring-boot:run -Dspring-boot.run.profiles=local > ..\logs\backend.log 2>&1'"
+  powershell -NoProfile -Command "Start-Process -WindowStyle Hidden -WorkingDirectory '%~dp0backend' -FilePath 'cmd.exe' -ArgumentList '/c .\mvnw.cmd spring-boot:run -Dspring-boot.run.profiles=local > ..\logs\backend.log 2>&1'"
 ) else (
   echo Backend ja estava no ar.
 )
