@@ -7,4 +7,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface NaturezaReceitaRepository extends JpaRepository<NaturezaReceita, Long> {
 
     List<NaturezaReceita> findAllByOrderByCodigoAsc();
+
+    boolean existsByCodigo(String codigo);
 }

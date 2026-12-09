@@ -36,13 +36,13 @@ const novaReceita = createRoute({
 const naturezas = createRoute({
   getParentRoute: () => raiz,
   path: '/cadastros/naturezas',
-  component: () => <TabelaClassificacao titulo="Naturezas de receita" caminho="/naturezas-receita" />,
+  component: () => <TabelaClassificacao titulo="Naturezas de receita" caminho="/naturezas-receita" tipo="natureza" />,
 })
 
 const fontes = createRoute({
   getParentRoute: () => raiz,
   path: '/cadastros/fontes',
-  component: () => <TabelaClassificacao titulo="Fontes de recurso" caminho="/fontes-recurso" />,
+  component: () => <TabelaClassificacao titulo="Fontes de recurso" caminho="/fontes-recurso" tipo="fonte" />,
 })
 
 export const router = createRouter({

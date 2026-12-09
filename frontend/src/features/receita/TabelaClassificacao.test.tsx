@@ -12,7 +12,7 @@ function renderizar() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
-      <TabelaClassificacao titulo="Naturezas de receita" caminho="/naturezas-receita" />
+      <TabelaClassificacao titulo="Naturezas de receita" caminho="/naturezas-receita" tipo="natureza" />
     </QueryClientProvider>,
   )
 }

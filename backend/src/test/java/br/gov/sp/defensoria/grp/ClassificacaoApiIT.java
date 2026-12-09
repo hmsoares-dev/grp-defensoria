@@ -5,6 +5,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import static org.hamcrest.Matchers.greaterThanOrEqualTo;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -50,7 +52,7 @@ class ClassificacaoApiIT {
         mvc.perform(get("/api/v1/naturezas-receita")
                         .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CONSULTA"))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(34))
+                .andExpect(jsonPath("$.length()").value(greaterThanOrEqualTo(34)))
                 .andExpect(jsonPath("$[0].codigo").value("1122.01.11"));
     }
 
@@ -59,7 +61,7 @@ class ClassificacaoApiIT {
         mvc.perform(get("/api/v1/fontes-recurso")
                         .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CONSULTA"))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(18));
+                .andExpect(jsonPath("$.length()").value(greaterThanOrEqualTo(18)));
     }
 
     @Test

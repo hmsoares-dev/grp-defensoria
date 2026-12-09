@@ -1,17 +1,27 @@
 package br.gov.sp.defensoria.grp.receita.api;
 
+import br.gov.sp.defensoria.grp.receita.aplicacao.CadastroClassificacaoService;
 import br.gov.sp.defensoria.grp.receita.dominio.FonteRecurso;
 import br.gov.sp.defensoria.grp.receita.dominio.NaturezaReceita;
 import br.gov.sp.defensoria.grp.receita.infra.FonteRecursoRepository;
 import br.gov.sp.defensoria.grp.receita.infra.NaturezaReceitaRepository;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 import java.util.List;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Consulta das tabelas de classificação da receita. */
+/** Consulta e inclusão nas tabelas de classificação da receita. */
 @RestController
 @RequestMapping("/api/v1")
 @Transactional(readOnly = true)
@@ -19,10 +29,48 @@ class ClassificacaoController {
 
     private final NaturezaReceitaRepository naturezas;
     private final FonteRecursoRepository fontes;
+    private final CadastroClassificacaoService cadastro;
 
-    ClassificacaoController(NaturezaReceitaRepository naturezas, FonteRecursoRepository fontes) {
+    ClassificacaoController(NaturezaReceitaRepository naturezas, FonteRecursoRepository fontes,
+                            CadastroClassificacaoService cadastro) {
         this.naturezas = naturezas;
         this.fontes = fontes;
+        this.cadastro = cadastro;
+    }
+
+    @PostMapping("/naturezas-receita")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Transactional
+    NaturezaReceitaDto incluirNatureza(@Valid @RequestBody NaturezaRequest r) {
+        boolean analitica = r.analitica() == null || r.analitica();
+        return NaturezaReceitaDto.de(cadastro.incluirNatureza(r.codigo(), r.descricao(), analitica,
+                r.vigenciaInicio(), r.vigenciaFim()));
+    }
+
+    @PostMapping("/fontes-recurso")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Transactional
+    FonteRecursoDto incluirFonte(@Valid @RequestBody FonteRequest r) {
+        return FonteRecursoDto.de(cadastro.incluirFonte(r.codigo(), r.descricao()));
+    }
+
+    record NaturezaRequest(
+            @NotBlank(message = "Informe o código")
+            @Pattern(regexp = "\\s*\\d{4}\\.\\d{2}\\.\\d{2}\\s*", message = "Use o formato 0000.00.00")
+            String codigo,
+            @NotBlank(message = "Informe a descrição") @Size(max = 300, message = "No máximo 300 caracteres")
+            String descricao,
+            Boolean analitica,
+            @NotNull(message = "Informe o início da vigência") LocalDate vigenciaInicio,
+            LocalDate vigenciaFim) {
+    }
+
+    record FonteRequest(
+            @NotBlank(message = "Informe o código")
+            @Pattern(regexp = "\\s*\\d{3}\\.\\d{3}\\.\\d{3}\\s*", message = "Use o formato 000.000.000")
+            String codigo,
+            @NotBlank(message = "Informe a descrição") @Size(max = 300, message = "No máximo 300 caracteres")
+            String descricao) {
     }
 
     @GetMapping("/naturezas-receita")

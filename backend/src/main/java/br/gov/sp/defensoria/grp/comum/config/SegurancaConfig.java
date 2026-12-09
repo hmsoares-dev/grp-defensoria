@@ -34,6 +34,8 @@ class SegurancaConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/health/**", "/v3/api-docs/**", "/swagger-ui/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/**").hasAnyRole("CONSULTA", "OPERADOR", "GESTOR", "ADMINISTRADOR")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/naturezas-receita", "/api/v1/fontes-recurso")
+                                .hasAnyRole("GESTOR", "ADMINISTRADOR")
                         .requestMatchers("/api/**").hasAnyRole("OPERADOR", "GESTOR", "ADMINISTRADOR")
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(o -> o.jwt(jwt -> jwt.jwtAuthenticationConverter(new ConversorPapeis())))
