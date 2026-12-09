@@ -1,5 +1,6 @@
 @echo off
-rem Sobe o GRP no Windows: banco (Docker), backend e frontend. Basta dar dois cliques neste arquivo.
+rem Sobe o GRP no Windows: banco (Docker), backend e frontend, em segundo plano (sem janelas para manter abertas).
+rem Basta dar dois cliques neste arquivo. Para desligar, use parar-grp.cmd.
 chcp 65001 >nul
 cd /d "%~dp0"
 title GRP - Iniciando
@@ -7,6 +8,7 @@ title GRP - Iniciando
 if not defined JAVA_HOME (
   for /d %%d in ("C:\Program Files\Eclipse Adoptium\jdk-25*") do set "JAVA_HOME=%%d"
 )
+if not exist logs mkdir logs
 
 docker info >nul 2>&1
 if errorlevel 1 (
@@ -24,12 +26,25 @@ if errorlevel 1 (
 echo Subindo o banco de dados...
 docker compose -f infra\docker-compose.yml up -d postgres
 
-echo Subindo o backend e o frontend (duas janelas vao abrir; nao feche essas janelas)...
-start "GRP - Backend" /min cmd /k "cd /d "%~dp0backend" && mvnw.cmd spring-boot:run -Dspring-boot.run.profiles=local"
-if not exist "frontend\node_modules" (
-  start "GRP - Frontend" /min cmd /k "cd /d "%~dp0frontend" && npm install && npm run dev"
+curl -s -o nul http://localhost:8080/actuator/health
+if errorlevel 1 (
+  echo Subindo o backend em segundo plano...
+  powershell -NoProfile -Command "Start-Process -WindowStyle Hidden -WorkingDirectory '%~dp0backend' -FilePath 'cmd.exe' -ArgumentList '/c mvnw.cmd spring-boot:run -Dspring-boot.run.profiles=local > ..\logs\backend.log 2>&1'"
 ) else (
-  start "GRP - Frontend" /min cmd /k "cd /d "%~dp0frontend" && npm run dev"
+  echo Backend ja estava no ar.
+)
+
+curl -s -o nul http://localhost:5173
+if errorlevel 1 (
+  echo Subindo o frontend em segundo plano...
+  if not exist "frontend\node_modules" (
+    pushd frontend
+    call npm install
+    popd
+  )
+  powershell -NoProfile -Command "Start-Process -WindowStyle Hidden -WorkingDirectory '%~dp0frontend' -FilePath 'cmd.exe' -ArgumentList '/c npm run dev > ..\logs\frontend.log 2>&1'"
+) else (
+  echo Frontend ja estava no ar.
 )
 
 echo Aguardando o sistema responder (pode levar 1 minuto)...
@@ -39,9 +54,15 @@ if errorlevel 1 (
   timeout /t 5 /nobreak >nul
   goto esperaBackend
 )
+:esperaFrontend
+curl -s -o nul http://localhost:5173
+if errorlevel 1 (
+  timeout /t 3 /nobreak >nul
+  goto esperaFrontend
+)
 
 start "" http://localhost:5173
 echo.
 echo GRP no ar em http://localhost:5173
-echo Para desligar, use o arquivo parar-grp.cmd.
+echo Pode fechar esta janela: o sistema continua rodando. Para desligar, use parar-grp.cmd.
 timeout /t 10 >nul

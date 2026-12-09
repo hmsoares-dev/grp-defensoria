@@ -26,7 +26,7 @@ docs/       Decisões de arquitetura (ADRs)
 
 ## Como rodar localmente
 
-**No Windows, o jeito mais fácil:** com o Docker Desktop instalado, dê dois cliques em `iniciar-grp.cmd` (na pasta do projeto). Ele abre o Docker se precisar, sobe banco, backend e frontend e abre http://localhost:5173. Para desligar, `parar-grp.cmd`.
+**No Windows, o jeito mais fácil:** com o Docker Desktop instalado, dê dois cliques em `iniciar-grp.cmd` (na pasta do projeto). Ele abre o Docker se precisar, sobe banco, backend e frontend em segundo plano (pode fechar a janela depois) e abre http://localhost:5173. Logs em `logs/`. Para desligar, `parar-grp.cmd`.
 
 Passo a passo manual:
 
