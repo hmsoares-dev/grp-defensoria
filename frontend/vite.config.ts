@@ -1,10 +1,10 @@
 /// <reference types="vitest/config" />
 import { defineConfig } from 'vite'
-import react from '@vitejs/plugin-react'
-import tailwindcss from '@tailwindcss/vite'
+import vue from '@vitejs/plugin-vue'
+import { quasar, transformAssetUrls } from '@quasar/vite-plugin'
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [vue({ template: { transformAssetUrls } }), quasar()],
   server: {
     // Em desenvolvimento, as chamadas /api vão para o backend Spring Boot
     proxy: { '/api': 'http://localhost:8080' },
@@ -12,5 +12,6 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: './src/test/setup.ts',
+    server: { deps: { inline: ['quasar'] } },
   },
 })

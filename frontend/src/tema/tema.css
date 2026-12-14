@@ -1,0 +1,85 @@
+/* Padrão visual da Defensoria. As cores vêm de src/tema/temas.ts (variáveis --grp-*). */
+
+body {
+  font-family: 'Figtree Variable', 'Figtree', system-ui, sans-serif;
+  color: var(--grp-texto);
+  background: var(--grp-fundo);
+}
+
+/* Componentes do Quasar herdam a fonte; botões sem caixa alta */
+.q-btn, .q-field, .q-item, .q-table, input, textarea, select, button {
+  font-family: inherit;
+}
+.q-btn {
+  text-transform: none;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+/* Títulos em verde institucional */
+h1, h2, h3, .titulo-pagina, .titulo-dialogo {
+  color: var(--grp-primario);
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.titulo-pagina { font-size: 1.5rem; line-height: 2rem; margin: 0; }
+.titulo-dialogo { font-size: 1.2rem; line-height: 1.6rem; margin: 0; }
+.sobretitulo { font-size: 0.8rem; color: var(--grp-texto-secundario); margin: 0; }
+
+/* Links e texto verde */
+a, .texto-verde { color: var(--grp-texto-verde); }
+.texto-secundario { color: var(--grp-texto-secundario); }
+.texto-alerta { color: var(--grp-alerta); }
+
+/* Contorno de foco em verde institucional, visível em qualquer controle */
+:focus-visible {
+  outline: 2px solid var(--grp-primario);
+  outline-offset: 2px;
+}
+.q-field--focused .q-field__control:after { border-color: var(--grp-primario); }
+
+/* Verde de interface: só bordas, ícones e destaques */
+.q-icon.icone-interface { color: var(--grp-interface); }
+.borda-interface { border-color: var(--grp-interface) !important; }
+
+/* Fundo creme */
+.bg-creme { background: var(--grp-fundo-creme); }
+
+/* Avisos */
+.aviso {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.6rem 1rem;
+  border-radius: 6px;
+  border-left: 4px solid var(--grp-interface);
+  background: var(--grp-fundo-creme);
+  color: var(--grp-texto-verde);
+  font-size: 0.9rem;
+}
+.aviso--alerta {
+  border-left-color: var(--grp-alerta);
+  background: var(--grp-fundo);
+  color: var(--grp-alerta);
+  border: 1px solid var(--grp-alerta);
+  border-left-width: 4px;
+}
+
+/* Tabelas */
+.tabela-grp thead th {
+  color: var(--grp-texto);
+  font-weight: 600;
+  font-size: 0.85rem;
+  border-bottom: 2px solid var(--grp-interface);
+}
+.tabela-grp tbody td { font-size: 0.9rem; }
+.codigo { font-variant-numeric: tabular-nums; font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; }
+.linha-estornada td { color: var(--grp-texto-secundario); }
+.linha-estornada .valor { text-decoration: line-through; }
+
+/* Hover/foco do botão primário escurece (em vez de clarear), mantendo o contraste do texto branco */
+.q-btn.bg-primary:hover > .q-focus-helper,
+.q-btn.bg-negative:hover > .q-focus-helper {
+  background: #000 !important;
+  opacity: 0.18 !important;
+}
