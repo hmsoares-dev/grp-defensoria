@@ -1,4 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
+import { computed, type MaybeRefOrGetter, toValue } from 'vue'
 import { getJson, postJson } from '../../api/cliente'
 
 export interface Ref {
@@ -61,12 +62,12 @@ export interface Pagina {
 }
 
 export interface Filtro {
-  unidadeGestoraId?: string
-  inicio?: string
-  fim?: string
-  naturezaId?: string
-  fonteId?: string
-  situacao?: string
+  unidadeGestoraId?: number | null
+  inicio?: string | null
+  fim?: string | null
+  naturezaId?: number | null
+  fonteId?: number | null
+  situacao?: Situacao | null
   pagina: number
 }
 
@@ -94,15 +95,20 @@ export function useFontes() {
   return useQuery({ queryKey: ['/fontes-recurso'], queryFn: () => getJson<Ref[]>('/fontes-recurso') })
 }
 
-export function usePesquisaArrecadacoes(filtro: Filtro) {
+export function parametrosPesquisa(filtro: Filtro): string {
   const params = new URLSearchParams()
   Object.entries(filtro).forEach(([chave, valor]) => {
-    if (valor !== undefined && valor !== '') params.set(chave, String(valor))
+    if (valor !== undefined && valor !== null && valor !== '') params.set(chave, String(valor))
   })
   params.set('tamanho', '20')
+  return params.toString()
+}
+
+export function usePesquisaArrecadacoes(filtro: MaybeRefOrGetter<Filtro>) {
+  const params = computed(() => parametrosPesquisa(toValue(filtro)))
   return useQuery({
-    queryKey: ['arrecadacoes', params.toString()],
-    queryFn: () => getJson<Pagina>(`/arrecadacoes?${params}`),
+    queryKey: ['arrecadacoes', params],
+    queryFn: () => getJson<Pagina>(`/arrecadacoes?${params.value}`),
   })
 }
 
@@ -121,4 +127,9 @@ export function useEstornarArrecadacao() {
       postJson<Arrecadacao>(`/arrecadacoes/${id}/estorno`, { motivo }),
     onSuccess: () => cliente.invalidateQueries({ queryKey: ['arrecadacoes'] }),
   })
+}
+
+/** Opção de q-select a partir de um registro de classificação. */
+export function opcoes<T extends { id: number; codigo: string }>(itens: T[] | undefined, texto: (i: T) => string) {
+  return (itens ?? []).map((i) => ({ value: i.id, label: `${i.codigo} - ${texto(i)}` }))
 }

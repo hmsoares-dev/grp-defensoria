@@ -37,11 +37,10 @@ if errorlevel 1 (
 curl -s -o nul http://localhost:5173
 if errorlevel 1 (
   echo Subindo o frontend em segundo plano...
-  if not exist "frontend\node_modules" (
-    pushd frontend
-    call npm install
-    popd
-  )
+  rem Instala ou atualiza as dependências do frontend (rápido quando nada mudou)
+  pushd frontend
+  call npm install --no-audit --no-fund
+  popd
   powershell -NoProfile -Command "Start-Process -WindowStyle Hidden -WorkingDirectory '%~dp0frontend' -FilePath 'cmd.exe' -ArgumentList '/c npm run dev > ..\logs\frontend.log 2>&1'"
 ) else (
   echo Frontend ja estava no ar.

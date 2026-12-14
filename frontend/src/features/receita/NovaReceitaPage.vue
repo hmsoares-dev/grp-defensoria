@@ -1,0 +1,252 @@
+<script setup lang="ts">
+import { computed, nextTick, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { z } from 'zod'
+import { ErroApi } from '../../api/cliente'
+import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
+import { validar } from '../../componentes/validacao'
+import {
+  opcoes,
+  TIPOS_DOCUMENTO,
+  type TipoDocumento,
+  useFontes,
+  useNaturezas,
+  useRegistrarArrecadacao,
+  useUnidadesGestoras,
+} from './arrecadacao'
+import { formatarMoeda, hojeIso, lerValor, MESES } from './formato'
+
+const obrigatorio = (msg: string) => z.number({ error: msg }).nullable().refine((v) => v !== null, msg)
+
+const esquema = z
+  .object({
+    unidadeGestoraId: obrigatorio('Informe a Unidade Gestora'),
+    dataCredito: z.string().min(1, 'Informe a data do crédito'),
+    competencia: obrigatorio('Informe o mês de competência'),
+    naturezaId: obrigatorio('Informe a natureza de receita'),
+    fonteId: obrigatorio('Informe a fonte de recurso'),
+    valor: z.string().min(1, 'Informe o valor'),
+    tipoDocumento: z.string().min(1, 'Informe o tipo de documento'),
+    numeroDocumento: z.string().max(60, 'Máximo de 60 caracteres'),
+    historico: z.string().max(500, 'Máximo de 500 caracteres'),
+  })
+  .superRefine((d, ctx) => {
+    const valor = lerValor(d.valor)
+    if (d.valor && (Number.isNaN(valor) || valor <= 0)) {
+      ctx.addIssue({ code: 'custom', path: ['valor'], message: 'Valor inválido. Use o formato 1.234,56' })
+    }
+    if (d.dataCredito && d.dataCredito > hojeIso()) {
+      ctx.addIssue({ code: 'custom', path: ['dataCredito'], message: 'A data do crédito não pode ser futura' })
+    }
+  })
+
+const router = useRouter()
+const unidades = useUnidadesGestoras()
+const naturezas = useNaturezas()
+const fontes = useFontes()
+const registrar = useRegistrarArrecadacao()
+const hoje = hojeIso()
+
+const form = reactive({
+  unidadeGestoraId: null as number | null,
+  dataCredito: hoje,
+  competencia: Number(hoje.slice(5, 7)) as number | null,
+  naturezaId: null as number | null,
+  fonteId: null as number | null,
+  valor: '',
+  tipoDocumento: 'DEPOSITO' as TipoDocumento,
+  numeroDocumento: '',
+  historico: '',
+})
+const erros = ref<Record<string, string>>({})
+const erroGeral = ref<string | null>(null)
+const salvoAgora = ref<number | null>(null)
+const salvando = ref(false)
+const campoValor = ref<{ focus: () => void } | null>(null)
+
+const opcoesUg = computed(() => opcoes(unidades.data.value, (u) => u.nome))
+const opcoesNatureza = computed(() => opcoes(naturezas.data.value, (n) => n.descricao))
+const opcoesFonte = computed(() => opcoes(fontes.data.value, (f) => f.descricao))
+const opcoesMes = MESES.map((label, i) => ({ value: i + 1, label }))
+const opcoesTipo = Object.entries(TIPOS_DOCUMENTO).map(([value, label]) => ({ value, label }))
+
+const valorDigitado = computed(() => lerValor(form.valor ?? ''))
+const ajudaValor = computed(() =>
+  !Number.isNaN(valorDigitado.value) && valorDigitado.value > 0 ? formatarMoeda(valorDigitado.value) : 'Ex.: 1.234,56',
+)
+
+function aoMudarData(valor: string | number | null) {
+  const mes = Number(String(valor ?? '').slice(5, 7))
+  if (mes) form.competencia = mes
+}
+
+async function salvar(continuar: boolean) {
+  erroGeral.value = null
+  erros.value = validar(esquema, form)
+  if (Object.keys(erros.value).length) return
+  salvando.value = true
+  try {
+    const salva = await registrar.mutateAsync({
+      unidadeGestoraId: form.unidadeGestoraId!,
+      dataCredito: form.dataCredito,
+      competencia: form.competencia!,
+      naturezaId: form.naturezaId!,
+      fonteId: form.fonteId!,
+      valor: lerValor(form.valor),
+      tipoDocumento: form.tipoDocumento,
+      numeroDocumento: form.numeroDocumento,
+      historico: form.historico,
+    })
+    if (continuar) {
+      // mantém UG, data, competência, natureza e fonte para agilizar lançamentos em sequência
+      salvoAgora.value = salva.valor
+      form.valor = ''
+      form.numeroDocumento = ''
+      form.historico = ''
+      await nextTick()
+      campoValor.value?.focus()
+    } else {
+      await router.push({ path: '/receitas', query: { salvo: '1' } })
+    }
+  } catch (e) {
+    const erro = e instanceof ErroApi ? e : new ErroApi(0, 'Não foi possível salvar. Tente de novo.')
+    erros.value = { ...erro.campos }
+    erroGeral.value = erro.message
+  } finally {
+    salvando.value = false
+  }
+}
+</script>
+
+<template>
+  <section class="formulario q-gutter-y-md">
+    <header>
+      <p class="sobretitulo">Execução · Receitas arrecadadas</p>
+      <h1 class="titulo-pagina">Nova receita</h1>
+    </header>
+
+    <p v-if="salvoAgora !== null" role="status" class="aviso">
+      <q-icon name="sym_r_check_circle" class="icone-interface" />Receita de {{ formatarMoeda(salvoAgora) }} salva. Preencha a próxima.
+    </p>
+    <p v-if="erroGeral" role="alert" class="aviso aviso--alerta"><q-icon name="sym_r_error" />{{ erroGeral }}</p>
+
+    <q-form novalidate class="row q-col-gutter-md" @submit.prevent="salvar(false)">
+      <SelectPesquisavel
+        v-model="form.unidadeGestoraId"
+        class="col-12"
+        rotulo="Unidade Gestora *"
+        :opcoes="opcoesUg"
+        :error="!!erros.unidadeGestoraId"
+        :error-message="erros.unidadeGestoraId"
+      />
+
+      <q-input
+        v-model="form.dataCredito"
+        class="col-12 col-sm-6"
+        type="date"
+        label="Data do crédito *"
+        stack-label
+        outlined
+        dense
+        :max="hoje"
+        :error="!!erros.dataCredito"
+        :error-message="erros.dataCredito"
+        @update:model-value="aoMudarData"
+      />
+
+      <q-select
+        v-model="form.competencia"
+        class="col-12 col-sm-6"
+        label="Mês de competência *"
+        :options="opcoesMes"
+        emit-value
+        map-options
+        outlined
+        dense
+        hint="Preenchido pela data do crédito; altere se for de outro mês"
+        :error="!!erros.competencia"
+        :error-message="erros.competencia"
+      />
+
+      <SelectPesquisavel
+        v-model="form.naturezaId"
+        class="col-12"
+        rotulo="Natureza de receita *"
+        :opcoes="opcoesNatureza"
+        :error="!!erros.naturezaId"
+        :error-message="erros.naturezaId"
+      />
+
+      <SelectPesquisavel
+        v-model="form.fonteId"
+        class="col-12"
+        rotulo="Fonte de recurso *"
+        :opcoes="opcoesFonte"
+        :error="!!erros.fonteId"
+        :error-message="erros.fonteId"
+      />
+
+      <q-select
+        v-model="form.tipoDocumento"
+        class="col-12 col-sm-6"
+        label="Tipo de documento *"
+        :options="opcoesTipo"
+        emit-value
+        map-options
+        outlined
+        dense
+        :error="!!erros.tipoDocumento"
+        :error-message="erros.tipoDocumento"
+      />
+
+      <q-input
+        v-model="form.numeroDocumento"
+        class="col-12 col-sm-6"
+        label="Número do documento"
+        outlined
+        dense
+        hint="O mesmo documento não pode ser lançado duas vezes na UG"
+        :error="!!erros.numeroDocumento"
+        :error-message="erros.numeroDocumento"
+      />
+
+      <q-input
+        ref="campoValor"
+        v-model="form.valor"
+        class="col-12 col-sm-6"
+        label="Valor (R$) *"
+        inputmode="decimal"
+        placeholder="0,00"
+        input-class="text-right codigo"
+        outlined
+        dense
+        :hint="ajudaValor"
+        :error="!!erros.valor"
+        :error-message="erros.valor"
+      />
+
+      <q-input
+        v-model="form.historico"
+        class="col-12"
+        type="textarea"
+        rows="3"
+        label="Histórico"
+        outlined
+        dense
+        :error="!!erros.historico"
+        :error-message="erros.historico"
+      />
+
+      <div class="col-12 row q-gutter-sm">
+        <q-btn type="submit" unelevated color="primary" icon="sym_r_save" label="Salvar" :loading="salvando" />
+        <q-btn outline color="primary" label="Salvar e lançar outra" :disable="salvando" @click="salvar(true)" />
+        <q-space />
+        <q-btn flat color="primary" label="Cancelar" to="/receitas" />
+      </div>
+    </q-form>
+  </section>
+</template>
+
+<style scoped>
+.formulario { max-width: 860px; }
+</style>

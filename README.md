@@ -10,7 +10,7 @@ Documento de arquitetura e modelo de dados: https://claude.ai/artifact/1zdmK9ZfW
 |---|---|
 | Backend | Java 25, Spring Boot 4.2, Spring Modulith, JPA + Flyway |
 | Banco | PostgreSQL 18 |
-| Frontend | React 19 + TypeScript, Vite, TanStack Query/Router, Tailwind CSS |
+| Frontend | Vue 3 + Quasar 2 + TypeScript, Vite, Vue Router, TanStack Query (padrão visual da Defensoria: Figtree, Material Symbols Rounded) |
 | Login | Keycloak (OpenID Connect) federado ao AD da Defensoria |
 | Hospedagem | AWS (ECS Fargate, RDS for PostgreSQL, S3 + CloudFront) |
 | Extrato bancário | Arquivos CNAB 240 |
@@ -19,7 +19,7 @@ Documento de arquitetura e modelo de dados: https://claude.ai/artifact/1zdmK9ZfW
 
 ```
 backend/    API Java (módulos: comum, receita)
-frontend/   Aplicação React
+frontend/   Aplicação Vue 3 + Quasar
 infra/      docker-compose de desenvolvimento (PostgreSQL + Keycloak)
 docs/       Decisões de arquitetura (ADRs)
 ```
@@ -52,7 +52,7 @@ npm run dev
 
 ```bash
 cd backend && ./mvnw verify      # unidade + integração com PostgreSQL (Testcontainers, precisa de Docker)
-cd frontend && npm test          # componentes React (Vitest)
+cd frontend && npm test          # componentes Vue (Vitest)
 ```
 
 ## O que já existe
