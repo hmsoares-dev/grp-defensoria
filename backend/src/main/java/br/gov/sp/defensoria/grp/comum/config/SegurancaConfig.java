@@ -33,6 +33,9 @@ class SegurancaConfig {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/health/**", "/v3/api-docs/**", "/swagger-ui/**").permitAll()
+                        // exclusão de lançamento e seu histórico: só o Administrador
+                        .requestMatchers(HttpMethod.POST, "/api/v1/arrecadacoes/*/exclusao").hasRole("ADMINISTRADOR")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/arrecadacoes/exclusoes").hasRole("ADMINISTRADOR")
                         .requestMatchers(HttpMethod.GET, "/api/**").hasAnyRole("CONSULTA", "OPERADOR", "GESTOR", "ADMINISTRADOR")
                         .requestMatchers(HttpMethod.POST, "/api/v1/naturezas-receita", "/api/v1/fontes-recurso")
                                 .hasAnyRole("GESTOR", "ADMINISTRADOR")

@@ -1,7 +1,10 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
+import { useUsuario } from './api/usuario'
 
-const secoes = [
+const { ehAdministrador } = useUsuario()
+
+const secoesBase = [
   { titulo: 'Início', itens: [{ para: '/', rotulo: 'Painel da receita', icone: 'sym_r_dashboard' }] },
   {
     titulo: 'Execução',
@@ -18,6 +21,18 @@ const secoes = [
     ],
   },
 ]
+
+const secoes = computed(() =>
+  ehAdministrador.value
+    ? [
+        ...secoesBase,
+        {
+          titulo: 'Administração',
+          itens: [{ para: '/receitas/exclusoes', rotulo: 'Histórico de exclusões', icone: 'sym_r_history' }],
+        },
+      ]
+    : secoesBase,
+)
 
 const menuAberto = ref(false)
 </script>

@@ -24,6 +24,7 @@ async function tratar<T>(resposta: Response, caminho: string): Promise<T> {
     if (resposta.status === 403) mensagem = 'Seu perfil não permite esta operação.'
     throw new ErroApi(resposta.status, mensagem, campos)
   }
+  if (resposta.status === 204) return undefined as T
   return (await resposta.json()) as T
 }
 

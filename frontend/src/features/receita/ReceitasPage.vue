@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
+import { useUsuario } from '../../api/usuario'
 import DialogoEstorno from './DialogoEstorno.vue'
+import DialogoExclusao from './DialogoExclusao.vue'
 import {
   type Arrecadacao,
   type Filtro,
@@ -35,6 +37,9 @@ const filtroInicial = (): Filtro => ({
 const rascunho = reactive<Filtro>(filtroInicial())
 const filtro = ref<Filtro>(filtroInicial())
 const estornando = ref<Arrecadacao | null>(null)
+const excluindo = ref<Arrecadacao | null>(null)
+const excluidaAgora = ref(false)
+const { ehAdministrador } = useUsuario()
 
 const unidades = useUnidadesGestoras()
 const naturezas = useNaturezas()
@@ -44,7 +49,9 @@ const pesquisa = usePesquisaArrecadacoes(filtro)
 const opcoesUg = computed(() => opcoes(unidades.data.value, (u) => u.nome))
 const opcoesNatureza = computed(() => opcoes(naturezas.data.value, (n) => n.descricao))
 const opcoesFonte = computed(() => opcoes(fontes.data.value, (f) => f.descricao))
-const opcoesSituacao = Object.entries(SITUACOES).map(([value, label]) => ({ value, label }))
+const opcoesSituacao = Object.entries(SITUACOES)
+  .filter(([value]) => value !== 'EXCLUIDA')
+  .map(([value, label]) => ({ value, label }))
 
 const pagina = computed(() => pesquisa.data.value)
 const totalPaginas = computed(() => (pagina.value ? Math.max(1, Math.ceil(pagina.value.total / pagina.value.tamanho)) : 1))
@@ -86,6 +93,10 @@ const colunas = [
     </header>
 
     <p v-if="salvo" role="status" class="aviso"><q-icon name="sym_r_check_circle" class="icone-interface" />Receita salva.</p>
+    <p v-if="excluidaAgora" role="status" class="aviso">
+      <q-icon name="sym_r_check_circle" class="icone-interface" />Lançamento excluído. Ele continua no
+      <router-link to="/receitas/exclusoes">Histórico de exclusões</router-link>.
+    </p>
 
     <q-form class="filtro bg-creme q-pa-md" @submit.prevent="pesquisar">
       <div class="row q-col-gutter-md">
@@ -160,6 +171,16 @@ const colunas = [
                 label="Estornar"
                 @click="estornando = a"
               />
+              <q-btn
+                v-if="ehAdministrador"
+                flat
+                dense
+                no-caps
+                color="negative"
+                icon="sym_r_delete"
+                label="Excluir"
+                @click="excluindo = a"
+              />
             </q-td>
           </q-tr>
         </template>
@@ -171,6 +192,7 @@ const colunas = [
     </template>
 
     <DialogoEstorno :receita="estornando" @fechar="estornando = null" />
+    <DialogoExclusao :receita="excluindo" @fechar="excluindo = null" @excluida="excluidaAgora = true" />
   </section>
 </template>
 

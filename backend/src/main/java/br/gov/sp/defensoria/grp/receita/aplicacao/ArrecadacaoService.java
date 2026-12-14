@@ -17,6 +17,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -79,8 +80,8 @@ public class ArrecadacaoService {
         }
 
         String numero = n.numeroDocumento() == null || n.numeroDocumento().isBlank() ? null : n.numeroDocumento().trim();
-        if (numero != null && arrecadacoes.existsByUnidadeGestoraIdAndTipoDocumentoAndNumeroDocumentoAndSituacaoNot(
-                ug.getId(), n.tipoDocumento(), numero, SituacaoArrecadacao.ESTORNADA)) {
+        if (numero != null && arrecadacoes.existsByUnidadeGestoraIdAndTipoDocumentoAndNumeroDocumentoAndSituacaoNotIn(
+                ug.getId(), n.tipoDocumento(), numero, List.of(SituacaoArrecadacao.ESTORNADA, SituacaoArrecadacao.EXCLUIDA))) {
             throw new RegraNegocioException("Já existe receita lançada nesta UG com o documento " + numero + ".");
         }
 
@@ -95,9 +96,18 @@ public class ArrecadacaoService {
         return a;
     }
 
+    /** Exclusão lógica pelo Administrador (a permissão é conferida na segurança da API). */
+    public Arrecadacao excluir(Long id, String motivo, String usuario) {
+        Arrecadacao a = buscar(id);
+        a.excluir(motivo, usuario, Instant.now(relogio));
+        return a;
+    }
+
+    /** Busca um lançamento ativo; os excluídos só aparecem no histórico de exclusões. */
     @Transactional(readOnly = true)
     public Arrecadacao buscar(Long id) {
         return arrecadacoes.findById(id)
+                .filter(a -> !a.isExcluida())
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Receita " + id + " não encontrada."));
     }
 }

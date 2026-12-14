@@ -7,7 +7,7 @@ import java.math.BigDecimal;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Component;
 
-/** Soma, no banco, o valor das receitas de um filtro, sem contar as estornadas. */
+/** Soma, no banco, o valor das receitas de um filtro, sem contar as estornadas nem as excluídas. */
 @Component
 public class TotalizadorArrecadacao {
 
@@ -22,7 +22,7 @@ public class TotalizadorArrecadacao {
         var q = cb.createQuery(BigDecimal.class);
         var raiz = q.from(Arrecadacao.class);
         var condicao = filtro.toPredicate(raiz, q, cb);
-        var naoEstornada = cb.notEqual(raiz.get("situacao"), SituacaoArrecadacao.ESTORNADA);
+        var naoEstornada = cb.not(raiz.get("situacao").in(SituacaoArrecadacao.ESTORNADA, SituacaoArrecadacao.EXCLUIDA));
         q.select(cb.coalesce(cb.sum(raiz.<BigDecimal>get("valor")), BigDecimal.ZERO))
                 .where(condicao == null ? naoEstornada : cb.and(condicao, naoEstornada));
         return em.createQuery(q).getSingleResult();

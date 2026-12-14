@@ -15,7 +15,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 
-/** Receita arrecadada: um registro por crédito (documento) recebido. Correções só por estorno. */
+/** Receita arrecadada: um registro por crédito (documento) recebido. Correções por estorno; exclusão lógica só pelo Administrador. */
 @Entity
 @Table(schema = "receita", name = "arrecadacao")
 public class Arrecadacao extends EntidadeAuditavel {
@@ -70,6 +70,19 @@ public class Arrecadacao extends EntidadeAuditavel {
     @Column(name = "motivo_estorno", length = 500)
     private String motivoEstorno;
 
+    @Column(name = "excluido_em")
+    private Instant excluidoEm;
+
+    @Column(name = "excluido_por", length = 100)
+    private String excluidoPor;
+
+    @Column(name = "motivo_exclusao", length = 500)
+    private String motivoExclusao;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "situacao_anterior_exclusao", length = 15)
+    private SituacaoArrecadacao situacaoAnteriorExclusao;
+
     protected Arrecadacao() {
     }
 
@@ -90,6 +103,9 @@ public class Arrecadacao extends EntidadeAuditavel {
 
     /** Estorna o lançamento. O registro continua na base, marcado como estornado, para auditoria. */
     public void estornar(String motivo, String usuario, Instant quando) {
+        if (situacao == SituacaoArrecadacao.EXCLUIDA) {
+            throw new RegraNegocioException("Esta receita foi excluída.");
+        }
         if (situacao == SituacaoArrecadacao.ESTORNADA) {
             throw new RegraNegocioException("Esta receita já foi estornada.");
         }
@@ -101,6 +117,26 @@ public class Arrecadacao extends EntidadeAuditavel {
         this.estornadoPor = usuario;
         this.estornadoEm = quando;
     }
+
+    /**
+     * Exclusão lógica, só para o Administrador: o lançamento sai das telas e dos totais, mas os dados originais
+     * continuam na base, com quem excluiu, quando, o motivo e a situação que tinha antes.
+     */
+    public void excluir(String motivo, String usuario, Instant quando) {
+        if (situacao == SituacaoArrecadacao.EXCLUIDA) {
+            throw new RegraNegocioException("Esta receita já foi excluída.");
+        }
+        if (motivo == null || motivo.isBlank()) {
+            throw new RegraNegocioException("Informe o motivo da exclusão.");
+        }
+        this.situacaoAnteriorExclusao = situacao;
+        this.situacao = SituacaoArrecadacao.EXCLUIDA;
+        this.motivoExclusao = motivo.trim();
+        this.excluidoPor = usuario;
+        this.excluidoEm = quando;
+    }
+
+    public boolean isExcluida() { return situacao == SituacaoArrecadacao.EXCLUIDA; }
 
     public UnidadeGestora getUnidadeGestora() { return unidadeGestora; }
     public short getExercicio() { return exercicio; }
@@ -117,4 +153,8 @@ public class Arrecadacao extends EntidadeAuditavel {
     public Instant getEstornadoEm() { return estornadoEm; }
     public String getEstornadoPor() { return estornadoPor; }
     public String getMotivoEstorno() { return motivoEstorno; }
+    public Instant getExcluidoEm() { return excluidoEm; }
+    public String getExcluidoPor() { return excluidoPor; }
+    public String getMotivoExclusao() { return motivoExclusao; }
+    public SituacaoArrecadacao getSituacaoAnteriorExclusao() { return situacaoAnteriorExclusao; }
 }
