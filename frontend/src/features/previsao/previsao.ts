@@ -92,11 +92,12 @@ function parametros(filtro: FiltroPrevisao): string {
   return p.toString()
 }
 
-export function usePrevisoes(filtro: MaybeRefOrGetter<FiltroPrevisao>) {
+export function usePrevisoes(filtro: MaybeRefOrGetter<FiltroPrevisao>, ativo: MaybeRefOrGetter<boolean> = true) {
   const params = computed(() => parametros({ ...toValue(filtro), ate: null }))
   return useQuery({
     queryKey: ['previsoes', params],
     queryFn: () => getJson<ListaPrevisoes>(`/previsoes-receita?${params.value}`),
+    enabled: () => toValue(ativo),
   })
 }
 

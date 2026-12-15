@@ -6,7 +6,7 @@ const secoes = [
   {
     titulo: 'Planejamento',
     itens: [
-      { para: '/previsoes', rotulo: 'Receita prevista', icone: 'sym_r_event_note' },
+      { para: '/previsoes', rotulo: 'Previsões do exercício', icone: 'sym_r_event_note' },
       { para: '/previsoes/comparativo', rotulo: 'Previsto x realizado', icone: 'sym_r_compare_arrows' },
     ],
   },
@@ -20,6 +20,7 @@ const secoes = [
   {
     titulo: 'Cadastros',
     itens: [
+      { para: '/previsoes/cadastro', rotulo: 'Receita prevista', icone: 'sym_r_edit_calendar' },
       { para: '/cadastros/naturezas', rotulo: 'Naturezas de receita', icone: 'sym_r_category' },
       { para: '/cadastros/fontes', rotulo: 'Fontes de recurso', icone: 'sym_r_account_balance' },
     ],

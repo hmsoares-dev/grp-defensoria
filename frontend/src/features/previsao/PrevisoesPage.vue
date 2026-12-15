@@ -4,7 +4,6 @@ import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
 import { opcoes, useUnidadesGestoras } from '../receita/arrecadacao'
 import { formatarMoeda } from '../receita/formato'
 import DialogoHistoricoPrevisao from './DialogoHistoricoPrevisao.vue'
-import DialogoNovaPrevisao from './DialogoNovaPrevisao.vue'
 import { exercicios, type FiltroPrevisao, type Previsao, usePrevisoes } from './previsao'
 
 const filtroInicial = (): FiltroPrevisao => ({ exercicio: new Date().getFullYear(), unidadeGestoraId: null })
@@ -16,7 +15,6 @@ const opcoesUg = computed(() => opcoes(unidades.data.value, (u) => u.nome))
 const lista = usePrevisoes(filtro)
 const dados = computed(() => lista.data.value)
 
-const incluindo = ref(false)
 const historicoDe = ref<number | null>(null)
 
 function pesquisar() {
@@ -40,11 +38,11 @@ const colunas = [
     <header class="row items-end justify-between">
       <div>
         <p class="sobretitulo">Planejamento</p>
-        <h1 class="titulo-pagina">Receita prevista</h1>
+        <h1 class="titulo-pagina">Previsões do exercício</h1>
       </div>
       <div class="row q-gutter-sm">
         <q-btn outline color="primary" icon="sym_r_compare_arrows" label="Previsto x realizado" to="/previsoes/comparativo" />
-        <q-btn unelevated color="primary" icon="sym_r_add" label="Nova previsão" @click="incluindo = true" />
+        <q-btn unelevated color="primary" icon="sym_r_add" label="Cadastrar receita prevista" to="/previsoes/cadastro" />
       </div>
     </header>
 
@@ -71,7 +69,7 @@ const colunas = [
       </div>
 
       <p v-if="dados.itens.length === 0" class="vazio">
-        Nenhuma previsão cadastrada para {{ filtro.exercicio }}. Use “Nova previsão” para lançar os valores da LOA.
+        Nenhuma previsão cadastrada para {{ filtro.exercicio }}. Use “Cadastrar receita prevista” para lançar os valores da LOA.
       </p>
 
       <q-table
@@ -103,7 +101,6 @@ const colunas = [
       </q-table>
     </template>
 
-    <DialogoNovaPrevisao v-model="incluindo" :exercicio="filtro.exercicio" :unidade-gestora-id="filtro.unidadeGestoraId" />
     <DialogoHistoricoPrevisao :previsao-id="historicoDe" @fechar="historicoDe = null" />
   </section>
 </template>
