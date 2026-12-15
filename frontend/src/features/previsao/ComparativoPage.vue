@@ -2,8 +2,15 @@
 import { computed, reactive, ref } from 'vue'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
 import { opcoes, useUnidadesGestoras } from '../receita/arrecadacao'
-import { formatarData, formatarMoeda } from '../receita/formato'
-import { exercicios, type FiltroPrevisao, formatarPercentual, type LinhaComparativo, useComparativo } from './previsao'
+import { formatarData, formatarMoeda, MESES } from '../receita/formato'
+import {
+  exercicios,
+  type FiltroPrevisao,
+  formatarPercentual,
+  type LinhaComparativo,
+  useComparativo,
+  useComparativoMensal,
+} from './previsao'
 
 const filtroInicial = (): FiltroPrevisao => ({ exercicio: new Date().getFullYear(), unidadeGestoraId: null, ate: null })
 const rascunho = reactive<FiltroPrevisao>(filtroInicial())
@@ -13,6 +20,9 @@ const unidades = useUnidadesGestoras()
 const opcoesUg = computed(() => opcoes(unidades.data.value, (u) => u.nome))
 const comparativo = useComparativo(filtro)
 const dados = computed(() => comparativo.data.value)
+const mensal = useComparativoMensal(filtro)
+const meses = computed(() => mensal.data.value?.meses ?? [])
+const numero = (n: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
 function pesquisar() {
   filtro.value = { ...rascunho, ate: rascunho.ate || null }
@@ -37,7 +47,7 @@ const colunas = [
         <p class="sobretitulo">Planejamento</p>
         <h1 class="titulo-pagina">Previsto x realizado</h1>
       </div>
-      <q-btn outline color="primary" icon="sym_r_event_note" label="Receita prevista" to="/previsoes" />
+      <q-btn outline color="primary" icon="sym_r_event_note" label="Previsões do exercício" to="/previsoes" />
     </header>
 
     <q-form class="filtro bg-creme q-pa-md" @submit.prevent="pesquisar">
@@ -135,9 +145,43 @@ const colunas = [
           </q-tr>
         </template>
       </q-table>
+      <h2 class="titulo-secao">Mês a mês <span class="texto-secundario unidade">(valores em R$)</span></h2>
+      <div class="rolagem">
+        <table class="mensal tabela-grp">
+          <thead>
+            <tr>
+              <th class="text-left">Mês</th>
+              <th class="text-right">Previsto na LOA</th>
+              <th class="text-right">Previsão atualizada</th>
+              <th class="text-right">Realizado</th>
+              <th class="text-right">Diferença</th>
+              <th class="text-right">Previsto acumulado</th>
+              <th class="text-right">Realizado acumulado</th>
+              <th class="text-right">% acumulado</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="m in meses" :key="m.mes">
+              <td class="text-no-wrap">
+                {{ MESES[m.mes - 1] }}
+                <q-icon v-if="m.fechado" name="sym_r_lock" size="xs" title="Mês fechado" aria-label="Mês fechado" />
+              </td>
+              <td class="text-right codigo">{{ numero(m.previstoInicial) }}</td>
+              <td class="text-right codigo">{{ numero(m.previstoAtualizado) }}</td>
+              <td class="text-right codigo">{{ numero(m.realizado) }}</td>
+              <td class="text-right codigo" :class="{ 'texto-alerta': m.diferenca < 0 }">{{ numero(m.diferenca) }}</td>
+              <td class="text-right codigo">{{ numero(m.previstoAcumulado) }}</td>
+              <td class="text-right codigo">{{ numero(m.realizadoAcumulado) }}</td>
+              <td class="text-right codigo">{{ formatarPercentual(m.percentualAcumulado) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
       <p class="texto-secundario nota">
         A previsão atualizada considera só as revisões feitas até a data da posição. O realizado soma as receitas
-        arrecadadas até essa data, sem os estornos. Diferença negativa = falta arrecadar.
+        arrecadadas até essa data, sem os estornos; no mês a mês, pelo mês de competência. Diferença negativa = falta
+        arrecadar.
       </p>
     </template>
   </section>
@@ -160,6 +204,11 @@ const colunas = [
 .linha-total td { border-top: 2px solid var(--grp-interface); font-weight: 700; }
 .sem-previsao { color: var(--grp-texto-secundario); font-style: italic; font-family: inherit; }
 .nota { font-size: 0.8rem; }
+.titulo-secao { font-size: 1.1rem; margin: 1rem 0 0.5rem; }
+.rolagem { overflow-x: auto; border: 1px solid var(--grp-borda); border-radius: 4px; }
+.mensal { width: 100%; border-collapse: collapse; }
+.mensal th, .mensal td { padding: 0.4rem 0.5rem; border-bottom: 1px solid var(--grp-borda); font-size: 0.85rem; white-space: nowrap; }
+.unidade { font-size: 0.8rem; font-weight: 400; }
 .vazio {
   border: 1px dashed var(--grp-interface);
   border-radius: 8px;

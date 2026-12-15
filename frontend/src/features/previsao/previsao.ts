@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, type MaybeRefOrGetter, toValue } from 'vue'
-import { getJson, postJson } from '../../api/cliente'
+import { getJson, postJson, putJson } from '../../api/cliente'
 import type { Ref } from '../receita/arrecadacao'
 
 export interface Previsao {
@@ -13,6 +13,8 @@ export interface Previsao {
   atoLoa: string | null
   valorAtual: number
   quantidadeRevisoes: number
+  mesesIniciais: number[]
+  mesesAtuais: number[]
   criadoEm: string
   criadoPor: string
 }
@@ -24,6 +26,7 @@ export interface Revisao {
   valorAnterior: number
   valorRevisado: number
   diferenca: number
+  meses: number[]
   ato: string | null
   justificativa: string
   criadoEm: string
@@ -63,6 +66,31 @@ export interface Comparativo {
   percentualRealizado: number | null
 }
 
+export interface SituacaoMes {
+  mes: number
+  fechado: boolean
+  alteradoPor: string | null
+  alteradoEm: string | null
+}
+
+export interface LinhaMensal {
+  mes: number
+  fechado: boolean
+  previstoInicial: number
+  previstoAtualizado: number
+  realizado: number
+  diferenca: number
+  previstoAcumulado: number
+  realizadoAcumulado: number
+  percentualAcumulado: number | null
+}
+
+export interface ComparativoMensal {
+  exercicio: number
+  ate: string
+  meses: LinhaMensal[]
+}
+
 export interface FiltroPrevisao {
   exercicio: number
   unidadeGestoraId?: number | null
@@ -74,13 +102,13 @@ export interface NovaPrevisao {
   exercicio: number
   naturezaId: number
   fonteId: number
-  valorInicial: number
+  valoresMensais: number[]
   atoLoa: string | null
 }
 
 export interface NovaRevisao {
   dataRevisao: string
-  valorRevisado: number
+  valoresMensais: number[]
   ato: string | null
   justificativa: string
 }
@@ -132,6 +160,47 @@ export function useRevisarPrevisao() {
       postJson<PrevisaoDetalhe>(`/previsoes-receita/${id}/revisoes`, revisao),
     onSuccess: () => cliente.invalidateQueries({ queryKey: ['previsoes'] }),
   })
+}
+
+export function useComparativoMensal(filtro: MaybeRefOrGetter<FiltroPrevisao>) {
+  const params = computed(() => parametros(toValue(filtro)))
+  return useQuery({
+    queryKey: ['previsoes', 'comparativo-mensal', params],
+    queryFn: () => getJson<ComparativoMensal>(`/previsoes-receita/comparativo-mensal?${params.value}`),
+  })
+}
+
+export function useMeses(exercicio: MaybeRefOrGetter<number | null>) {
+  return useQuery({
+    queryKey: ['meses-receita', exercicio],
+    queryFn: () => getJson<SituacaoMes[]>(`/meses-receita?exercicio=${toValue(exercicio)}`),
+    enabled: () => !!toValue(exercicio),
+  })
+}
+
+export function useDefinirMes() {
+  const cliente = useQueryClient()
+  return useMutation({
+    mutationFn: ({ exercicio, mes, fechado }: { exercicio: number; mes: number; fechado: boolean }) =>
+      putJson<SituacaoMes[]>(`/meses-receita/${exercicio}/${mes}`, { fechado }),
+    onSuccess: () => {
+      cliente.invalidateQueries({ queryKey: ['meses-receita'] })
+      cliente.invalidateQueries({ queryKey: ['previsoes'] })
+    },
+  })
+}
+
+/** Divide um total em 12 meses iguais; os centavos que sobram vão para dezembro. */
+export function distribuir(total: number, fechados: number[] = []): number[] {
+  const abertos = Array.from({ length: 12 }, (_, i) => i + 1).filter((m) => !fechados.includes(m))
+  const valores = Array<number>(12).fill(0)
+  if (abertos.length === 0) return valores
+  const centavos = Math.round(total * 100)
+  const parte = Math.floor(centavos / abertos.length)
+  abertos.forEach((m) => (valores[m - 1] = parte / 100))
+  const ultimo = abertos[abertos.length - 1]!
+  valores[ultimo - 1] = (centavos - parte * (abertos.length - 1)) / 100
+  return valores
 }
 
 /** Lista de exercícios para os filtros: do ano seguinte até 2012. */

@@ -3,8 +3,9 @@ import { computed, reactive, ref, watch } from 'vue'
 import { z } from 'zod'
 import { ErroApi } from '../../api/cliente'
 import { validar } from '../../componentes/validacao'
-import { formatarData, formatarMoeda, hojeIso, lerValor } from '../receita/formato'
-import { usePrevisao, useRevisarPrevisao } from './previsao'
+import { formatarData, formatarMoeda, hojeIso, lerValor, MESES } from '../receita/formato'
+import GradeMeses from './GradeMeses.vue'
+import { useMeses, usePrevisao, useRevisarPrevisao } from './previsao'
 
 const props = defineProps<{ previsaoId: number; mostrarResumo?: boolean }>()
 const emit = defineEmits<{ revisado: [] }>()
@@ -16,17 +17,17 @@ const revisar = useRevisarPrevisao()
 const esquema = z
   .object({
     dataRevisao: z.string().min(1, 'Informe a data da revisão'),
-    valorRevisado: z.string().trim().min(1, 'Informe o novo valor previsto'),
+    valoresMensais: z.array(z.string()),
     ato: z.string().max(120, 'Máximo de 120 caracteres'),
     justificativa: z.string().trim().min(1, 'Informe a justificativa').max(500, 'Máximo de 500 caracteres'),
   })
   .superRefine((d, ctx) => {
-    if (d.valorRevisado.trim() && Number.isNaN(lerValor(d.valorRevisado))) {
-      ctx.addIssue({ code: 'custom', path: ['valorRevisado'], message: 'Valor inválido. Use o formato 1.234,56' })
+    if (d.valoresMensais.some((v) => v.trim() !== '' && Number.isNaN(lerValor(v)))) {
+      ctx.addIssue({ code: 'custom', path: ['valoresMensais'], message: 'Há meses com valor inválido. Use o formato 1.234,56' })
     }
   })
 
-const vazio = () => ({ dataRevisao: hojeIso(), valorRevisado: '', ato: '', justificativa: '' })
+const vazio = () => ({ dataRevisao: hojeIso(), valoresMensais: Array<string>(12).fill(''), ato: '', justificativa: '' })
 const form = reactive(vazio())
 const revisando = ref(false)
 const erros = ref<Record<string, string>>({})
@@ -41,13 +42,24 @@ watch(id, () => {
   erroGeral.value = null
 })
 
-const valorDigitado = computed(() => lerValor(form.valorRevisado))
-const ajudaValor = computed(() => {
-  const p = detalhe.data.value?.previsao
-  if (Number.isNaN(valorDigitado.value) || !p) return 'Informe o novo total previsto (não a diferença)'
-  const dif = valorDigitado.value - p.valorAtual
-  return `${formatarMoeda(valorDigitado.value)} (${dif >= 0 ? '+' : ''}${formatarMoeda(dif)} sobre a previsão atual)`
-})
+const exercicio = computed(() => detalhe.data.value?.previsao.exercicio ?? null)
+const situacaoMeses = useMeses(exercicio)
+const fechados = computed(() => (situacaoMeses.data.value ?? []).filter((m) => m.fechado).map((m) => m.mes))
+const mesAMes = ref(false)
+
+const numero = (n: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+
+/** Abre a revisão já com os valores atuais de cada mês, para alterar só o que mudou. */
+function iniciarRevisao() {
+  const atuais = detalhe.data.value?.previsao.mesesAtuais ?? []
+  form.valoresMensais = atuais.map(numero)
+  revisando.value = true
+}
+
+const novoTotal = computed(() =>
+  form.valoresMensais.reduce((s, v) => (v.trim() && !Number.isNaN(lerValor(v)) ? s + lerValor(v) : s), 0),
+)
+const diferencaNova = computed(() => novoTotal.value - (detalhe.data.value?.previsao.valorAtual ?? 0))
 
 function sinal(v: number) {
   return v > 0 ? `+${formatarMoeda(v)}` : formatarMoeda(v)
@@ -62,7 +74,7 @@ async function salvar() {
       id: props.previsaoId,
       revisao: {
         dataRevisao: form.dataRevisao,
-        valorRevisado: lerValor(form.valorRevisado),
+        valoresMensais: form.valoresMensais.map((v) => (v.trim() ? lerValor(v) : 0)),
         ato: form.ato.trim() || null,
         justificativa: form.justificativa.trim(),
       },
@@ -142,13 +154,34 @@ async function salvar() {
               </tr>
             </tfoot>
           </table>
+          <q-toggle v-model="mesAMes" label="Ver mês a mês" class="q-mt-sm" />
+          <div v-if="mesAMes" class="matriz-rolagem">
+            <table class="matriz tabela-grp">
+              <thead>
+                <tr>
+                  <th class="text-left">Registro</th>
+                  <th v-for="m in MESES" :key="m" class="text-right">{{ m.slice(0, 3) }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>LOA</td>
+                  <td v-for="(v, i) in detalhe.data.value.previsao.mesesIniciais" :key="i" class="text-right codigo">{{ numero(v) }}</td>
+                </tr>
+                <tr v-for="r in detalhe.data.value.revisoes" :key="r.id">
+                  <td>{{ r.numero }}ª rev.</td>
+                  <td v-for="(v, i) in r.meses" :key="i" class="text-right codigo">{{ numero(v) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
           <p v-if="salvoAgora" role="status" class="aviso q-mt-md q-mb-none">
             <q-icon name="sym_r_check_circle" class="icone-interface" />Revisão registrada.
           </p>
         </div>
 
         <div v-if="!revisando" class="q-mt-md">
-          <q-btn outline color="primary" icon="sym_r_edit_note" label="Registrar revisão" @click="revisando = true" />
+          <q-btn outline color="primary" icon="sym_r_edit_note" label="Registrar revisão" @click="iniciarRevisao" />
         </div>
 
         <q-form v-if="revisando" novalidate class="revisao bg-creme q-mt-md q-pa-md" @submit.prevent="salvar">
@@ -166,19 +199,15 @@ async function salvar() {
               :error="!!erros.dataRevisao"
               :error-message="erros.dataRevisao"
             />
-            <q-input
-              v-model="form.valorRevisado"
-              class="col-12 col-sm-8"
-              label="Nova previsão (R$) *"
-              inputmode="decimal"
-              placeholder="0,00"
-              input-class="text-right codigo"
-              outlined
-              dense
-              bg-color="white"
-              :hint="ajudaValor"
-              :error="!!erros.valorRevisado"
-              :error-message="erros.valorRevisado"
+            <div class="col-12 col-sm-8 self-center texto-secundario">
+              Novo total: <strong class="codigo">{{ formatarMoeda(novoTotal) }}</strong>
+              ({{ sinal(diferencaNova) }} sobre a previsão atual)
+            </div>
+            <GradeMeses
+              v-model="form.valoresMensais"
+              class="col-12"
+              :fechados="fechados"
+              :erro="erros.valoresMensais"
             />
             <q-input
               v-model="form.ato"
@@ -225,4 +254,7 @@ async function salvar() {
 .historico tfoot td { border-bottom: none; border-top: 2px solid var(--grp-interface); }
 .revisao { border: 1px solid var(--grp-borda); border-radius: 8px; }
 .titulo-secao { font-size: 1rem; margin: 0 0 0.75rem; }
+.matriz-rolagem { overflow-x: auto; margin-top: 0.5rem; }
+.matriz { border-collapse: collapse; font-size: 0.8rem; white-space: nowrap; }
+.matriz th, .matriz td { padding: 0.3rem 0.45rem; border-bottom: 1px solid var(--grp-borda); }
 </style>

@@ -34,6 +34,7 @@ class SegurancaConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/health/**", "/v3/api-docs/**", "/swagger-ui/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/**").hasAnyRole("CONSULTA", "OPERADOR", "GESTOR", "ADMINISTRADOR")
+                        .requestMatchers(HttpMethod.PUT, "/api/v1/meses-receita/**").hasRole("ADMINISTRADOR")
                         .requestMatchers(HttpMethod.POST, "/api/v1/naturezas-receita", "/api/v1/fontes-recurso",
                                 "/api/v1/previsoes-receita", "/api/v1/previsoes-receita/**")
                                 .hasAnyRole("GESTOR", "ADMINISTRADOR")

@@ -9,8 +9,10 @@ import br.gov.sp.defensoria.grp.receita.dominio.FonteRecurso;
 import br.gov.sp.defensoria.grp.receita.dominio.NaturezaReceita;
 import br.gov.sp.defensoria.grp.receita.dominio.SituacaoArrecadacao;
 import br.gov.sp.defensoria.grp.receita.dominio.TipoDocumento;
+import br.gov.sp.defensoria.grp.receita.dominio.ValoresMensais;
 import br.gov.sp.defensoria.grp.receita.infra.ArrecadacaoRepository;
 import br.gov.sp.defensoria.grp.receita.infra.FonteRecursoRepository;
+import br.gov.sp.defensoria.grp.receita.infra.MesReceitaRepository;
 import br.gov.sp.defensoria.grp.receita.infra.NaturezaFonteRepository;
 import br.gov.sp.defensoria.grp.receita.infra.NaturezaReceitaRepository;
 import java.math.BigDecimal;
@@ -30,16 +32,18 @@ public class ArrecadacaoService {
     private final NaturezaReceitaRepository naturezas;
     private final FonteRecursoRepository fontes;
     private final NaturezaFonteRepository combinacoes;
+    private final MesReceitaRepository meses;
     private final Clock relogio;
 
     public ArrecadacaoService(ArrecadacaoRepository arrecadacoes, UnidadeGestoraRepository unidades,
                               NaturezaReceitaRepository naturezas, FonteRecursoRepository fontes,
-                              NaturezaFonteRepository combinacoes) {
+                              NaturezaFonteRepository combinacoes, MesReceitaRepository meses) {
         this.arrecadacoes = arrecadacoes;
         this.unidades = unidades;
         this.naturezas = naturezas;
         this.fontes = fontes;
         this.combinacoes = combinacoes;
+        this.meses = meses;
         this.relogio = Clock.systemDefaultZone();
     }
 
@@ -71,6 +75,8 @@ public class ArrecadacaoService {
         int ano = n.dataCredito().getYear();
         int competencia = n.competencia() != null ? n.competencia() : n.dataCredito().getMonthValue();
 
+        exigirMesAberto(ano, competencia);
+
         // Se a UG já tem combinações natureza + fonte cadastradas para o ano, só elas são aceitas
         if (combinacoes.contarCombinacoes(ug.getId(), ano) > 0
                 && !combinacoes.combinacaoValida(ug.getId(), ano, natureza.getId(), fonte.getId())) {
@@ -91,6 +97,7 @@ public class ArrecadacaoService {
 
     public Arrecadacao estornar(Long id, String motivo, String usuario) {
         Arrecadacao a = buscar(id);
+        exigirMesAberto(a.getExercicio(), a.getCompetencia());
         a.estornar(motivo, usuario, Instant.now(relogio));
         return a;
     }
@@ -99,5 +106,13 @@ public class ArrecadacaoService {
     public Arrecadacao buscar(Long id) {
         return arrecadacoes.findById(id)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Receita " + id + " não encontrada."));
+    }
+
+    /** Mês fechado não recebe lançamento nem estorno; só o Administrador pode reabrir. */
+    private void exigirMesAberto(int exercicio, int competencia) {
+        if (meses.mesesFechados(exercicio).contains(competencia)) {
+            throw new RegraNegocioException("O mês de " + ValoresMensais.MESES.get(competencia - 1) + " de " + exercicio
+                    + " está fechado. Só um Administrador pode reabrir.");
+        }
     }
 }

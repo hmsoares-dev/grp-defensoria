@@ -5,10 +5,13 @@ import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestora;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestoraRepository;
 import br.gov.sp.defensoria.grp.receita.dominio.FonteRecurso;
+import br.gov.sp.defensoria.grp.receita.dominio.MesReceita;
+import br.gov.sp.defensoria.grp.receita.dominio.ValoresMensais;
 import br.gov.sp.defensoria.grp.receita.dominio.NaturezaReceita;
 import br.gov.sp.defensoria.grp.receita.dominio.PrevisaoReceita;
 import br.gov.sp.defensoria.grp.receita.dominio.RevisaoPrevisao;
 import br.gov.sp.defensoria.grp.receita.infra.FonteRecursoRepository;
+import br.gov.sp.defensoria.grp.receita.infra.MesReceitaRepository;
 import br.gov.sp.defensoria.grp.receita.infra.NaturezaFonteRepository;
 import br.gov.sp.defensoria.grp.receita.infra.NaturezaReceitaRepository;
 import br.gov.sp.defensoria.grp.receita.infra.PrevisaoReceitaRepository;
@@ -23,6 +26,8 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.IntStream;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,25 +42,29 @@ public class PrevisaoReceitaService {
     private final FonteRecursoRepository fontes;
     private final NaturezaFonteRepository combinacoes;
     private final RealizadoPorClassificacao realizado;
+    private final MesReceitaRepository meses;
     private final Clock relogio;
 
     public PrevisaoReceitaService(PrevisaoReceitaRepository previsoes, UnidadeGestoraRepository unidades,
                                   NaturezaReceitaRepository naturezas, FonteRecursoRepository fontes,
-                                  NaturezaFonteRepository combinacoes, RealizadoPorClassificacao realizado) {
+                                  NaturezaFonteRepository combinacoes, RealizadoPorClassificacao realizado,
+                                  MesReceitaRepository meses) {
         this.previsoes = previsoes;
         this.unidades = unidades;
         this.naturezas = naturezas;
         this.fontes = fontes;
         this.combinacoes = combinacoes;
         this.realizado = realizado;
+        this.meses = meses;
         this.relogio = Clock.systemDefaultZone();
     }
 
     public record NovaPrevisao(Long unidadeGestoraId, Integer exercicio, Long naturezaId, Long fonteId,
-                               BigDecimal valorInicial, String atoLoa) {
+                               List<BigDecimal> valoresMensais, String atoLoa) {
     }
 
-    public record NovaRevisao(LocalDate dataRevisao, BigDecimal valorRevisado, String ato, String justificativa) {
+    public record NovaRevisao(LocalDate dataRevisao, List<BigDecimal> valoresMensais, String ato,
+                              String justificativa) {
     }
 
     public PrevisaoReceita incluir(NovaPrevisao n) {
@@ -90,15 +99,16 @@ public class PrevisaoReceitaService {
                     + "Para mudar o valor, registre uma revisão.");
         }
         String ato = n.atoLoa() == null || n.atoLoa().isBlank() ? null : n.atoLoa().trim();
-        return previsoes.save(new PrevisaoReceita(ug, ano, natureza, fonte, n.valorInicial(), ato));
+        return previsoes.save(new PrevisaoReceita(ug, ano, natureza, fonte, new ValoresMensais(n.valoresMensais()),
+                ato, meses.mesesFechados(ano)));
     }
 
     public RevisaoPrevisao revisar(Long previsaoId, NovaRevisao r) {
         PrevisaoReceita p = previsoes.buscarParaRevisar(previsaoId)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Previsão " + previsaoId + " não encontrada."));
         String ato = r.ato() == null || r.ato().isBlank() ? null : r.ato().trim();
-        RevisaoPrevisao revisao = p.revisar(r.dataRevisao(), r.valorRevisado(), ato, r.justificativa(),
-                LocalDate.now(relogio));
+        RevisaoPrevisao revisao = p.revisar(r.dataRevisao(), new ValoresMensais(r.valoresMensais()), ato,
+                r.justificativa(), LocalDate.now(relogio), meses.mesesFechados(p.getExercicio()));
         previsoes.flush();
         return revisao;
     }
@@ -182,5 +192,82 @@ public class PrevisaoReceitaService {
     private static BigDecimal soma(List<LinhaComparativo> linhas,
                                    java.util.function.Function<LinhaComparativo, BigDecimal> campo) {
         return linhas.stream().map(campo).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    /** Situação dos 12 meses do exercício (aberto ou fechado), com quem fechou ou reabriu por último. */
+    public record SituacaoMes(int mes, boolean fechado, String alteradoPor, java.time.Instant alteradoEm) {
+    }
+
+    @Transactional(readOnly = true)
+    public List<SituacaoMes> meses(int exercicio) {
+        Map<Integer, MesReceita> registrados = new HashMap<>();
+        meses.findByExercicioOrderByMes((short) exercicio).forEach(m -> registrados.put((int) m.getMes(), m));
+        return IntStream.rangeClosed(1, 12).mapToObj(m -> {
+            MesReceita r = registrados.get(m);
+            if (r == null) return new SituacaoMes(m, false, null, null);
+            String por = r.getAlteradoPor() != null ? r.getAlteradoPor() : r.getCriadoPor();
+            var quando = r.getAlteradoEm() != null ? r.getAlteradoEm() : r.getCriadoEm();
+            return new SituacaoMes(m, r.isFechado(), por, quando);
+        }).toList();
+    }
+
+    /** Fecha ou reabre um mês da previsão (só Administrador, conforme a configuração de segurança). */
+    public List<SituacaoMes> definirMes(int exercicio, int mes, boolean fechado) {
+        if (mes < 1 || mes > 12) throw new RegraNegocioException("Mês inválido.");
+        MesReceita m = meses.findByExercicioAndMes((short) exercicio, (short) mes)
+                .orElseGet(() -> new MesReceita(exercicio, mes));
+        m.definirFechado(fechado);
+        meses.saveAndFlush(m);
+        return meses(exercicio);
+    }
+
+    public record LinhaMensal(int mes, boolean fechado, BigDecimal previstoInicial, BigDecimal previstoAtualizado,
+                              BigDecimal realizado, BigDecimal diferenca, BigDecimal previstoAcumulado,
+                              BigDecimal realizadoAcumulado, BigDecimal percentualAcumulado) {
+    }
+
+    public record ComparativoMensal(int exercicio, LocalDate ate, List<LinhaMensal> meses) {
+    }
+
+    /**
+     * Previsto x realizado mês a mês, somando as previsões do filtro (UG, natureza e fonte opcionais).
+     * O realizado é agrupado pelo mês de competência da receita arrecadada.
+     */
+    @Transactional(readOnly = true)
+    public ComparativoMensal comparativoMensal(int exercicio, Long unidadeGestoraId, Long naturezaId, Long fonteId,
+                                               LocalDate ate) {
+        LocalDate fimAno = LocalDate.of(exercicio, 12, 31);
+        LocalDate hoje = LocalDate.now(relogio);
+        LocalDate posicao = ate != null ? ate : (hoje.isBefore(fimAno) ? hoje : fimAno);
+
+        BigDecimal[] inicial = new BigDecimal[12];
+        BigDecimal[] atualizado = new BigDecimal[12];
+        java.util.Arrays.fill(inicial, BigDecimal.ZERO);
+        java.util.Arrays.fill(atualizado, BigDecimal.ZERO);
+        for (PrevisaoReceita p : previsoes.doExercicio((short) exercicio, unidadeGestoraId)) {
+            if (naturezaId != null && !p.getNatureza().getId().equals(naturezaId)) continue;
+            if (fonteId != null && !p.getFonte().getId().equals(fonteId)) continue;
+            ValoresMensais ini = p.getMesesIniciais();
+            ValoresMensais atu = p.mesesEm(posicao);
+            for (int m = 1; m <= 12; m++) {
+                inicial[m - 1] = inicial[m - 1].add(ini.mes(m));
+                atualizado[m - 1] = atualizado[m - 1].add(atu.mes(m));
+            }
+        }
+        Map<Integer, BigDecimal> realizados = realizado.porMes((short) exercicio, unidadeGestoraId, naturezaId,
+                fonteId, posicao);
+        Set<Integer> fechados = meses.mesesFechados(exercicio);
+
+        List<LinhaMensal> linhas = new ArrayList<>();
+        BigDecimal prevAcum = BigDecimal.ZERO;
+        BigDecimal realAcum = BigDecimal.ZERO;
+        for (int m = 1; m <= 12; m++) {
+            BigDecimal real = realizados.getOrDefault(m, BigDecimal.ZERO);
+            prevAcum = prevAcum.add(atualizado[m - 1]);
+            realAcum = realAcum.add(real);
+            linhas.add(new LinhaMensal(m, fechados.contains(m), inicial[m - 1], atualizado[m - 1], real,
+                    real.subtract(atualizado[m - 1]), prevAcum, realAcum, percentual(realAcum, prevAcum)));
+        }
+        return new ComparativoMensal(exercicio, posicao, linhas);
     }
 }
