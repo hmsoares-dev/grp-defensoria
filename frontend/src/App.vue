@@ -4,6 +4,13 @@ import { ref } from 'vue'
 const secoes = [
   { titulo: 'Início', itens: [{ para: '/', rotulo: 'Painel da receita', icone: 'sym_r_dashboard' }] },
   {
+    titulo: 'Planejamento',
+    itens: [
+      { para: '/previsoes', rotulo: 'Previsões do exercício', icone: 'sym_r_event_note' },
+      { para: '/previsoes/comparativo', rotulo: 'Previsto x realizado', icone: 'sym_r_compare_arrows' },
+    ],
+  },
+  {
     titulo: 'Execução',
     itens: [
       { para: '/receitas', rotulo: 'Receitas arrecadadas', icone: 'sym_r_payments' },
@@ -13,6 +20,7 @@ const secoes = [
   {
     titulo: 'Cadastros',
     itens: [
+      { para: '/previsoes/cadastro', rotulo: 'Previsão de Receita', icone: 'sym_r_edit_calendar' },
       { para: '/cadastros/naturezas', rotulo: 'Naturezas de receita', icone: 'sym_r_category' },
       { para: '/cadastros/fontes', rotulo: 'Fontes de recurso', icone: 'sym_r_account_balance' },
     ],

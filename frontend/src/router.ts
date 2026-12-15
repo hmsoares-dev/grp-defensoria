@@ -8,6 +8,17 @@ export const rotas: RouteRecordRaw[] = [
     component: () => import('./features/receita/ReceitasPage.vue'),
     props: (r) => ({ salvo: r.query.salvo === '1' }),
   },
+  { path: '/previsoes', name: 'previsoes', component: () => import('./features/previsao/PrevisoesPage.vue') },
+  {
+    path: '/previsoes/cadastro',
+    name: 'cadastro-previsao',
+    component: () => import('./features/previsao/CadastroPrevisaoPage.vue'),
+  },
+  {
+    path: '/previsoes/comparativo',
+    name: 'comparativo',
+    component: () => import('./features/previsao/ComparativoPage.vue'),
+  },
   { path: '/receitas/nova', name: 'nova-receita', component: () => import('./features/receita/NovaReceitaPage.vue') },
   {
     path: '/cadastros/naturezas',

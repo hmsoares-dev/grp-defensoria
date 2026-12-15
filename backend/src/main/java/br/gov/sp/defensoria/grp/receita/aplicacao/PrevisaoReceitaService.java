@@ -1,0 +1,186 @@
+package br.gov.sp.defensoria.grp.receita.aplicacao;
+
+import br.gov.sp.defensoria.grp.comum.RecursoNaoEncontradoException;
+import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
+import br.gov.sp.defensoria.grp.comum.UnidadeGestora;
+import br.gov.sp.defensoria.grp.comum.UnidadeGestoraRepository;
+import br.gov.sp.defensoria.grp.receita.dominio.FonteRecurso;
+import br.gov.sp.defensoria.grp.receita.dominio.NaturezaReceita;
+import br.gov.sp.defensoria.grp.receita.dominio.PrevisaoReceita;
+import br.gov.sp.defensoria.grp.receita.dominio.RevisaoPrevisao;
+import br.gov.sp.defensoria.grp.receita.infra.FonteRecursoRepository;
+import br.gov.sp.defensoria.grp.receita.infra.NaturezaFonteRepository;
+import br.gov.sp.defensoria.grp.receita.infra.NaturezaReceitaRepository;
+import br.gov.sp.defensoria.grp.receita.infra.PrevisaoReceitaRepository;
+import br.gov.sp.defensoria.grp.receita.infra.RealizadoPorClassificacao;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** Casos de uso da receita prevista (LOA + revisões) e do comparativo previsto x realizado. */
+@Service
+@Transactional
+public class PrevisaoReceitaService {
+
+    private final PrevisaoReceitaRepository previsoes;
+    private final UnidadeGestoraRepository unidades;
+    private final NaturezaReceitaRepository naturezas;
+    private final FonteRecursoRepository fontes;
+    private final NaturezaFonteRepository combinacoes;
+    private final RealizadoPorClassificacao realizado;
+    private final Clock relogio;
+
+    public PrevisaoReceitaService(PrevisaoReceitaRepository previsoes, UnidadeGestoraRepository unidades,
+                                  NaturezaReceitaRepository naturezas, FonteRecursoRepository fontes,
+                                  NaturezaFonteRepository combinacoes, RealizadoPorClassificacao realizado) {
+        this.previsoes = previsoes;
+        this.unidades = unidades;
+        this.naturezas = naturezas;
+        this.fontes = fontes;
+        this.combinacoes = combinacoes;
+        this.realizado = realizado;
+        this.relogio = Clock.systemDefaultZone();
+    }
+
+    public record NovaPrevisao(Long unidadeGestoraId, Integer exercicio, Long naturezaId, Long fonteId,
+                               BigDecimal valorInicial, String atoLoa) {
+    }
+
+    public record NovaRevisao(LocalDate dataRevisao, BigDecimal valorRevisado, String ato, String justificativa) {
+    }
+
+    public PrevisaoReceita incluir(NovaPrevisao n) {
+        UnidadeGestora ug = unidades.findById(n.unidadeGestoraId())
+                .filter(UnidadeGestora::isAtiva)
+                .orElseThrow(() -> new RegraNegocioException("Unidade Gestora inexistente ou inativa."));
+        NaturezaReceita natureza = naturezas.findById(n.naturezaId())
+                .orElseThrow(() -> new RegraNegocioException("Natureza de receita inexistente."));
+        FonteRecurso fonte = fontes.findById(n.fonteId())
+                .filter(FonteRecurso::isAtiva)
+                .orElseThrow(() -> new RegraNegocioException("Fonte de recurso inexistente ou inativa."));
+        int ano = n.exercicio();
+
+        if (!natureza.isAnalitica()) {
+            throw new RegraNegocioException("A natureza " + natureza.getCodigo() + " é sintética e não recebe previsão.");
+        }
+        LocalDate inicioAno = LocalDate.of(ano, 1, 1);
+        LocalDate fimAno = LocalDate.of(ano, 12, 31);
+        boolean vigenteNoAno = !natureza.getVigenciaInicio().isAfter(fimAno)
+                && (natureza.getVigenciaFim() == null || !natureza.getVigenciaFim().isBefore(inicioAno));
+        if (!vigenteNoAno) {
+            throw new RegraNegocioException("A natureza " + natureza.getCodigo() + " não está vigente em " + ano + ".");
+        }
+        if (combinacoes.contarCombinacoes(ug.getId(), ano) > 0
+                && !combinacoes.combinacaoValida(ug.getId(), ano, natureza.getId(), fonte.getId())) {
+            throw new RegraNegocioException("A combinação da natureza " + natureza.getCodigo() + " com a fonte "
+                    + fonte.getCodigo() + " não é válida para esta UG em " + ano + ".");
+        }
+        if (previsoes.existsByUnidadeGestoraIdAndExercicioAndNaturezaIdAndFonteId(
+                ug.getId(), (short) ano, natureza.getId(), fonte.getId())) {
+            throw new RegraNegocioException("Já existe previsão de " + ano + " para esta UG, natureza e fonte. "
+                    + "Para mudar o valor, registre uma revisão.");
+        }
+        String ato = n.atoLoa() == null || n.atoLoa().isBlank() ? null : n.atoLoa().trim();
+        return previsoes.save(new PrevisaoReceita(ug, ano, natureza, fonte, n.valorInicial(), ato));
+    }
+
+    public RevisaoPrevisao revisar(Long previsaoId, NovaRevisao r) {
+        PrevisaoReceita p = previsoes.buscarParaRevisar(previsaoId)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Previsão " + previsaoId + " não encontrada."));
+        String ato = r.ato() == null || r.ato().isBlank() ? null : r.ato().trim();
+        RevisaoPrevisao revisao = p.revisar(r.dataRevisao(), r.valorRevisado(), ato, r.justificativa(),
+                LocalDate.now(relogio));
+        previsoes.flush();
+        return revisao;
+    }
+
+    @Transactional(readOnly = true)
+    public PrevisaoReceita buscar(Long id) {
+        return previsoes.findById(id)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Previsão " + id + " não encontrada."));
+    }
+
+    @Transactional(readOnly = true)
+    public List<PrevisaoReceita> doExercicio(int exercicio, Long unidadeGestoraId) {
+        return previsoes.doExercicio((short) exercicio, unidadeGestoraId);
+    }
+
+    /** Uma linha do comparativo: UG + natureza + fonte. */
+    public record LinhaComparativo(UnidadeGestora unidadeGestora, NaturezaReceita natureza, FonteRecurso fonte,
+                                   BigDecimal previstoInicial, BigDecimal previstoAtualizado, BigDecimal realizado,
+                                   BigDecimal diferenca, BigDecimal percentualRealizado) {
+    }
+
+    public record Comparativo(int exercicio, LocalDate ate, List<LinhaComparativo> linhas,
+                              BigDecimal totalPrevistoInicial, BigDecimal totalPrevistoAtualizado,
+                              BigDecimal totalRealizado, BigDecimal totalDiferenca, BigDecimal percentualRealizado) {
+    }
+
+    /**
+     * Previsto x realizado do exercício, na posição de uma data (padrão: hoje, ou 31/12 para anos passados).
+     * A previsão atualizada considera só as revisões feitas até essa data; o realizado, só os créditos até ela.
+     */
+    @Transactional(readOnly = true)
+    public Comparativo comparativo(int exercicio, Long unidadeGestoraId, LocalDate ate) {
+        LocalDate fimAno = LocalDate.of(exercicio, 12, 31);
+        LocalDate hoje = LocalDate.now(relogio);
+        LocalDate posicao = ate != null ? ate : (hoje.isBefore(fimAno) ? hoje : fimAno);
+
+        record Chave(Long ug, Long natureza, Long fonte) {
+        }
+        Map<Chave, PrevisaoReceita> previstas = new LinkedHashMap<>();
+        for (PrevisaoReceita p : previsoes.doExercicio((short) exercicio, unidadeGestoraId)) {
+            previstas.put(new Chave(p.getUnidadeGestora().getId(), p.getNatureza().getId(), p.getFonte().getId()), p);
+        }
+        Map<Chave, BigDecimal> realizados = new HashMap<>();
+        for (var l : realizado.somar((short) exercicio, unidadeGestoraId, posicao)) {
+            realizados.put(new Chave(l.unidadeGestoraId(), l.naturezaId(), l.fonteId()), l.valor());
+        }
+
+        List<LinhaComparativo> linhas = new ArrayList<>();
+        previstas.forEach((k, p) -> linhas.add(linha(p.getUnidadeGestora(), p.getNatureza(), p.getFonte(),
+                p.getValorInicial(), p.valorEm(posicao), realizados.getOrDefault(k, BigDecimal.ZERO))));
+        // Receita arrecadada sem previsão também aparece (previsto zero), para nada ficar de fora
+        realizados.forEach((k, valor) -> {
+            if (!previstas.containsKey(k)) {
+                linhas.add(linha(unidades.getReferenceById(k.ug()), naturezas.getReferenceById(k.natureza()),
+                        fontes.getReferenceById(k.fonte()), BigDecimal.ZERO, BigDecimal.ZERO, valor));
+            }
+        });
+        linhas.sort(Comparator.comparing((LinhaComparativo l) -> l.unidadeGestora().getCodigo())
+                .thenComparing(l -> l.natureza().getCodigo())
+                .thenComparing(l -> l.fonte().getCodigo()));
+
+        BigDecimal inicial = soma(linhas, LinhaComparativo::previstoInicial);
+        BigDecimal atualizado = soma(linhas, LinhaComparativo::previstoAtualizado);
+        BigDecimal total = soma(linhas, LinhaComparativo::realizado);
+        return new Comparativo(exercicio, posicao, linhas, inicial, atualizado, total,
+                total.subtract(atualizado), percentual(total, atualizado));
+    }
+
+    private static LinhaComparativo linha(UnidadeGestora ug, NaturezaReceita n, FonteRecurso f, BigDecimal inicial,
+                                          BigDecimal atualizado, BigDecimal realizado) {
+        return new LinhaComparativo(ug, n, f, inicial, atualizado, realizado, realizado.subtract(atualizado),
+                percentual(realizado, atualizado));
+    }
+
+    /** Realizado em % do previsto atualizado (nulo quando não há previsão). */
+    private static BigDecimal percentual(BigDecimal realizado, BigDecimal previsto) {
+        if (previsto.signum() == 0) return null;
+        return realizado.multiply(BigDecimal.valueOf(100)).divide(previsto, 2, RoundingMode.HALF_UP);
+    }
+
+    private static BigDecimal soma(List<LinhaComparativo> linhas,
+                                   java.util.function.Function<LinhaComparativo, BigDecimal> campo) {
+        return linhas.stream().map(campo).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+}
