@@ -42,7 +42,7 @@ const colunas = [
       </div>
       <div class="row q-gutter-sm">
         <q-btn outline color="primary" icon="sym_r_compare_arrows" label="Previsto x realizado" to="/previsoes/comparativo" />
-        <q-btn unelevated color="primary" icon="sym_r_add" label="Cadastrar receita prevista" to="/previsoes/cadastro" />
+        <q-btn unelevated color="primary" icon="sym_r_add" label="Previsão de Receita" to="/previsoes/cadastro" />
       </div>
     </header>
 
@@ -69,7 +69,7 @@ const colunas = [
       </div>
 
       <p v-if="dados.itens.length === 0" class="vazio">
-        Nenhuma previsão cadastrada para {{ filtro.exercicio }}. Use “Cadastrar receita prevista” para lançar os valores da LOA.
+        Nenhuma previsão cadastrada para {{ filtro.exercicio }}. Use “Previsão de Receita” para lançar os valores da LOA.
       </p>
 
       <q-table

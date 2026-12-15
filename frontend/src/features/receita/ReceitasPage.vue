@@ -83,7 +83,7 @@ const colunas = [
         <h1 class="titulo-pagina">Receitas arrecadadas</h1>
       </div>
       <div class="row q-gutter-sm">
-        <q-btn outline color="primary" icon="sym_r_edit_calendar" label="Cadastrar receita prevista" to="/previsoes/cadastro" />
+        <q-btn outline color="primary" icon="sym_r_edit_calendar" label="Previsão de Receita" to="/previsoes/cadastro" />
         <q-btn unelevated color="primary" icon="sym_r_add" label="Nova receita" to="/receitas/nova" />
       </div>
     </header>

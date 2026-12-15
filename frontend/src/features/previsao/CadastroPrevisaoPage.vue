@@ -95,7 +95,7 @@ async function salvarLoa() {
     <header class="row items-end justify-between">
       <div>
         <p class="sobretitulo">Cadastros</p>
-        <h1 class="titulo-pagina">Cadastro da receita prevista</h1>
+        <h1 class="titulo-pagina">Previsão de Receita</h1>
       </div>
       <q-btn outline color="primary" icon="sym_r_list" label="Ver previsões do exercício" to="/previsoes" />
     </header>

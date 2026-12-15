@@ -20,7 +20,7 @@ const secoes = [
   {
     titulo: 'Cadastros',
     itens: [
-      { para: '/previsoes/cadastro', rotulo: 'Receita prevista', icone: 'sym_r_edit_calendar' },
+      { para: '/previsoes/cadastro', rotulo: 'Previsão de Receita', icone: 'sym_r_edit_calendar' },
       { para: '/cadastros/naturezas', rotulo: 'Naturezas de receita', icone: 'sym_r_category' },
       { para: '/cadastros/fontes', rotulo: 'Fontes de recurso', icone: 'sym_r_account_balance' },
     ],

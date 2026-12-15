@@ -125,7 +125,7 @@ async function salvar(continuar: boolean) {
         <p class="sobretitulo">Execução · Receitas arrecadadas</p>
         <h1 class="titulo-pagina">Nova receita</h1>
       </div>
-      <q-btn outline color="primary" icon="sym_r_edit_calendar" label="Cadastrar receita prevista" to="/previsoes/cadastro" />
+      <q-btn outline color="primary" icon="sym_r_edit_calendar" label="Previsão de Receita" to="/previsoes/cadastro" />
     </header>
 
     <p v-if="salvoAgora !== null" role="status" class="aviso">
