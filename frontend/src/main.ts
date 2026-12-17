@@ -1,5 +1,5 @@
 import { createApp } from 'vue'
-import { Quasar } from 'quasar'
+import { Dialog, Quasar } from 'quasar'
 import { VueQueryPlugin } from '@tanstack/vue-query'
 import quasarLang from 'quasar/lang/pt-BR'
 import quasarIconSet from 'quasar/icon-set/material-symbols-rounded'
@@ -14,7 +14,7 @@ import { router } from './router'
 import { aplicarTema } from './tema/temas'
 
 const app = createApp(App)
-app.use(Quasar, { lang: quasarLang, iconSet: quasarIconSet })
+app.use(Quasar, { lang: quasarLang, iconSet: quasarIconSet, plugins: { Dialog } })
 app.use(VueQueryPlugin)
 app.use(router)
 aplicarTema('claro')

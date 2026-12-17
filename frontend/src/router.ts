@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
+import { TIPOS_DESPESA, type TipoClassificacaoDespesa } from './features/orcamento/orcamento'
 
 export const rotas: RouteRecordRaw[] = [
   { path: '/', name: 'painel', component: () => import('./paginas/PainelPage.vue') },
@@ -36,5 +37,24 @@ export const rotas: RouteRecordRaw[] = [
     props: { titulo: 'Fontes de recurso', caminho: '/fontes-recurso', tipo: 'fonte' },
   },
 ]
+
+// ---------- Módulo de Orçamento ----------
+rotas.push(
+  { path: '/orcamento', redirect: '/orcamento/loa' },
+  { path: '/orcamento/loa', name: 'loas', component: () => import('./features/orcamento/LoasPage.vue') },
+  {
+    path: '/orcamento/loa/:exercicio(\\d{4})',
+    name: 'loa',
+    component: () => import('./features/orcamento/LoaPage.vue'),
+    props: (r) => ({ exercicio: Number(r.params.exercicio) }),
+  },
+  ...(Object.entries(TIPOS_DESPESA) as [TipoClassificacaoDespesa, (typeof TIPOS_DESPESA)[TipoClassificacaoDespesa]][]).map(
+    ([tipo, c]) => ({
+      path: c.rota,
+      component: () => import('./features/orcamento/TabelaClassificacaoDespesa.vue'),
+      props: { tipo },
+    }),
+  ),
+)
 
 export const router = createRouter({ history: createWebHistory(), routes: rotas })
