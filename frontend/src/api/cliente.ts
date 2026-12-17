@@ -24,6 +24,7 @@ async function tratar<T>(resposta: Response, caminho: string): Promise<T> {
     if (resposta.status === 403) mensagem = 'Seu perfil não permite esta operação.'
     throw new ErroApi(resposta.status, mensagem, campos)
   }
+  if (resposta.status === 204) return undefined as T
   return (await resposta.json()) as T
 }
 
@@ -49,4 +50,9 @@ export async function putJson<T>(caminho: string, corpo: unknown): Promise<T> {
     body: JSON.stringify(corpo),
   })
   return tratar<T>(resposta, caminho)
+}
+
+export async function deleteJson(caminho: string): Promise<void> {
+  const resposta = await fetch(`/api/v1${caminho}`, { method: 'DELETE', headers: { Accept: 'application/json' } })
+  return tratar<void>(resposta, caminho)
 }

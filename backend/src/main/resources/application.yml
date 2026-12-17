@@ -12,7 +12,7 @@ spring:
     properties:
       hibernate.jdbc.time_zone: UTC
   flyway:
-    schemas: comum,receita
+    schemas: comum,receita,orcamento
     default-schema: comum
   security:
     oauth2:

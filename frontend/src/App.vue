@@ -1,32 +1,64 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
+import { useRoute } from 'vue-router'
+import { TIPOS_DESPESA } from './features/orcamento/orcamento'
 
-const secoes = [
-  { titulo: 'Início', itens: [{ para: '/', rotulo: 'Painel da receita', icone: 'sym_r_dashboard' }] },
-  {
-    titulo: 'Planejamento',
-    itens: [
-      { para: '/previsoes', rotulo: 'Previsões do exercício', icone: 'sym_r_event_note' },
-      { para: '/previsoes/comparativo', rotulo: 'Previsto x realizado', icone: 'sym_r_compare_arrows' },
+const modulos = {
+  receita: {
+    nome: 'Receita',
+    inicio: '/',
+    secoes: [
+      { titulo: 'Início', itens: [{ para: '/', rotulo: 'Painel da receita', icone: 'sym_r_dashboard' }] },
+      {
+        titulo: 'Planejamento',
+        itens: [
+          { para: '/previsoes', rotulo: 'Previsões do exercício', icone: 'sym_r_event_note' },
+          { para: '/previsoes/comparativo', rotulo: 'Previsto x realizado', icone: 'sym_r_compare_arrows' },
+        ],
+      },
+      {
+        titulo: 'Execução',
+        itens: [
+          { para: '/receitas', rotulo: 'Receitas arrecadadas', icone: 'sym_r_payments' },
+          { para: '/receitas/nova', rotulo: 'Nova receita', icone: 'sym_r_add_circle' },
+        ],
+      },
+      {
+        titulo: 'Cadastros',
+        itens: [
+          { para: '/previsoes/cadastro', rotulo: 'Previsão de Receita', icone: 'sym_r_edit_calendar' },
+          { para: '/cadastros/naturezas', rotulo: 'Naturezas de receita', icone: 'sym_r_category' },
+          { para: '/cadastros/fontes', rotulo: 'Fontes de recurso', icone: 'sym_r_account_balance' },
+          { para: '/cadastros/fechamento-meses', rotulo: 'Fechamento de meses', icone: 'sym_r_lock_clock' },
+        ],
+      },
     ],
   },
-  {
-    titulo: 'Execução',
-    itens: [
-      { para: '/receitas', rotulo: 'Receitas arrecadadas', icone: 'sym_r_payments' },
-      { para: '/receitas/nova', rotulo: 'Nova receita', icone: 'sym_r_add_circle' },
+  orcamento: {
+    nome: 'Orçamento',
+    inicio: '/orcamento/loa',
+    secoes: [
+      {
+        titulo: 'Lei Orçamentária',
+        itens: [{ para: '/orcamento/loa', rotulo: 'LOA', icone: 'sym_r_gavel' }],
+      },
+      {
+        titulo: 'Cadastros',
+        itens: [
+          { para: TIPOS_DESPESA.FUNCAO.rota, rotulo: 'Funções', icone: 'sym_r_account_tree' },
+          { para: TIPOS_DESPESA.SUBFUNCAO.rota, rotulo: 'Subfunções', icone: 'sym_r_lan' },
+          { para: TIPOS_DESPESA.PROGRAMA.rota, rotulo: 'Programas', icone: 'sym_r_flag' },
+          { para: TIPOS_DESPESA.ACAO.rota, rotulo: 'Ações', icone: 'sym_r_task_alt' },
+          { para: TIPOS_DESPESA.NATUREZA.rota, rotulo: 'Naturezas de despesa', icone: 'sym_r_category' },
+        ],
+      },
     ],
   },
-  {
-    titulo: 'Cadastros',
-    itens: [
-      { para: '/previsoes/cadastro', rotulo: 'Previsão de Receita', icone: 'sym_r_edit_calendar' },
-      { para: '/cadastros/naturezas', rotulo: 'Naturezas de receita', icone: 'sym_r_category' },
-      { para: '/cadastros/fontes', rotulo: 'Fontes de recurso', icone: 'sym_r_account_balance' },
-      { para: '/cadastros/fechamento-meses', rotulo: 'Fechamento de meses', icone: 'sym_r_lock_clock' },
-    ],
-  },
-]
+} as const
+
+const route = useRoute()
+const moduloAtual = computed(() => (route.path.startsWith('/orcamento') ? 'orcamento' : 'receita'))
+const modulo = computed(() => modulos[moduloAtual.value])
 
 const menuAberto = ref(false)
 </script>
@@ -46,8 +78,21 @@ const menuAberto = ref(false)
         />
         <div class="cabecalho__marca">
           <span class="cabecalho__sigla">GRP</span>
-          <span class="cabecalho__nome">Gestão de Recursos Públicos · Receita</span>
+          <span class="cabecalho__nome gt-xs">Gestão de Recursos Públicos</span>
         </div>
+        <nav aria-label="Módulos" class="modulos q-ml-lg">
+          <q-btn
+            v-for="(m, chave) in modulos"
+            :key="chave"
+            :to="m.inicio"
+            flat
+            no-caps
+            :label="m.nome"
+            class="modulos__item"
+            :class="{ 'modulos__item--ativo': chave === moduloAtual }"
+            :aria-current="chave === moduloAtual ? 'page' : undefined"
+          />
+        </nav>
         <q-space />
         <span class="cabecalho__orgao gt-sm">Defensoria Pública do Estado de São Paulo</span>
       </q-toolbar>
@@ -56,7 +101,7 @@ const menuAberto = ref(false)
     <q-drawer v-model="menuAberto" show-if-above :width="260" class="bg-creme menu" bordered>
       <nav aria-label="Menu principal">
         <q-list>
-          <template v-for="s in secoes" :key="s.titulo">
+          <template v-for="s in modulo.secoes" :key="s.titulo">
             <q-item-label header class="menu__secao">{{ s.titulo }}</q-item-label>
             <q-item
               v-for="m in s.itens"
@@ -95,6 +140,17 @@ const menuAberto = ref(false)
 .cabecalho__marca { display: flex; align-items: baseline; gap: 0.75rem; padding-left: 0.5rem; }
 .cabecalho__sigla { color: var(--grp-primario); font-weight: 800; font-size: 1.35rem; }
 .cabecalho__nome { color: var(--grp-primario); font-weight: 600; }
+.modulos { display: flex; gap: 0.25rem; }
+.modulos__item {
+  color: var(--grp-texto);
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+}
+.modulos__item--ativo {
+  color: var(--grp-primario);
+  font-weight: 700;
+  border-bottom-color: var(--grp-interface);
+}
 .cabecalho__orgao { color: var(--grp-texto-secundario); font-size: 0.85rem; }
 .menu__secao {
   color: var(--grp-texto-secundario);
