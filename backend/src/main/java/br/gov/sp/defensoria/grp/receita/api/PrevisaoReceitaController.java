@@ -49,17 +49,19 @@ class PrevisaoReceitaController {
             Integer exercicio,
             @NotNull(message = "Informe a natureza de receita") Long naturezaId,
             @NotNull(message = "Informe a fonte de recurso") Long fonteId,
-            @NotNull(message = "Informe o valor previsto na LOA")
+            @NotNull(message = "Informe os valores mensais da LOA")
+            @Size(min = 12, max = 12, message = "Informe os valores dos 12 meses") List<@NotNull(message = "Informe o valor de todos os meses")
             @DecimalMin(value = "0.00", message = "O valor não pode ser negativo")
-            @Digits(integer = 13, fraction = 2, message = "Valor com no máximo 2 casas decimais") BigDecimal valorInicial,
+            @Digits(integer = 13, fraction = 2, message = "Valor com no máximo 2 casas decimais") BigDecimal> valoresMensais,
             @Size(max = 120, message = "Máximo de 120 caracteres") String atoLoa) {
     }
 
     record RevisaoRequest(
             @NotNull(message = "Informe a data da revisão") LocalDate dataRevisao,
-            @NotNull(message = "Informe o novo valor previsto")
+            @NotNull(message = "Informe os novos valores mensais")
+            @Size(min = 12, max = 12, message = "Informe os valores dos 12 meses") List<@NotNull(message = "Informe o valor de todos os meses")
             @DecimalMin(value = "0.00", message = "O valor não pode ser negativo")
-            @Digits(integer = 13, fraction = 2, message = "Valor com no máximo 2 casas decimais") BigDecimal valorRevisado,
+            @Digits(integer = 13, fraction = 2, message = "Valor com no máximo 2 casas decimais") BigDecimal> valoresMensais,
             @Size(max = 120, message = "Máximo de 120 caracteres") String ato,
             @NotBlank(message = "Informe a justificativa")
             @Size(max = 500, message = "Máximo de 500 caracteres") String justificativa) {
@@ -69,20 +71,23 @@ class PrevisaoReceitaController {
     }
 
     record RevisaoDto(Long id, int numero, LocalDate dataRevisao, BigDecimal valorAnterior, BigDecimal valorRevisado,
-                      BigDecimal diferenca, String ato, String justificativa, Instant criadoEm, String criadoPor) {
+                      BigDecimal diferenca, List<BigDecimal> meses, String ato, String justificativa,
+                      Instant criadoEm, String criadoPor) {
         static RevisaoDto de(RevisaoPrevisao r) {
             return new RevisaoDto(r.getId(), r.getNumero(), r.getDataRevisao(), r.getValorAnterior(),
-                    r.getValorRevisado(), r.getDiferenca(), r.getAto(), r.getJustificativa(),
+                    r.getValorRevisado(), r.getDiferenca(), r.getMeses().valores(), r.getAto(), r.getJustificativa(),
                     r.getCriadoEm(), r.getCriadoPor());
         }
     }
 
     record PrevisaoDto(Long id, Ref unidadeGestora, int exercicio, Ref natureza, Ref fonte,
                        BigDecimal valorInicial, String atoLoa, BigDecimal valorAtual, int quantidadeRevisoes,
+                       List<BigDecimal> mesesIniciais, List<BigDecimal> mesesAtuais,
                        Instant criadoEm, String criadoPor) {
         static PrevisaoDto de(PrevisaoReceita p) {
             return new PrevisaoDto(p.getId(), refUg(p), p.getExercicio(), refNatureza(p), refFonte(p), p.getValorInicial(),
-                    p.getAtoLoa(), p.getValorAtual(), p.getRevisoes().size(), p.getCriadoEm(), p.getCriadoPor());
+                    p.getAtoLoa(), p.getValorAtual(), p.getRevisoes().size(), p.getMesesIniciais().valores(),
+                    p.getMesesAtuais().valores(), p.getCriadoEm(), p.getCriadoPor());
         }
     }
 
@@ -139,14 +144,14 @@ class PrevisaoReceitaController {
     @Transactional
     PrevisaoDto incluir(@Valid @RequestBody PrevisaoRequest r) {
         return PrevisaoDto.de(servico.incluir(new NovaPrevisao(r.unidadeGestoraId(), r.exercicio(), r.naturezaId(),
-                r.fonteId(), r.valorInicial(), r.atoLoa())));
+                r.fonteId(), r.valoresMensais(), r.atoLoa())));
     }
 
     @PostMapping("/{id}/revisoes")
     @ResponseStatus(HttpStatus.CREATED)
     @Transactional
     PrevisaoDetalheDto revisar(@PathVariable Long id, @Valid @RequestBody RevisaoRequest r) {
-        RevisaoPrevisao revisao = servico.revisar(id, new NovaRevisao(r.dataRevisao(), r.valorRevisado(), r.ato(),
+        RevisaoPrevisao revisao = servico.revisar(id, new NovaRevisao(r.dataRevisao(), r.valoresMensais(), r.ato(),
                 r.justificativa()));
         return PrevisaoDetalheDto.de(revisao.getPrevisao());
     }
@@ -172,5 +177,14 @@ class PrevisaoReceitaController {
                                @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
                                LocalDate ate) {
         return ComparativoDto.de(servico.comparativo(exercicio, unidadeGestoraId, ate));
+    }
+
+    @GetMapping("/comparativo-mensal")
+    @Transactional(readOnly = true)
+    PrevisaoReceitaService.ComparativoMensal comparativoMensal(
+            @RequestParam int exercicio, @RequestParam(required = false) Long unidadeGestoraId,
+            @RequestParam(required = false) Long naturezaId, @RequestParam(required = false) Long fonteId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate ate) {
+        return servico.comparativoMensal(exercicio, unidadeGestoraId, naturezaId, fonteId, ate);
     }
 }

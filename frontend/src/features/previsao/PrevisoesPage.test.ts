@@ -14,6 +14,8 @@ const previsao = {
   atoLoa: 'Lei 18.000/2025',
   valorAtual: 120000,
   quantidadeRevisoes: 1,
+  mesesIniciais: Array(12).fill(10000),
+  mesesAtuais: Array(12).fill(10000),
   criadoEm: '2026-01-05T10:00:00Z',
   criadoPor: 'gestor',
 }
@@ -24,6 +26,7 @@ const revisao = {
   valorAnterior: 100000,
   valorRevisado: 120000,
   diferenca: 20000,
+  meses: Array(12).fill(10000),
   ato: 'Decreto 1/2026',
   justificativa: 'Reestimativa',
   criadoEm: '2026-04-15T10:00:00Z',
@@ -59,12 +62,13 @@ describe('PrevisoesPage', () => {
     expect(within(dialogo).getByText('Reestimativa')).toBeInTheDocument()
 
     await fireEvent.click(within(dialogo).getByRole('button', { name: /Registrar revisão/ }))
+    // a revisão começa com os valores atuais de cada mês
+    expect(within(dialogo).getByLabelText('Valor de Março')).toHaveValue('10.000,00')
     await fireEvent.click(within(dialogo).getByRole('button', { name: 'Salvar revisão' }))
-    expect(await within(dialogo).findByText('Informe o novo valor previsto')).toBeInTheDocument()
-    expect(within(dialogo).getByText('Informe a justificativa')).toBeInTheDocument()
+    expect(await within(dialogo).findByText('Informe a justificativa')).toBeInTheDocument()
 
     await fireEvent.update(within(dialogo).getByLabelText(/Data da revisão/), '2026-08-20')
-    await fireEvent.update(within(dialogo).getByLabelText(/Nova previsão/), '110.000,00')
+    await fireEvent.update(within(dialogo).getByLabelText('Valor de Dezembro'), '5.000,00')
     await fireEvent.update(within(dialogo).getByLabelText(/Justificativa/), 'Queda dos juros')
     await fireEvent.click(within(dialogo).getByRole('button', { name: 'Salvar revisão' }))
 
@@ -72,7 +76,7 @@ describe('PrevisoesPage', () => {
       const envio = fetch.mock.calls.find(([url]) => String(url) === '/api/v1/previsoes-receita/5/revisoes')
       expect(JSON.parse(String(envio?.[1]?.body))).toEqual({
         dataRevisao: '2026-08-20',
-        valorRevisado: 110000,
+        valoresMensais: [...Array(11).fill(10000), 5000],
         ato: null,
         justificativa: 'Queda dos juros',
       })

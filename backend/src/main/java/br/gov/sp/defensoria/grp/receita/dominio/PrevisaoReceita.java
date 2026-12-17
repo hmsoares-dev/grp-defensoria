@@ -4,11 +4,14 @@ import br.gov.sp.defensoria.grp.comum.EntidadeAuditavel;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestora;
 import jakarta.persistence.CascadeType;
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.MapKeyColumn;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
@@ -17,6 +20,9 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
 
 /**
  * Receita prevista de uma UG, num exercício, para uma natureza + fonte.
@@ -48,6 +54,13 @@ public class PrevisaoReceita extends EntidadeAuditavel {
     @Column(name = "ato_loa", length = 120, updatable = false)
     private String atoLoa;
 
+    /** Valores mês a mês da LOA (a soma é o valor inicial). */
+    @ElementCollection(fetch = FetchType.LAZY)
+    @CollectionTable(schema = "receita", name = "previsao_receita_mes", joinColumns = @JoinColumn(name = "previsao_id"))
+    @MapKeyColumn(name = "mes")
+    @Column(name = "valor", nullable = false, precision = 15, scale = 2)
+    private Map<Short, BigDecimal> meses = new TreeMap<>();
+
     @OneToMany(mappedBy = "previsao", cascade = CascadeType.PERSIST)
     @OrderBy("numero ASC")
     private List<RevisaoPrevisao> revisoes = new ArrayList<>();
@@ -55,19 +68,33 @@ public class PrevisaoReceita extends EntidadeAuditavel {
     protected PrevisaoReceita() {
     }
 
+    /**
+     * Cadastra a LOA mês a mês. Meses já fechados não podem receber valor
+     * (a previsão desses meses já foi encerrada).
+     */
     public PrevisaoReceita(UnidadeGestora unidadeGestora, int exercicio, NaturezaReceita natureza,
-                           FonteRecurso fonte, BigDecimal valorInicial, String atoLoa) {
+                           FonteRecurso fonte, ValoresMensais valores, String atoLoa, Set<Integer> mesesFechados) {
+        for (int m : mesesFechados) {
+            if (valores.mes(m).signum() != 0) {
+                throw new RegraNegocioException("O mês de " + ValoresMensais.MESES.get(m - 1) + " de " + exercicio
+                        + " está fechado e não pode receber valor.");
+            }
+        }
         this.unidadeGestora = unidadeGestora;
         this.exercicio = (short) exercicio;
         this.natureza = natureza;
         this.fonte = fonte;
-        this.valorInicial = valorInicial;
+        this.meses.putAll(valores.comoMapa());
+        this.valorInicial = valores.total();
         this.atoLoa = atoLoa;
     }
 
-    /** Registra uma nova revisão. As anteriores e o valor inicial ficam como estão. */
-    public RevisaoPrevisao revisar(LocalDate data, BigDecimal novoValor, String ato, String justificativa,
-                                   LocalDate hoje) {
+    /**
+     * Registra uma nova revisão com os 12 valores mensais. As anteriores e a LOA ficam como estão.
+     * A data da revisão deve cair num mês aberto, e os meses fechados mantêm o valor que tinham.
+     */
+    public RevisaoPrevisao revisar(LocalDate data, ValoresMensais novos, String ato, String justificativa,
+                                   LocalDate hoje, Set<Integer> mesesFechados) {
         if (justificativa == null || justificativa.isBlank()) {
             throw new RegraNegocioException("Informe a justificativa da revisão.");
         }
@@ -82,11 +109,22 @@ public class PrevisaoReceita extends EntidadeAuditavel {
             throw new RegraNegocioException("A data não pode ser anterior à da última revisão ("
                     + ultima.getDataRevisao() + ").");
         }
-        BigDecimal atual = getValorAtual();
-        if (novoValor.compareTo(atual) == 0) {
-            throw new RegraNegocioException("O novo valor é igual à previsão atual. Nada a revisar.");
+        if (mesesFechados.contains(data.getMonthValue())) {
+            throw new RegraNegocioException("O mês de " + ValoresMensais.MESES.get(data.getMonthValue() - 1)
+                    + " está fechado. A revisão deve ter data num mês aberto.");
         }
-        var revisao = new RevisaoPrevisao(this, revisoes.size() + 1, data, atual, novoValor, ato, justificativa.trim());
+        ValoresMensais atuais = getMesesAtuais();
+        for (int m : mesesFechados) {
+            if (novos.mes(m).compareTo(atuais.mes(m)) != 0) {
+                throw new RegraNegocioException("O mês de " + ValoresMensais.MESES.get(m - 1)
+                        + " está fechado e o valor dele não pode mudar.");
+            }
+        }
+        if (novos.mesmosValores(atuais)) {
+            throw new RegraNegocioException("Os valores são iguais aos da previsão atual. Nada a revisar.");
+        }
+        var revisao = new RevisaoPrevisao(this, revisoes.size() + 1, data, getValorAtual(), novos, ato,
+                justificativa.trim());
         revisoes.add(revisao);
         return revisao;
     }
@@ -98,12 +136,27 @@ public class PrevisaoReceita extends EntidadeAuditavel {
 
     /** Previsão que valia numa data: a última revisão feita até ela, ou a inicial. */
     public BigDecimal valorEm(LocalDate data) {
-        BigDecimal valor = valorInicial;
+        return mesesEm(data).total();
+    }
+
+    /** Valores mensais da LOA. */
+    public ValoresMensais getMesesIniciais() {
+        return ValoresMensais.de(meses);
+    }
+
+    /** Valores mensais atualizados (última revisão, ou a LOA). */
+    public ValoresMensais getMesesAtuais() {
+        return revisoes.isEmpty() ? getMesesIniciais() : revisoes.getLast().getMeses();
+    }
+
+    /** Valores mensais que valiam numa data. */
+    public ValoresMensais mesesEm(LocalDate data) {
+        ValoresMensais valores = getMesesIniciais();
         for (RevisaoPrevisao r : revisoes) {
             if (r.getDataRevisao().isAfter(data)) break;
-            valor = r.getValorRevisado();
+            valores = r.getMeses();
         }
-        return valor;
+        return valores;
     }
 
     public UnidadeGestora getUnidadeGestora() { return unidadeGestora; }

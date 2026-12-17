@@ -5,9 +5,11 @@ import { ErroApi } from '../../api/cliente'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
 import { validar } from '../../componentes/validacao'
 import { opcoes, useFontes, useNaturezas, useUnidadesGestoras } from '../receita/arrecadacao'
-import { formatarMoeda, lerValor } from '../receita/formato'
+import { lerValor } from '../receita/formato'
+import FechamentoMeses from './FechamentoMeses.vue'
+import GradeMeses from './GradeMeses.vue'
 import PainelHistoricoPrevisao from './PainelHistoricoPrevisao.vue'
-import { exercicios, useIncluirPrevisao, usePrevisoes } from './previsao'
+import { exercicios, useIncluirPrevisao, useMeses, usePrevisoes } from './previsao'
 
 const unidades = useUnidadesGestoras()
 const naturezas = useNaturezas()
@@ -39,18 +41,24 @@ const existente = computed(() =>
 )
 const carregando = computed(() => completa.value && doExercicio.isPending.value)
 
-// 2. Previsão inicial (LOA), quando ainda não existe
+const situacaoMeses = useMeses(() => chave.exercicio)
+const fechados = computed(() => (situacaoMeses.data.value ?? []).filter((m) => m.fechado).map((m) => m.mes))
+
+// 2. Previsão inicial (LOA) mês a mês, quando ainda não existe
 const esquemaLoa = z
   .object({
-    valorInicial: z.string().trim().min(1, 'Informe o valor previsto na LOA'),
+    valoresMensais: z.array(z.string()),
     atoLoa: z.string().max(120, 'Máximo de 120 caracteres'),
   })
   .superRefine((d, ctx) => {
-    if (d.valorInicial.trim() && Number.isNaN(lerValor(d.valorInicial))) {
-      ctx.addIssue({ code: 'custom', path: ['valorInicial'], message: 'Valor inválido. Use o formato 1.234,56' })
+    if (d.valoresMensais.some((v) => v.trim() !== '' && Number.isNaN(lerValor(v)))) {
+      ctx.addIssue({ code: 'custom', path: ['valoresMensais'], message: 'Há meses com valor inválido. Use o formato 1.234,56' })
+    } else if (d.valoresMensais.every((v) => !v.trim())) {
+      ctx.addIssue({ code: 'custom', path: ['valoresMensais'], message: 'Informe os valores previstos na LOA' })
     }
   })
-const loa = reactive({ valorInicial: '', atoLoa: '' })
+const mesesVazios = () => Array<string>(12).fill('')
+const loa = reactive({ valoresMensais: mesesVazios(), atoLoa: '' })
 const erros = ref<Record<string, string>>({})
 const erroGeral = ref<string | null>(null)
 const loaSalva = ref(false)
@@ -61,8 +69,6 @@ watch(chave, () => {
   loaSalva.value = false
 })
 
-const valorDigitado = computed(() => lerValor(loa.valorInicial))
-const ajudaValor = computed(() => (Number.isNaN(valorDigitado.value) ? 'Ex.: 1.234,56' : formatarMoeda(valorDigitado.value)))
 
 async function salvarLoa() {
   erroGeral.value = null
@@ -74,10 +80,10 @@ async function salvarLoa() {
       exercicio: chave.exercicio!,
       naturezaId: chave.naturezaId!,
       fonteId: chave.fonteId!,
-      valorInicial: lerValor(loa.valorInicial),
+      valoresMensais: loa.valoresMensais.map((v) => (v.trim() ? lerValor(v) : 0)),
       atoLoa: loa.atoLoa.trim() || null,
     })
-    Object.assign(loa, { valorInicial: '', atoLoa: '' })
+    Object.assign(loa, { valoresMensais: mesesVazios(), atoLoa: '' })
     loaSalva.value = true
   } catch (e) {
     if (e instanceof ErroApi) {
@@ -123,6 +129,8 @@ async function salvarLoa() {
       </div>
     </fieldset>
 
+    <FechamentoMeses :exercicio="chave.exercicio" somente-leitura />
+
     <p v-if="!completa" class="vazio">Preencha os quatro campos acima para cadastrar a LOA ou as revisões.</p>
     <p v-else-if="carregando" class="texto-secundario">Procurando previsão…</p>
     <p v-else-if="doExercicio.error.value" class="texto-alerta">
@@ -132,22 +140,16 @@ async function salvarLoa() {
     <q-form v-else-if="!existente" novalidate class="etapa" @submit.prevent="salvarLoa">
       <h2 class="etapa__titulo">2. Previsão inicial (LOA)</h2>
       <p class="texto-secundario">
-        Ainda não há previsão para esta combinação em {{ chave.exercicio }}. Informe o valor da LOA. Depois de salvo ele
-        não muda: as alterações do ano entram como revisões.
+        Ainda não há previsão para esta combinação em {{ chave.exercicio }}. Informe o valor da LOA de cada mês (ou o
+        total do ano e use “Dividir igualmente”). Depois de salvos, esses valores não mudam: as alterações do ano entram
+        como revisões.
       </p>
       <div class="row q-col-gutter-md">
-        <q-input
-          v-model="loa.valorInicial"
-          class="col-12 col-sm-6"
-          label="Valor previsto na LOA (R$) *"
-          inputmode="decimal"
-          placeholder="0,00"
-          input-class="text-right codigo"
-          outlined
-          dense
-          :hint="ajudaValor"
-          :error="!!erros.valorInicial"
-          :error-message="erros.valorInicial"
+        <GradeMeses
+          v-model="loa.valoresMensais"
+          class="col-12"
+          :fechados="fechados"
+          :erro="erros.valoresMensais"
         />
         <q-input
           v-model="loa.atoLoa"

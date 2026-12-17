@@ -15,6 +15,11 @@ export const rotas: RouteRecordRaw[] = [
     component: () => import('./features/previsao/CadastroPrevisaoPage.vue'),
   },
   {
+    path: '/cadastros/fechamento-meses',
+    name: 'fechamento-meses',
+    component: () => import('./features/previsao/FechamentoMesesPage.vue'),
+  },
+  {
     path: '/previsoes/comparativo',
     name: 'comparativo',
     component: () => import('./features/previsao/ComparativoPage.vue'),
