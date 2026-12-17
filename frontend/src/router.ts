@@ -2,7 +2,8 @@ import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { TIPOS_DESPESA, type TipoClassificacaoDespesa } from './features/orcamento/orcamento'
 
 export const rotas: RouteRecordRaw[] = [
-  { path: '/', name: 'painel', component: () => import('./paginas/PainelPage.vue') },
+  { path: '/', name: 'inicio', component: () => import('./features/inicio/InicioPage.vue') },
+  { path: '/receita', name: 'painel', component: () => import('./paginas/PainelPage.vue') },
   {
     path: '/receitas',
     name: 'receitas',

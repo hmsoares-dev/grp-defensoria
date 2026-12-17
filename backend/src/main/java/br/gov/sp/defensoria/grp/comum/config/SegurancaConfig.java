@@ -33,6 +33,9 @@ class SegurancaConfig {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/health/**", "/v3/api-docs/**", "/swagger-ui/**").permitAll()
+                        // Tela inicial: todo usuário do GRP lê os próprios dados e personaliza a própria tela
+                        .requestMatchers("/api/v1/usuario-atual", "/api/v1/usuario-atual/**")
+                                .hasAnyRole("CONSULTA", "OPERADOR", "GESTOR", "ADMINISTRADOR")
                         .requestMatchers(HttpMethod.GET, "/api/**").hasAnyRole("CONSULTA", "OPERADOR", "GESTOR", "ADMINISTRADOR")
                         .requestMatchers(HttpMethod.PUT, "/api/v1/meses-receita/**").hasRole("ADMINISTRADOR")
                         .requestMatchers(HttpMethod.POST, "/api/v1/loas/*/publicacao").hasRole("ADMINISTRADOR")
