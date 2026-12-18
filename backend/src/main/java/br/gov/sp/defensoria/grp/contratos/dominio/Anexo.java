@@ -11,14 +11,19 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.time.Instant;
 
-/** Arquivo anexado ao contrato. Não é apagado: só desativado, com quem e quando. */
+/** Arquivo anexado ao contrato ou à despesa sem contrato. Não é apagado: só desativado, com quem e quando. */
 @Entity
 @Table(schema = "contratos", name = "anexo")
 public class Anexo extends EntidadeAuditavel {
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    /** Contrato ou despesa sem contrato a que o anexo pertence (só um dos dois). */
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "contrato_id", updatable = false)
     private Contrato contrato;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "despesa_id", updatable = false)
+    private DespesaSemContrato despesa;
 
     @Column(nullable = false, length = 200)
     private String titulo;
@@ -52,12 +57,16 @@ public class Anexo extends EntidadeAuditavel {
     protected Anexo() {
     }
 
-    public Anexo(Contrato contrato, String titulo, ItemApoio tipoAnexo, String nomeArquivo, String tipoConteudo,
+    public Anexo(ProcessoFinanceiro origem, String titulo, ItemApoio tipoAnexo, String nomeArquivo, String tipoConteudo,
                  byte[] conteudo) {
         if (conteudo == null || conteudo.length == 0) {
             throw new RegraNegocioException("O arquivo está vazio.");
         }
-        this.contrato = contrato;
+        switch (origem) {
+            case Contrato c -> this.contrato = c;
+            case DespesaSemContrato ds -> this.despesa = ds;
+            default -> throw new IllegalArgumentException("Origem de anexo desconhecida");
+        }
         this.titulo = titulo.trim();
         this.tipoAnexo = tipoAnexo.exigirTipo(TipoItemApoio.TIPO_ANEXO);
         this.nomeArquivo = nomeArquivo;
@@ -76,6 +85,7 @@ public class Anexo extends EntidadeAuditavel {
     }
 
     public Contrato getContrato() { return contrato; }
+    public DespesaSemContrato getDespesa() { return despesa; }
     public String getTitulo() { return titulo; }
     public ItemApoio getTipoAnexo() { return tipoAnexo; }
     public String getNomeArquivo() { return nomeArquivo; }

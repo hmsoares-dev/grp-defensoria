@@ -15,13 +15,15 @@ import {
   useItensApoio,
 } from './contratos'
 
-const props = defineProps<{ contratoId: number }>()
+/** Anexos de um contrato (contratoId) ou de outro dono, pelo caminho na API (base). */
+const props = defineProps<{ contratoId?: number; base?: string }>()
 const $q = useQuasar()
 
-const lista = useAnexos(() => props.contratoId)
+const base = computed(() => props.base ?? `/contratos/${props.contratoId}`)
+const lista = useAnexos(base)
 const tipos = useItensApoio('TIPO_ANEXO')
-const incluir = useIncluirAnexo(() => props.contratoId)
-const desativar = useDesativarAnexo(() => props.contratoId)
+const incluir = useIncluirAnexo(base)
+const desativar = useDesativarAnexo(base)
 const usuario = useUsuarioAtual()
 const podeDesativar = computed(() =>
   (usuario.data.value?.perfis ?? []).some((p) => p === 'GESTOR' || p === 'ADMINISTRADOR'),

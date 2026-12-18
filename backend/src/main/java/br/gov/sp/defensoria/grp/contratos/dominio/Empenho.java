@@ -17,14 +17,19 @@ import java.time.LocalDate;
 import java.util.Map;
 import java.util.TreeMap;
 
-/** Nota de empenho do contrato (aba "Empenhos"), com a programação mensal. */
+/** Nota de empenho do contrato ou da despesa sem contrato (aba "Empenhos"), com a programação mensal. */
 @Entity
 @Table(schema = "contratos", name = "empenho")
 public class Empenho extends EntidadeAuditavel {
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    /** Contrato ou despesa sem contrato de onde vem o empenho (só um dos dois). */
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "contrato_id", updatable = false)
     private Contrato contrato;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "despesa_id", updatable = false)
+    private DespesaSemContrato despesa;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "unidade_gestora_id")
@@ -73,8 +78,12 @@ public class Empenho extends EntidadeAuditavel {
     protected Empenho() {
     }
 
-    public Empenho(Contrato contrato, Dados d) {
-        this.contrato = contrato;
+    public Empenho(ProcessoFinanceiro origem, Dados d) {
+        switch (origem) {
+            case Contrato c -> this.contrato = c;
+            case DespesaSemContrato ds -> this.despesa = ds;
+            default -> throw new IllegalArgumentException("Origem de empenho desconhecida");
+        }
         definir(d);
     }
 
@@ -83,8 +92,9 @@ public class Empenho extends EntidadeAuditavel {
     }
 
     private void definir(Dados d) {
-        if (!contrato.getFornecedores().contains(d.fornecedor())) {
-            throw new RegraNegocioException("O fornecedor do empenho precisa ser um dos fornecedores do contrato.");
+        if (!getOrigem().getFornecedores().contains(d.fornecedor())) {
+            throw new RegraNegocioException("O fornecedor do empenho precisa ser um dos fornecedores do "
+                    + (contrato != null ? "contrato." : "processo."));
         }
         if (d.dataEmissao().getYear() != d.ano()) {
             throw new RegraNegocioException("A data de emissão precisa ser do mesmo ano do empenho.");
@@ -132,6 +142,8 @@ public class Empenho extends EntidadeAuditavel {
     }
 
     public Contrato getContrato() { return contrato; }
+    public DespesaSemContrato getDespesa() { return despesa; }
+    public ProcessoFinanceiro getOrigem() { return contrato != null ? contrato : despesa; }
     public UnidadeGestora getUnidadeGestora() { return unidadeGestora; }
     public short getAno() { return ano; }
     public String getNumero() { return numero; }
