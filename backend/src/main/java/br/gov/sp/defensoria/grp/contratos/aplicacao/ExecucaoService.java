@@ -163,6 +163,7 @@ public class ExecucaoService {
         }
         Empenho e = new Empenho(c, dados);
         exigirDentroDoLimite(c, e, null);
+        exigirSaldoNaDotacao(e, null);
         return empenhos.save(e);
     }
 
@@ -187,6 +188,7 @@ public class ExecucaoService {
             }
         }
         exigirDentroDoLimite(e.getOrigem(), e, id);
+        exigirSaldoNaDotacao(e, id);
         return e;
     }
 
@@ -212,6 +214,23 @@ public class ExecucaoService {
         if (total.compareTo(c.getValorAtual()) > 0) {
             throw new RegraNegocioException("O total empenhado (" + moeda(total) + ") passaria do valor atualizado do contrato ("
                     + moeda(c.getValorAtual()) + ").");
+        }
+    }
+
+    /**
+     * Não se empenha além do crédito (Lei 4.320/64, art. 59): o total empenhado na dotação não pode passar da
+     * dotação atualizada (LOA + créditos adicionais − reduções). Falta saldo? Abra um crédito no Orçamento.
+     */
+    private void exigirSaldoNaDotacao(Empenho e, Long excetoId) {
+        Dotacao dot = orcamento.dotacoesPorId(List.of(e.getDotacaoId())).stream().findFirst()
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Dotação não encontrada."));
+        BigDecimal outros = empenhos.empenhadoNaDotacao(dot.id(), excetoId == null ? -1L : excetoId);
+        BigDecimal disponivel = dot.valor().subtract(outros);
+        if (e.getValor().compareTo(disponivel) > 0) {
+            throw new RegraNegocioException("A dotação " + dot.programaTrabalho() + " · " + dot.naturezaCodigo()
+                    + " tem saldo disponível de " + moeda(disponivel.max(BigDecimal.ZERO)) + ": não dá para empenhar "
+                    + moeda(e.getValor()) + ". Para reforçar a dotação, cadastre um crédito adicional ou remanejamento "
+                    + "em Orçamento > Alterações orçamentárias.");
         }
     }
 

@@ -54,18 +54,35 @@ public class DotacaoInicial extends EntidadeAuditavel {
     @Column(nullable = false, precision = 15, scale = 2)
     private BigDecimal valor;
 
+    /** Alteração orçamentária (crédito especial/extraordinário) que criou a dotação; nula se veio da LOA. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "alteracao_id", updatable = false)
+    private AlteracaoOrcamentaria alteracao;
+
     protected DotacaoInicial() {
+    }
+
+    /** Dotação criada ao efetivar um crédito especial/extraordinário: valor inicial zero, o valor vem do crédito. */
+    public static DotacaoInicial criadaPor(AlteracaoOrcamentaria alteracao, ItemAlteracao item) {
+        var d = new DotacaoInicial();
+        d.loa = alteracao.getLoa();
+        d.unidadeGestora = item.getUnidadeGestora();
+        d.funcao = item.getFuncao();
+        d.subfuncao = item.getSubfuncao();
+        d.programa = item.getPrograma();
+        d.acao = item.getAcao();
+        d.natureza = item.getNatureza();
+        d.fonteId = item.getFonteId();
+        d.valor = BigDecimal.ZERO;
+        d.alteracao = alteracao;
+        return d;
     }
 
     public DotacaoInicial(Loa loa, UnidadeGestora unidadeGestora, ClassificacaoDespesa funcao,
                           ClassificacaoDespesa subfuncao, ClassificacaoDespesa programa, ClassificacaoDespesa acao,
                           ClassificacaoDespesa natureza, Long fonteId, BigDecimal valor) {
         loa.exigirEmElaboracao();
-        exigirTipo(funcao, TipoClassificacaoDespesa.FUNCAO);
-        exigirTipo(subfuncao, TipoClassificacaoDespesa.SUBFUNCAO);
-        exigirTipo(programa, TipoClassificacaoDespesa.PROGRAMA);
-        exigirTipo(acao, TipoClassificacaoDespesa.ACAO);
-        exigirTipo(natureza, TipoClassificacaoDespesa.NATUREZA);
+        exigirTipos(funcao, subfuncao, programa, acao, natureza);
         this.loa = loa;
         this.unidadeGestora = unidadeGestora;
         this.funcao = funcao;
@@ -89,6 +106,15 @@ public class DotacaoInicial extends EntidadeAuditavel {
         return v;
     }
 
+    static void exigirTipos(ClassificacaoDespesa funcao, ClassificacaoDespesa subfuncao, ClassificacaoDespesa programa,
+                            ClassificacaoDespesa acao, ClassificacaoDespesa natureza) {
+        exigirTipo(funcao, TipoClassificacaoDespesa.FUNCAO);
+        exigirTipo(subfuncao, TipoClassificacaoDespesa.SUBFUNCAO);
+        exigirTipo(programa, TipoClassificacaoDespesa.PROGRAMA);
+        exigirTipo(acao, TipoClassificacaoDespesa.ACAO);
+        exigirTipo(natureza, TipoClassificacaoDespesa.NATUREZA);
+    }
+
     private static void exigirTipo(ClassificacaoDespesa c, TipoClassificacaoDespesa tipo) {
         if (c.getTipo() != tipo) {
             throw new RegraNegocioException("O código " + c.getCodigo() + " não é uma " + tipo.nome() + ".");
@@ -109,4 +135,5 @@ public class DotacaoInicial extends EntidadeAuditavel {
     public ClassificacaoDespesa getNatureza() { return natureza; }
     public Long getFonteId() { return fonteId; }
     public BigDecimal getValor() { return valor; }
+    public AlteracaoOrcamentaria getAlteracao() { return alteracao; }
 }

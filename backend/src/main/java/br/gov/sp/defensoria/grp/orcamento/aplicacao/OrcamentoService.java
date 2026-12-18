@@ -96,7 +96,7 @@ public class OrcamentoService {
 
     @Transactional(readOnly = true)
     public long quantidadeDotacoes(Loa loa) {
-        return dotacoes.countByLoaId(loa.getId());
+        return dotacoes.countByLoaIdAndAlteracaoIsNull(loa.getId());
     }
 
     public Loa criarLoa(int exercicio, DadosLei d) {
@@ -114,7 +114,7 @@ public class OrcamentoService {
 
     public Loa publicar(int exercicio) {
         Loa loa = loa(exercicio);
-        loa.publicar(dotacoes.countByLoaId(loa.getId()), auditor.getCurrentAuditor().orElse("sistema"),
+        loa.publicar(dotacoes.countByLoaIdAndAlteracaoIsNull(loa.getId()), auditor.getCurrentAuditor().orElse("sistema"),
                 Instant.now(relogio));
         return loa;
     }
@@ -132,7 +132,9 @@ public class OrcamentoService {
     @Transactional(readOnly = true)
     public List<DotacaoComFonte> dotacoes(int exercicio, Long unidadeGestoraId) {
         Loa loa = loa(exercicio);
-        List<DotacaoInicial> lista = dotacoes.daLoa(loa.getId(), unidadeGestoraId);
+        // as dotações criadas por crédito especial não são da lei: aparecem no saldo das dotações
+        List<DotacaoInicial> lista = dotacoes.daLoa(loa.getId(), unidadeGestoraId).stream()
+                .filter(d -> d.getAlteracao() == null).toList();
         Map<Long, Fonte> fontes = fontesPorId(lista.stream().map(DotacaoInicial::getFonteId).collect(Collectors.toSet()));
         return lista.stream().map(d -> new DotacaoComFonte(d, fontes.get(d.getFonteId()))).toList();
     }

@@ -86,13 +86,25 @@ export const MODULOS: Record<ChaveModulo, Modulo> = {
   },
   orcamento: {
     nome: 'Orçamento',
-    descricao: 'Lei Orçamentária Anual: despesa fixada, receita estimada e publicação.',
+    descricao: 'LOA, créditos adicionais, remanejamentos e saldo das dotações.',
     icone: 'sym_r_gavel',
     inicio: '/orcamento/loa',
     secoes: [
       {
         titulo: 'Lei Orçamentária',
         itens: [{ id: 'orcamento.loa', para: '/orcamento/loa', rotulo: 'LOA', icone: 'sym_r_gavel' }],
+      },
+      {
+        titulo: 'Execução orçamentária',
+        itens: [
+          { id: 'orcamento.saldos', para: '/orcamento/saldos', rotulo: 'Saldo das dotações', icone: 'sym_r_account_balance_wallet' },
+          {
+            id: 'orcamento.alteracoes',
+            para: '/orcamento/alteracoes',
+            rotulo: 'Créditos e remanejamentos',
+            icone: 'sym_r_swap_horiz',
+          },
+        ],
       },
     ],
   },

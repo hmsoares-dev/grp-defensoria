@@ -81,7 +81,7 @@ class DespesaSemContratoApiIT {
         long acao = criar("/api/v1/classificacoes-despesa", administrador(), "{\"tipo\":\"ACAO\",\"codigo\":\"5820\",\"descricao\":\"Ação D\"}");
         long dotacao = criar("/api/v1/loas/" + ano + "/dotacoes", gestor(), """
                 {"unidadeGestoraId":%d,"funcaoId":%d,"subfuncaoId":%d,"programaId":%d,"acaoId":%d,
-                 "naturezaId":%d,"fonteId":%d,"valor":1000}
+                 "naturezaId":%d,"fonteId":%d,"valor":2000}
                 """.formatted(ug, buscar("/api/v1/classificacoes-despesa", "FUNCAO", "codigo", "04"),
                 buscar("/api/v1/classificacoes-despesa", "SUBFUNCAO", "codigo", "122"), programa, acao,
                 buscar("/api/v1/classificacoes-despesa", "NATUREZA", "codigo", "3.3.90.30"), fonte));
@@ -107,7 +107,7 @@ class DespesaSemContratoApiIT {
         mvc.perform(get("/api/v1/despesas-sem-contrato").param("fornecedor", "água mineral").with(consulta()))
                 .andExpect(jsonPath("$[*].id", hasItem((int) d)));
 
-        // Sem teto: empenha mais que a dotação (só aviso) e não há "saldo a empenhar"
+        // Sem teto de contrato (não há "saldo a empenhar"); o limite é o saldo da dotação
         String empenho = """
                 {"unidadeGestoraId":%d,"ano":2034,"numero":"%s","dataEmissao":"2034-01-10","dotacaoId":%d,
                  "fornecedorId":%d,"meses":{"1":800,"2":700}}
@@ -118,7 +118,12 @@ class DespesaSemContratoApiIT {
                 .andExpect(jsonPath("$.resumo.saldoAEmpenhar").value(nullValue()))
                 .andExpect(jsonPath("$.resumo.empenhado").value(1500))
                 .andExpect(jsonPath("$.empenhos[0].numeroFormatado").value("2034NE901"))
-                .andExpect(jsonPath("$.empenhos[0].dotacaoExcedida").value(true));
+                .andExpect(jsonPath("$.empenhos[0].dotacaoExcedida").value(false));
+        mvc.perform(post("/api/v1/despesas-sem-contrato/" + d + "/empenhos").with(operador())
+                        .contentType(MediaType.APPLICATION_JSON).content(empenho.formatted(ug, "903", dotacao, f1)))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.startsWith(
+                        "A dotação 04.122.4820.5820 · 3.3.90.30 tem saldo disponível de R$")));
         mvc.perform(get("/api/v1/despesas-sem-contrato/" + d).with(consulta()))
                 .andExpect(jsonPath("$.empenhado").value(1500));
 

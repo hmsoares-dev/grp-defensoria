@@ -11,7 +11,7 @@ public interface OrcamentoParaContratos {
     record NaturezaDespesa(Long id, String codigo, String descricao) {
     }
 
-    /** Dotação da LOA (despesa fixada) por onde o contrato é empenhado. */
+    /** Dotação da LOA por onde o contrato é empenhado; valor = dotação atualizada (LOA + créditos − reduções). */
     record Dotacao(Long id, int exercicio, Long unidadeGestoraId, String programaTrabalho, String acaoDescricao,
                    String naturezaCodigo, String naturezaDescricao, String fonteCodigo, String fonteDescricao,
                    BigDecimal valor) {

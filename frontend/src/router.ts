@@ -46,6 +46,21 @@ rotas.push(
     component: () => import('./features/orcamento/LoaPage.vue'),
     props: (r) => ({ exercicio: Number(r.params.exercicio) }),
   },
+  // Execução orçamentária: saldo das dotações, créditos adicionais e remanejamentos
+  { path: '/orcamento/saldos', name: 'saldos-dotacoes', component: () => import('./features/orcamento/SaldoDotacoesPage.vue') },
+  { path: '/orcamento/alteracoes', name: 'alteracoes', component: () => import('./features/orcamento/AlteracoesPage.vue') },
+  {
+    path: '/orcamento/alteracoes/nova',
+    name: 'nova-alteracao',
+    component: () => import('./features/orcamento/AlteracaoPage.vue'),
+    props: (r) => ({ exercicioNovo: r.query.exercicio ? Number(r.query.exercicio) : undefined }),
+  },
+  {
+    path: '/orcamento/alteracoes/:id(\\d+)',
+    name: 'alteracao',
+    component: () => import('./features/orcamento/AlteracaoPage.vue'),
+    props: (r) => ({ id: Number(r.params.id) }),
+  },
   ...(Object.entries(TIPOS_DESPESA) as [TipoClassificacaoDespesa, (typeof TIPOS_DESPESA)[TipoClassificacaoDespesa]][]).map(
     ([tipo, c]) => ({
       path: c.rota,

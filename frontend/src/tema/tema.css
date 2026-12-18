@@ -96,7 +96,8 @@ a, .texto-verde { color: var(--grp-texto-verde); }
   border: 1px dashed var(--grp-texto-secundario);
   color: var(--grp-texto);
 }
-.situacao--publicada {
+.situacao--publicada,
+.situacao--efetivada {
   border: 1px solid var(--grp-interface);
   background: var(--grp-fundo-creme);
   color: var(--grp-texto-verde);
