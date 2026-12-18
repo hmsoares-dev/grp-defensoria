@@ -86,4 +86,14 @@ rotas.push(
   })),
 )
 
+// ---------- Módulo Tabelas ----------
+rotas.push(
+  { path: '/tabelas', redirect: '/tabelas/unidades-gestoras' },
+  {
+    path: '/tabelas/unidades-gestoras',
+    name: 'unidades-gestoras',
+    component: () => import('./features/tabelas/UnidadesGestorasPage.vue'),
+  },
+)
+
 export const router = createRouter({ history: createWebHistory(), routes: rotas })

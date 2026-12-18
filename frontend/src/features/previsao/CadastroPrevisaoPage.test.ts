@@ -35,7 +35,7 @@ describe('CadastroPrevisaoPage', () => {
     let salvo = false
     const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
       const u = String(url)
-      if (u === '/api/v1/unidades-gestoras') return new Response(JSON.stringify([{ id: 2, codigo: '420030', nome: 'FAJ' }]))
+      if (u === '/api/v1/unidades-gestoras?modulo=receita') return new Response(JSON.stringify([{ id: 2, codigo: '420030', nome: 'FAJ' }]))
       if (u === '/api/v1/naturezas-receita') return new Response(JSON.stringify([ref(2, '1321.00.11')]))
       if (u === '/api/v1/fontes-recurso') return new Response(JSON.stringify([ref(1, '001.001.001')]))
       if (u === '/api/v1/previsoes-receita' && init?.method === 'POST') {

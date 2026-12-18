@@ -187,7 +187,9 @@ class ArrecadacaoApiIT {
     void listaUnidadesGestoras() throws Exception {
         mvc.perform(get("/api/v1/unidades-gestoras").with(consulta()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(3))
-                .andExpect(jsonPath("$[2].codigo").value("420101"));
+                // as 3 UGs da carga inicial (outros testes podem cadastrar mais pelo módulo Tabelas)
+                .andExpect(jsonPath("$[?(@.codigo == '420030')].sigla").value(org.hamcrest.Matchers.contains("FAJ")))
+                .andExpect(jsonPath("$[?(@.codigo == '420031')].sigla").value(org.hamcrest.Matchers.contains("EDEPE")))
+                .andExpect(jsonPath("$[?(@.codigo == '420101')].sigla").value(org.hamcrest.Matchers.contains("DPG")));
     }
 }

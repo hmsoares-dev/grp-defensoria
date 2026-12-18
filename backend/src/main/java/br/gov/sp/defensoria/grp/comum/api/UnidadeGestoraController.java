@@ -1,15 +1,35 @@
 package br.gov.sp.defensoria.grp.comum.api;
 
+import br.gov.sp.defensoria.grp.comum.RecursoNaoEncontradoException;
+import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
+import br.gov.sp.defensoria.grp.comum.UnidadeGestora;
+import br.gov.sp.defensoria.grp.comum.UnidadeGestora.UsoModulo;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestoraRepository;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import java.util.List;
+import java.util.Locale;
+import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * Unidades Gestoras.
+ * <ul>
+ *   <li>/unidades-gestoras: lista para escolher nas telas (só ativas; com ?modulo=, só as marcadas para ele);</li>
+ *   <li>/tabelas/unidades-gestoras: cadastro completo do módulo Tabelas (Gestor/Administrador).</li>
+ * </ul>
+ */
 @RestController
-@RequestMapping("/api/v1/unidades-gestoras")
-@Transactional(readOnly = true)
 class UnidadeGestoraController {
 
     private final UnidadeGestoraRepository repositorio;
@@ -18,13 +38,92 @@ class UnidadeGestoraController {
         this.repositorio = repositorio;
     }
 
-    @GetMapping
-    List<UnidadeGestoraDto> listar() {
+    record UnidadeGestoraDto(Long id, String codigo, String nome, String sigla) {
+    }
+
+    record UnidadeGestoraCadastroDto(Long id, String codigo, String nome, String sigla, String cnpj, boolean ativa,
+            boolean usaReceita, boolean usaOrcamento, boolean usaContratos) {
+        static UnidadeGestoraCadastroDto de(UnidadeGestora u) {
+            return new UnidadeGestoraCadastroDto(u.getId(), u.getCodigo(), u.getNome(), u.getSigla(), u.getCnpj(),
+                    u.isAtiva(), u.isUsaReceita(), u.isUsaOrcamento(), u.isUsaContratos());
+        }
+    }
+
+    private static final String CNPJ = "^(\\d{14})?$";
+
+    record NovaUnidadeRequest(
+            @NotBlank(message = "Informe o código da UG")
+            @Pattern(regexp = "^\\d{6}$", message = "O código da UG tem 6 números (ex.: 420101)")
+            String codigo,
+            @NotBlank(message = "Informe o nome") @Size(max = 200, message = "Nome: no máximo 200 caracteres")
+            String nome,
+            @Size(max = 20, message = "Sigla: no máximo 20 caracteres") String sigla,
+            @Pattern(regexp = CNPJ, message = "O CNPJ tem 14 números") String cnpj,
+            Boolean usaReceita, Boolean usaOrcamento, Boolean usaContratos) {
+    }
+
+    record AlterarUnidadeRequest(
+            @NotBlank(message = "Informe o nome") @Size(max = 200, message = "Nome: no máximo 200 caracteres")
+            String nome,
+            @Size(max = 20, message = "Sigla: no máximo 20 caracteres") String sigla,
+            @Pattern(regexp = CNPJ, message = "O CNPJ tem 14 números") String cnpj,
+            Boolean ativa, Boolean usaReceita, Boolean usaOrcamento, Boolean usaContratos) {
+    }
+
+    @GetMapping("/api/v1/unidades-gestoras")
+    @Transactional(readOnly = true)
+    List<UnidadeGestoraDto> listar(@RequestParam(required = false) String modulo) {
+        UsoModulo uso = modulo == null ? null : usoModulo(modulo);
         return repositorio.findAllByAtivaTrueOrderByCodigoAsc().stream()
-                .map(u -> new UnidadeGestoraDto(u.getId(), u.getCodigo(), u.getNome()))
+                .filter(u -> uso == null || u.disponivelEm(uso))
+                .map(u -> new UnidadeGestoraDto(u.getId(), u.getCodigo(), u.getNome(), u.getSigla()))
                 .toList();
     }
 
-    record UnidadeGestoraDto(Long id, String codigo, String nome) {
+    @GetMapping("/api/v1/tabelas/unidades-gestoras")
+    @Transactional(readOnly = true)
+    List<UnidadeGestoraCadastroDto> cadastro() {
+        return repositorio.findAllByOrderByCodigoAsc().stream().map(UnidadeGestoraCadastroDto::de).toList();
+    }
+
+    @PostMapping("/api/v1/tabelas/unidades-gestoras")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Transactional
+    UnidadeGestoraCadastroDto incluir(@Valid @RequestBody NovaUnidadeRequest r) {
+        String codigo = r.codigo().trim();
+        if (repositorio.existsByCodigo(codigo)) {
+            throw new RegraNegocioException("Já existe uma Unidade Gestora com o código " + codigo + ".");
+        }
+        UnidadeGestora u = new UnidadeGestora(codigo, r.nome().trim());
+        u.alterar(r.nome().trim(), texto(r.sigla()), texto(r.cnpj()), true,
+                sim(r.usaReceita()), sim(r.usaOrcamento()), sim(r.usaContratos()));
+        return UnidadeGestoraCadastroDto.de(repositorio.save(u));
+    }
+
+    @PutMapping("/api/v1/tabelas/unidades-gestoras/{id}")
+    @Transactional
+    UnidadeGestoraCadastroDto alterar(@PathVariable Long id, @Valid @RequestBody AlterarUnidadeRequest r) {
+        UnidadeGestora u = repositorio.findById(id)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Unidade Gestora não encontrada."));
+        u.alterar(r.nome().trim(), texto(r.sigla()), texto(r.cnpj()), sim(r.ativa()),
+                sim(r.usaReceita()), sim(r.usaOrcamento()), sim(r.usaContratos()));
+        return UnidadeGestoraCadastroDto.de(u);
+    }
+
+    private static UsoModulo usoModulo(String modulo) {
+        try {
+            return UsoModulo.valueOf(modulo.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            throw new RegraNegocioException("Módulo inválido: " + modulo + ".");
+        }
+    }
+
+    /** Campo não informado vale "sim" (padrão de uma UG nova). */
+    private static boolean sim(Boolean valor) {
+        return valor == null || valor;
+    }
+
+    private static String texto(String valor) {
+        return valor == null || valor.isBlank() ? null : valor.trim().toUpperCase(Locale.ROOT);
     }
 }

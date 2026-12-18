@@ -41,7 +41,7 @@ const esquema = z
   })
 
 const router = useRouter()
-const unidades = useUnidadesGestoras()
+const unidades = useUnidadesGestoras('receita')
 const naturezas = useNaturezas()
 const fontes = useFontes()
 const registrar = useRegistrarArrecadacao()

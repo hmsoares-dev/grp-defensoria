@@ -6,4 +6,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface UnidadeGestoraRepository extends JpaRepository<UnidadeGestora, Long> {
 
     List<UnidadeGestora> findAllByAtivaTrueOrderByCodigoAsc();
+
+    List<UnidadeGestora> findAllByOrderByCodigoAsc();
+
+    boolean existsByCodigo(String codigo);
 }

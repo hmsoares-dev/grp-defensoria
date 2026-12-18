@@ -26,7 +26,7 @@ import DialogoFornecedor from './DialogoFornecedor.vue'
 const props = defineProps<{ contrato?: Contrato | null }>()
 const emit = defineEmits<{ salvo: [contrato: Contrato]; cancelar: [] }>()
 
-const unidades = useUnidadesGestoras()
+const unidades = useUnidadesGestoras('contratos')
 const fornecedores = useFornecedores('', false)
 const naturezas = useClassificacoesDespesa('NATUREZA')
 const classificacoes = useItensApoio('CLASSIFICACAO')
@@ -97,7 +97,13 @@ watch(
 
 const dataFinal = computed(() => calcularDataFinal(form.dataInicioVigencia, form.prazoVigencia, form.unidadePrazo))
 
-const opcoesUg = computed(() => opcoes(unidades.data.value, (u) => u.nome))
+/** UGs liberadas para Contratos; na alteração, a UG atual do contrato continua na lista mesmo se não estiver mais. */
+const opcoesUg = computed(() => {
+  const lista = [...(unidades.data.value ?? [])]
+  const atual = props.contrato?.unidadeGestora
+  if (atual && !lista.some((u) => u.id === atual.id)) lista.push(atual)
+  return opcoes(lista, (u) => u.nome)
+})
 const opcoesNatureza = computed(() => opcoes(naturezas.data.value, (n) => n.descricao))
 const opcoesFornecedor = computed(() =>
   (fornecedores.data.value ?? [])

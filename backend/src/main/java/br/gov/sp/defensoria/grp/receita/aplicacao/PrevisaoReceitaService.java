@@ -69,8 +69,9 @@ public class PrevisaoReceitaService {
 
     public PrevisaoReceita incluir(NovaPrevisao n) {
         UnidadeGestora ug = unidades.findById(n.unidadeGestoraId())
-                .filter(UnidadeGestora::isAtiva)
-                .orElseThrow(() -> new RegraNegocioException("Unidade Gestora inexistente ou inativa."));
+                .filter(u -> u.disponivelEm(UnidadeGestora.UsoModulo.RECEITA))
+                .orElseThrow(() -> new RegraNegocioException(
+                        "Unidade Gestora inexistente, inativa ou não liberada para o módulo Receita."));
         NaturezaReceita natureza = naturezas.findById(n.naturezaId())
                 .orElseThrow(() -> new RegraNegocioException("Natureza de receita inexistente."));
         FonteRecurso fonte = fontes.findById(n.fonteId())

@@ -142,6 +142,9 @@ public class OrcamentoService {
         loa.exigirEmElaboracao();
         UnidadeGestora ug = unidades.findById(n.unidadeGestoraId())
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Unidade Gestora não encontrada."));
+        if (!ug.disponivelEm(UnidadeGestora.UsoModulo.ORCAMENTO)) {
+            throw new RegraNegocioException("Unidade Gestora inativa ou não liberada para o módulo Orçamento.");
+        }
         Fonte fonte = receita.fonte(n.fonteId())
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Fonte de recurso não encontrada."));
         if (dotacoes.existsByLoaIdAndUnidadeGestoraIdAndFuncaoIdAndSubfuncaoIdAndProgramaIdAndAcaoIdAndNaturezaIdAndFonteId(
