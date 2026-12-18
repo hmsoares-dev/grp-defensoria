@@ -1,0 +1,364 @@
+package br.gov.sp.defensoria.grp.contratos.api;
+
+import br.gov.sp.defensoria.grp.contratos.aplicacao.ContratosService;
+import br.gov.sp.defensoria.grp.contratos.aplicacao.ContratosService.DadosContrato;
+import br.gov.sp.defensoria.grp.contratos.aplicacao.ContratosService.DadosResponsavel;
+import br.gov.sp.defensoria.grp.contratos.dominio.AlertaVencimento;
+import br.gov.sp.defensoria.grp.contratos.dominio.Anexo;
+import br.gov.sp.defensoria.grp.contratos.dominio.Contrato;
+import br.gov.sp.defensoria.grp.contratos.dominio.FormaContratacao;
+import br.gov.sp.defensoria.grp.contratos.dominio.Fornecedor;
+import br.gov.sp.defensoria.grp.contratos.dominio.ItemApoio;
+import br.gov.sp.defensoria.grp.contratos.dominio.PapelResponsavel;
+import br.gov.sp.defensoria.grp.contratos.dominio.Responsavel;
+import br.gov.sp.defensoria.grp.contratos.dominio.SituacaoContrato;
+import br.gov.sp.defensoria.grp.contratos.dominio.UnidadePrazo;
+import br.gov.sp.defensoria.grp.contratos.infra.ContratoFiltros;
+import br.gov.sp.defensoria.grp.orcamento.OrcamentoParaContratos.NaturezaDespesa;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Comparator;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
+
+/** Contratos: pesquisa com aviso de vencimento, cadastro, gestores/fiscais e anexos. */
+@RestController
+@RequestMapping("/api/v1")
+class ContratoController {
+
+    private final ContratosService servico;
+
+    ContratoController(ContratosService servico) {
+        this.servico = servico;
+    }
+
+    record Ref(Long id, String descricao) {
+        static Ref de(ItemApoio i) {
+            return i == null ? null : new Ref(i.getId(), i.getDescricao());
+        }
+    }
+
+    record UnidadeRef(Long id, String codigo, String nome) {
+    }
+
+    record NaturezaRef(Long id, String codigo, String descricao) {
+        static NaturezaRef de(NaturezaDespesa n) {
+            return n == null ? null : new NaturezaRef(n.id(), n.codigo(), n.descricao());
+        }
+    }
+
+    record FornecedorRef(Long id, String documento, String nome) {
+        static FornecedorRef de(Fornecedor f) {
+            return new FornecedorRef(f.getId(), f.getDocumento(), f.getNome());
+        }
+    }
+
+    // ---------- Pesquisa ----------
+
+    record ContratoResumoDto(Long id, UnidadeRef unidadeGestora, String numeroFormatado, int numero, int ano,
+                             String processoAdministrativo, List<FornecedorRef> fornecedores, Ref classificacao,
+                             SituacaoContrato situacao, String objeto, BigDecimal valorOriginal,
+                             LocalDate dataInicioVigencia, LocalDate dataFinal, long diasParaVencimento,
+                             AlertaVencimento alerta, List<Ref> centrosCusto, Instant alteradoEm, String alteradoPor) {
+    }
+
+    private ContratoResumoDto resumo(Contrato c, LocalDate hoje) {
+        long dias = c.diasParaVencimento(hoje);
+        var ug = c.getUnidadeGestora();
+        return new ContratoResumoDto(c.getId(), new UnidadeRef(ug.getId(), ug.getCodigo(), ug.getNome()),
+                c.numeroFormatado(), c.getNumero(), c.getAno(), c.getProcessoAdministrativo(),
+                c.getFornecedores().stream().map(FornecedorRef::de).sorted(Comparator.comparing(FornecedorRef::nome)).toList(),
+                Ref.de(c.getClassificacao()), c.getSituacao(), c.getObjeto(), c.getValorOriginal(),
+                c.getDataInicioVigencia(), c.getDataFinal(), dias, AlertaVencimento.de(c.getSituacao(), dias),
+                c.getCentrosCusto().stream().map(Ref::de).sorted(Comparator.comparing(Ref::descricao)).toList(),
+                c.getAlteradoEm() != null ? c.getAlteradoEm() : c.getCriadoEm(),
+                c.getAlteradoPor() != null ? c.getAlteradoPor() : c.getCriadoPor());
+    }
+
+    @GetMapping("/contratos")
+    @Transactional(readOnly = true)
+    List<ContratoResumoDto> pesquisar(@RequestParam(required = false) Long unidadeGestoraId,
+                                      @RequestParam(required = false) String fornecedor,
+                                      @RequestParam(required = false) Integer numero,
+                                      @RequestParam(required = false) Integer ano,
+                                      @RequestParam(required = false) String processo,
+                                      @RequestParam(required = false) List<SituacaoContrato> situacao,
+                                      @RequestParam(required = false) Long classificacaoId,
+                                      @RequestParam(required = false) Long modalidadeId,
+                                      @RequestParam(required = false) Long centroCustoId,
+                                      @RequestParam(required = false) Long naturezaDespesaId,
+                                      @RequestParam(required = false) Integer mesReajuste,
+                                      @RequestParam(required = false) Integer vencendoEmDias,
+                                      @RequestParam(required = false) Boolean vencidos) {
+        LocalDate hoje = servico.hoje();
+        var filtros = new ContratoFiltros(unidadeGestoraId, fornecedor, numero, ano, processo, situacao,
+                classificacaoId, modalidadeId, centroCustoId, naturezaDespesaId, mesReajuste, vencendoEmDias, vencidos);
+        return servico.pesquisar(filtros).stream().map(c -> resumo(c, hoje)).toList();
+    }
+
+    /** Resumo para a tela inicial: quantos contratos vigentes em cada faixa de aviso e os próximos a vencer. */
+    record VencimentosDto(Map<AlertaVencimento, Long> porFaixa, List<ContratoResumoDto> proximos) {
+    }
+
+    @GetMapping("/contratos/vencimentos")
+    @Transactional(readOnly = true)
+    VencimentosDto vencimentos() {
+        LocalDate hoje = servico.hoje();
+        var filtros = new ContratoFiltros(null, null, null, null, null,
+                List.of(SituacaoContrato.AGUARDANDO_ORDEM_SERVICO, SituacaoContrato.EM_EXECUCAO),
+                null, null, null, null, null, null, null);
+        List<ContratoResumoDto> comAlerta = servico.pesquisar(filtros).stream().map(c -> resumo(c, hoje))
+                .filter(r -> r.alerta() != null).toList();
+        Map<AlertaVencimento, Long> porFaixa = new EnumMap<>(AlertaVencimento.class);
+        for (AlertaVencimento a : AlertaVencimento.values()) {
+            porFaixa.put(a, comAlerta.stream().filter(r -> r.alerta() == a).count());
+        }
+        return new VencimentosDto(porFaixa, comAlerta.stream().filter(r -> r.alerta() != AlertaVencimento.VENCIDO)
+                .limit(5).toList());
+    }
+
+    // ---------- Cadastro ----------
+
+    record ContratoDto(Long id, UnidadeRef unidadeGestora, String numeroFormatado, int numero, int ano,
+                       String processoAdministrativo, String processoPiloto, String processoPagamento,
+                       SituacaoContrato situacao, String objeto, String justificativa, NaturezaRef naturezaDespesa,
+                       Ref classificacao, boolean rateioCentrosCusto, FormaContratacao formaContratacao,
+                       Ref modalidade, String numeroLicitacao, Ref fundamentacao, Ref dispositivoLegal,
+                       BigDecimal valorOriginal, String assinadoPor, LocalDate dataAssinatura,
+                       LocalDate dataPublicacao, LocalDate dataInicioVigencia, LocalDate dataOrdemServico,
+                       int prazoVigencia, UnidadePrazo unidadePrazo, LocalDate dataFinal, long diasParaVencimento,
+                       AlertaVencimento alerta, boolean comReajuste, Ref indiceReajuste, Integer mesReajuste,
+                       LocalDate dataReajuste, boolean comGarantia, BigDecimal garantiaPercentual,
+                       Ref garantiaModalidade, LocalDate garantiaDataRecebimento, LocalDate garantiaDataDevolucao,
+                       List<FornecedorRef> fornecedores, List<Ref> centrosCusto, Instant criadoEm, String criadoPor,
+                       Instant alteradoEm, String alteradoPor) {
+    }
+
+    private ContratoDto dto(Contrato c) {
+        long dias = c.diasParaVencimento(servico.hoje());
+        var ug = c.getUnidadeGestora();
+        NaturezaDespesa natureza = c.getNaturezaDespesaId() == null ? null
+                : servico.naturezas(List.of(c)).get(c.getNaturezaDespesaId());
+        return new ContratoDto(c.getId(), new UnidadeRef(ug.getId(), ug.getCodigo(), ug.getNome()), c.numeroFormatado(),
+                c.getNumero(), c.getAno(), c.getProcessoAdministrativo(), c.getProcessoPiloto(),
+                c.getProcessoPagamento(), c.getSituacao(), c.getObjeto(), c.getJustificativa(),
+                NaturezaRef.de(natureza), Ref.de(c.getClassificacao()), c.isRateioCentrosCusto(),
+                c.getFormaContratacao(), Ref.de(c.getModalidade()), c.getNumeroLicitacao(),
+                Ref.de(c.getFundamentacao()), Ref.de(c.getDispositivoLegal()), c.getValorOriginal(),
+                c.getAssinadoPor(), c.getDataAssinatura(), c.getDataPublicacao(), c.getDataInicioVigencia(),
+                c.getDataOrdemServico(), c.getPrazoVigencia(), c.getUnidadePrazo(), c.getDataFinal(), dias,
+                AlertaVencimento.de(c.getSituacao(), dias), c.isComReajuste(), Ref.de(c.getIndiceReajuste()),
+                c.getMesReajuste() == null ? null : c.getMesReajuste().intValue(), c.getDataReajuste(),
+                c.isComGarantia(), c.getGarantiaPercentual(), Ref.de(c.getGarantiaModalidade()),
+                c.getGarantiaDataRecebimento(), c.getGarantiaDataDevolucao(),
+                c.getFornecedores().stream().map(FornecedorRef::de).sorted(Comparator.comparing(FornecedorRef::nome)).toList(),
+                c.getCentrosCusto().stream().map(Ref::de).sorted(Comparator.comparing(Ref::descricao)).toList(),
+                c.getCriadoEm(), c.getCriadoPor(), c.getAlteradoEm(), c.getAlteradoPor());
+    }
+
+    record ContratoRequest(
+            @NotNull(message = "Informe a Unidade Gestora") Long unidadeGestoraId,
+            @NotNull(message = "Informe o número") @Min(value = 1, message = "Número inválido") Integer numero,
+            @NotNull(message = "Informe o ano") @Min(value = 1990, message = "Ano inválido")
+            @Max(value = 2100, message = "Ano inválido") Integer ano,
+            @NotBlank(message = "Informe o processo administrativo")
+            @Size(max = 30, message = "No máximo 30 caracteres") String processoAdministrativo,
+            @Size(max = 30, message = "No máximo 30 caracteres") String processoPiloto,
+            @Size(max = 30, message = "No máximo 30 caracteres") String processoPagamento,
+            @NotNull(message = "Informe o status") SituacaoContrato situacao,
+            @NotBlank(message = "Informe o objeto") @Size(max = 2000, message = "No máximo 2000 caracteres") String objeto,
+            @Size(max = 2000, message = "No máximo 2000 caracteres") String justificativa,
+            Long naturezaDespesaId,
+            Long classificacaoId,
+            Boolean rateioCentrosCusto,
+            @NotNull(message = "Informe a forma de contratação") FormaContratacao formaContratacao,
+            Long modalidadeId,
+            @Size(max = 30, message = "No máximo 30 caracteres") String numeroLicitacao,
+            Long fundamentacaoId,
+            Long dispositivoLegalId,
+            @NotNull(message = "Informe o valor original")
+            @DecimalMin(value = "0.00", message = "O valor não pode ser negativo")
+            @Digits(integer = 13, fraction = 2, message = "Valor com no máximo 2 casas decimais") BigDecimal valorOriginal,
+            @Size(max = 200, message = "No máximo 200 caracteres") String assinadoPor,
+            LocalDate dataAssinatura,
+            LocalDate dataPublicacao,
+            @NotNull(message = "Informe o início da vigência") LocalDate dataInicioVigencia,
+            LocalDate dataOrdemServico,
+            @NotNull(message = "Informe o prazo de vigência") @Min(value = 1, message = "Prazo inválido")
+            @Max(value = 36500, message = "Prazo inválido") Integer prazoVigencia,
+            @NotNull(message = "Informe se o prazo é em dias ou meses") UnidadePrazo unidadePrazo,
+            Boolean comReajuste,
+            Long indiceReajusteId,
+            @Min(value = 1, message = "Mês inválido") @Max(value = 12, message = "Mês inválido") Integer mesReajuste,
+            LocalDate dataReajuste,
+            Boolean comGarantia,
+            @DecimalMin(value = "0.01", message = "Percentual inválido")
+            @DecimalMax(value = "100", message = "Percentual inválido") BigDecimal garantiaPercentual,
+            Long garantiaModalidadeId,
+            LocalDate garantiaDataRecebimento,
+            LocalDate garantiaDataDevolucao,
+            @NotEmpty(message = "Informe ao menos um fornecedor") List<Long> fornecedorIds,
+            List<Long> centroCustoIds) {
+
+        DadosContrato dados() {
+            return new DadosContrato(unidadeGestoraId, numero, ano, processoAdministrativo, processoPiloto,
+                    processoPagamento, situacao, objeto, justificativa, naturezaDespesaId, classificacaoId,
+                    Boolean.TRUE.equals(rateioCentrosCusto), formaContratacao, modalidadeId, numeroLicitacao, fundamentacaoId,
+                    dispositivoLegalId, valorOriginal, assinadoPor, dataAssinatura, dataPublicacao, dataInicioVigencia,
+                    dataOrdemServico, prazoVigencia, unidadePrazo, Boolean.TRUE.equals(comReajuste), indiceReajusteId, mesReajuste,
+                    dataReajuste, Boolean.TRUE.equals(comGarantia), garantiaPercentual, garantiaModalidadeId, garantiaDataRecebimento,
+                    garantiaDataDevolucao, fornecedorIds, centroCustoIds);
+        }
+    }
+
+    @GetMapping("/contratos/{id}")
+    @Transactional(readOnly = true)
+    ContratoDto consultar(@PathVariable Long id) {
+        return dto(servico.contrato(id));
+    }
+
+    @PostMapping("/contratos")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Transactional
+    ContratoDto incluir(@Valid @RequestBody ContratoRequest r) {
+        return dto(servico.incluirContrato(r.dados()));
+    }
+
+    @PutMapping("/contratos/{id}")
+    @Transactional
+    ContratoDto alterar(@PathVariable Long id, @Valid @RequestBody ContratoRequest r) {
+        return dto(servico.alterarContrato(id, r.dados()));
+    }
+
+    // ---------- Gestores e fiscais ----------
+
+    record ResponsavelDto(Long id, PapelResponsavel papel, String nome, String identificacao, Ref centroCusto,
+                          LocalDate dataPublicacao, LocalDate dataFim, Instant alteradoEm, String alteradoPor) {
+        static ResponsavelDto de(Responsavel r) {
+            return new ResponsavelDto(r.getId(), r.getPapel(), r.getNome(), r.getIdentificacao(),
+                    Ref.de(r.getCentroCusto()), r.getDataPublicacao(), r.getDataFim(),
+                    r.getAlteradoEm() != null ? r.getAlteradoEm() : r.getCriadoEm(),
+                    r.getAlteradoPor() != null ? r.getAlteradoPor() : r.getCriadoPor());
+        }
+    }
+
+    record ResponsavelRequest(
+            @NotNull(message = "Informe se é gestor ou fiscal") PapelResponsavel papel,
+            @NotBlank(message = "Informe o nome") @Size(max = 200, message = "No máximo 200 caracteres") String nome,
+            @Size(max = 50, message = "No máximo 50 caracteres") String identificacao,
+            Long centroCustoId,
+            LocalDate dataPublicacao,
+            LocalDate dataFim) {
+
+        DadosResponsavel dados() {
+            return new DadosResponsavel(papel, nome, identificacao, centroCustoId, dataPublicacao, dataFim);
+        }
+    }
+
+    @GetMapping("/contratos/{id}/responsaveis")
+    @Transactional(readOnly = true)
+    List<ResponsavelDto> responsaveis(@PathVariable Long id) {
+        return servico.responsaveis(id).stream().map(ResponsavelDto::de).toList();
+    }
+
+    @PostMapping("/contratos/{id}/responsaveis")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Transactional
+    ResponsavelDto incluirResponsavel(@PathVariable Long id, @Valid @RequestBody ResponsavelRequest r) {
+        return ResponsavelDto.de(servico.incluirResponsavel(id, r.dados()));
+    }
+
+    @PutMapping("/responsaveis/{id}")
+    @Transactional
+    ResponsavelDto alterarResponsavel(@PathVariable Long id, @Valid @RequestBody ResponsavelRequest r) {
+        return ResponsavelDto.de(servico.alterarResponsavel(id, r.dados()));
+    }
+
+    @DeleteMapping("/responsaveis/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Transactional
+    void excluirResponsavel(@PathVariable Long id) {
+        servico.excluirResponsavel(id);
+    }
+
+    // ---------- Anexos ----------
+
+    record AnexoDto(Long id, String titulo, Ref tipoAnexo, String nomeArquivo, String tipoConteudo, long tamanho,
+                    boolean ativo, Instant criadoEm, String criadoPor, Instant desativadoEm, String desativadoPor) {
+        static AnexoDto de(Anexo a) {
+            return new AnexoDto(a.getId(), a.getTitulo(), Ref.de(a.getTipoAnexo()), a.getNomeArquivo(),
+                    a.getTipoConteudo(), a.getTamanho(), a.isAtivo(), a.getCriadoEm(), a.getCriadoPor(),
+                    a.getDesativadoEm(), a.getDesativadoPor());
+        }
+    }
+
+    @GetMapping("/contratos/{id}/anexos")
+    @Transactional(readOnly = true)
+    List<AnexoDto> anexos(@PathVariable Long id) {
+        return servico.anexos(id).stream().map(AnexoDto::de).toList();
+    }
+
+    @PostMapping(path = "/contratos/{id}/anexos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
+    @Transactional
+    AnexoDto incluirAnexo(@PathVariable Long id, @RequestParam String titulo, @RequestParam Long tipoAnexoId,
+                          @RequestPart("arquivo") MultipartFile arquivo) throws IOException {
+        if (titulo.isBlank()) {
+            throw new br.gov.sp.defensoria.grp.comum.RegraNegocioException("Informe o título do anexo.");
+        }
+        if (titulo.length() > 200) {
+            throw new br.gov.sp.defensoria.grp.comum.RegraNegocioException("O título tem no máximo 200 caracteres.");
+        }
+        return AnexoDto.de(servico.incluirAnexo(id, titulo, tipoAnexoId, arquivo.getOriginalFilename(),
+                arquivo.getContentType(), arquivo.getBytes()));
+    }
+
+    @GetMapping("/anexos/{id}/arquivo")
+    @Transactional(readOnly = true)
+    ResponseEntity<byte[]> baixar(@PathVariable Long id) {
+        Anexo a = servico.anexo(id);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment().filename(a.getNomeArquivo(), java.nio.charset.StandardCharsets.UTF_8)
+                                .build().toString())
+                .contentType(MediaType.parseMediaType(a.getTipoConteudo()))
+                .body(a.getConteudo());
+    }
+
+    @PostMapping("/anexos/{id}/desativacao")
+    @Transactional
+    AnexoDto desativar(@PathVariable Long id) {
+        return AnexoDto.de(servico.desativarAnexo(id));
+    }
+}

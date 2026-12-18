@@ -11,8 +11,13 @@ spring:
       ddl-auto: validate
     properties:
       hibernate.jdbc.time_zone: UTC
+  servlet:
+    multipart:
+      # anexos de contrato (PDF do contrato assinado, íntegra do processo etc.)
+      max-file-size: 20MB
+      max-request-size: 21MB
   flyway:
-    schemas: comum,receita,orcamento
+    schemas: comum,receita,orcamento,contratos
     default-schema: comum
   security:
     oauth2:

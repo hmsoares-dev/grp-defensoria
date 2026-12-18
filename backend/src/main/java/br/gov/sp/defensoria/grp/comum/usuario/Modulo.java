@@ -8,7 +8,8 @@ import java.util.Set;
  */
 public enum Modulo {
     RECEITA("receita", "Receita", Set.of("CONSULTA", "OPERADOR", "GESTOR", "ADMINISTRADOR")),
-    ORCAMENTO("orcamento", "Orçamento", Set.of("CONSULTA", "GESTOR", "ADMINISTRADOR"));
+    ORCAMENTO("orcamento", "Orçamento", Set.of("CONSULTA", "GESTOR", "ADMINISTRADOR")),
+    CONTRATOS("contratos", "Contratos", Set.of("CONSULTA", "OPERADOR", "GESTOR", "ADMINISTRADOR"));
 
     private final String chave;
     private final String nome;
