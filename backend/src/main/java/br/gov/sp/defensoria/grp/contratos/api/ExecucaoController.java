@@ -1,0 +1,351 @@
+package br.gov.sp.defensoria.grp.contratos.api;
+
+import br.gov.sp.defensoria.grp.contratos.aplicacao.ExecucaoService;
+import br.gov.sp.defensoria.grp.contratos.aplicacao.ExecucaoService.DadosEmpenho;
+import br.gov.sp.defensoria.grp.contratos.aplicacao.ExecucaoService.Execucao;
+import br.gov.sp.defensoria.grp.contratos.dominio.Empenho;
+import br.gov.sp.defensoria.grp.contratos.dominio.NotaLancamento;
+import br.gov.sp.defensoria.grp.contratos.dominio.Pagamento;
+import br.gov.sp.defensoria.grp.contratos.dominio.ProgramacaoDesembolso;
+import br.gov.sp.defensoria.grp.contratos.dominio.TipoDocumentoPagamento;
+import br.gov.sp.defensoria.grp.orcamento.OrcamentoParaContratos.Dotacao;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import org.springframework.http.HttpStatus;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+/** Execução financeira do contrato: empenhos, notas de lançamento, programações de desembolso e pagamentos. */
+@RestController
+@RequestMapping("/api/v1")
+class ExecucaoController {
+
+    private final ExecucaoService servico;
+
+    ExecucaoController(ExecucaoService servico) {
+        this.servico = servico;
+    }
+
+    private static BigDecimal soma(List<BigDecimal> valores) {
+        return valores.stream().reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    private static Instant alteradoEm(br.gov.sp.defensoria.grp.comum.EntidadeAuditavel e) {
+        return e.getAlteradoEm() != null ? e.getAlteradoEm() : e.getCriadoEm();
+    }
+
+    private static String alteradoPor(br.gov.sp.defensoria.grp.comum.EntidadeAuditavel e) {
+        return e.getAlteradoPor() != null ? e.getAlteradoPor() : e.getCriadoPor();
+    }
+
+    // ---------- Consulta ----------
+
+    record DotacaoDto(Long id, String programaTrabalho, String acao, String natureza, String naturezaDescricao,
+                      String fonte, String fonteDescricao, BigDecimal valor, BigDecimal empenhado, BigDecimal saldo) {
+        static DotacaoDto de(Dotacao d, BigDecimal empenhado) {
+            BigDecimal emp = empenhado == null ? BigDecimal.ZERO : empenhado;
+            return new DotacaoDto(d.id(), d.programaTrabalho(), d.acaoDescricao(), d.naturezaCodigo(),
+                    d.naturezaDescricao(), d.fonteCodigo(), d.fonteDescricao(), d.valor(), emp, d.valor().subtract(emp));
+        }
+    }
+
+    record UgRef(Long id, String codigo, String nome) {
+    }
+
+    record EmpenhoDto(Long id, UgRef unidadeGestora, int ano, String numero, String numeroFormatado,
+                      LocalDate dataEmissao, DotacaoDto dotacao, boolean dotacaoExcedida, Long fornecedorId,
+                      String fornecedor, String processo, String notaReserva, BigDecimal valor,
+                      Map<Integer, BigDecimal> meses, Map<Integer, BigDecimal> liquidadoPorMes, BigDecimal liquidado,
+                      BigDecimal pago, String observacao, Instant alteradoEm, String alteradoPor) {
+    }
+
+    record NotaDto(Long id, Long empenhoId, String empenho, int ano, String numero, String numeroFormatado,
+                   LocalDate data, int mesReferencia, BigDecimal valor, BigDecimal programado, String observacao,
+                   Instant alteradoEm, String alteradoPor) {
+    }
+
+    record ProgramacaoDto(Long id, Long notaLancamentoId, String notaLancamento, String empenho, int ano,
+                          String numero, String numeroFormatado, LocalDate data, BigDecimal valor, BigDecimal pago,
+                          String observacao, Instant alteradoEm, String alteradoPor) {
+    }
+
+    record PagamentoDto(Long id, Long programacaoDesembolsoId, String programacaoDesembolso, String empenho,
+                        TipoDocumentoPagamento tipoDocumento, String numeroDocumento, LocalDate dataEmissao,
+                        LocalDate dataVencimento, LocalDate dataPagamento, Integer parcela, Integer totalParcelas,
+                        BigDecimal valorDocumento, BigDecimal desconto, BigDecimal valorPago,
+                        boolean recolhePrevidencia, String ordemBancaria, String observacao, Instant alteradoEm,
+                        String alteradoPor) {
+    }
+
+    /** Resumo: do valor atualizado do contrato até o que foi pago. */
+    record ResumoDto(BigDecimal valorAtual, BigDecimal empenhado, BigDecimal liquidado, BigDecimal programado,
+                     BigDecimal pago, BigDecimal saldoAEmpenhar, BigDecimal aLiquidar, BigDecimal aPagar) {
+    }
+
+    record ExecucaoDto(ResumoDto resumo, List<EmpenhoDto> empenhos, List<NotaDto> notas,
+                       List<ProgramacaoDto> programacoes, List<PagamentoDto> pagamentos) {
+    }
+
+    @GetMapping("/contratos/{id}/execucao")
+    @Transactional(readOnly = true)
+    ExecucaoDto execucao(@PathVariable Long id) {
+        Execucao x = servico.execucao(id);
+        Map<Long, List<NotaLancamento>> notasPorEmpenho = x.notas().stream()
+                .collect(Collectors.groupingBy(n -> n.getEmpenho().getId()));
+        Map<Long, List<ProgramacaoDesembolso>> pdsPorNota = x.programacoes().stream()
+                .collect(Collectors.groupingBy(p -> p.getNotaLancamento().getId()));
+        Map<Long, List<Pagamento>> pagsPorPd = x.pagamentos().stream()
+                .collect(Collectors.groupingBy(g -> g.getProgramacaoDesembolso().getId()));
+        Function<Long, BigDecimal> pagoNoPd = pd -> soma(pagsPorPd.getOrDefault(pd, List.of()).stream()
+                .map(Pagamento::getValorPago).toList());
+
+        List<EmpenhoDto> empenhos = x.empenhos().stream().map(e -> {
+            List<NotaLancamento> nls = notasPorEmpenho.getOrDefault(e.getId(), List.of());
+            Map<Integer, BigDecimal> porMes = new TreeMap<>();
+            nls.forEach(n -> porMes.merge((int) n.getMesReferencia(), n.getValor(), BigDecimal::add));
+            BigDecimal pago = soma(nls.stream().flatMap(n -> pdsPorNota.getOrDefault(n.getId(), List.of()).stream())
+                    .map(p -> pagoNoPd.apply(p.getId())).toList());
+            Dotacao d = x.dotacoes().get(e.getDotacaoId());
+            DotacaoDto dot = d == null ? null : DotacaoDto.de(d, x.empenhadoPorDotacao().get(d.id()));
+            Map<Integer, BigDecimal> meses = new TreeMap<>();
+            e.getMeses().forEach((m, v) -> meses.put((int) m, v));
+            var ug = e.getUnidadeGestora();
+            return new EmpenhoDto(e.getId(), new UgRef(ug.getId(), ug.getCodigo(), ug.getNome()), e.getAno(),
+                    e.getNumero(), e.numeroFormatado(), e.getDataEmissao(), dot, dot != null && dot.saldo().signum() < 0,
+                    e.getFornecedor().getId(), e.getFornecedor().getNome(), e.getProcesso(), e.getNotaReserva(),
+                    e.getValor(), meses, porMes, soma(nls.stream().map(NotaLancamento::getValor).toList()), pago,
+                    e.getObservacao(), alteradoEm(e), alteradoPor(e));
+        }).toList();
+
+        List<NotaDto> notas = x.notas().stream().map(n -> new NotaDto(n.getId(), n.getEmpenho().getId(),
+                n.getEmpenho().numeroFormatado(), n.getAno(), n.getNumero(), n.numeroFormatado(), n.getData(),
+                n.getMesReferencia(), n.getValor(),
+                soma(pdsPorNota.getOrDefault(n.getId(), List.of()).stream().map(ProgramacaoDesembolso::getValor).toList()),
+                n.getObservacao(), alteradoEm(n), alteradoPor(n))).toList();
+
+        List<ProgramacaoDto> pds = x.programacoes().stream().map(p -> new ProgramacaoDto(p.getId(),
+                p.getNotaLancamento().getId(), p.getNotaLancamento().numeroFormatado(),
+                p.getNotaLancamento().getEmpenho().numeroFormatado(), p.getAno(), p.getNumero(), p.numeroFormatado(),
+                p.getData(), p.getValor(), pagoNoPd.apply(p.getId()), p.getObservacao(), alteradoEm(p),
+                alteradoPor(p))).toList();
+
+        List<PagamentoDto> pags = x.pagamentos().stream().map(g -> {
+            var p = g.getProgramacaoDesembolso();
+            return new PagamentoDto(g.getId(), p.getId(), p.numeroFormatado(),
+                    p.getNotaLancamento().getEmpenho().numeroFormatado(), g.getTipoDocumento(), g.getNumeroDocumento(),
+                    g.getDataEmissao(), g.getDataVencimento(), g.getDataPagamento(),
+                    g.getParcela() == null ? null : g.getParcela().intValue(),
+                    g.getTotalParcelas() == null ? null : g.getTotalParcelas().intValue(), g.getValorDocumento(),
+                    g.getDesconto(), g.getValorPago(), g.isRecolhePrevidencia(), g.getOrdemBancaria(),
+                    g.getObservacao(), alteradoEm(g), alteradoPor(g));
+        }).toList();
+
+        BigDecimal valorAtual = x.contrato().getValorAtual();
+        BigDecimal empenhado = soma(empenhos.stream().map(EmpenhoDto::valor).toList());
+        BigDecimal liquidado = soma(notas.stream().map(NotaDto::valor).toList());
+        BigDecimal programado = soma(pds.stream().map(ProgramacaoDto::valor).toList());
+        BigDecimal pago = soma(pags.stream().map(PagamentoDto::valorPago).toList());
+        var resumo = new ResumoDto(valorAtual, empenhado, liquidado, programado, pago, valorAtual.subtract(empenhado),
+                empenhado.subtract(liquidado), liquidado.subtract(pago));
+        return new ExecucaoDto(resumo, empenhos, notas, pds, pags);
+    }
+
+    @GetMapping("/contratos/{id}/dotacoes")
+    @Transactional(readOnly = true)
+    List<DotacaoDto> dotacoes(@PathVariable Long id, @RequestParam int ano, @RequestParam Long unidadeGestoraId) {
+        return servico.dotacoesParaEmpenho(ano, unidadeGestoraId).stream()
+                .map(d -> DotacaoDto.de(d.dotacao(), d.empenhado()))
+                .sorted(Comparator.comparing(DotacaoDto::programaTrabalho).thenComparing(DotacaoDto::natureza))
+                .toList();
+    }
+
+    // ---------- Empenho ----------
+
+    record EmpenhoRequest(
+            @NotNull(message = "Informe a Unidade Gestora") Long unidadeGestoraId,
+            @NotNull(message = "Informe o ano") @Min(value = 2000, message = "Ano inválido")
+            @Max(value = 2100, message = "Ano inválido") Integer ano,
+            @NotBlank(message = "Informe o número") @Size(max = 20, message = "No máximo 20 caracteres") String numero,
+            @NotNull(message = "Informe a data de emissão") LocalDate dataEmissao,
+            @NotNull(message = "Informe a dotação") Long dotacaoId,
+            @NotNull(message = "Informe o fornecedor") Long fornecedorId,
+            @Size(max = 30, message = "No máximo 30 caracteres") String processo,
+            @Size(max = 30, message = "No máximo 30 caracteres") String notaReserva,
+            @NotEmpty(message = "Informe a programação mensal") Map<Integer, BigDecimal> meses,
+            @Size(max = 2000, message = "No máximo 2000 caracteres") String observacao) {
+
+        DadosEmpenho dados() {
+            return new DadosEmpenho(unidadeGestoraId, ano, numero, dataEmissao, dotacaoId, fornecedorId, processo,
+                    notaReserva, meses, observacao);
+        }
+    }
+
+    record IdDto(Long id) {
+    }
+
+    @PostMapping("/contratos/{id}/empenhos")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Transactional
+    IdDto incluirEmpenho(@PathVariable Long id, @Valid @RequestBody EmpenhoRequest r) {
+        return new IdDto(servico.incluirEmpenho(id, r.dados()).getId());
+    }
+
+    @PutMapping("/empenhos/{id}")
+    @Transactional
+    IdDto alterarEmpenho(@PathVariable Long id, @Valid @RequestBody EmpenhoRequest r) {
+        return new IdDto(servico.alterarEmpenho(id, r.dados()).getId());
+    }
+
+    @DeleteMapping("/empenhos/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Transactional
+    void excluirEmpenho(@PathVariable Long id) {
+        servico.excluirEmpenho(id);
+    }
+
+    // ---------- Nota de lançamento ----------
+
+    record NotaRequest(
+            @NotNull(message = "Informe o ano") @Min(value = 2000, message = "Ano inválido")
+            @Max(value = 2100, message = "Ano inválido") Integer ano,
+            @NotBlank(message = "Informe o número") @Size(max = 20, message = "No máximo 20 caracteres") String numero,
+            @NotNull(message = "Informe a data") LocalDate data,
+            @NotNull(message = "Informe o mês de referência") @Min(value = 1, message = "Mês inválido")
+            @Max(value = 12, message = "Mês inválido") Integer mesReferencia,
+            @NotNull(message = "Informe o valor") @DecimalMin(value = "0.01", message = "O valor precisa ser maior que zero")
+            @Digits(integer = 13, fraction = 2, message = "Valor com no máximo 2 casas decimais") BigDecimal valor,
+            @Size(max = 2000, message = "No máximo 2000 caracteres") String observacao) {
+
+        NotaLancamento.Dados dados() {
+            return new NotaLancamento.Dados(ano, numero, data, mesReferencia, valor, observacao);
+        }
+    }
+
+    @PostMapping("/empenhos/{id}/notas-lancamento")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Transactional
+    IdDto incluirNota(@PathVariable Long id, @Valid @RequestBody NotaRequest r) {
+        return new IdDto(servico.incluirNota(id, r.dados()).getId());
+    }
+
+    @PutMapping("/notas-lancamento/{id}")
+    @Transactional
+    IdDto alterarNota(@PathVariable Long id, @Valid @RequestBody NotaRequest r) {
+        return new IdDto(servico.alterarNota(id, r.dados()).getId());
+    }
+
+    @DeleteMapping("/notas-lancamento/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Transactional
+    void excluirNota(@PathVariable Long id) {
+        servico.excluirNota(id);
+    }
+
+    // ---------- Programação de desembolso ----------
+
+    record ProgramacaoRequest(
+            @NotNull(message = "Informe o ano") @Min(value = 2000, message = "Ano inválido")
+            @Max(value = 2100, message = "Ano inválido") Integer ano,
+            @NotBlank(message = "Informe o número") @Size(max = 20, message = "No máximo 20 caracteres") String numero,
+            @NotNull(message = "Informe a data") LocalDate data,
+            @NotNull(message = "Informe o valor") @DecimalMin(value = "0.01", message = "O valor precisa ser maior que zero")
+            @Digits(integer = 13, fraction = 2, message = "Valor com no máximo 2 casas decimais") BigDecimal valor,
+            @Size(max = 2000, message = "No máximo 2000 caracteres") String observacao) {
+
+        ProgramacaoDesembolso.Dados dados() {
+            return new ProgramacaoDesembolso.Dados(ano, numero, data, valor, observacao);
+        }
+    }
+
+    @PostMapping("/notas-lancamento/{id}/programacoes-desembolso")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Transactional
+    IdDto incluirProgramacao(@PathVariable Long id, @Valid @RequestBody ProgramacaoRequest r) {
+        return new IdDto(servico.incluirProgramacao(id, r.dados()).getId());
+    }
+
+    @PutMapping("/programacoes-desembolso/{id}")
+    @Transactional
+    IdDto alterarProgramacao(@PathVariable Long id, @Valid @RequestBody ProgramacaoRequest r) {
+        return new IdDto(servico.alterarProgramacao(id, r.dados()).getId());
+    }
+
+    @DeleteMapping("/programacoes-desembolso/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Transactional
+    void excluirProgramacao(@PathVariable Long id) {
+        servico.excluirProgramacao(id);
+    }
+
+    // ---------- Pagamento ----------
+
+    record PagamentoRequest(
+            @NotNull(message = "Informe o tipo do documento") TipoDocumentoPagamento tipoDocumento,
+            @NotBlank(message = "Informe o número do documento")
+            @Size(max = 30, message = "No máximo 30 caracteres") String numeroDocumento,
+            LocalDate dataEmissao,
+            LocalDate dataVencimento,
+            @NotNull(message = "Informe a data do pagamento") LocalDate dataPagamento,
+            @Min(value = 1, message = "Parcela inválida") @Max(value = 999, message = "Parcela inválida") Integer parcela,
+            @Min(value = 1, message = "Total inválido") @Max(value = 999, message = "Total inválido") Integer totalParcelas,
+            @NotNull(message = "Informe o valor do documento")
+            @DecimalMin(value = "0.01", message = "O valor precisa ser maior que zero")
+            @Digits(integer = 13, fraction = 2, message = "Valor com no máximo 2 casas decimais") BigDecimal valorDocumento,
+            @DecimalMin(value = "0.00", message = "O desconto não pode ser negativo")
+            @Digits(integer = 13, fraction = 2, message = "Valor com no máximo 2 casas decimais") BigDecimal desconto,
+            Boolean recolhePrevidencia,
+            @Size(max = 20, message = "No máximo 20 caracteres") String ordemBancaria,
+            @Size(max = 2000, message = "No máximo 2000 caracteres") String observacao) {
+
+        Pagamento.Dados dados() {
+            return new Pagamento.Dados(tipoDocumento, numeroDocumento, dataEmissao, dataVencimento, dataPagamento,
+                    parcela, totalParcelas, valorDocumento, desconto, Boolean.TRUE.equals(recolhePrevidencia),
+                    ordemBancaria, observacao);
+        }
+    }
+
+    @PostMapping("/programacoes-desembolso/{id}/pagamentos")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Transactional
+    IdDto incluirPagamento(@PathVariable Long id, @Valid @RequestBody PagamentoRequest r) {
+        return new IdDto(servico.incluirPagamento(id, r.dados()).getId());
+    }
+
+    @PutMapping("/pagamentos/{id}")
+    @Transactional
+    IdDto alterarPagamento(@PathVariable Long id, @Valid @RequestBody PagamentoRequest r) {
+        return new IdDto(servico.alterarPagamento(id, r.dados()).getId());
+    }
+
+    @DeleteMapping("/pagamentos/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Transactional
+    void excluirPagamento(@PathVariable Long id) {
+        servico.excluirPagamento(id);
+    }
+}

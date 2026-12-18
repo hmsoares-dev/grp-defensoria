@@ -176,6 +176,7 @@ public class ContratosService {
 
     public Contrato incluirContrato(DadosContrato d) {
         Contrato.Dados dados = resolver(d);
+        exigirUgDeContratos(dados.unidadeGestora());
         if (contratos.existsByUnidadeGestoraIdAndNumeroAndAno(d.unidadeGestoraId(), d.numero(), (short) d.ano())) {
             throw new RegraNegocioException("Já existe o contrato " + d.numero() + "/" + d.ano() + " nessa Unidade Gestora.");
         }
@@ -185,12 +186,22 @@ public class ContratosService {
     public Contrato alterarContrato(Long id, DadosContrato d) {
         Contrato c = contrato(id);
         Contrato.Dados dados = resolver(d);
+        if (!c.getUnidadeGestora().getId().equals(d.unidadeGestoraId())) {
+            exigirUgDeContratos(dados.unidadeGestora());
+        }
         if (contratos.existsByUnidadeGestoraIdAndNumeroAndAnoAndIdNot(d.unidadeGestoraId(), d.numero(), (short) d.ano(), id)) {
             throw new RegraNegocioException("Já existe o contrato " + d.numero() + "/" + d.ano() + " nessa Unidade Gestora.");
         }
         c.alterar(dados);
         c.atualizarComAditivos(aditivos.findAllByContratoIdOrderByCriadoEmAscIdAsc(id));
         return c;
+    }
+
+    /** Nova escolha de UG: só as ativas e liberadas para Contratos (módulo Tabelas). */
+    private static void exigirUgDeContratos(UnidadeGestora ug) {
+        if (!ug.disponivelEm(UnidadeGestora.UsoModulo.CONTRATOS)) {
+            throw new RegraNegocioException("A Unidade Gestora " + ug.getCodigo() + " não está liberada para Contratos.");
+        }
     }
 
     private Contrato.Dados resolver(DadosContrato d) {
