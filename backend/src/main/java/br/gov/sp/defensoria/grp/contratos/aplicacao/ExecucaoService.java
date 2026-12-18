@@ -1,0 +1,343 @@
+package br.gov.sp.defensoria.grp.contratos.aplicacao;
+
+import br.gov.sp.defensoria.grp.comum.RecursoNaoEncontradoException;
+import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
+import br.gov.sp.defensoria.grp.comum.UnidadeGestora;
+import br.gov.sp.defensoria.grp.comum.UnidadeGestora.UsoModulo;
+import br.gov.sp.defensoria.grp.comum.UnidadeGestoraRepository;
+import br.gov.sp.defensoria.grp.contratos.dominio.Contrato;
+import br.gov.sp.defensoria.grp.contratos.dominio.Empenho;
+import br.gov.sp.defensoria.grp.contratos.dominio.Fornecedor;
+import br.gov.sp.defensoria.grp.contratos.dominio.NotaLancamento;
+import br.gov.sp.defensoria.grp.contratos.dominio.Pagamento;
+import br.gov.sp.defensoria.grp.contratos.dominio.ProgramacaoDesembolso;
+import br.gov.sp.defensoria.grp.contratos.infra.ContratoRepository;
+import br.gov.sp.defensoria.grp.contratos.infra.EmpenhoRepository;
+import br.gov.sp.defensoria.grp.contratos.infra.FornecedorRepository;
+import br.gov.sp.defensoria.grp.contratos.infra.NotaLancamentoRepository;
+import br.gov.sp.defensoria.grp.contratos.infra.PagamentoRepository;
+import br.gov.sp.defensoria.grp.contratos.infra.ProgramacaoDesembolsoRepository;
+import br.gov.sp.defensoria.grp.orcamento.OrcamentoParaContratos;
+import br.gov.sp.defensoria.grp.orcamento.OrcamentoParaContratos.Dotacao;
+import java.math.BigDecimal;
+import java.text.NumberFormat;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Etapa 3 do módulo de Contratos: execução financeira (empenho, nota de lançamento,
+ * programação de desembolso e pagamento), digitada no GRP e ligada à dotação da LOA.
+ */
+@Service
+@Transactional
+public class ExecucaoService {
+
+    private final ContratoRepository contratos;
+    private final EmpenhoRepository empenhos;
+    private final NotaLancamentoRepository notas;
+    private final ProgramacaoDesembolsoRepository programacoes;
+    private final PagamentoRepository pagamentos;
+    private final FornecedorRepository fornecedores;
+    private final UnidadeGestoraRepository unidades;
+    private final OrcamentoParaContratos orcamento;
+
+    public ExecucaoService(ContratoRepository contratos, EmpenhoRepository empenhos, NotaLancamentoRepository notas,
+                           ProgramacaoDesembolsoRepository programacoes, PagamentoRepository pagamentos,
+                           FornecedorRepository fornecedores, UnidadeGestoraRepository unidades,
+                           OrcamentoParaContratos orcamento) {
+        this.contratos = contratos;
+        this.empenhos = empenhos;
+        this.notas = notas;
+        this.programacoes = programacoes;
+        this.pagamentos = pagamentos;
+        this.fornecedores = fornecedores;
+        this.unidades = unidades;
+        this.orcamento = orcamento;
+    }
+
+    private static String moeda(BigDecimal v) {
+        return NumberFormat.getCurrencyInstance(Locale.of("pt", "BR")).format(v).replace('\u00a0', ' ');
+    }
+
+    private static <T> BigDecimal soma(Collection<T> itens, Function<T, BigDecimal> valor) {
+        return itens.stream().map(valor).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    // ---------- Consulta ----------
+
+    /** Tudo o que a aba "Execução financeira" mostra, com as dotações já resolvidas. */
+    public record Execucao(Contrato contrato, List<Empenho> empenhos, List<NotaLancamento> notas,
+                           List<ProgramacaoDesembolso> programacoes, List<Pagamento> pagamentos,
+                           Map<Long, Dotacao> dotacoes, Map<Long, BigDecimal> empenhadoPorDotacao) {
+    }
+
+    @Transactional(readOnly = true)
+    public Execucao execucao(Long contratoId) {
+        Contrato c = contrato(contratoId);
+        List<Empenho> es = empenhos.findAllByContratoIdOrderByAnoAscNumeroAsc(contratoId);
+        var ids = es.stream().map(Empenho::getDotacaoId).collect(Collectors.toSet());
+        Map<Long, Dotacao> dotacoes = orcamento.dotacoesPorId(ids).stream()
+                .collect(Collectors.toMap(Dotacao::id, Function.identity()));
+        Map<Long, BigDecimal> empenhado = new HashMap<>();
+        if (!ids.isEmpty()) {
+            for (Object[] linha : empenhos.empenhadoPorDotacao(ids)) {
+                empenhado.put((Long) linha[0], (BigDecimal) linha[1]);
+            }
+        }
+        return new Execucao(c, es, notas.doContrato(contratoId), programacoes.doContrato(contratoId),
+                pagamentos.doContrato(contratoId), dotacoes, empenhado);
+    }
+
+    /** Dotação para o empenho, com quanto já foi empenhado nela (todos os contratos). */
+    public record DotacaoComSaldo(Dotacao dotacao, BigDecimal empenhado) {
+    }
+
+    @Transactional(readOnly = true)
+    public List<DotacaoComSaldo> dotacoesParaEmpenho(int ano, Long unidadeGestoraId) {
+        List<Dotacao> lista = orcamento.dotacoes(ano, unidadeGestoraId);
+        Map<Long, BigDecimal> empenhado = new HashMap<>();
+        if (!lista.isEmpty()) {
+            for (Object[] linha : empenhos.empenhadoPorDotacao(lista.stream().map(Dotacao::id).toList())) {
+                empenhado.put((Long) linha[0], (BigDecimal) linha[1]);
+            }
+        }
+        return lista.stream().map(d -> new DotacaoComSaldo(d, empenhado.getOrDefault(d.id(), BigDecimal.ZERO))).toList();
+    }
+
+    private Contrato contrato(Long id) {
+        return contratos.findById(id).orElseThrow(() -> new RecursoNaoEncontradoException("Contrato não encontrado."));
+    }
+
+    // ---------- Empenho ----------
+
+    public record DadosEmpenho(Long unidadeGestoraId, int ano, String numero, java.time.LocalDate dataEmissao,
+                               Long dotacaoId, Long fornecedorId, String processo, String notaReserva,
+                               Map<Integer, BigDecimal> meses, String observacao) {
+    }
+
+    public Empenho incluirEmpenho(Long contratoId, DadosEmpenho d) {
+        Contrato c = contrato(contratoId);
+        c.exigirVigente();
+        Empenho.Dados dados = resolver(d, null);
+        if (empenhos.existsByUnidadeGestoraIdAndAnoAndNumero(d.unidadeGestoraId(), (short) d.ano(), dados.numero().trim().toUpperCase())) {
+            throw new RegraNegocioException("Já existe o empenho " + d.ano() + "NE" + dados.numero().trim().toUpperCase() + " nessa Unidade Gestora.");
+        }
+        Empenho e = new Empenho(c, dados);
+        exigirDentroDoContrato(c, e, null);
+        return empenhos.save(e);
+    }
+
+    public Empenho alterarEmpenho(Long id, DadosEmpenho d) {
+        Empenho e = empenho(id);
+        Empenho.Dados dados = resolver(d, e);
+        if (empenhos.existsByUnidadeGestoraIdAndAnoAndNumeroAndIdNot(d.unidadeGestoraId(), (short) d.ano(),
+                dados.numero().trim().toUpperCase(), id)) {
+            throw new RegraNegocioException("Já existe o empenho " + d.ano() + "NE" + dados.numero().trim().toUpperCase() + " nessa Unidade Gestora.");
+        }
+        List<NotaLancamento> nls = notas.findAllByEmpenhoId(id);
+        if (!nls.isEmpty() && (!Objects.equals(e.getUnidadeGestora().getId(), d.unidadeGestoraId()) || e.getAno() != d.ano())) {
+            throw new RegraNegocioException("Empenho com nota de lançamento não pode mudar de Unidade Gestora nem de ano.");
+        }
+        e.alterar(dados);
+        for (int mes = 1; mes <= 12; mes++) {
+            final int m = mes;
+            BigDecimal liquidado = soma(nls.stream().filter(n -> n.getMesReferencia() == m).toList(), NotaLancamento::getValor);
+            if (liquidado.compareTo(e.programadoNoMes(mes)) > 0) {
+                throw new RegraNegocioException("No mês " + mes + " já foram liquidados " + moeda(liquidado)
+                        + ": a programação do mês não pode ficar menor que isso.");
+            }
+        }
+        exigirDentroDoContrato(e.getContrato(), e, id);
+        return e;
+    }
+
+    public void excluirEmpenho(Long id) {
+        Empenho e = empenho(id);
+        if (notas.existsByEmpenhoId(id)) {
+            throw new RegraNegocioException("O empenho tem nota de lançamento: exclua as notas antes.");
+        }
+        empenhos.delete(e);
+    }
+
+    /** O total empenhado no contrato não pode passar do valor atualizado (original + aditivos + reajustes). */
+    private void exigirDentroDoContrato(Contrato c, Empenho e, Long excetoId) {
+        BigDecimal outros = soma(empenhos.findAllByContratoIdOrderByAnoAscNumeroAsc(c.getId()).stream()
+                .filter(x -> excetoId == null || !x.getId().equals(excetoId)).toList(), Empenho::getValor);
+        BigDecimal total = outros.add(e.getValor());
+        if (total.compareTo(c.getValorAtual()) > 0) {
+            throw new RegraNegocioException("O total empenhado (" + moeda(total) + ") passaria do valor atualizado do contrato ("
+                    + moeda(c.getValorAtual()) + ").");
+        }
+    }
+
+    private Empenho.Dados resolver(DadosEmpenho d, Empenho atual) {
+        UnidadeGestora ug = unidades.findById(d.unidadeGestoraId())
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Unidade Gestora não encontrada."));
+        boolean mesmaUg = atual != null && atual.getUnidadeGestora().getId().equals(ug.getId());
+        if (!mesmaUg && !ug.disponivelEm(UsoModulo.CONTRATOS)) {
+            throw new RegraNegocioException("A Unidade Gestora " + ug.getCodigo() + " não está liberada para Contratos.");
+        }
+        Dotacao dot = orcamento.dotacoesPorId(List.of(d.dotacaoId())).stream().findFirst()
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Dotação não encontrada."));
+        if (dot.exercicio() != d.ano() || !dot.unidadeGestoraId().equals(ug.getId())) {
+            throw new RegraNegocioException("A dotação precisa ser da LOA de " + d.ano() + " e da Unidade Gestora do empenho.");
+        }
+        Fornecedor f = fornecedores.findById(d.fornecedorId())
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Fornecedor não encontrado."));
+        return new Empenho.Dados(ug, d.ano(), d.numero(), d.dataEmissao(), d.dotacaoId(), f, d.processo(),
+                d.notaReserva(), d.meses(), d.observacao());
+    }
+
+    private Empenho empenho(Long id) {
+        return empenhos.findById(id).orElseThrow(() -> new RecursoNaoEncontradoException("Empenho não encontrado."));
+    }
+
+    // ---------- Nota de lançamento ----------
+
+    public NotaLancamento incluirNota(Long empenhoId, NotaLancamento.Dados d) {
+        Empenho e = empenho(empenhoId);
+        exigirNumeroNota(e, d, -1L);
+        NotaLancamento n = new NotaLancamento(e, d);
+        exigirNoMes(e, n, null);
+        return notas.save(n);
+    }
+
+    public NotaLancamento alterarNota(Long id, NotaLancamento.Dados d) {
+        NotaLancamento n = nota(id);
+        exigirNumeroNota(n.getEmpenho(), d, id);
+        n.alterar(d);
+        exigirNoMes(n.getEmpenho(), n, id);
+        BigDecimal programado = soma(programacoes.findAllByNotaLancamentoId(id), ProgramacaoDesembolso::getValor);
+        if (programado.compareTo(n.getValor()) > 0) {
+            throw new RegraNegocioException("A nota já tem " + moeda(programado) + " em programações de desembolso: o valor não pode ficar menor.");
+        }
+        return n;
+    }
+
+    public void excluirNota(Long id) {
+        NotaLancamento n = nota(id);
+        if (programacoes.existsByNotaLancamentoId(id)) {
+            throw new RegraNegocioException("A nota tem programação de desembolso: exclua as programações antes.");
+        }
+        notas.delete(n);
+    }
+
+    private void exigirNumeroNota(Empenho e, NotaLancamento.Dados d, Long excetoId) {
+        if (notas.numeroUsado(e.getUnidadeGestora().getId(), (short) d.ano(), d.numero().trim().toUpperCase(), excetoId)) {
+            throw new RegraNegocioException("Já existe a nota de lançamento " + d.ano() + "NL" + d.numero().trim().toUpperCase()
+                    + " nessa Unidade Gestora.");
+        }
+    }
+
+    /** O que se liquida num mês não passa do programado no empenho para aquele mês. */
+    private void exigirNoMes(Empenho e, NotaLancamento n, Long excetoId) {
+        BigDecimal outras = soma(notas.findAllByEmpenhoId(e.getId()).stream()
+                .filter(x -> x.getMesReferencia() == n.getMesReferencia() && (excetoId == null || !x.getId().equals(excetoId)))
+                .toList(), NotaLancamento::getValor);
+        BigDecimal programado = e.programadoNoMes(n.getMesReferencia());
+        BigDecimal saldo = programado.subtract(outras);
+        if (n.getValor().compareTo(saldo) > 0) {
+            throw new RegraNegocioException("Saldo do empenho no mês " + n.getMesReferencia() + ": " + moeda(saldo)
+                    + ". A nota de " + moeda(n.getValor()) + " passa do programado.");
+        }
+    }
+
+    private NotaLancamento nota(Long id) {
+        return notas.findById(id).orElseThrow(() -> new RecursoNaoEncontradoException("Nota de lançamento não encontrada."));
+    }
+
+    // ---------- Programação de desembolso ----------
+
+    public ProgramacaoDesembolso incluirProgramacao(Long notaId, ProgramacaoDesembolso.Dados d) {
+        NotaLancamento n = nota(notaId);
+        exigirNumeroProgramacao(n, d, -1L);
+        ProgramacaoDesembolso p = new ProgramacaoDesembolso(n, d);
+        exigirSaldoNota(n, p, null);
+        return programacoes.save(p);
+    }
+
+    public ProgramacaoDesembolso alterarProgramacao(Long id, ProgramacaoDesembolso.Dados d) {
+        ProgramacaoDesembolso p = programacao(id);
+        exigirNumeroProgramacao(p.getNotaLancamento(), d, id);
+        p.alterar(d);
+        exigirSaldoNota(p.getNotaLancamento(), p, id);
+        BigDecimal pago = soma(pagamentos.findAllByProgramacaoDesembolsoId(id), Pagamento::getValorPago);
+        if (pago.compareTo(p.getValor()) > 0) {
+            throw new RegraNegocioException("A programação já tem " + moeda(pago) + " pagos: o valor não pode ficar menor.");
+        }
+        return p;
+    }
+
+    public void excluirProgramacao(Long id) {
+        ProgramacaoDesembolso p = programacao(id);
+        if (pagamentos.existsByProgramacaoDesembolsoId(id)) {
+            throw new RegraNegocioException("A programação tem pagamento: exclua os pagamentos antes.");
+        }
+        programacoes.delete(p);
+    }
+
+    private void exigirNumeroProgramacao(NotaLancamento n, ProgramacaoDesembolso.Dados d, Long excetoId) {
+        if (programacoes.numeroUsado(n.getEmpenho().getUnidadeGestora().getId(), (short) d.ano(),
+                d.numero().trim().toUpperCase(), excetoId)) {
+            throw new RegraNegocioException("Já existe a programação de desembolso " + d.ano() + "PD"
+                    + d.numero().trim().toUpperCase() + " nessa Unidade Gestora.");
+        }
+    }
+
+    private void exigirSaldoNota(NotaLancamento n, ProgramacaoDesembolso p, Long excetoId) {
+        BigDecimal outras = soma(programacoes.findAllByNotaLancamentoId(n.getId()).stream()
+                .filter(x -> excetoId == null || !x.getId().equals(excetoId)).toList(), ProgramacaoDesembolso::getValor);
+        BigDecimal saldo = n.getValor().subtract(outras);
+        if (p.getValor().compareTo(saldo) > 0) {
+            throw new RegraNegocioException("Saldo da nota de lançamento: " + moeda(saldo) + ". A programação de "
+                    + moeda(p.getValor()) + " passa desse saldo.");
+        }
+    }
+
+    private ProgramacaoDesembolso programacao(Long id) {
+        return programacoes.findById(id)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Programação de desembolso não encontrada."));
+    }
+
+    // ---------- Pagamento ----------
+
+    public Pagamento incluirPagamento(Long programacaoId, Pagamento.Dados d) {
+        ProgramacaoDesembolso p = programacao(programacaoId);
+        Pagamento g = new Pagamento(p, d);
+        exigirSaldoProgramacao(p, g, null);
+        return pagamentos.save(g);
+    }
+
+    public Pagamento alterarPagamento(Long id, Pagamento.Dados d) {
+        Pagamento g = pagamento(id);
+        g.alterar(d);
+        exigirSaldoProgramacao(g.getProgramacaoDesembolso(), g, id);
+        return g;
+    }
+
+    public void excluirPagamento(Long id) {
+        pagamentos.delete(pagamento(id));
+    }
+
+    private void exigirSaldoProgramacao(ProgramacaoDesembolso p, Pagamento g, Long excetoId) {
+        BigDecimal outros = soma(pagamentos.findAllByProgramacaoDesembolsoId(p.getId()).stream()
+                .filter(x -> excetoId == null || !x.getId().equals(excetoId)).toList(), Pagamento::getValorPago);
+        BigDecimal saldo = p.getValor().subtract(outros);
+        if (g.getValorPago().compareTo(saldo) > 0) {
+            throw new RegraNegocioException("Saldo da programação de desembolso: " + moeda(saldo) + ". O valor pago de "
+                    + moeda(g.getValorPago()) + " passa desse saldo.");
+        }
+    }
+
+    private Pagamento pagamento(Long id) {
+        return pagamentos.findById(id).orElseThrow(() -> new RecursoNaoEncontradoException("Pagamento não encontrado."));
+    }
+}

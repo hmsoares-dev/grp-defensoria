@@ -46,9 +46,11 @@ class SegurancaConfig {
                         .requestMatchers(HttpMethod.POST, "/api/v1/loas/*/publicacao").hasRole("ADMINISTRADOR")
                         .requestMatchers("/api/v1/loas/**", "/api/v1/dotacoes/**", "/api/v1/classificacoes-despesa/**")
                                 .hasAnyRole("GESTOR", "ADMINISTRADOR")
-                        // Contratos: tabelas de apoio, desativação de anexo e exclusão de aditivo só Gestor/Administrador;
+                        // Contratos: tabelas de apoio, desativação de anexo e exclusão de aditivo e da execução financeira só Gestor/Administrador;
                         // contratos, fornecedores, aditivos, gestores/fiscais e anexos também o Operador (regra geral abaixo)
-                        .requestMatchers(HttpMethod.DELETE, "/api/v1/aditivos/*").hasAnyRole("GESTOR", "ADMINISTRADOR")
+                        .requestMatchers(HttpMethod.DELETE, "/api/v1/aditivos/*", "/api/v1/empenhos/*",
+                                "/api/v1/notas-lancamento/*", "/api/v1/programacoes-desembolso/*", "/api/v1/pagamentos/*")
+                                .hasAnyRole("GESTOR", "ADMINISTRADOR")
                         .requestMatchers("/api/v1/apoio-contratos/**", "/api/v1/anexos/*/desativacao")
                                 .hasAnyRole("GESTOR", "ADMINISTRADOR")
                         .requestMatchers(HttpMethod.POST, "/api/v1/naturezas-receita", "/api/v1/fontes-recurso",
