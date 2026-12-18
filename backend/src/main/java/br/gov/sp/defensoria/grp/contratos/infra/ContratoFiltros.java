@@ -51,9 +51,9 @@ public record ContratoFiltros(Long unidadeGestoraId, String fornecedor, Integer 
                 p.add(cb.equal(raiz.get("mesReajuste"), mesReajuste.shortValue()));
             }
             if (Boolean.TRUE.equals(vencidos)) {
-                p.add(cb.lessThan(raiz.get("dataFinal"), hoje));
+                p.add(cb.lessThan(raiz.get("dataFinalAtual"), hoje));
             } else if (vencendoEmDias != null) {
-                p.add(cb.between(raiz.get("dataFinal"), hoje, hoje.plusDays(vencendoEmDias)));
+                p.add(cb.between(raiz.get("dataFinalAtual"), hoje, hoje.plusDays(vencendoEmDias)));
             }
             if (fornecedor != null && !fornecedor.isBlank()) {
                 Subquery<Long> sq = consulta.subquery(Long.class);

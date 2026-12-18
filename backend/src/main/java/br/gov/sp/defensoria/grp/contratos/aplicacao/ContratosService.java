@@ -4,9 +4,11 @@ import br.gov.sp.defensoria.grp.comum.RecursoNaoEncontradoException;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestora;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestoraRepository;
+import br.gov.sp.defensoria.grp.contratos.dominio.Aditivo;
 import br.gov.sp.defensoria.grp.contratos.dominio.Anexo;
 import br.gov.sp.defensoria.grp.contratos.dominio.Contrato;
 import br.gov.sp.defensoria.grp.contratos.dominio.Documento;
+import br.gov.sp.defensoria.grp.contratos.dominio.EspecieAditivo;
 import br.gov.sp.defensoria.grp.contratos.dominio.FormaContratacao;
 import br.gov.sp.defensoria.grp.contratos.dominio.Fornecedor;
 import br.gov.sp.defensoria.grp.contratos.dominio.ItemApoio;
@@ -15,6 +17,7 @@ import br.gov.sp.defensoria.grp.contratos.dominio.Responsavel;
 import br.gov.sp.defensoria.grp.contratos.dominio.SituacaoContrato;
 import br.gov.sp.defensoria.grp.contratos.dominio.TipoItemApoio;
 import br.gov.sp.defensoria.grp.contratos.dominio.UnidadePrazo;
+import br.gov.sp.defensoria.grp.contratos.infra.AditivoRepository;
 import br.gov.sp.defensoria.grp.contratos.infra.AnexoRepository;
 import br.gov.sp.defensoria.grp.contratos.infra.ContratoFiltros;
 import br.gov.sp.defensoria.grp.contratos.infra.ContratoRepository;
@@ -38,7 +41,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Etapa 1 do módulo de Contratos: tabelas de apoio, fornecedores, contratos, gestores/fiscais e anexos. */
+/** Módulo de Contratos: tabelas de apoio, fornecedores, contratos, aditivos/reajustes, gestores/fiscais e anexos. */
 @Service
 @Transactional
 public class ContratosService {
@@ -51,13 +54,14 @@ public class ContratosService {
     private final ItemApoioRepository apoio;
     private final ResponsavelRepository responsaveis;
     private final AnexoRepository anexos;
+    private final AditivoRepository aditivos;
     private final UnidadeGestoraRepository unidades;
     private final OrcamentoParaContratos orcamento;
     private final AuditorAware<String> auditor;
     private final Clock relogio;
 
     public ContratosService(ContratoRepository contratos, FornecedorRepository fornecedores, ItemApoioRepository apoio,
-                            ResponsavelRepository responsaveis, AnexoRepository anexos,
+                            ResponsavelRepository responsaveis, AnexoRepository anexos, AditivoRepository aditivos,
                             UnidadeGestoraRepository unidades, OrcamentoParaContratos orcamento,
                             AuditorAware<String> auditor, Optional<Clock> relogio) {
         this.contratos = contratos;
@@ -65,6 +69,7 @@ public class ContratosService {
         this.apoio = apoio;
         this.responsaveis = responsaveis;
         this.anexos = anexos;
+        this.aditivos = aditivos;
         this.unidades = unidades;
         this.orcamento = orcamento;
         this.auditor = auditor;
@@ -161,7 +166,7 @@ public class ContratosService {
     @Transactional(readOnly = true)
     public List<Contrato> pesquisar(ContratoFiltros filtros) {
         return contratos.findAll(filtros.especificacao(hoje()),
-                Sort.by("dataFinal").ascending().and(Sort.by("ano", "numero")));
+                Sort.by("dataFinalAtual").ascending().and(Sort.by("ano", "numero")));
     }
 
     @Transactional(readOnly = true)
@@ -184,6 +189,7 @@ public class ContratosService {
             throw new RegraNegocioException("Já existe o contrato " + d.numero() + "/" + d.ano() + " nessa Unidade Gestora.");
         }
         c.alterar(dados);
+        c.atualizarComAditivos(aditivos.findAllByContratoIdOrderByCriadoEmAscIdAsc(id));
         return c;
     }
 
@@ -218,6 +224,62 @@ public class ContratosService {
         var ids = lista.stream().map(Contrato::getNaturezaDespesaId).filter(i -> i != null).collect(Collectors.toSet());
         return ids.isEmpty() ? Map.of()
                 : orcamento.naturezasDespesa(ids).stream().collect(Collectors.toMap(NaturezaDespesa::id, Function.identity()));
+    }
+
+    // ---------- Aditivos e reajustes ----------
+
+    public record DadosAditivo(String nome, Long tipoAditivoId, Long indiceReajusteId, BigDecimal percentualIndice,
+                               BigDecimal valor, LocalDate dataAssinatura, LocalDate dataPublicacao,
+                               LocalDate dataInicioVigencia, Integer prazoVigencia, UnidadePrazo unidadePrazo,
+                               boolean comGarantia, BigDecimal garantiaPercentual, BigDecimal garantiaValor,
+                               Long garantiaModalidadeId, LocalDate garantiaDataRecebimento,
+                               LocalDate garantiaDataDevolucao, String observacao) {
+    }
+
+    @Transactional(readOnly = true)
+    public List<Aditivo> aditivos(Long contratoId) {
+        contrato(contratoId);
+        return aditivos.findAllByContratoIdOrderByCriadoEmAscIdAsc(contratoId);
+    }
+
+    public Aditivo incluirAditivo(Long contratoId, EspecieAditivo especie, DadosAditivo d) {
+        Contrato c = contrato(contratoId);
+        c.exigirVigente();
+        Aditivo a = aditivos.save(new Aditivo(c, especie, dadosAditivo(d)));
+        recalcular(c);
+        return a;
+    }
+
+    public Aditivo alterarAditivo(Long id, DadosAditivo d) {
+        Aditivo a = aditivo(id);
+        a.alterar(dadosAditivo(d));
+        recalcular(a.getContrato());
+        return a;
+    }
+
+    public void excluirAditivo(Long id) {
+        Aditivo a = aditivo(id);
+        Contrato c = a.getContrato();
+        aditivos.delete(a);
+        aditivos.flush();
+        recalcular(c);
+    }
+
+    private void recalcular(Contrato c) {
+        aditivos.flush();
+        c.atualizarComAditivos(aditivos.findAllByContratoIdOrderByCriadoEmAscIdAsc(c.getId()));
+    }
+
+    private Aditivo aditivo(Long id) {
+        return aditivos.findById(id).orElseThrow(() -> new RecursoNaoEncontradoException("Aditivo não encontrado."));
+    }
+
+    private Aditivo.Dados dadosAditivo(DadosAditivo d) {
+        return new Aditivo.Dados(d.nome(), itemOuNulo(d.tipoAditivoId()), itemOuNulo(d.indiceReajusteId()),
+                d.percentualIndice(), d.valor(), d.dataAssinatura(), d.dataPublicacao(), d.dataInicioVigencia(),
+                d.prazoVigencia(), d.unidadePrazo(), d.comGarantia(), d.garantiaPercentual(), d.garantiaValor(),
+                itemOuNulo(d.garantiaModalidadeId()), d.garantiaDataRecebimento(), d.garantiaDataDevolucao(),
+                d.observacao());
     }
 
     // ---------- Gestores e fiscais ----------

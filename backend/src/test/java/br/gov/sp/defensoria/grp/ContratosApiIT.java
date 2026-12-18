@@ -27,7 +27,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
-/** Módulo de Contratos, etapa 1: fornecedores, contrato, vencimento, gestores/fiscais e anexos. */
+/** Módulo de Contratos: fornecedores, contrato, vencimento, aditivos/reajustes, gestores/fiscais e anexos. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(ClassificacaoApiIT.Banco.class)
@@ -258,5 +258,89 @@ class ContratosApiIT {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.ativo").value(false))
                 .andExpect(jsonPath("$.desativadoPor").value("gestor.contratos"));
+    }
+
+    @Test
+    void aditivosProrrogamEAtualizamValorEReajusteAplicaIndice() throws Exception {
+        long ug = idUg("420101");
+        long f = fornecedor("60.701.190/0001-04", "Aditivos Ltda");
+        // 125.000,50 de 01/01/2026 a 31/12/2026
+        long id = criar("/api/v1/contratos", operador(),
+                contrato(ug, 2001, f, LocalDate.of(2026, 1, 1), 12, "MESES", ""));
+        long prorrogacao = idApoio("TIPO_ADITIVO", "Acréscimo de valor e prorrogação do prazo contratual");
+        long supressao = idApoio("TIPO_ADITIVO", "Supressão de valor");
+        long indice = idApoio("INDICE_REAJUSTE", "IPCA/IBGE");
+
+        // 1º aditivo: + 25.000,10 (20%) e mais 12 meses a partir de 01/01/2027
+        long a1 = criar("/api/v1/contratos/" + id + "/aditivos", operador(), """
+                {"especie":"ADITIVO","nome":"1º Termo Aditivo","tipoAditivoId":%d,"valor":25000.10,
+                 "dataAssinatura":"2026-12-10","dataInicioVigencia":"2027-01-01","prazoVigencia":12,
+                 "unidadePrazo":"MESES"}
+                """.formatted(prorrogacao));
+        mvc.perform(get("/api/v1/contratos/" + id).with(consulta()))
+                .andExpect(jsonPath("$.dataFinal").value("2026-12-31"))
+                .andExpect(jsonPath("$.dataFinalAtual").value("2027-12-31"))
+                .andExpect(jsonPath("$.valorAtual").value(150000.60));
+
+        // reajuste não prorroga
+        mvc.perform(post("/api/v1/contratos/" + id + "/aditivos").with(operador())
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"especie":"REAJUSTE","nome":"Reajuste 2027","indiceReajusteId":%d,
+                                 "percentualIndice":4.5,"valor":100,"dataInicioVigencia":"2027-01-01",
+                                 "prazoVigencia":1,"unidadePrazo":"MESES"}
+                                """.formatted(indice)))
+                .andExpect(status().isUnprocessableContent());
+        criar("/api/v1/contratos/" + id + "/aditivos", operador(), """
+                {"especie":"REAJUSTE","nome":"Reajuste 2027","indiceReajusteId":%d,"percentualIndice":4.5,
+                 "valor":6750.03}
+                """.formatted(indice));
+
+        // 2º aditivo: acréscimo que passa de 25% (só aviso) e supressão
+        long a2 = criar("/api/v1/contratos/" + id + "/aditivos", operador(), """
+                {"especie":"ADITIVO","nome":"2º Termo Aditivo","tipoAditivoId":%d,"valor":10000}
+                """.formatted(prorrogacao));
+        criar("/api/v1/contratos/" + id + "/aditivos", operador(), """
+                {"especie":"ADITIVO","nome":"3º Termo Aditivo","tipoAditivoId":%d,"valor":-5000}
+                """.formatted(supressao));
+        mvc.perform(get("/api/v1/contratos/" + id + "/aditivos").with(consulta()))
+                .andExpect(jsonPath("$.itens", hasSize(4)))
+                .andExpect(jsonPath("$.itens[0].percentualSobreOriginal").value(20.00))
+                .andExpect(jsonPath("$.acrescimos").value(35000.10))
+                .andExpect(jsonPath("$.supressoes").value(5000))
+                .andExpect(jsonPath("$.reajustes").value(6750.03))
+                .andExpect(jsonPath("$.percentualAcrescimos").value(28.00))
+                .andExpect(jsonPath("$.acimaDoLimite").value(true))
+                .andExpect(jsonPath("$.valorAtual").value(161750.63))
+                .andExpect(jsonPath("$.dataFinalAtual").value("2027-12-31"));
+
+        // supressão que deixaria o valor negativo é recusada
+        mvc.perform(put("/api/v1/aditivos/" + a2).with(operador()).contentType(MediaType.APPLICATION_JSON).content("""
+                        {"especie":"ADITIVO","nome":"2º Termo Aditivo","tipoAditivoId":%d,"valor":-999999}
+                        """.formatted(prorrogacao)))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.detail").value("As supressões não podem deixar o valor do contrato negativo."));
+
+        // excluir só Gestor/Administrador; ao excluir a prorrogação, a vigência volta
+        mvc.perform(delete("/api/v1/aditivos/" + a1).with(operador())).andExpect(status().isForbidden());
+        mvc.perform(delete("/api/v1/aditivos/" + a1).with(gestor())).andExpect(status().isNoContent());
+        mvc.perform(get("/api/v1/contratos/" + id).with(consulta()))
+                .andExpect(jsonPath("$.dataFinalAtual").value("2026-12-31"))
+                .andExpect(jsonPath("$.valorAtual").value(136750.53));
+
+        // contrato encerrado não recebe aditivo; consulta não inclui
+        mvc.perform(post("/api/v1/contratos/" + id + "/aditivos").with(consulta())
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(put("/api/v1/contratos/" + id).with(operador()).contentType(MediaType.APPLICATION_JSON)
+                        .content(contrato(ug, 2001, f, LocalDate.of(2026, 1, 1), 12, "MESES", "")
+                                .replace("EM_EXECUCAO", "ENCERRADO")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.valorAtual").value(136750.53));
+        mvc.perform(post("/api/v1/contratos/" + id + "/aditivos").with(operador())
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"especie":"ADITIVO","nome":"4º","tipoAditivoId":%d,"valor":0}
+                                """.formatted(prorrogacao)))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.detail").value("Contrato encerrado ou rescindido não recebe aditivo nem reajuste."));
     }
 }

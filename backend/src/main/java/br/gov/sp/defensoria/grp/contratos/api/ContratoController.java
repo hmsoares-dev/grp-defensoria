@@ -3,9 +3,12 @@ package br.gov.sp.defensoria.grp.contratos.api;
 import br.gov.sp.defensoria.grp.contratos.aplicacao.ContratosService;
 import br.gov.sp.defensoria.grp.contratos.aplicacao.ContratosService.DadosContrato;
 import br.gov.sp.defensoria.grp.contratos.aplicacao.ContratosService.DadosResponsavel;
+import br.gov.sp.defensoria.grp.contratos.aplicacao.ContratosService.DadosAditivo;
+import br.gov.sp.defensoria.grp.contratos.dominio.Aditivo;
 import br.gov.sp.defensoria.grp.contratos.dominio.AlertaVencimento;
 import br.gov.sp.defensoria.grp.contratos.dominio.Anexo;
 import br.gov.sp.defensoria.grp.contratos.dominio.Contrato;
+import br.gov.sp.defensoria.grp.contratos.dominio.EspecieAditivo;
 import br.gov.sp.defensoria.grp.contratos.dominio.FormaContratacao;
 import br.gov.sp.defensoria.grp.contratos.dominio.Fornecedor;
 import br.gov.sp.defensoria.grp.contratos.dominio.ItemApoio;
@@ -27,6 +30,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Comparator;
@@ -89,7 +93,8 @@ class ContratoController {
     record ContratoResumoDto(Long id, UnidadeRef unidadeGestora, String numeroFormatado, int numero, int ano,
                              String processoAdministrativo, List<FornecedorRef> fornecedores, Ref classificacao,
                              SituacaoContrato situacao, String objeto, BigDecimal valorOriginal,
-                             LocalDate dataInicioVigencia, LocalDate dataFinal, long diasParaVencimento,
+                             BigDecimal valorAtual, LocalDate dataInicioVigencia, LocalDate dataFinal,
+                             LocalDate dataFinalAtual, long diasParaVencimento,
                              AlertaVencimento alerta, List<Ref> centrosCusto, Instant alteradoEm, String alteradoPor) {
     }
 
@@ -100,7 +105,7 @@ class ContratoController {
                 c.numeroFormatado(), c.getNumero(), c.getAno(), c.getProcessoAdministrativo(),
                 c.getFornecedores().stream().map(FornecedorRef::de).sorted(Comparator.comparing(FornecedorRef::nome)).toList(),
                 Ref.de(c.getClassificacao()), c.getSituacao(), c.getObjeto(), c.getValorOriginal(),
-                c.getDataInicioVigencia(), c.getDataFinal(), dias, AlertaVencimento.de(c.getSituacao(), dias),
+                c.getValorAtual(), c.getDataInicioVigencia(), c.getDataFinal(), c.getDataFinalAtual(), dias, AlertaVencimento.de(c.getSituacao(), dias),
                 c.getCentrosCusto().stream().map(Ref::de).sorted(Comparator.comparing(Ref::descricao)).toList(),
                 c.getAlteradoEm() != null ? c.getAlteradoEm() : c.getCriadoEm(),
                 c.getAlteradoPor() != null ? c.getAlteradoPor() : c.getCriadoPor());
@@ -155,9 +160,10 @@ class ContratoController {
                        SituacaoContrato situacao, String objeto, String justificativa, NaturezaRef naturezaDespesa,
                        Ref classificacao, boolean rateioCentrosCusto, FormaContratacao formaContratacao,
                        Ref modalidade, String numeroLicitacao, Ref fundamentacao, Ref dispositivoLegal,
-                       BigDecimal valorOriginal, String assinadoPor, LocalDate dataAssinatura,
+                       BigDecimal valorOriginal, BigDecimal valorAtual, String assinadoPor, LocalDate dataAssinatura,
                        LocalDate dataPublicacao, LocalDate dataInicioVigencia, LocalDate dataOrdemServico,
-                       int prazoVigencia, UnidadePrazo unidadePrazo, LocalDate dataFinal, long diasParaVencimento,
+                       int prazoVigencia, UnidadePrazo unidadePrazo, LocalDate dataFinal, LocalDate dataFinalAtual,
+                       long diasParaVencimento,
                        AlertaVencimento alerta, boolean comReajuste, Ref indiceReajuste, Integer mesReajuste,
                        LocalDate dataReajuste, boolean comGarantia, BigDecimal garantiaPercentual,
                        Ref garantiaModalidade, LocalDate garantiaDataRecebimento, LocalDate garantiaDataDevolucao,
@@ -176,8 +182,9 @@ class ContratoController {
                 NaturezaRef.de(natureza), Ref.de(c.getClassificacao()), c.isRateioCentrosCusto(),
                 c.getFormaContratacao(), Ref.de(c.getModalidade()), c.getNumeroLicitacao(),
                 Ref.de(c.getFundamentacao()), Ref.de(c.getDispositivoLegal()), c.getValorOriginal(),
-                c.getAssinadoPor(), c.getDataAssinatura(), c.getDataPublicacao(), c.getDataInicioVigencia(),
-                c.getDataOrdemServico(), c.getPrazoVigencia(), c.getUnidadePrazo(), c.getDataFinal(), dias,
+                c.getValorAtual(), c.getAssinadoPor(), c.getDataAssinatura(), c.getDataPublicacao(),
+                c.getDataInicioVigencia(), c.getDataOrdemServico(), c.getPrazoVigencia(), c.getUnidadePrazo(),
+                c.getDataFinal(), c.getDataFinalAtual(), dias,
                 AlertaVencimento.de(c.getSituacao(), dias), c.isComReajuste(), Ref.de(c.getIndiceReajuste()),
                 c.getMesReajuste() == null ? null : c.getMesReajuste().intValue(), c.getDataReajuste(),
                 c.isComGarantia(), c.getGarantiaPercentual(), Ref.de(c.getGarantiaModalidade()),
@@ -259,6 +266,123 @@ class ContratoController {
     @Transactional
     ContratoDto alterar(@PathVariable Long id, @Valid @RequestBody ContratoRequest r) {
         return dto(servico.alterarContrato(id, r.dados()));
+    }
+
+    // ---------- Aditivos e reajustes ----------
+
+    /** Limite de acréscimos da Lei 14.133/2021, art. 125 (25% do valor inicial atualizado). */
+    static final BigDecimal LIMITE_ACRESCIMO = new BigDecimal("25");
+
+    record AditivoDto(Long id, EspecieAditivo especie, String nome, Ref tipoAditivo, Ref indiceReajuste,
+                      BigDecimal percentualIndice, BigDecimal valor, BigDecimal percentualSobreOriginal,
+                      LocalDate dataAssinatura, LocalDate dataPublicacao, LocalDate dataInicioVigencia,
+                      Integer prazoVigencia, UnidadePrazo unidadePrazo, LocalDate dataFinal, boolean comGarantia,
+                      BigDecimal garantiaPercentual, BigDecimal garantiaValor, Ref garantiaModalidade,
+                      LocalDate garantiaDataRecebimento, LocalDate garantiaDataDevolucao, String observacao,
+                      Instant alteradoEm, String alteradoPor) {
+    }
+
+    private static BigDecimal percentual(BigDecimal valor, BigDecimal base) {
+        return base == null || base.signum() == 0 ? null
+                : valor.multiply(BigDecimal.valueOf(100)).divide(base, 2, RoundingMode.HALF_UP);
+    }
+
+    private static AditivoDto aditivoDto(Aditivo a) {
+        return new AditivoDto(a.getId(), a.getEspecie(), a.getNome(), Ref.de(a.getTipoAditivo()),
+                Ref.de(a.getIndiceReajuste()), a.getPercentualIndice(), a.getValor(),
+                percentual(a.getValor(), a.getContrato().getValorOriginal()), a.getDataAssinatura(),
+                a.getDataPublicacao(), a.getDataInicioVigencia(), a.getPrazoVigencia(), a.getUnidadePrazo(),
+                a.getDataFinal(), a.isComGarantia(), a.getGarantiaPercentual(), a.getGarantiaValor(),
+                Ref.de(a.getGarantiaModalidade()), a.getGarantiaDataRecebimento(), a.getGarantiaDataDevolucao(),
+                a.getObservacao(), a.getAlteradoEm() != null ? a.getAlteradoEm() : a.getCriadoEm(),
+                a.getAlteradoPor() != null ? a.getAlteradoPor() : a.getCriadoPor());
+    }
+
+    /**
+     * Aditivos e reajustes do contrato com o resumo: acréscimos e supressões somados (em valor e % do valor
+     * original) e aviso quando os acréscimos passam de 25% (apenas aviso, não bloqueia).
+     */
+    record AditivosDto(BigDecimal valorOriginal, BigDecimal acrescimos, BigDecimal supressoes, BigDecimal reajustes,
+                       BigDecimal valorAtual, BigDecimal percentualAcrescimos, BigDecimal percentualSupressoes,
+                       boolean acimaDoLimite, LocalDate dataFinal, LocalDate dataFinalAtual,
+                       List<AditivoDto> itens) {
+    }
+
+    @GetMapping("/contratos/{id}/aditivos")
+    @Transactional(readOnly = true)
+    AditivosDto aditivos(@PathVariable Long id) {
+        Contrato c = servico.contrato(id);
+        List<Aditivo> lista = servico.aditivos(id);
+        BigDecimal acrescimos = BigDecimal.ZERO;
+        BigDecimal supressoes = BigDecimal.ZERO;
+        BigDecimal reajustes = BigDecimal.ZERO;
+        for (Aditivo a : lista) {
+            if (a.getEspecie() == EspecieAditivo.REAJUSTE) {
+                reajustes = reajustes.add(a.getValor());
+            } else if (a.getValor().signum() > 0) {
+                acrescimos = acrescimos.add(a.getValor());
+            } else {
+                supressoes = supressoes.add(a.getValor().negate());
+            }
+        }
+        BigDecimal pctAcrescimos = percentual(acrescimos, c.getValorOriginal());
+        return new AditivosDto(c.getValorOriginal(), acrescimos, supressoes, reajustes, c.getValorAtual(),
+                pctAcrescimos, percentual(supressoes, c.getValorOriginal()),
+                pctAcrescimos != null && pctAcrescimos.compareTo(LIMITE_ACRESCIMO) > 0,
+                c.getDataFinal(), c.getDataFinalAtual(), lista.stream().map(ContratoController::aditivoDto).toList());
+    }
+
+    record AditivoRequest(
+            @NotNull(message = "Informe se é aditivo ou reajuste") EspecieAditivo especie,
+            @NotBlank(message = "Informe o nome") @Size(max = 100, message = "No máximo 100 caracteres") String nome,
+            Long tipoAditivoId,
+            Long indiceReajusteId,
+            @DecimalMin(value = "-100", message = "Percentual inválido")
+            @DecimalMax(value = "1000", message = "Percentual inválido")
+            @Digits(integer = 3, fraction = 4, message = "Percentual com no máximo 4 casas decimais") BigDecimal percentualIndice,
+            @NotNull(message = "Informe o valor (0 se não altera o valor)")
+            @Digits(integer = 13, fraction = 2, message = "Valor com no máximo 2 casas decimais") BigDecimal valor,
+            LocalDate dataAssinatura,
+            LocalDate dataPublicacao,
+            LocalDate dataInicioVigencia,
+            @Min(value = 1, message = "Prazo inválido") @Max(value = 36500, message = "Prazo inválido") Integer prazoVigencia,
+            UnidadePrazo unidadePrazo,
+            Boolean comGarantia,
+            @DecimalMin(value = "0.01", message = "Percentual inválido")
+            @DecimalMax(value = "100", message = "Percentual inválido") BigDecimal garantiaPercentual,
+            @DecimalMin(value = "0.01", message = "Valor inválido")
+            @Digits(integer = 13, fraction = 2, message = "Valor com no máximo 2 casas decimais") BigDecimal garantiaValor,
+            Long garantiaModalidadeId,
+            LocalDate garantiaDataRecebimento,
+            LocalDate garantiaDataDevolucao,
+            @Size(max = 2000, message = "No máximo 2000 caracteres") String observacao) {
+
+        DadosAditivo dados() {
+            return new DadosAditivo(nome, tipoAditivoId, indiceReajusteId, percentualIndice, valor, dataAssinatura,
+                    dataPublicacao, dataInicioVigencia, prazoVigencia, unidadePrazo, Boolean.TRUE.equals(comGarantia),
+                    garantiaPercentual, garantiaValor, garantiaModalidadeId, garantiaDataRecebimento,
+                    garantiaDataDevolucao, observacao);
+        }
+    }
+
+    @PostMapping("/contratos/{id}/aditivos")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Transactional
+    AditivoDto incluirAditivo(@PathVariable Long id, @Valid @RequestBody AditivoRequest r) {
+        return aditivoDto(servico.incluirAditivo(id, r.especie(), r.dados()));
+    }
+
+    @PutMapping("/aditivos/{id}")
+    @Transactional
+    AditivoDto alterarAditivo(@PathVariable Long id, @Valid @RequestBody AditivoRequest r) {
+        return aditivoDto(servico.alterarAditivo(id, r.dados()));
+    }
+
+    @DeleteMapping("/aditivos/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Transactional
+    void excluirAditivo(@PathVariable Long id) {
+        servico.excluirAditivo(id);
     }
 
     // ---------- Gestores e fiscais ----------

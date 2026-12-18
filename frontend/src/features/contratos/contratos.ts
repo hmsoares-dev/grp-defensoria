@@ -13,6 +13,7 @@ export type TipoItemApoio =
   | 'MODALIDADE_GARANTIA'
   | 'INDICE_REAJUSTE'
   | 'TIPO_ANEXO'
+  | 'TIPO_ADITIVO'
 
 /** Nome e rota de cada tabela de apoio do contrato. */
 export const TIPOS_APOIO: Record<TipoItemApoio, { titulo: string; singular: string; rota: string; icone: string }> = {
@@ -24,6 +25,7 @@ export const TIPOS_APOIO: Record<TipoItemApoio, { titulo: string; singular: stri
   MODALIDADE_GARANTIA: { titulo: 'Modalidades de garantia', singular: 'modalidade de garantia', rota: '/contratos/cadastros/garantias', icone: 'sym_r_verified_user' },
   INDICE_REAJUSTE: { titulo: 'Índices de reajuste', singular: 'índice', rota: '/contratos/cadastros/indices', icone: 'sym_r_trending_up' },
   TIPO_ANEXO: { titulo: 'Tipos de anexo', singular: 'tipo de anexo', rota: '/contratos/cadastros/tipos-anexo', icone: 'sym_r_attach_file' },
+  TIPO_ADITIVO: { titulo: 'Tipos de aditivo', singular: 'tipo de aditivo', rota: '/contratos/cadastros/tipos-aditivo', icone: 'sym_r_post_add' },
 }
 
 export interface ItemApoio {
@@ -214,8 +216,10 @@ export interface ContratoResumo {
   situacao: SituacaoContrato
   objeto: string
   valorOriginal: number
+  valorAtual: number
   dataInicioVigencia: string
   dataFinal: string
+  dataFinalAtual: string
   diasParaVencimento: number
   alerta: AlertaVencimento | null
   centrosCusto: RefApoio[]
@@ -283,6 +287,7 @@ export interface Contrato {
   fundamentacao: RefApoio | null
   dispositivoLegal: RefApoio | null
   valorOriginal: number
+  valorAtual: number
   assinadoPor: string | null
   dataAssinatura: string | null
   dataPublicacao: string | null
@@ -291,6 +296,7 @@ export interface Contrato {
   prazoVigencia: number
   unidadePrazo: UnidadePrazo
   dataFinal: string
+  dataFinalAtual: string
   diasParaVencimento: number
   alerta: AlertaVencimento | null
   comReajuste: boolean
@@ -449,6 +455,113 @@ export function useSalvarContrato() {
       id ? putJson<Contrato>(`/contratos/${id}`, dados) : postJson<Contrato>('/contratos', dados),
     onSuccess: () => cliente.invalidateQueries({ queryKey: ['contratos'] }),
   })
+}
+
+// ---------- Aditivos e reajustes ----------
+
+export type EspecieAditivo = 'ADITIVO' | 'REAJUSTE'
+
+export interface DadosAditivo {
+  especie: EspecieAditivo
+  nome: string
+  tipoAditivoId: number | null
+  indiceReajusteId: number | null
+  percentualIndice: number | null
+  valor: number | null
+  dataAssinatura: string | null
+  dataPublicacao: string | null
+  dataInicioVigencia: string | null
+  prazoVigencia: number | null
+  unidadePrazo: UnidadePrazo | null
+  comGarantia: boolean
+  garantiaPercentual: number | null
+  garantiaValor: number | null
+  garantiaModalidadeId: number | null
+  garantiaDataRecebimento: string | null
+  garantiaDataDevolucao: string | null
+  observacao: string | null
+}
+
+export interface Aditivo {
+  id: number
+  especie: EspecieAditivo
+  nome: string
+  tipoAditivo: RefApoio | null
+  indiceReajuste: RefApoio | null
+  percentualIndice: number | null
+  valor: number
+  percentualSobreOriginal: number | null
+  dataAssinatura: string | null
+  dataPublicacao: string | null
+  dataInicioVigencia: string | null
+  prazoVigencia: number | null
+  unidadePrazo: UnidadePrazo | null
+  dataFinal: string | null
+  comGarantia: boolean
+  garantiaPercentual: number | null
+  garantiaValor: number | null
+  garantiaModalidade: RefApoio | null
+  garantiaDataRecebimento: string | null
+  garantiaDataDevolucao: string | null
+  observacao: string | null
+  alteradoEm: string
+  alteradoPor: string
+}
+
+export interface Aditivos {
+  valorOriginal: number
+  acrescimos: number
+  supressoes: number
+  reajustes: number
+  valorAtual: number
+  percentualAcrescimos: number | null
+  percentualSupressoes: number | null
+  acimaDoLimite: boolean
+  dataFinal: string
+  dataFinalAtual: string
+  itens: Aditivo[]
+}
+
+/** Limite de acréscimos da Lei 14.133/2021, art. 125. */
+export const LIMITE_ACRESCIMO = 25
+
+export function useAditivos(contratoId: MaybeRefOrGetter<number>) {
+  return useQuery({
+    queryKey: computed(() => ['contratos', toValue(contratoId), 'aditivos']),
+    queryFn: () => getJson<Aditivos>(`/contratos/${toValue(contratoId)}/aditivos`),
+  })
+}
+
+/** Aditivo muda vigência e valor do contrato: recarrega o contrato, a pesquisa e os avisos de vencimento. */
+export function useSalvarAditivo(contratoId: MaybeRefOrGetter<number>) {
+  const cliente = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, dados }: { id: number | null; dados: DadosAditivo }) =>
+      id
+        ? putJson<Aditivo>(`/aditivos/${id}`, dados)
+        : postJson<Aditivo>(`/contratos/${toValue(contratoId)}/aditivos`, dados),
+    onSuccess: () => cliente.invalidateQueries({ queryKey: ['contratos'] }),
+  })
+}
+
+export function useExcluirAditivo() {
+  const cliente = useQueryClient()
+  return useMutation({
+    mutationFn: (id: number) => deleteJson(`/aditivos/${id}`),
+    onSuccess: () => cliente.invalidateQueries({ queryKey: ['contratos'] }),
+  })
+}
+
+/** Valor do reajuste: percentual do índice sobre a base (valor atual sem o próprio reajuste), em centavos. */
+export function valorReajuste(base: number, percentual: number): number {
+  return Math.round(base * percentual) / 100
+}
+
+/** Dia seguinte (para sugerir o início da prorrogação logo após o fim da vigência atual). */
+export function diaSeguinte(iso: string): string {
+  const d = new Date(`${iso}T12:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + 1)
+  return d.toISOString().slice(0, 10)
 }
 
 // ---------- Gestores e fiscais ----------
