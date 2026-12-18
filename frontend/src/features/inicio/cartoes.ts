@@ -50,10 +50,19 @@ export const CARTOES: CartaoInicio[] = [
     para: '/orcamento/loa',
     componente: defineAsyncComponent(() => import('./cartoes/CartaoLoaExercicio.vue')),
   },
+  {
+    id: 'contratos.vencimentos',
+    modulo: 'contratos',
+    titulo: 'Contratos a vencer',
+    descricao: 'Contratos em execução que vencem nos próximos 150 dias.',
+    icone: 'sym_r_event_busy',
+    para: '/contratos',
+    componente: defineAsyncComponent(() => import('./cartoes/CartaoVencimentos.vue')),
+  },
 ]
 
 /** O que aparece para quem ainda não personalizou a tela (filtrado pelos módulos do perfil). */
 export const PADRAO = {
-  cartoes: ['receita.previsto-realizado', 'orcamento.loa-exercicio', 'receita.ultimas-receitas'],
-  atalhos: ['receita.nova-receita', 'receita.receitas', 'orcamento.loa'],
+  cartoes: ['receita.previsto-realizado', 'orcamento.loa-exercicio', 'contratos.vencimentos', 'receita.ultimas-receitas'],
+  atalhos: ['receita.nova-receita', 'receita.receitas', 'orcamento.loa', 'contratos.pesquisa'],
 }

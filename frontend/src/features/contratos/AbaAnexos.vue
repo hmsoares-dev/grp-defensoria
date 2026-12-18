@@ -1,0 +1,184 @@
+<script setup lang="ts">
+import { useQuasar } from 'quasar'
+import { computed, ref } from 'vue'
+import { ErroApi } from '../../api/cliente'
+import { formatarData } from '../receita/formato'
+import { useUsuarioAtual } from '../inicio/usuario'
+import {
+  type Anexo,
+  formatarTamanho,
+  opcoesApoio,
+  TAMANHO_MAXIMO_ANEXO,
+  useAnexos,
+  useDesativarAnexo,
+  useIncluirAnexo,
+  useItensApoio,
+} from './contratos'
+
+const props = defineProps<{ contratoId: number }>()
+const $q = useQuasar()
+
+const lista = useAnexos(() => props.contratoId)
+const tipos = useItensApoio('TIPO_ANEXO')
+const incluir = useIncluirAnexo(() => props.contratoId)
+const desativar = useDesativarAnexo(() => props.contratoId)
+const usuario = useUsuarioAtual()
+const podeDesativar = computed(() =>
+  (usuario.data.value?.perfis ?? []).some((p) => p === 'GESTOR' || p === 'ADMINISTRADOR'),
+)
+const mostrarInativos = ref(false)
+const visiveis = computed(() => (lista.data.value ?? []).filter((a) => mostrarInativos.value || a.ativo))
+
+const titulo = ref('')
+const tipoAnexoId = ref<number | null>(null)
+const arquivo = ref<File | null>(null)
+const erros = ref<Record<string, string>>({})
+const erroGeral = ref<string | null>(null)
+
+async function enviar() {
+  const e: Record<string, string> = {}
+  if (!titulo.value.trim()) e.titulo = 'Informe o título'
+  if (!tipoAnexoId.value) e.tipo = 'Informe o tipo'
+  if (!arquivo.value) e.arquivo = 'Escolha o arquivo'
+  else if (arquivo.value.size > TAMANHO_MAXIMO_ANEXO) e.arquivo = 'O arquivo passa de 20 MB'
+  erros.value = e
+  erroGeral.value = null
+  if (Object.keys(e).length) return
+  try {
+    await incluir.mutateAsync({ titulo: titulo.value.trim(), tipoAnexoId: tipoAnexoId.value!, arquivo: arquivo.value! })
+    titulo.value = ''
+    tipoAnexoId.value = null
+    arquivo.value = null
+  } catch (err) {
+    erroGeral.value = err instanceof ErroApi ? err.message : 'Não foi possível enviar. Tente novamente.'
+  }
+}
+
+function confirmarDesativacao(a: Anexo) {
+  $q.dialog({
+    title: 'Desativar anexo?',
+    message: `“${a.titulo}” sai da lista, mas continua guardado no sistema com o registro de quem desativou.`,
+    cancel: { label: 'Cancelar', outline: true, color: 'primary' },
+    ok: { label: 'Desativar', unelevated: true, color: 'negative' },
+  }).onOk(() => desativar.mutate(a.id))
+}
+
+const colunas = [
+  { name: 'titulo', label: 'Título', field: 'titulo', align: 'left' as const },
+  { name: 'tipo', label: 'Tipo', field: 'id', align: 'left' as const },
+  { name: 'arquivo', label: 'Arquivo', field: 'nomeArquivo', align: 'left' as const },
+  { name: 'incluido', label: 'Incluído por/data', field: 'criadoEm', align: 'left' as const },
+  { name: 'acoes', label: 'Ações', field: 'id', align: 'right' as const, headerClasses: 'sr-only' },
+]
+</script>
+
+<template>
+  <div class="q-gutter-y-md">
+    <q-form class="envio bg-creme" novalidate @submit.prevent="enviar">
+      <h2 class="titulo-dialogo q-mb-md">Incluir anexo</h2>
+      <div class="row q-col-gutter-md items-start">
+        <q-input
+          v-model="titulo"
+          class="col-12 col-md-4"
+          label="Título *"
+          outlined
+          dense
+          maxlength="200"
+          :error="!!erros.titulo"
+          :error-message="erros.titulo"
+        />
+        <q-select
+          v-model="tipoAnexoId"
+          class="col-12 col-md-3"
+          :options="opcoesApoio(tipos.data.value, [tipoAnexoId])"
+          label="Tipo *"
+          emit-value
+          map-options
+          outlined
+          dense
+          :error="!!erros.tipo"
+          :error-message="erros.tipo"
+        />
+        <q-file
+          v-model="arquivo"
+          class="col-12 col-md-3"
+          label="Arquivo * (até 20 MB)"
+          outlined
+          dense
+          clearable
+          :error="!!erros.arquivo"
+          :error-message="erros.arquivo"
+        >
+          <template #prepend><q-icon name="sym_r_upload_file" class="icone-interface" /></template>
+        </q-file>
+        <div class="col-12 col-md-2">
+          <q-btn type="submit" unelevated color="primary" icon="sym_r_upload" label="Enviar" :loading="incluir.isPending.value" />
+        </div>
+      </div>
+      <p v-if="erroGeral" role="alert" class="aviso aviso--alerta q-mt-sm"><q-icon name="sym_r_error" />{{ erroGeral }}</p>
+    </q-form>
+
+    <div class="row justify-end">
+      <q-toggle v-model="mostrarInativos" label="Mostrar anexos desativados" />
+    </div>
+
+    <p v-if="lista.isPending.value" class="texto-secundario">Carregando…</p>
+    <p v-else-if="visiveis.length === 0" class="texto-secundario">Nenhum anexo.</p>
+    <q-table
+      v-else
+      class="tabela-grp"
+      flat
+      bordered
+      dense
+      :rows="visiveis"
+      :columns="colunas"
+      row-key="id"
+      hide-bottom
+      :pagination="{ rowsPerPage: 0 }"
+    >
+      <template #body="{ row: a }: { row: Anexo }">
+        <q-tr :class="{ 'linha-estornada': !a.ativo }">
+          <q-td>
+            {{ a.titulo }}
+            <div v-if="!a.ativo" class="texto-secundario">
+              Desativado por {{ a.desativadoPor }} em {{ formatarData(a.desativadoEm!.slice(0, 10)) }}
+            </div>
+          </q-td>
+          <q-td>{{ a.tipoAnexo.descricao }}</q-td>
+          <q-td>{{ a.nomeArquivo }} <span class="texto-secundario">({{ formatarTamanho(a.tamanho) }})</span></q-td>
+          <q-td class="texto-secundario">{{ a.criadoPor }} · {{ formatarData(a.criadoEm.slice(0, 10)) }}</q-td>
+          <q-td class="text-right">
+            <q-btn
+              flat
+              dense
+              no-caps
+              color="primary"
+              icon="sym_r_download"
+              label="Baixar"
+              :href="`/api/v1/anexos/${a.id}/arquivo`"
+              target="_blank"
+            />
+            <q-btn
+              v-if="a.ativo && podeDesativar"
+              flat
+              dense
+              no-caps
+              color="primary"
+              icon="sym_r_block"
+              label="Desativar"
+              @click="confirmarDesativacao(a)"
+            />
+          </q-td>
+        </q-tr>
+      </template>
+    </q-table>
+  </div>
+</template>
+
+<style scoped>
+.envio {
+  padding: 1rem;
+  border-radius: 8px;
+  border: 1px solid var(--grp-interface);
+}
+</style>

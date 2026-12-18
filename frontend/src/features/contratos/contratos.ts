@@ -1,0 +1,558 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
+import { computed, type MaybeRefOrGetter, toValue } from 'vue'
+import { deleteJson, getJson, postForm, postJson, putJson } from '../../api/cliente'
+
+// ---------- Tabelas de apoio ----------
+
+export type TipoItemApoio =
+  | 'CLASSIFICACAO'
+  | 'MODALIDADE'
+  | 'FUNDAMENTACAO'
+  | 'DISPOSITIVO_LEGAL'
+  | 'CENTRO_CUSTO'
+  | 'MODALIDADE_GARANTIA'
+  | 'INDICE_REAJUSTE'
+  | 'TIPO_ANEXO'
+
+/** Nome e rota de cada tabela de apoio do contrato. */
+export const TIPOS_APOIO: Record<TipoItemApoio, { titulo: string; singular: string; rota: string; icone: string }> = {
+  CENTRO_CUSTO: { titulo: 'Centros de custo', singular: 'centro de custo', rota: '/contratos/cadastros/centros-custo', icone: 'sym_r_apartment' },
+  CLASSIFICACAO: { titulo: 'Classificações da despesa', singular: 'classificação', rota: '/contratos/cadastros/classificacoes', icone: 'sym_r_category' },
+  MODALIDADE: { titulo: 'Modalidades de licitação', singular: 'modalidade', rota: '/contratos/cadastros/modalidades', icone: 'sym_r_gavel' },
+  FUNDAMENTACAO: { titulo: 'Fundamentações', singular: 'fundamentação', rota: '/contratos/cadastros/fundamentacoes', icone: 'sym_r_menu_book' },
+  DISPOSITIVO_LEGAL: { titulo: 'Dispositivos legais', singular: 'dispositivo legal', rota: '/contratos/cadastros/dispositivos-legais', icone: 'sym_r_balance' },
+  MODALIDADE_GARANTIA: { titulo: 'Modalidades de garantia', singular: 'modalidade de garantia', rota: '/contratos/cadastros/garantias', icone: 'sym_r_verified_user' },
+  INDICE_REAJUSTE: { titulo: 'Índices de reajuste', singular: 'índice', rota: '/contratos/cadastros/indices', icone: 'sym_r_trending_up' },
+  TIPO_ANEXO: { titulo: 'Tipos de anexo', singular: 'tipo de anexo', rota: '/contratos/cadastros/tipos-anexo', icone: 'sym_r_attach_file' },
+}
+
+export interface ItemApoio {
+  id: number
+  tipo: TipoItemApoio
+  descricao: string
+  ativo: boolean
+}
+
+export interface RefApoio {
+  id: number
+  descricao: string
+}
+
+export function useItensApoio(tipo: MaybeRefOrGetter<TipoItemApoio>) {
+  return useQuery({
+    queryKey: ['apoio-contratos', tipo],
+    queryFn: () => getJson<ItemApoio[]>(`/apoio-contratos?tipo=${toValue(tipo)}`),
+  })
+}
+
+/** Opções de um select: só os itens ativos, mais o que já está escolhido (mesmo se foi desativado depois). */
+export function opcoesApoio(itens: ItemApoio[] | undefined, escolhidos: (number | null | undefined)[] = []) {
+  return (itens ?? [])
+    .filter((i) => i.ativo || escolhidos.includes(i.id))
+    .map((i) => ({ value: i.id, label: i.descricao }))
+}
+
+export function useIncluirItemApoio() {
+  const cliente = useQueryClient()
+  return useMutation({
+    mutationFn: (novo: { tipo: TipoItemApoio; descricao: string }) => postJson<ItemApoio>('/apoio-contratos', novo),
+    onSuccess: () => cliente.invalidateQueries({ queryKey: ['apoio-contratos'] }),
+  })
+}
+
+export function useAlterarItemApoio() {
+  const cliente = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, descricao, ativo }: { id: number; descricao: string; ativo: boolean }) =>
+      putJson<ItemApoio>(`/apoio-contratos/${id}`, { descricao, ativo }),
+    onSuccess: () => cliente.invalidateQueries({ queryKey: ['apoio-contratos'] }),
+  })
+}
+
+// ---------- Fornecedores ----------
+
+export type TipoPessoa = 'JURIDICA' | 'FISICA'
+
+export interface DadosFornecedor {
+  tipoPessoa: TipoPessoa
+  documento: string
+  nome: string
+  nomeFantasia: string | null
+  inscricaoEstadual: string | null
+  inscricaoMunicipal: string | null
+  email: string | null
+  telefone: string | null
+  cep: string | null
+  logradouro: string | null
+  numero: string | null
+  complemento: string | null
+  bairro: string | null
+  municipio: string | null
+  uf: string | null
+  ativo: boolean
+}
+
+export interface Fornecedor extends DadosFornecedor {
+  id: number
+  alteradoEm: string
+  alteradoPor: string
+}
+
+/** 11222333000181 → 11.222.333/0001-81; 52998224725 → 529.982.247-25. */
+export function formatarDocumento(doc: string): string {
+  if (doc.length === 14) return doc.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5')
+  if (doc.length === 11) return doc.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4')
+  return doc
+}
+
+function digitos(s: string): number[] {
+  return s.replace(/\D/g, '').split('').map(Number)
+}
+
+export function cpfValido(cpf: string): boolean {
+  const d = digitos(cpf)
+  if (d.length !== 11 || new Set(d).size === 1) return false
+  const dv = (n: number) => {
+    const soma = d.slice(0, n).reduce((s, x, i) => s + x * (n + 1 - i), 0)
+    const r = (soma * 10) % 11
+    return r === 10 ? 0 : r
+  }
+  return dv(9) === d[9] && dv(10) === d[10]
+}
+
+export function cnpjValido(cnpj: string): boolean {
+  const d = digitos(cnpj)
+  if (d.length !== 14 || new Set(d).size === 1) return false
+  const dv = (n: number) => {
+    const pesos = n === 12 ? [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2] : [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]
+    const r = d.slice(0, n).reduce((s, x, i) => s + x * pesos[i]!, 0) % 11
+    return r < 2 ? 0 : 11 - r
+  }
+  return dv(12) === d[12] && dv(13) === d[13]
+}
+
+export function useFornecedores(termo: MaybeRefOrGetter<string>, somenteAtivos = false) {
+  return useQuery({
+    queryKey: ['fornecedores', termo, somenteAtivos],
+    queryFn: () =>
+      getJson<Fornecedor[]>(
+        `/fornecedores?termo=${encodeURIComponent(toValue(termo).trim())}&somenteAtivos=${somenteAtivos}`,
+      ),
+  })
+}
+
+export function useSalvarFornecedor() {
+  const cliente = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, dados }: { id: number | null; dados: DadosFornecedor }) =>
+      id ? putJson<Fornecedor>(`/fornecedores/${id}`, dados) : postJson<Fornecedor>('/fornecedores', dados),
+    onSuccess: () => {
+      cliente.invalidateQueries({ queryKey: ['fornecedores'] })
+      cliente.invalidateQueries({ queryKey: ['contratos'] })
+    },
+  })
+}
+
+// ---------- Contratos ----------
+
+export type SituacaoContrato =
+  | 'AGUARDANDO_ORDEM_SERVICO'
+  | 'EM_EXECUCAO'
+  | 'ENCERRADO'
+  | 'ENCERRADO_COM_SANCIONATORIO'
+  | 'RESCINDIDO'
+
+export const SITUACOES_CONTRATO: Record<SituacaoContrato, string> = {
+  AGUARDANDO_ORDEM_SERVICO: 'Aguardando ordem de serviço',
+  EM_EXECUCAO: 'Em execução',
+  ENCERRADO: 'Encerrado',
+  ENCERRADO_COM_SANCIONATORIO: 'Encerrado com sancionatório',
+  RESCINDIDO: 'Rescindido',
+}
+
+export type FormaContratacao = 'LICITACAO' | 'DISPENSA_INEXIGIBILIDADE'
+
+export const FORMAS_CONTRATACAO: Record<FormaContratacao, string> = {
+  LICITACAO: 'Licitação',
+  DISPENSA_INEXIGIBILIDADE: 'Dispensa / inexigibilidade',
+}
+
+export type UnidadePrazo = 'DIAS' | 'MESES'
+
+export type AlertaVencimento = 'VENCIDO' | 'ATE_30_DIAS' | 'DE_31_A_75_DIAS' | 'DE_76_A_120_DIAS' | 'DE_121_A_150_DIAS'
+
+/** Legenda do aviso de vencimento (as mesmas faixas do sistema atual). */
+export const ALERTAS: Record<AlertaVencimento, string> = {
+  VENCIDO: 'Vencido',
+  ATE_30_DIAS: 'Vence em até 30 dias',
+  DE_31_A_75_DIAS: 'Vence de 31 a 75 dias',
+  DE_76_A_120_DIAS: 'Vence de 76 a 120 dias',
+  DE_121_A_150_DIAS: 'Vence de 121 a 150 dias',
+}
+
+export function textoVencimento(dias: number): string {
+  if (dias < 0) return dias === -1 ? 'Venceu ontem' : `Venceu há ${-dias} dias`
+  if (dias === 0) return 'Vence hoje'
+  return dias === 1 ? 'Vence amanhã' : `Vence em ${dias} dias`
+}
+
+export interface FornecedorRef {
+  id: number
+  documento: string
+  nome: string
+}
+
+export interface ContratoResumo {
+  id: number
+  unidadeGestora: { id: number; codigo: string; nome: string }
+  numeroFormatado: string
+  numero: number
+  ano: number
+  processoAdministrativo: string
+  fornecedores: FornecedorRef[]
+  classificacao: RefApoio | null
+  situacao: SituacaoContrato
+  objeto: string
+  valorOriginal: number
+  dataInicioVigencia: string
+  dataFinal: string
+  diasParaVencimento: number
+  alerta: AlertaVencimento | null
+  centrosCusto: RefApoio[]
+  alteradoEm: string
+  alteradoPor: string
+}
+
+export interface DadosContrato {
+  unidadeGestoraId: number | null
+  numero: number | null
+  ano: number | null
+  processoAdministrativo: string
+  processoPiloto: string | null
+  processoPagamento: string | null
+  situacao: SituacaoContrato
+  objeto: string
+  justificativa: string | null
+  naturezaDespesaId: number | null
+  classificacaoId: number | null
+  rateioCentrosCusto: boolean
+  formaContratacao: FormaContratacao
+  modalidadeId: number | null
+  numeroLicitacao: string | null
+  fundamentacaoId: number | null
+  dispositivoLegalId: number | null
+  valorOriginal: number | null
+  assinadoPor: string | null
+  dataAssinatura: string | null
+  dataPublicacao: string | null
+  dataInicioVigencia: string | null
+  dataOrdemServico: string | null
+  prazoVigencia: number | null
+  unidadePrazo: UnidadePrazo
+  comReajuste: boolean
+  indiceReajusteId: number | null
+  mesReajuste: number | null
+  dataReajuste: string | null
+  comGarantia: boolean
+  garantiaPercentual: number | null
+  garantiaModalidadeId: number | null
+  garantiaDataRecebimento: string | null
+  garantiaDataDevolucao: string | null
+  fornecedorIds: number[]
+  centroCustoIds: number[]
+}
+
+export interface Contrato {
+  id: number
+  unidadeGestora: { id: number; codigo: string; nome: string }
+  numeroFormatado: string
+  numero: number
+  ano: number
+  processoAdministrativo: string
+  processoPiloto: string | null
+  processoPagamento: string | null
+  situacao: SituacaoContrato
+  objeto: string
+  justificativa: string | null
+  naturezaDespesa: { id: number; codigo: string; descricao: string } | null
+  classificacao: RefApoio | null
+  rateioCentrosCusto: boolean
+  formaContratacao: FormaContratacao
+  modalidade: RefApoio | null
+  numeroLicitacao: string | null
+  fundamentacao: RefApoio | null
+  dispositivoLegal: RefApoio | null
+  valorOriginal: number
+  assinadoPor: string | null
+  dataAssinatura: string | null
+  dataPublicacao: string | null
+  dataInicioVigencia: string
+  dataOrdemServico: string | null
+  prazoVigencia: number
+  unidadePrazo: UnidadePrazo
+  dataFinal: string
+  diasParaVencimento: number
+  alerta: AlertaVencimento | null
+  comReajuste: boolean
+  indiceReajuste: RefApoio | null
+  mesReajuste: number | null
+  dataReajuste: string | null
+  comGarantia: boolean
+  garantiaPercentual: number | null
+  garantiaModalidade: RefApoio | null
+  garantiaDataRecebimento: string | null
+  garantiaDataDevolucao: string | null
+  fornecedores: FornecedorRef[]
+  centrosCusto: RefApoio[]
+  criadoEm: string
+  criadoPor: string
+  alteradoEm: string | null
+  alteradoPor: string | null
+}
+
+/** Converte o contrato da API para os dados do formulário. */
+export function dadosDoContrato(c: Contrato): DadosContrato {
+  return {
+    unidadeGestoraId: c.unidadeGestora.id,
+    numero: c.numero,
+    ano: c.ano,
+    processoAdministrativo: c.processoAdministrativo,
+    processoPiloto: c.processoPiloto,
+    processoPagamento: c.processoPagamento,
+    situacao: c.situacao,
+    objeto: c.objeto,
+    justificativa: c.justificativa,
+    naturezaDespesaId: c.naturezaDespesa?.id ?? null,
+    classificacaoId: c.classificacao?.id ?? null,
+    rateioCentrosCusto: c.rateioCentrosCusto,
+    formaContratacao: c.formaContratacao,
+    modalidadeId: c.modalidade?.id ?? null,
+    numeroLicitacao: c.numeroLicitacao,
+    fundamentacaoId: c.fundamentacao?.id ?? null,
+    dispositivoLegalId: c.dispositivoLegal?.id ?? null,
+    valorOriginal: c.valorOriginal,
+    assinadoPor: c.assinadoPor,
+    dataAssinatura: c.dataAssinatura,
+    dataPublicacao: c.dataPublicacao,
+    dataInicioVigencia: c.dataInicioVigencia,
+    dataOrdemServico: c.dataOrdemServico,
+    prazoVigencia: c.prazoVigencia,
+    unidadePrazo: c.unidadePrazo,
+    comReajuste: c.comReajuste,
+    indiceReajusteId: c.indiceReajuste?.id ?? null,
+    mesReajuste: c.mesReajuste,
+    dataReajuste: c.dataReajuste,
+    comGarantia: c.comGarantia,
+    garantiaPercentual: c.garantiaPercentual,
+    garantiaModalidadeId: c.garantiaModalidade?.id ?? null,
+    garantiaDataRecebimento: c.garantiaDataRecebimento,
+    garantiaDataDevolucao: c.garantiaDataDevolucao,
+    fornecedorIds: c.fornecedores.map((f) => f.id),
+    centroCustoIds: c.centrosCusto.map((x) => x.id),
+  }
+}
+
+/** Último dia de vigência (mesma conta do servidor): 12 meses a partir de 01/07 terminam em 30/06. */
+export function calcularDataFinal(inicio: string | null, prazo: number | null, unidade: UnidadePrazo): string | null {
+  if (!inicio || !prazo || prazo < 1) return null
+  const [a, m, d] = inicio.split('-').map(Number) as [number, number, number]
+  let data: Date
+  if (unidade === 'DIAS') {
+    data = new Date(Date.UTC(a, m - 1, d + prazo - 1))
+  } else {
+    // como o Java: soma meses e, se o dia não existir no mês final, usa o último dia do mês
+    const mesFinal = m - 1 + prazo
+    const ultimoDia = new Date(Date.UTC(a, mesFinal + 1, 0)).getUTCDate()
+    data = new Date(Date.UTC(a, mesFinal, Math.min(d, ultimoDia)))
+    data.setUTCDate(data.getUTCDate() - 1)
+  }
+  return data.toISOString().slice(0, 10)
+}
+
+export interface FiltrosContrato {
+  unidadeGestoraId: number | null
+  fornecedor: string
+  numero: string
+  ano: string
+  processo: string
+  situacao: SituacaoContrato[]
+  classificacaoId: number | null
+  modalidadeId: number | null
+  centroCustoId: number | null
+  mesReajuste: number | null
+  vencimento: '' | 'vencidos' | '15' | '30' | '60' | '90' | '120' | '150' | '180' | '360'
+}
+
+export function filtrosVazios(): FiltrosContrato {
+  return {
+    unidadeGestoraId: null,
+    fornecedor: '',
+    numero: '',
+    ano: '',
+    processo: '',
+    situacao: ['AGUARDANDO_ORDEM_SERVICO', 'EM_EXECUCAO'],
+    classificacaoId: null,
+    modalidadeId: null,
+    centroCustoId: null,
+    mesReajuste: null,
+    vencimento: '',
+  }
+}
+
+export function parametros(f: FiltrosContrato): string {
+  const p = new URLSearchParams()
+  if (f.unidadeGestoraId) p.set('unidadeGestoraId', String(f.unidadeGestoraId))
+  if (f.fornecedor.trim()) p.set('fornecedor', f.fornecedor.trim())
+  if (f.numero.trim()) p.set('numero', f.numero.trim())
+  if (f.ano.trim()) p.set('ano', f.ano.trim())
+  if (f.processo.trim()) p.set('processo', f.processo.trim())
+  f.situacao.forEach((s) => p.append('situacao', s))
+  if (f.classificacaoId) p.set('classificacaoId', String(f.classificacaoId))
+  if (f.modalidadeId) p.set('modalidadeId', String(f.modalidadeId))
+  if (f.centroCustoId) p.set('centroCustoId', String(f.centroCustoId))
+  if (f.mesReajuste) p.set('mesReajuste', String(f.mesReajuste))
+  if (f.vencimento === 'vencidos') p.set('vencidos', 'true')
+  else if (f.vencimento) p.set('vencendoEmDias', f.vencimento)
+  const s = p.toString()
+  return s ? `?${s}` : ''
+}
+
+export function useContratos(filtros: MaybeRefOrGetter<FiltrosContrato>) {
+  const qs = computed(() => parametros(toValue(filtros)))
+  return useQuery({
+    queryKey: ['contratos', 'pesquisa', qs],
+    queryFn: () => getJson<ContratoResumo[]>(`/contratos${qs.value}`),
+  })
+}
+
+export function useContrato(id: MaybeRefOrGetter<number | null>) {
+  return useQuery({
+    queryKey: ['contratos', id],
+    queryFn: () => getJson<Contrato>(`/contratos/${toValue(id)}`),
+    enabled: () => !!toValue(id),
+  })
+}
+
+export interface Vencimentos {
+  porFaixa: Record<AlertaVencimento, number>
+  proximos: ContratoResumo[]
+}
+
+export function useVencimentos() {
+  return useQuery({ queryKey: ['contratos', 'vencimentos'], queryFn: () => getJson<Vencimentos>('/contratos/vencimentos') })
+}
+
+export function useSalvarContrato() {
+  const cliente = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, dados }: { id: number | null; dados: DadosContrato }) =>
+      id ? putJson<Contrato>(`/contratos/${id}`, dados) : postJson<Contrato>('/contratos', dados),
+    onSuccess: () => cliente.invalidateQueries({ queryKey: ['contratos'] }),
+  })
+}
+
+// ---------- Gestores e fiscais ----------
+
+export type PapelResponsavel = 'GESTOR' | 'FISCAL'
+
+export const PAPEIS: Record<PapelResponsavel, string> = { GESTOR: 'Gestor', FISCAL: 'Fiscal' }
+
+export interface DadosResponsavel {
+  papel: PapelResponsavel
+  nome: string
+  identificacao: string | null
+  centroCustoId: number | null
+  dataPublicacao: string | null
+  dataFim: string | null
+}
+
+export interface Responsavel {
+  id: number
+  papel: PapelResponsavel
+  nome: string
+  identificacao: string | null
+  centroCusto: RefApoio | null
+  dataPublicacao: string | null
+  dataFim: string | null
+  alteradoEm: string
+  alteradoPor: string
+}
+
+export function useResponsaveis(contratoId: MaybeRefOrGetter<number>) {
+  return useQuery({
+    queryKey: ['contratos', contratoId, 'responsaveis'],
+    queryFn: () => getJson<Responsavel[]>(`/contratos/${toValue(contratoId)}/responsaveis`),
+  })
+}
+
+export function useSalvarResponsavel(contratoId: MaybeRefOrGetter<number>) {
+  const cliente = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, dados }: { id: number | null; dados: DadosResponsavel }) =>
+      id
+        ? putJson<Responsavel>(`/responsaveis/${id}`, dados)
+        : postJson<Responsavel>(`/contratos/${toValue(contratoId)}/responsaveis`, dados),
+    onSuccess: () => cliente.invalidateQueries({ queryKey: ['contratos', toValue(contratoId), 'responsaveis'] }),
+  })
+}
+
+export function useExcluirResponsavel(contratoId: MaybeRefOrGetter<number>) {
+  const cliente = useQueryClient()
+  return useMutation({
+    mutationFn: (id: number) => deleteJson(`/responsaveis/${id}`),
+    onSuccess: () => cliente.invalidateQueries({ queryKey: ['contratos', toValue(contratoId), 'responsaveis'] }),
+  })
+}
+
+// ---------- Anexos ----------
+
+export interface Anexo {
+  id: number
+  titulo: string
+  tipoAnexo: RefApoio
+  nomeArquivo: string
+  tipoConteudo: string
+  tamanho: number
+  ativo: boolean
+  criadoEm: string
+  criadoPor: string
+  desativadoEm: string | null
+  desativadoPor: string | null
+}
+
+export const TAMANHO_MAXIMO_ANEXO = 20 * 1024 * 1024
+
+export function formatarTamanho(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toLocaleString('pt-BR', { maximumFractionDigits: 0 })} KB`
+  return `${(bytes / 1024 / 1024).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB`
+}
+
+export function useAnexos(contratoId: MaybeRefOrGetter<number>) {
+  return useQuery({
+    queryKey: ['contratos', contratoId, 'anexos'],
+    queryFn: () => getJson<Anexo[]>(`/contratos/${toValue(contratoId)}/anexos`),
+  })
+}
+
+export function useIncluirAnexo(contratoId: MaybeRefOrGetter<number>) {
+  const cliente = useQueryClient()
+  return useMutation({
+    mutationFn: ({ titulo, tipoAnexoId, arquivo }: { titulo: string; tipoAnexoId: number; arquivo: File }) => {
+      const corpo = new FormData()
+      corpo.append('titulo', titulo)
+      corpo.append('tipoAnexoId', String(tipoAnexoId))
+      corpo.append('arquivo', arquivo)
+      return postForm<Anexo>(`/contratos/${toValue(contratoId)}/anexos`, corpo)
+    },
+    onSuccess: () => cliente.invalidateQueries({ queryKey: ['contratos', toValue(contratoId), 'anexos'] }),
+  })
+}
+
+export function useDesativarAnexo(contratoId: MaybeRefOrGetter<number>) {
+  const cliente = useQueryClient()
+  return useMutation({
+    mutationFn: (id: number) => postJson<Anexo>(`/anexos/${id}/desativacao`, {}),
+    onSuccess: () => cliente.invalidateQueries({ queryKey: ['contratos', toValue(contratoId), 'anexos'] }),
+  })
+}
