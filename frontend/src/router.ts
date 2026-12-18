@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
+import { TIPOS_APOIO, type TipoItemApoio } from './features/contratos/contratos'
 import { TIPOS_DESPESA, type TipoClassificacaoDespesa } from './features/orcamento/orcamento'
 
 export const rotas: RouteRecordRaw[] = [
@@ -61,6 +62,28 @@ rotas.push(
       props: { tipo },
     }),
   ),
+)
+
+// ---------- Módulo de Contratos ----------
+rotas.push(
+  { path: '/contratos', name: 'contratos', component: () => import('./features/contratos/ContratosPage.vue') },
+  { path: '/contratos/novo', name: 'novo-contrato', component: () => import('./features/contratos/ContratoPage.vue') },
+  {
+    path: '/contratos/:id(\\d+)',
+    name: 'contrato',
+    component: () => import('./features/contratos/ContratoPage.vue'),
+    props: (r) => ({ id: Number(r.params.id) }),
+  },
+  {
+    path: '/contratos/fornecedores',
+    name: 'fornecedores',
+    component: () => import('./features/contratos/FornecedoresPage.vue'),
+  },
+  ...(Object.entries(TIPOS_APOIO) as [TipoItemApoio, (typeof TIPOS_APOIO)[TipoItemApoio]][]).map(([tipo, c]) => ({
+    path: c.rota,
+    component: () => import('./features/contratos/TabelaApoio.vue'),
+    props: { tipo },
+  })),
 )
 
 export const router = createRouter({ history: createWebHistory(), routes: rotas })

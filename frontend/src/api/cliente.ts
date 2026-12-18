@@ -56,3 +56,9 @@ export async function deleteJson(caminho: string): Promise<void> {
   const resposta = await fetch(`/api/v1${caminho}`, { method: 'DELETE', headers: { Accept: 'application/json' } })
   return tratar<void>(resposta, caminho)
 }
+
+/** Envio de arquivo (multipart). O navegador monta o Content-Type com o boundary. */
+export async function postForm<T>(caminho: string, corpo: FormData): Promise<T> {
+  const resposta = await fetch(`/api/v1${caminho}`, { method: 'POST', headers: { Accept: 'application/json' }, body: corpo })
+  return tratar<T>(resposta, caminho)
+}

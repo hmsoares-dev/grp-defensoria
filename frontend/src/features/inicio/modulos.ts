@@ -1,6 +1,7 @@
+import { TIPOS_APOIO } from '../contratos/contratos'
 import { TIPOS_DESPESA } from '../orcamento/orcamento'
 
-export type ChaveModulo = 'receita' | 'orcamento'
+export type ChaveModulo = 'receita' | 'orcamento' | 'contratos'
 
 export interface ItemMenu {
   /** Identificador do atalho na tela inicial: "<módulo>.<item>". */
@@ -97,6 +98,33 @@ export const MODULOS: Record<ChaveModulo, Modulo> = {
       },
     ],
   },
+  contratos: {
+    nome: 'Contratos',
+    descricao: 'Contratos, fornecedores, gestores/fiscais, anexos e aviso de vencimento.',
+    icone: 'sym_r_contract',
+    inicio: '/contratos',
+    secoes: [
+      {
+        titulo: 'Contratos',
+        itens: [
+          { id: 'contratos.pesquisa', para: '/contratos', rotulo: 'Pesquisa de contratos', icone: 'sym_r_search' },
+          { id: 'contratos.novo', para: '/contratos/novo', rotulo: 'Novo contrato', icone: 'sym_r_add_circle' },
+        ],
+      },
+      {
+        titulo: 'Cadastros',
+        itens: [
+          { id: 'contratos.fornecedores', para: '/contratos/fornecedores', rotulo: 'Fornecedores', icone: 'sym_r_storefront' },
+          ...(Object.entries(TIPOS_APOIO) as [string, (typeof TIPOS_APOIO)[keyof typeof TIPOS_APOIO]][]).map(([tipo, c]) => ({
+            id: `contratos.apoio-${tipo.toLowerCase().replaceAll('_', '-')}`,
+            para: c.rota,
+            rotulo: c.titulo,
+            icone: c.icone,
+          })),
+        ],
+      },
+    ],
+  },
 }
 
 const PREFIXOS_RECEITA = ['/receita', '/receitas', '/previsoes', '/cadastros']
@@ -104,6 +132,7 @@ const PREFIXOS_RECEITA = ['/receita', '/receitas', '/previsoes', '/cadastros']
 /** Módulo a que pertence uma rota; null na tela inicial. */
 export function moduloDaRota(caminho: string): ChaveModulo | null {
   if (caminho === '/orcamento' || caminho.startsWith('/orcamento/')) return 'orcamento'
+  if (caminho === '/contratos' || caminho.startsWith('/contratos/')) return 'contratos'
   if (PREFIXOS_RECEITA.some((p) => caminho === p || caminho.startsWith(`${p}/`))) return 'receita'
   return null
 }
