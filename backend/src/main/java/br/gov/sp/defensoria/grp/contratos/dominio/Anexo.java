@@ -16,9 +16,13 @@ import java.time.Instant;
 @Table(schema = "contratos", name = "anexo")
 public class Anexo extends EntidadeAuditavel {
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    /** Dono do anexo: o contrato ou a Ata de Registro de Preço (um dos dois). */
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "contrato_id", updatable = false)
     private Contrato contrato;
+
+    @Column(name = "ata_id", updatable = false)
+    private Long ataId;
 
     @Column(nullable = false, length = 200)
     private String titulo;
@@ -54,10 +58,22 @@ public class Anexo extends EntidadeAuditavel {
 
     public Anexo(Contrato contrato, String titulo, ItemApoio tipoAnexo, String nomeArquivo, String tipoConteudo,
                  byte[] conteudo) {
+        this(titulo, tipoAnexo, nomeArquivo, tipoConteudo, conteudo);
+        this.contrato = contrato;
+    }
+
+    /** Anexo de uma Ata de Registro de Preço. */
+    public static Anexo daAta(Long ataId, String titulo, ItemApoio tipoAnexo, String nomeArquivo, String tipoConteudo,
+                              byte[] conteudo) {
+        Anexo a = new Anexo(titulo, tipoAnexo, nomeArquivo, tipoConteudo, conteudo);
+        a.ataId = ataId;
+        return a;
+    }
+
+    private Anexo(String titulo, ItemApoio tipoAnexo, String nomeArquivo, String tipoConteudo, byte[] conteudo) {
         if (conteudo == null || conteudo.length == 0) {
             throw new RegraNegocioException("O arquivo está vazio.");
         }
-        this.contrato = contrato;
         this.titulo = titulo.trim();
         this.tipoAnexo = tipoAnexo.exigirTipo(TipoItemApoio.TIPO_ANEXO);
         this.nomeArquivo = nomeArquivo;
@@ -76,6 +92,7 @@ public class Anexo extends EntidadeAuditavel {
     }
 
     public Contrato getContrato() { return contrato; }
+    public Long getAtaId() { return ataId; }
     public String getTitulo() { return titulo; }
     public ItemApoio getTipoAnexo() { return tipoAnexo; }
     public String getNomeArquivo() { return nomeArquivo; }

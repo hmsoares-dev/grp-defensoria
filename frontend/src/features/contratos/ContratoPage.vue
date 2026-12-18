@@ -6,7 +6,8 @@ import AbaAditivos from './AbaAditivos.vue'
 import AbaAnexos from './AbaAnexos.vue'
 import AbaExecucao from './AbaExecucao.vue'
 import AbaResponsaveis from './AbaResponsaveis.vue'
-import { type Contrato, SITUACOES_CONTRATO, useContrato } from './contratos'
+import { useAta, useVincularContrato } from '../atas/atas'
+import { type Contrato, type DadosContrato, SITUACOES_CONTRATO, useContrato } from './contratos'
 import FormularioContrato from './FormularioContrato.vue'
 import SeloVencimento from './SeloVencimento.vue'
 
@@ -20,8 +21,31 @@ const contrato = computed(() => consulta.data.value ?? null)
 const aba = ref<'contrato' | 'aditivos' | 'execucao' | 'responsaveis' | 'anexos'>('contrato')
 const aviso = ref<string | null>(null)
 
-function salvo(c: Contrato) {
+/** Novo contrato aberto a partir de uma Ata de Registro de Preço (?ata=id): já vem preenchido e fica vinculado. */
+const ataOrigemId = computed(() => (!props.id && router.currentRoute.value.query.ata ? Number(router.currentRoute.value.query.ata) : null))
+const ataOrigem = useAta(ataOrigemId)
+const vincular = useVincularContrato(() => ataOrigemId.value ?? 0)
+const inicial = computed<Partial<DadosContrato> | null>(() => {
+  const a = ataOrigem.data.value
+  if (!a) return null
+  return {
+    unidadeGestoraId: a.unidadeGestora.id,
+    processoAdministrativo: a.processoAdministrativo,
+    objeto: a.objeto,
+    formaContratacao: a.formaContratacao,
+    modalidadeId: a.modalidade?.id ?? null,
+    numeroLicitacao: a.numeroLicitacao,
+    fundamentacaoId: a.fundamentacao?.id ?? null,
+    dispositivoLegalId: a.dispositivoLegal?.id ?? null,
+    fornecedorIds: a.fornecedores.length === 1 ? [a.fornecedores[0]!.id] : [],
+  }
+})
+
+async function salvo(c: Contrato) {
   if (!props.id) {
+    if (ataOrigemId.value) {
+      await vincular.mutateAsync(c.id).catch(() => undefined)
+    }
     router.push({ path: `/contratos/${c.id}`, query: { salvo: '1' } })
     return
   }
@@ -80,9 +104,15 @@ if (router.currentRoute.value.query.salvo === '1') {
 
       <q-tab-panels v-model="aba" animated keep-alive>
         <q-tab-panel name="contrato" class="q-px-none q-pt-lg">
+          <p v-if="ataOrigem.data.value" class="aviso q-mb-md">
+            <q-icon name="sym_r_inventory_2" />Contrato a partir da ARP {{ ataOrigem.data.value.numeroFormatado }}: os dados
+            da ata já vêm preenchidos e o contrato fica vinculado a ela ao salvar.
+          </p>
           <FormularioContrato
-            :key="contrato?.id ?? 'novo'"
+            v-if="!ataOrigemId || ataOrigem.data.value"
+            :key="contrato?.id ?? `novo-${ataOrigemId ?? ''}`"
             :contrato="contrato"
+            :inicial="inicial"
             @salvo="salvo"
             @cancelar="router.push('/contratos')"
           />

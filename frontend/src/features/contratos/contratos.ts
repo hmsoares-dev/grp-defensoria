@@ -14,6 +14,7 @@ export type TipoItemApoio =
   | 'INDICE_REAJUSTE'
   | 'TIPO_ANEXO'
   | 'TIPO_ADITIVO'
+  | 'UNIDADE_FORNECIMENTO'
 
 /** Nome e rota de cada tabela de apoio do contrato. */
 export const TIPOS_APOIO: Record<TipoItemApoio, { titulo: string; singular: string; rota: string; icone: string }> = {
@@ -26,6 +27,12 @@ export const TIPOS_APOIO: Record<TipoItemApoio, { titulo: string; singular: stri
   INDICE_REAJUSTE: { titulo: 'Índices de reajuste', singular: 'índice', rota: '/tabelas/indices', icone: 'sym_r_trending_up' },
   TIPO_ANEXO: { titulo: 'Tipos de anexo', singular: 'tipo de anexo', rota: '/tabelas/tipos-anexo', icone: 'sym_r_attach_file' },
   TIPO_ADITIVO: { titulo: 'Tipos de aditivo', singular: 'tipo de aditivo', rota: '/tabelas/tipos-aditivo', icone: 'sym_r_post_add' },
+  UNIDADE_FORNECIMENTO: {
+    titulo: 'Unidades de fornecimento',
+    singular: 'unidade de fornecimento',
+    rota: '/tabelas/unidades-fornecimento',
+    icone: 'sym_r_inventory_2',
+  },
 }
 
 export interface ItemApoio {
@@ -641,14 +648,23 @@ export function formatarTamanho(bytes: number): string {
   return `${(bytes / 1024 / 1024).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB`
 }
 
-export function useAnexos(contratoId: MaybeRefOrGetter<number>) {
+/**
+ * Dono dos anexos: um contrato ("/contratos/5") ou uma Ata de Registro de Preço ("/atas/3").
+ * A chave do cache fica ["contratos", 5, "anexos"] ou ["atas", 3, "anexos"].
+ */
+function chaveAnexos(dono: string) {
+  const [, modulo, id] = dono.split('/')
+  return [modulo, Number(id), 'anexos']
+}
+
+export function useAnexos(dono: MaybeRefOrGetter<string>) {
   return useQuery({
-    queryKey: ['contratos', contratoId, 'anexos'],
-    queryFn: () => getJson<Anexo[]>(`/contratos/${toValue(contratoId)}/anexos`),
+    queryKey: computed(() => chaveAnexos(toValue(dono))),
+    queryFn: () => getJson<Anexo[]>(`${toValue(dono)}/anexos`),
   })
 }
 
-export function useIncluirAnexo(contratoId: MaybeRefOrGetter<number>) {
+export function useIncluirAnexo(dono: MaybeRefOrGetter<string>) {
   const cliente = useQueryClient()
   return useMutation({
     mutationFn: ({ titulo, tipoAnexoId, arquivo }: { titulo: string; tipoAnexoId: number; arquivo: File }) => {
@@ -656,16 +672,16 @@ export function useIncluirAnexo(contratoId: MaybeRefOrGetter<number>) {
       corpo.append('titulo', titulo)
       corpo.append('tipoAnexoId', String(tipoAnexoId))
       corpo.append('arquivo', arquivo)
-      return postForm<Anexo>(`/contratos/${toValue(contratoId)}/anexos`, corpo)
+      return postForm<Anexo>(`${toValue(dono)}/anexos`, corpo)
     },
-    onSuccess: () => cliente.invalidateQueries({ queryKey: ['contratos', toValue(contratoId), 'anexos'] }),
+    onSuccess: () => cliente.invalidateQueries({ queryKey: chaveAnexos(toValue(dono)) }),
   })
 }
 
-export function useDesativarAnexo(contratoId: MaybeRefOrGetter<number>) {
+export function useDesativarAnexo(dono: MaybeRefOrGetter<string>) {
   const cliente = useQueryClient()
   return useMutation({
     mutationFn: (id: number) => postJson<Anexo>(`/anexos/${id}/desativacao`, {}),
-    onSuccess: () => cliente.invalidateQueries({ queryKey: ['contratos', toValue(contratoId), 'anexos'] }),
+    onSuccess: () => cliente.invalidateQueries({ queryKey: chaveAnexos(toValue(dono)) }),
   })
 }

@@ -77,6 +77,18 @@ rotas.push(
   })),
 )
 
+// ---------- Módulo de Atas de Registro de Preço ----------
+rotas.push(
+  { path: '/atas', name: 'atas', component: () => import('./features/atas/AtasPage.vue') },
+  { path: '/atas/nova', name: 'nova-ata', component: () => import('./features/atas/AtaPage.vue') },
+  {
+    path: '/atas/:id(\\d+)',
+    name: 'ata',
+    component: () => import('./features/atas/AtaPage.vue'),
+    props: (r) => ({ id: Number(r.params.id) }),
+  },
+)
+
 // ---------- Módulo Tabelas (só Administrador) ----------
 // Naturezas, fontes, classificações do orçamento e listas de apoio de contratos também ficam aqui.
 rotas.push(

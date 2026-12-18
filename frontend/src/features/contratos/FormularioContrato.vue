@@ -23,7 +23,7 @@ import {
 import DialogoFornecedor from './DialogoFornecedor.vue'
 
 /** Sem "contrato": inclusão. Com "contrato": alteração dos dados principais. */
-const props = defineProps<{ contrato?: Contrato | null }>()
+const props = defineProps<{ contrato?: Contrato | null; inicial?: Partial<DadosContrato> | null }>()
 const emit = defineEmits<{ salvo: [contrato: Contrato]; cancelar: [] }>()
 
 const unidades = useUnidadesGestoras('contratos')
@@ -79,7 +79,9 @@ function vazio(): DadosContrato {
   }
 }
 
-const form = reactive<DadosContrato>(props.contrato ? dadosDoContrato(props.contrato) : vazio())
+const form = reactive<DadosContrato>(
+  props.contrato ? dadosDoContrato(props.contrato) : { ...vazio(), ...(props.inicial ?? {}) },
+)
 const valorTexto = ref(
   form.valorOriginal != null ? form.valorOriginal.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '',
 )

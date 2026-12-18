@@ -12,7 +12,12 @@ public enum AlertaVencimento {
     DE_121_A_150_DIAS;
 
     public static AlertaVencimento de(SituacaoContrato situacao, long diasParaVencimento) {
-        if (!situacao.vigente() || diasParaVencimento > 150) {
+        return de(situacao.vigente(), diasParaVencimento);
+    }
+
+    /** Faixa de aviso para qualquer vigência (contrato ou Ata de Registro de Preço). */
+    public static AlertaVencimento de(boolean vigente, long diasParaVencimento) {
+        if (!vigente || diasParaVencimento > 150) {
             return null;
         }
         if (diasParaVencimento < 0) {
