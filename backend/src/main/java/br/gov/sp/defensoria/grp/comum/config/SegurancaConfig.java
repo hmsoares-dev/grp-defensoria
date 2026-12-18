@@ -48,6 +48,10 @@ class SegurancaConfig {
                         .requestMatchers("/api/v1/classificacoes-despesa/**", "/api/v1/apoio-contratos/**").hasRole("ADMINISTRADOR")
                         .requestMatchers(HttpMethod.PUT, "/api/v1/meses-receita/**").hasRole("ADMINISTRADOR")
                         .requestMatchers(HttpMethod.POST, "/api/v1/loas/*/publicacao").hasRole("ADMINISTRADOR")
+                        // Importação da LOA pelo PDF: cria programas, ações e fontes (tabelas do Administrador)
+                        .requestMatchers("/api/v1/importacao-loa", "/api/v1/importacao-loa/**").hasRole("ADMINISTRADOR")
+                        // Arquivos da LOA: enviar e excluir Gestor/Administrador (baixar, todos: regra do GET acima)
+                        .requestMatchers("/api/v1/arquivos-loa/**").hasAnyRole("GESTOR", "ADMINISTRADOR")
                         // Execução orçamentária: créditos e remanejamentos em rascunho Gestor/Administrador;
                         // efetivar (muda as dotações) só o Administrador, como publicar a LOA
                         .requestMatchers(HttpMethod.POST, "/api/v1/alteracoes-orcamentarias/*/efetivacao").hasRole("ADMINISTRADOR")

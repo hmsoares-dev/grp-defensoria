@@ -27,4 +27,10 @@ public interface ReceitaParaOrcamento {
     List<Fonte> fontes(Collection<Long> ids);
 
     List<ReceitaEstimada> receitaEstimadaNaLoa(int exercicio);
+
+    /** Todas as fontes de recurso (para a importação da LOA achar a fonte equivalente). */
+    List<Fonte> todasFontes();
+
+    /** Cria a fonte de recurso (importação da LOA, feita pelo Administrador). Recusa código repetido. */
+    Fonte criarFonte(String codigo, String descricao);
 }

@@ -13,9 +13,9 @@ spring:
       hibernate.jdbc.time_zone: UTC
   servlet:
     multipart:
-      # anexos de contrato (PDF do contrato assinado, íntegra do processo etc.)
-      max-file-size: 20MB
-      max-request-size: 21MB
+      # anexos de contrato e arquivos da LOA (o PDF da LOA do Estado tem uns 16 MB)
+      max-file-size: 60MB
+      max-request-size: 61MB
   flyway:
     schemas: comum,receita,orcamento,contratos,tabelas
     default-schema: comum

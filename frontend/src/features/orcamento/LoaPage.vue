@@ -5,6 +5,8 @@ import { ErroApi } from '../../api/cliente'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
 import { opcoes, useUnidadesGestoras } from '../receita/arrecadacao'
 import { formatarData, formatarMoeda, lerValor } from '../receita/formato'
+import { useEhAdministrador } from '../inicio/usuario'
+import AbaArquivosLoa from './AbaArquivosLoa.vue'
 import DialogoDadosLei from './DialogoDadosLei.vue'
 import DialogoDotacao from './DialogoDotacao.vue'
 import {
@@ -29,7 +31,8 @@ const unidades = useUnidadesGestoras()
 const opcoesUg = computed(() => opcoes(unidades.data.value, (u) => u.nome))
 
 const emElaboracao = computed(() => loa.data.value?.situacao === 'EM_ELABORACAO')
-const aba = ref<'despesa' | 'receita' | 'resumo'>('despesa')
+const aba = ref<'despesa' | 'receita' | 'resumo' | 'arquivos'>('despesa')
+const ehAdministrador = useEhAdministrador()
 const editandoLei = ref(false)
 const incluindo = ref(false)
 const aviso = ref<string | null>(null)
@@ -138,6 +141,14 @@ const colunasResumo = (titulo: string) => [
       </div>
       <div v-if="loa.data.value" class="row q-gutter-sm">
         <q-btn
+          v-if="emElaboracao && ehAdministrador"
+          outline
+          color="primary"
+          icon="sym_r_upload_file"
+          label="Importar do PDF"
+          to="/orcamento/loa/importar"
+        />
+        <q-btn
           v-if="emElaboracao"
           outline
           color="primary"
@@ -218,6 +229,7 @@ const colunasResumo = (titulo: string) => [
         <q-tab name="despesa" icon="sym_r_shopping_cart" label="Despesa fixada" />
         <q-tab name="receita" icon="sym_r_savings" label="Receita estimada" />
         <q-tab name="resumo" icon="sym_r_balance" label="Resumo" />
+        <q-tab name="arquivos" icon="sym_r_folder_open" label="Arquivos da LOA" />
       </q-tabs>
 
       <q-tab-panels v-model="aba" animated class="bg-transparent">
@@ -320,6 +332,10 @@ const colunasResumo = (titulo: string) => [
               </tbody>
             </q-markup-table>
           </template>
+        </q-tab-panel>
+
+        <q-tab-panel name="arquivos" class="q-px-none">
+          <AbaArquivosLoa :exercicio="exercicio" :em-elaboracao="emElaboracao" />
         </q-tab-panel>
 
         <q-tab-panel name="resumo" class="q-px-none q-gutter-y-lg">

@@ -2,12 +2,14 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { formatarData, formatarMoeda } from '../receita/formato'
+import { useEhAdministrador } from '../inicio/usuario'
 import DialogoDadosLei from './DialogoDadosLei.vue'
 import { type Loa, SITUACOES_LOA, useLoas } from './orcamento'
 
 const router = useRouter()
 const lista = useLoas()
 const criando = ref(false)
+const ehAdministrador = useEhAdministrador()
 
 function abrir(loa: Loa) {
   router.push(`/orcamento/loa/${loa.exercicio}`)
@@ -31,7 +33,17 @@ const colunas = [
         <p class="sobretitulo">Orçamento</p>
         <h1 class="titulo-pagina">Lei Orçamentária Anual (LOA)</h1>
       </div>
-      <q-btn unelevated color="primary" icon="sym_r_add" label="Nova LOA" @click="criando = true" />
+      <div class="row q-gutter-sm">
+        <q-btn
+          v-if="ehAdministrador"
+          outline
+          color="primary"
+          icon="sym_r_upload_file"
+          label="Importar do PDF"
+          to="/orcamento/loa/importar"
+        />
+        <q-btn unelevated color="primary" icon="sym_r_add" label="Nova LOA" @click="criando = true" />
+      </div>
     </header>
 
     <p class="texto-secundario q-mb-none">
