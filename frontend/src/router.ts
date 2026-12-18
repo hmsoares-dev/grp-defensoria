@@ -89,6 +89,18 @@ rotas.push(
   },
 )
 
+// ---------- Módulo Despesa sem contrato ----------
+rotas.push(
+  { path: '/despesas', name: 'despesas', component: () => import('./features/despesas/DespesasPage.vue') },
+  { path: '/despesas/nova', name: 'nova-despesa', component: () => import('./features/despesas/DespesaPage.vue') },
+  {
+    path: '/despesas/:id(\\d+)',
+    name: 'despesa',
+    component: () => import('./features/despesas/DespesaPage.vue'),
+    props: (r) => ({ id: Number(r.params.id) }),
+  },
+)
+
 // ---------- Módulo Tabelas (só Administrador) ----------
 // Naturezas, fontes, classificações do orçamento e listas de apoio de contratos também ficam aqui.
 rotas.push(

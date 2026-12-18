@@ -6,12 +6,15 @@ import br.gov.sp.defensoria.grp.comum.UnidadeGestora;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestora.UsoModulo;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestoraRepository;
 import br.gov.sp.defensoria.grp.contratos.dominio.Contrato;
+import br.gov.sp.defensoria.grp.contratos.dominio.DespesaSemContrato;
 import br.gov.sp.defensoria.grp.contratos.dominio.Empenho;
 import br.gov.sp.defensoria.grp.contratos.dominio.Fornecedor;
 import br.gov.sp.defensoria.grp.contratos.dominio.NotaLancamento;
 import br.gov.sp.defensoria.grp.contratos.dominio.Pagamento;
+import br.gov.sp.defensoria.grp.contratos.dominio.ProcessoFinanceiro;
 import br.gov.sp.defensoria.grp.contratos.dominio.ProgramacaoDesembolso;
 import br.gov.sp.defensoria.grp.contratos.infra.ContratoRepository;
+import br.gov.sp.defensoria.grp.contratos.infra.DespesaSemContratoRepository;
 import br.gov.sp.defensoria.grp.contratos.infra.EmpenhoRepository;
 import br.gov.sp.defensoria.grp.contratos.infra.FornecedorRepository;
 import br.gov.sp.defensoria.grp.contratos.infra.NotaLancamentoRepository;
@@ -41,6 +44,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class ExecucaoService {
 
     private final ContratoRepository contratos;
+    private final DespesaSemContratoRepository despesas;
     private final EmpenhoRepository empenhos;
     private final NotaLancamentoRepository notas;
     private final ProgramacaoDesembolsoRepository programacoes;
@@ -49,11 +53,12 @@ public class ExecucaoService {
     private final UnidadeGestoraRepository unidades;
     private final OrcamentoParaContratos orcamento;
 
-    public ExecucaoService(ContratoRepository contratos, EmpenhoRepository empenhos, NotaLancamentoRepository notas,
+    public ExecucaoService(ContratoRepository contratos, DespesaSemContratoRepository despesas, EmpenhoRepository empenhos, NotaLancamentoRepository notas,
                            ProgramacaoDesembolsoRepository programacoes, PagamentoRepository pagamentos,
                            FornecedorRepository fornecedores, UnidadeGestoraRepository unidades,
                            OrcamentoParaContratos orcamento) {
         this.contratos = contratos;
+        this.despesas = despesas;
         this.empenhos = empenhos;
         this.notas = notas;
         this.programacoes = programacoes;
@@ -73,8 +78,11 @@ public class ExecucaoService {
 
     // ---------- Consulta ----------
 
-    /** Tudo o que a aba "Execução financeira" mostra, com as dotações já resolvidas. */
-    public record Execucao(Contrato contrato, List<Empenho> empenhos, List<NotaLancamento> notas,
+    /**
+     * Tudo o que a aba "Execução financeira" mostra, com as dotações já resolvidas.
+     * limite: valor atualizado do contrato; null na despesa sem contrato (sem teto).
+     */
+    public record Execucao(BigDecimal limite, List<Empenho> empenhos, List<NotaLancamento> notas,
                            List<ProgramacaoDesembolso> programacoes, List<Pagamento> pagamentos,
                            Map<Long, Dotacao> dotacoes, Map<Long, BigDecimal> empenhadoPorDotacao) {
     }
@@ -82,7 +90,19 @@ public class ExecucaoService {
     @Transactional(readOnly = true)
     public Execucao execucao(Long contratoId) {
         Contrato c = contrato(contratoId);
-        List<Empenho> es = empenhos.findAllByContratoIdOrderByAnoAscNumeroAsc(contratoId);
+        return montar(c, empenhos.findAllByContratoIdOrderByAnoAscNumeroAsc(contratoId), notas.doContrato(contratoId),
+                programacoes.doContrato(contratoId), pagamentos.doContrato(contratoId));
+    }
+
+    @Transactional(readOnly = true)
+    public Execucao execucaoDespesa(Long despesaId) {
+        DespesaSemContrato d = despesa(despesaId);
+        return montar(d, empenhos.findAllByDespesaIdOrderByAnoAscNumeroAsc(despesaId), notas.daDespesa(despesaId),
+                programacoes.daDespesa(despesaId), pagamentos.daDespesa(despesaId));
+    }
+
+    private Execucao montar(ProcessoFinanceiro origem, List<Empenho> es, List<NotaLancamento> nls,
+                            List<ProgramacaoDesembolso> pds, List<Pagamento> pags) {
         var ids = es.stream().map(Empenho::getDotacaoId).collect(Collectors.toSet());
         Map<Long, Dotacao> dotacoes = orcamento.dotacoesPorId(ids).stream()
                 .collect(Collectors.toMap(Dotacao::id, Function.identity()));
@@ -92,8 +112,7 @@ public class ExecucaoService {
                 empenhado.put((Long) linha[0], (BigDecimal) linha[1]);
             }
         }
-        return new Execucao(c, es, notas.doContrato(contratoId), programacoes.doContrato(contratoId),
-                pagamentos.doContrato(contratoId), dotacoes, empenhado);
+        return new Execucao(origem.limiteEmpenho(), es, nls, pds, pags, dotacoes, empenhado);
     }
 
     /** Dotação para o empenho, com quanto já foi empenhado nela (todos os contratos). */
@@ -116,6 +135,11 @@ public class ExecucaoService {
         return contratos.findById(id).orElseThrow(() -> new RecursoNaoEncontradoException("Contrato não encontrado."));
     }
 
+    private DespesaSemContrato despesa(Long id) {
+        return despesas.findById(id)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Despesa sem contrato não encontrada."));
+    }
+
     // ---------- Empenho ----------
 
     public record DadosEmpenho(Long unidadeGestoraId, int ano, String numero, java.time.LocalDate dataEmissao,
@@ -124,14 +148,21 @@ public class ExecucaoService {
     }
 
     public Empenho incluirEmpenho(Long contratoId, DadosEmpenho d) {
-        Contrato c = contrato(contratoId);
-        c.exigirVigente();
+        return incluirEmpenho(contrato(contratoId), d);
+    }
+
+    public Empenho incluirEmpenhoDespesa(Long despesaId, DadosEmpenho d) {
+        return incluirEmpenho(despesa(despesaId), d);
+    }
+
+    private Empenho incluirEmpenho(ProcessoFinanceiro c, DadosEmpenho d) {
+        c.exigirAbertoParaEmpenho();
         Empenho.Dados dados = resolver(d, null);
         if (empenhos.existsByUnidadeGestoraIdAndAnoAndNumero(d.unidadeGestoraId(), (short) d.ano(), dados.numero().trim().toUpperCase())) {
             throw new RegraNegocioException("Já existe o empenho " + d.ano() + "NE" + dados.numero().trim().toUpperCase() + " nessa Unidade Gestora.");
         }
         Empenho e = new Empenho(c, dados);
-        exigirDentroDoContrato(c, e, null);
+        exigirDentroDoLimite(c, e, null);
         return empenhos.save(e);
     }
 
@@ -155,7 +186,7 @@ public class ExecucaoService {
                         + ": a programação do mês não pode ficar menor que isso.");
             }
         }
-        exigirDentroDoContrato(e.getContrato(), e, id);
+        exigirDentroDoLimite(e.getOrigem(), e, id);
         return e;
     }
 
@@ -167,8 +198,14 @@ public class ExecucaoService {
         empenhos.delete(e);
     }
 
-    /** O total empenhado no contrato não pode passar do valor atualizado (original + aditivos + reajustes). */
-    private void exigirDentroDoContrato(Contrato c, Empenho e, Long excetoId) {
+    /**
+     * O total empenhado no contrato não pode passar do valor atualizado (original + aditivos + reajustes).
+     * Despesa sem contrato não tem teto: o limite é a dotação, que só avisa.
+     */
+    private void exigirDentroDoLimite(ProcessoFinanceiro origem, Empenho e, Long excetoId) {
+        if (!(origem instanceof Contrato c)) {
+            return;
+        }
         BigDecimal outros = soma(empenhos.findAllByContratoIdOrderByAnoAscNumeroAsc(c.getId()).stream()
                 .filter(x -> excetoId == null || !x.getId().equals(excetoId)).toList(), Empenho::getValor);
         BigDecimal total = outros.add(e.getValor());

@@ -648,23 +648,15 @@ export function formatarTamanho(bytes: number): string {
   return `${(bytes / 1024 / 1024).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB`
 }
 
-/**
- * Dono dos anexos: um contrato ("/contratos/5") ou uma Ata de Registro de Preço ("/atas/3").
- * A chave do cache fica ["contratos", 5, "anexos"] ou ["atas", 3, "anexos"].
- */
-function chaveAnexos(dono: string) {
-  const [, modulo, id] = dono.split('/')
-  return [modulo, Number(id), 'anexos']
-}
-
-export function useAnexos(dono: MaybeRefOrGetter<string>) {
+/** base: caminho do dono dos anexos na API, ex.: "/contratos/7" ou "/despesas-sem-contrato/3". */
+export function useAnexos(base: MaybeRefOrGetter<string>) {
   return useQuery({
-    queryKey: computed(() => chaveAnexos(toValue(dono))),
-    queryFn: () => getJson<Anexo[]>(`${toValue(dono)}/anexos`),
+    queryKey: computed(() => ['anexos', toValue(base)]),
+    queryFn: () => getJson<Anexo[]>(`${toValue(base)}/anexos`),
   })
 }
 
-export function useIncluirAnexo(dono: MaybeRefOrGetter<string>) {
+export function useIncluirAnexo(base: MaybeRefOrGetter<string>) {
   const cliente = useQueryClient()
   return useMutation({
     mutationFn: ({ titulo, tipoAnexoId, arquivo }: { titulo: string; tipoAnexoId: number; arquivo: File }) => {
@@ -672,16 +664,16 @@ export function useIncluirAnexo(dono: MaybeRefOrGetter<string>) {
       corpo.append('titulo', titulo)
       corpo.append('tipoAnexoId', String(tipoAnexoId))
       corpo.append('arquivo', arquivo)
-      return postForm<Anexo>(`${toValue(dono)}/anexos`, corpo)
+      return postForm<Anexo>(`${toValue(base)}/anexos`, corpo)
     },
-    onSuccess: () => cliente.invalidateQueries({ queryKey: chaveAnexos(toValue(dono)) }),
+    onSuccess: () => cliente.invalidateQueries({ queryKey: ['anexos', toValue(base)] }),
   })
 }
 
-export function useDesativarAnexo(dono: MaybeRefOrGetter<string>) {
+export function useDesativarAnexo(base: MaybeRefOrGetter<string>) {
   const cliente = useQueryClient()
   return useMutation({
     mutationFn: (id: number) => postJson<Anexo>(`/anexos/${id}/desativacao`, {}),
-    onSuccess: () => cliente.invalidateQueries({ queryKey: chaveAnexos(toValue(dono)) }),
+    onSuccess: () => cliente.invalidateQueries({ queryKey: ['anexos', toValue(base)] }),
   })
 }

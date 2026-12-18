@@ -12,6 +12,12 @@ public interface EmpenhoRepository extends JpaRepository<Empenho, Long> {
 
     List<Empenho> findAllByContratoIdOrderByAnoAscNumeroAsc(Long contratoId);
 
+    List<Empenho> findAllByDespesaIdOrderByAnoAscNumeroAsc(Long despesaId);
+
+    /** Total empenhado em cada despesa sem contrato (pesquisa). */
+    @Query("SELECT e.despesa.id, SUM(e.valor) FROM Empenho e WHERE e.despesa.id IN :ids GROUP BY e.despesa.id")
+    List<Object[]> empenhadoPorDespesa(@Param("ids") Collection<Long> ids);
+
     boolean existsByUnidadeGestoraIdAndAnoAndNumero(Long unidadeGestoraId, short ano, String numero);
 
     boolean existsByUnidadeGestoraIdAndAnoAndNumeroAndIdNot(Long unidadeGestoraId, short ano, String numero, Long id);

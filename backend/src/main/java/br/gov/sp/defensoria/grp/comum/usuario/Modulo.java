@@ -11,6 +11,7 @@ public enum Modulo {
     ORCAMENTO("orcamento", "Orçamento", Set.of("CONSULTA", "GESTOR", "ADMINISTRADOR")),
     CONTRATOS("contratos", "Contratos", Set.of("CONSULTA", "OPERADOR", "GESTOR", "ADMINISTRADOR")),
     ATAS("atas", "Atas de Registro de Preço", Set.of("CONSULTA", "OPERADOR", "GESTOR", "ADMINISTRADOR")),
+    DESPESAS("despesas", "Despesa sem contrato", Set.of("CONSULTA", "OPERADOR", "GESTOR", "ADMINISTRADOR")),
     TABELAS("tabelas", "Tabelas", Set.of("ADMINISTRADOR"));
 
     private final String chave;

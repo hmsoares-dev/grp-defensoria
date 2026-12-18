@@ -121,7 +121,7 @@ function confirmarExclusao() {
           <AbaContratos :ata="ata" />
         </q-tab-panel>
         <q-tab-panel v-if="ata" name="anexos" class="q-px-none q-pt-lg">
-          <AbaAnexos :ata-id="ata.id" />
+          <AbaAnexos :base="`/atas/${ata.id}`" />
         </q-tab-panel>
       </q-tab-panels>
     </template>

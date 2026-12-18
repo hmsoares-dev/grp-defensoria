@@ -11,15 +11,19 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.time.Instant;
 
-/** Arquivo anexado ao contrato. Não é apagado: só desativado, com quem e quando. */
+/** Arquivo anexado ao contrato ou à despesa sem contrato. Não é apagado: só desativado, com quem e quando. */
 @Entity
 @Table(schema = "contratos", name = "anexo")
 public class Anexo extends EntidadeAuditavel {
 
-    /** Dono do anexo: o contrato ou a Ata de Registro de Preço (um dos dois). */
+    /** Dono do anexo: contrato, despesa sem contrato ou Ata de Registro de Preço (só um dos três). */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "contrato_id", updatable = false)
     private Contrato contrato;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "despesa_id", updatable = false)
+    private DespesaSemContrato despesa;
 
     @Column(name = "ata_id", updatable = false)
     private Long ataId;
@@ -56,10 +60,14 @@ public class Anexo extends EntidadeAuditavel {
     protected Anexo() {
     }
 
-    public Anexo(Contrato contrato, String titulo, ItemApoio tipoAnexo, String nomeArquivo, String tipoConteudo,
+    public Anexo(ProcessoFinanceiro origem, String titulo, ItemApoio tipoAnexo, String nomeArquivo, String tipoConteudo,
                  byte[] conteudo) {
         this(titulo, tipoAnexo, nomeArquivo, tipoConteudo, conteudo);
-        this.contrato = contrato;
+        switch (origem) {
+            case Contrato c -> this.contrato = c;
+            case DespesaSemContrato ds -> this.despesa = ds;
+            default -> throw new IllegalArgumentException("Origem de anexo desconhecida");
+        }
     }
 
     /** Anexo de uma Ata de Registro de Preço. */
@@ -92,6 +100,7 @@ public class Anexo extends EntidadeAuditavel {
     }
 
     public Contrato getContrato() { return contrato; }
+    public DespesaSemContrato getDespesa() { return despesa; }
     public Long getAtaId() { return ataId; }
     public String getTitulo() { return titulo; }
     public ItemApoio getTipoAnexo() { return tipoAnexo; }

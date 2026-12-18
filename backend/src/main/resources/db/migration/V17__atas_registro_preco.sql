@@ -120,10 +120,13 @@ CREATE TABLE contratos.ata_contrato (
 );
 
 -- Anexos: a mesma tabela dos contratos passa a guardar também os da ARP
-ALTER TABLE contratos.anexo ALTER COLUMN contrato_id DROP NOT NULL;
 ALTER TABLE contratos.anexo ADD COLUMN ata_id BIGINT REFERENCES contratos.ata_registro_preco (id);
--- (outro módulo pode criar donos novos de anexo; aqui só se garante que um anexo não é de contrato e ARP ao mesmo tempo)
-ALTER TABLE contratos.anexo ADD CONSTRAINT ck_anexo_ata CHECK (ata_id IS NULL OR contrato_id IS NULL);
+-- Um anexo tem um só dono: contrato, despesa sem contrato (V16) ou ARP
+ALTER TABLE contratos.anexo DROP CONSTRAINT ck_anexo_origem;
+ALTER TABLE contratos.anexo ADD CONSTRAINT ck_anexo_dono CHECK (
+    (CASE WHEN contrato_id IS NULL THEN 0 ELSE 1 END)
+  + (CASE WHEN despesa_id IS NULL THEN 0 ELSE 1 END)
+  + (CASE WHEN ata_id IS NULL THEN 0 ELSE 1 END) = 1);
 CREATE INDEX ix_anexo_ata ON contratos.anexo (ata_id);
 
 -- Tipos de anexo usados nas ARPs do sistema atual

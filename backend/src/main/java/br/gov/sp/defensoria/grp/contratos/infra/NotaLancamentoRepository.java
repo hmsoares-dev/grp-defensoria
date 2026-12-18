@@ -11,6 +11,9 @@ public interface NotaLancamentoRepository extends JpaRepository<NotaLancamento, 
     @Query("SELECT n FROM NotaLancamento n JOIN FETCH n.empenho e WHERE e.contrato.id = :contrato ORDER BY n.data, n.id")
     List<NotaLancamento> doContrato(@Param("contrato") Long contratoId);
 
+    @Query("SELECT n FROM NotaLancamento n JOIN FETCH n.empenho e WHERE e.despesa.id = :despesa ORDER BY n.data, n.id")
+    List<NotaLancamento> daDespesa(@Param("despesa") Long despesaId);
+
     List<NotaLancamento> findAllByEmpenhoId(Long empenhoId);
 
     boolean existsByEmpenhoId(Long empenhoId);
