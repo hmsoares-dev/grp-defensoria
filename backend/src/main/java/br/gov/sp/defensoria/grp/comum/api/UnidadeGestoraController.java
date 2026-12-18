@@ -26,7 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
  * Unidades Gestoras.
  * <ul>
  *   <li>/unidades-gestoras: lista para escolher nas telas (só ativas; com ?modulo=, só as marcadas para ele);</li>
- *   <li>/tabelas/unidades-gestoras: cadastro completo do módulo Tabelas (Gestor/Administrador).</li>
+ *   <li>/tabelas/unidades-gestoras: cadastro completo do módulo Tabelas (só Administrador).</li>
  * </ul>
  */
 @RestController

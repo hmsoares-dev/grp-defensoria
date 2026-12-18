@@ -35,7 +35,7 @@ class TabelasApiIT {
     }
 
     private long incluir(String corpo) throws Exception {
-        String json = mvc.perform(post("/api/v1/tabelas/unidades-gestoras").with(perfil("GESTOR"))
+        String json = mvc.perform(post("/api/v1/tabelas/unidades-gestoras").with(perfil("ADMINISTRADOR"))
                         .contentType(MediaType.APPLICATION_JSON).content(corpo))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
@@ -78,14 +78,14 @@ class TabelasApiIT {
 
     @Test
     void validaCodigoRepetidoECampos() throws Exception {
-        mvc.perform(post("/api/v1/tabelas/unidades-gestoras").with(perfil("GESTOR"))
+        mvc.perform(post("/api/v1/tabelas/unidades-gestoras").with(perfil("ADMINISTRADOR"))
                         .contentType(MediaType.APPLICATION_JSON).content("""
                                 {"codigo":"420101","nome":"Repetida"}
                                 """))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.detail").value("Já existe uma Unidade Gestora com o código 420101."));
 
-        mvc.perform(post("/api/v1/tabelas/unidades-gestoras").with(perfil("GESTOR"))
+        mvc.perform(post("/api/v1/tabelas/unidades-gestoras").with(perfil("ADMINISTRADOR"))
                         .contentType(MediaType.APPLICATION_JSON).content("""
                                 {"codigo":"12","nome":"","cnpj":"123"}
                                 """))
@@ -93,10 +93,14 @@ class TabelasApiIT {
     }
 
     @Test
-    void soGestorEAdministradorAcessamAsTabelas() throws Exception {
-        mvc.perform(get("/api/v1/tabelas/unidades-gestoras").with(perfil("OPERADOR")))
+    void soAdministradorAcessaAsTabelas() throws Exception {
+        mvc.perform(get("/api/v1/tabelas/unidades-gestoras").with(perfil("GESTOR")))
                 .andExpect(status().isForbidden());
-        mvc.perform(post("/api/v1/tabelas/unidades-gestoras").with(perfil("CONSULTA"))
+        mvc.perform(get("/api/v1/usuario-atual").with(perfil("GESTOR")))
+                .andExpect(jsonPath("$.modulos[*].chave").value(not(hasItem("tabelas"))));
+        mvc.perform(get("/api/v1/usuario-atual").with(perfil("ADMINISTRADOR")))
+                .andExpect(jsonPath("$.modulos[*].chave").value(hasItem("tabelas")));
+        mvc.perform(post("/api/v1/tabelas/unidades-gestoras").with(perfil("GESTOR"))
                         .contentType(MediaType.APPLICATION_JSON).content("""
                                 {"codigo":"429009","nome":"Sem permissão"}
                                 """))

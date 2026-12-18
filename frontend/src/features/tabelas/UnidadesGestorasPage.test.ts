@@ -21,7 +21,7 @@ function simularApi(chamadas: { url: string; metodo: string; corpo: unknown }[])
     const metodo = init?.method ?? 'GET'
     chamadas.push({ url: u, metodo, corpo: init?.body ? JSON.parse(String(init.body)) : null })
     if (u === '/api/v1/usuario-atual') {
-      return new Response(JSON.stringify({ login: 'g', perfis: ['GESTOR'], modulos: [], telaInicial: {} }))
+      return new Response(JSON.stringify({ login: 'g', perfis: ['ADMINISTRADOR'], modulos: [], telaInicial: {} }))
     }
     if (u === '/api/v1/tabelas/unidades-gestoras' && metodo === 'GET') return new Response(JSON.stringify([faj]))
     if (metodo === 'POST') return new Response(JSON.stringify({ ...faj, id: 9 }), { status: 201 })

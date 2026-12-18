@@ -17,9 +17,8 @@ const $q = useQuasar()
 const lista = useCadastroUnidadesGestoras()
 const salvar = useSalvarUnidadeGestora()
 const usuario = useUsuarioAtual()
-const podeEditar = computed(() =>
-  (usuario.data.value?.perfis ?? []).some((p) => p === 'GESTOR' || p === 'ADMINISTRADOR'),
-)
+/** O módulo Tabelas é só do Administrador (a API também recusa os outros perfis). */
+const podeEditar = computed(() => (usuario.data.value?.perfis ?? []).includes('ADMINISTRADOR'))
 
 const aberto = ref(false)
 const editando = ref<UnidadeGestoraCadastro | null>(null)
