@@ -6,11 +6,11 @@ import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
 import { useUsuarioAtual } from '../inicio/usuario'
 import { opcoes, useUnidadesGestoras } from '../receita/arrecadacao'
 import { formatarData, formatarMoeda, MESES } from '../receita/formato'
-import type { Contrato } from './contratos'
 import {
   type DadosEmpenho,
   type Empenho,
   type Execucao,
+  type OrigemExecucao,
   lerNumeroOuNulo,
   textoValor,
   totalMeses,
@@ -19,11 +19,11 @@ import {
   useSalvarExecucao,
 } from './execucao'
 
-const props = defineProps<{ contrato: Contrato; execucao: Execucao }>()
+const props = defineProps<{ origem: OrigemExecucao; execucao: Execucao }>()
 const $q = useQuasar()
 const usuario = useUsuarioAtual()
 const podeExcluir = computed(() => (usuario.data.value?.perfis ?? []).some((p) => p === 'GESTOR' || p === 'ADMINISTRADOR'))
-const vigente = computed(() => props.contrato.situacao === 'AGUARDANDO_ORDEM_SERVICO' || props.contrato.situacao === 'EM_EXECUCAO')
+const vigente = computed(() => props.origem.aberto)
 const unidades = useUnidadesGestoras('contratos')
 const salvar = useSalvarExecucao<DadosEmpenho>('empenho')
 const excluir = useExcluirExecucao('empenho')
@@ -50,7 +50,7 @@ function vazio(): DadosEmpenho {
   }
 }
 
-const dotacoes = useDotacoesEmpenho(() => props.contrato.id, () => form.ano, () => form.unidadeGestoraId)
+const dotacoes = useDotacoesEmpenho(() => props.origem.base, () => form.ano, () => form.unidadeGestoraId)
 
 const opcoesUg = computed(() => {
   const lista = [...(unidades.data.value ?? [])]
@@ -58,7 +58,7 @@ const opcoesUg = computed(() => {
   if (atual && !lista.some((u) => u.id === atual.id)) lista.push(atual)
   return opcoes(lista, (u) => u.nome)
 })
-const opcoesFornecedor = computed(() => props.contrato.fornecedores.map((f) => ({ value: f.id, label: f.nome })))
+const opcoesFornecedor = computed(() => props.origem.fornecedores.map((f) => ({ value: f.id, label: f.nome })))
 const opcoesDotacao = computed(() =>
   (dotacoes.data.value ?? []).map((d) => ({
     value: d.id,
@@ -76,7 +76,10 @@ const saldoDotacao = computed(() => {
   const proprio = editando.value?.dotacao?.id === d.id ? editando.value.valor : 0
   return d.saldo + proprio
 })
-const saldoContrato = computed(() => props.execucao.resumo.saldoAEmpenhar + (editando.value?.valor ?? 0))
+/** Saldo a empenhar do contrato (sem contar o próprio empenho); null na despesa sem contrato. */
+const saldoContrato = computed(() =>
+  props.execucao.resumo.saldoAEmpenhar == null ? null : props.execucao.resumo.saldoAEmpenhar + (editando.value?.valor ?? 0),
+)
 
 function abrir(e: Empenho | null) {
   editando.value = e
@@ -91,9 +94,9 @@ function abrir(e: Empenho | null) {
     notaReserva: e.notaReserva,
     observacao: e.observacao,
   } : {
-    unidadeGestoraId: props.contrato.unidadeGestora.id,
-    fornecedorId: props.contrato.fornecedores.length === 1 ? props.contrato.fornecedores[0]!.id : null,
-    processo: props.contrato.processoAdministrativo,
+    unidadeGestoraId: props.origem.unidadeGestora.id,
+    fornecedorId: props.origem.fornecedores.length === 1 ? props.origem.fornecedores[0]!.id : null,
+    processo: props.origem.processoAdministrativo,
   })
   mesesTexto.value = Array.from({ length: 12 }, (_, i) => textoValor(e?.meses[String(i + 1)]))
   erros.value = {}
@@ -126,7 +129,7 @@ async function enviar() {
   erros.value = e
   if (Object.keys(e).length) return
   try {
-    await salvar.mutateAsync({ id: editando.value?.id ?? null, paiId: props.contrato.id, dados: { ...form, meses } })
+    await salvar.mutateAsync({ id: editando.value?.id ?? null, paiId: props.origem.base, dados: { ...form, meses } })
     aberto.value = false
   } catch (err) {
     erroGeral.value = err instanceof ErroApi ? err.message : 'Não foi possível salvar. Tente novamente.'
@@ -255,7 +258,7 @@ const colunas = [
                   <span>Total <strong>{{ formatarMoeda(total) }}</strong></span>
                 </div>
                 <p v-if="erros.meses" class="texto-alerta erro-campo">{{ erros.meses }}</p>
-                <p v-if="total > saldoContrato" class="aviso aviso--alerta q-mt-sm q-mb-none">
+                <p v-if="saldoContrato != null && total > saldoContrato" class="aviso aviso--alerta q-mt-sm q-mb-none">
                   <q-icon name="sym_r_warning" />Passa do saldo a empenhar do contrato ({{ formatarMoeda(saldoContrato) }}).
                 </p>
                 <p v-if="saldoDotacao != null && total > saldoDotacao" class="aviso aviso--alerta q-mt-sm q-mb-none">

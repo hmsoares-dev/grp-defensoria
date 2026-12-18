@@ -2,7 +2,7 @@ import { TIPOS_APOIO } from '../contratos/contratos'
 import { TIPOS_DESPESA } from '../orcamento/orcamento'
 import { TIPOS_TABELA, type TipoTabela } from '../tabelas/tabelas'
 
-export type ChaveModulo = 'receita' | 'orcamento' | 'contratos' | 'tabelas'
+export type ChaveModulo = 'receita' | 'orcamento' | 'contratos' | 'despesas' | 'tabelas'
 
 export interface ItemMenu {
   /** Identificador do atalho na tela inicial: "<módulo>.<item>". */
@@ -117,6 +117,21 @@ export const MODULOS: Record<ChaveModulo, Modulo> = {
       },
     ],
   },
+  despesas: {
+    nome: 'Despesa sem contrato',
+    descricao: 'Despesas por processo administrativo, sem contrato: empenhos, liquidação, pagamentos e anexos.',
+    icone: 'sym_r_receipt_long',
+    inicio: '/despesas',
+    secoes: [
+      {
+        titulo: 'Despesa sem contrato',
+        itens: [
+          { id: 'despesas.pesquisa', para: '/despesas', rotulo: 'Pesquisa de despesas', icone: 'sym_r_search' },
+          { id: 'despesas.nova', para: '/despesas/nova', rotulo: 'Nova despesa', icone: 'sym_r_add_circle' },
+        ],
+      },
+    ],
+  },
   tabelas: {
     nome: 'Tabelas',
     descricao: 'Tabelas usadas pelos outros módulos: UGs, classificações, listas de contratos e outras.',
@@ -195,6 +210,7 @@ const PREFIXOS_RECEITA = ['/receita', '/receitas', '/previsoes', '/cadastros']
 export function moduloDaRota(caminho: string): ChaveModulo | null {
   if (caminho === '/orcamento' || caminho.startsWith('/orcamento/')) return 'orcamento'
   if (caminho === '/contratos' || caminho.startsWith('/contratos/')) return 'contratos'
+  if (caminho === '/despesas' || caminho.startsWith('/despesas/')) return 'despesas'
   if (caminho === '/tabelas' || caminho.startsWith('/tabelas/')) return 'tabelas'
   if (PREFIXOS_RECEITA.some((p) => caminho === p || caminho.startsWith(`${p}/`))) return 'receita'
   return null

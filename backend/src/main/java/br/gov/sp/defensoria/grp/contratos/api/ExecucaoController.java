@@ -102,7 +102,7 @@ class ExecucaoController {
                         String alteradoPor) {
     }
 
-    /** Resumo: do valor atualizado do contrato até o que foi pago. */
+    /** Resumo: do valor atualizado do contrato até o que foi pago. Sem contrato, valorAtual e saldoAEmpenhar vêm nulos. */
     record ResumoDto(BigDecimal valorAtual, BigDecimal empenhado, BigDecimal liquidado, BigDecimal programado,
                      BigDecimal pago, BigDecimal saldoAEmpenhar, BigDecimal aLiquidar, BigDecimal aPagar) {
     }
@@ -114,7 +114,16 @@ class ExecucaoController {
     @GetMapping("/contratos/{id}/execucao")
     @Transactional(readOnly = true)
     ExecucaoDto execucao(@PathVariable Long id) {
-        Execucao x = servico.execucao(id);
+        return dto(servico.execucao(id));
+    }
+
+    @GetMapping("/despesas-sem-contrato/{id}/execucao")
+    @Transactional(readOnly = true)
+    ExecucaoDto execucaoDespesa(@PathVariable Long id) {
+        return dto(servico.execucaoDespesa(id));
+    }
+
+    private ExecucaoDto dto(Execucao x) {
         Map<Long, List<NotaLancamento>> notasPorEmpenho = x.notas().stream()
                 .collect(Collectors.groupingBy(n -> n.getEmpenho().getId()));
         Map<Long, List<ProgramacaoDesembolso>> pdsPorNota = x.programacoes().stream()
@@ -165,17 +174,18 @@ class ExecucaoController {
                     g.getObservacao(), alteradoEm(g), alteradoPor(g));
         }).toList();
 
-        BigDecimal valorAtual = x.contrato().getValorAtual();
+        BigDecimal valorAtual = x.limite();
         BigDecimal empenhado = soma(empenhos.stream().map(EmpenhoDto::valor).toList());
         BigDecimal liquidado = soma(notas.stream().map(NotaDto::valor).toList());
         BigDecimal programado = soma(pds.stream().map(ProgramacaoDto::valor).toList());
         BigDecimal pago = soma(pags.stream().map(PagamentoDto::valorPago).toList());
-        var resumo = new ResumoDto(valorAtual, empenhado, liquidado, programado, pago, valorAtual.subtract(empenhado),
+        var resumo = new ResumoDto(valorAtual, empenhado, liquidado, programado, pago,
+                valorAtual == null ? null : valorAtual.subtract(empenhado),
                 empenhado.subtract(liquidado), liquidado.subtract(pago));
         return new ExecucaoDto(resumo, empenhos, notas, pds, pags);
     }
 
-    @GetMapping("/contratos/{id}/dotacoes")
+    @GetMapping({"/contratos/{id}/dotacoes", "/despesas-sem-contrato/{id}/dotacoes"})
     @Transactional(readOnly = true)
     List<DotacaoDto> dotacoes(@PathVariable Long id, @RequestParam int ano, @RequestParam Long unidadeGestoraId) {
         return servico.dotacoesParaEmpenho(ano, unidadeGestoraId).stream()
@@ -213,6 +223,13 @@ class ExecucaoController {
     @Transactional
     IdDto incluirEmpenho(@PathVariable Long id, @Valid @RequestBody EmpenhoRequest r) {
         return new IdDto(servico.incluirEmpenho(id, r.dados()).getId());
+    }
+
+    @PostMapping("/despesas-sem-contrato/{id}/empenhos")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Transactional
+    IdDto incluirEmpenhoDespesa(@PathVariable Long id, @Valid @RequestBody EmpenhoRequest r) {
+        return new IdDto(servico.incluirEmpenhoDespesa(id, r.dados()).getId());
     }
 
     @PutMapping("/empenhos/{id}")

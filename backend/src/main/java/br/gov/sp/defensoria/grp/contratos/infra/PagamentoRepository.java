@@ -14,6 +14,12 @@ public interface PagamentoRepository extends JpaRepository<Pagamento, Long> {
             """)
     List<Pagamento> doContrato(@Param("contrato") Long contratoId);
 
+    @Query("""
+            SELECT g FROM Pagamento g JOIN FETCH g.programacaoDesembolso p JOIN FETCH p.notaLancamento n
+            JOIN FETCH n.empenho e WHERE e.despesa.id = :despesa ORDER BY g.dataPagamento, g.id
+            """)
+    List<Pagamento> daDespesa(@Param("despesa") Long despesaId);
+
     List<Pagamento> findAllByProgramacaoDesembolsoId(Long programacaoDesembolsoId);
 
     boolean existsByProgramacaoDesembolsoId(Long programacaoDesembolsoId);

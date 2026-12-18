@@ -23,7 +23,7 @@ import java.util.Set;
 /** Contrato: dados principais, fornecedores e centros de custo (aba "Contrato" do sistema atual). */
 @Entity
 @Table(schema = "contratos", name = "contrato")
-public class Contrato extends EntidadeAuditavel {
+public class Contrato extends EntidadeAuditavel implements ProcessoFinanceiro {
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "unidade_gestora_id")
@@ -205,6 +205,21 @@ public class Contrato extends EntidadeAuditavel {
         }
     }
 
+    @Override
+    public void exigirAbertoParaEmpenho() {
+        exigirVigente();
+    }
+
+    @Override
+    public BigDecimal limiteEmpenho() {
+        return valorAtual;
+    }
+
+    @Override
+    public String descricao() {
+        return "contrato " + numeroFormatado();
+    }
+
     public void alterar(Dados d) {
         definir(d);
     }
@@ -290,9 +305,11 @@ public class Contrato extends EntidadeAuditavel {
         return "%010d/%d".formatted(numero, ano);
     }
 
+    @Override
     public UnidadeGestora getUnidadeGestora() { return unidadeGestora; }
     public int getNumero() { return numero; }
     public short getAno() { return ano; }
+    @Override
     public String getProcessoAdministrativo() { return processoAdministrativo; }
     public String getProcessoPiloto() { return processoPiloto; }
     public String getProcessoPagamento() { return processoPagamento; }
@@ -327,6 +344,7 @@ public class Contrato extends EntidadeAuditavel {
     public ItemApoio getGarantiaModalidade() { return garantiaModalidade; }
     public LocalDate getGarantiaDataRecebimento() { return garantiaDataRecebimento; }
     public LocalDate getGarantiaDataDevolucao() { return garantiaDataDevolucao; }
+    @Override
     public Set<Fornecedor> getFornecedores() { return fornecedores; }
     public Set<ItemApoio> getCentrosCusto() { return centrosCusto; }
 }

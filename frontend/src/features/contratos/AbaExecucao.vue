@@ -2,19 +2,20 @@
 import { computed, ref } from 'vue'
 import { formatarMoeda } from '../receita/formato'
 import type { Contrato } from './contratos'
-import { useExecucao } from './execucao'
+import { type OrigemExecucao, origemDoContrato, useExecucao } from './execucao'
 import ExecEmpenhos from './ExecEmpenhos.vue'
 import ExecNotas from './ExecNotas.vue'
 import ExecPagamentos from './ExecPagamentos.vue'
 import ExecProgramacoes from './ExecProgramacoes.vue'
 
 /** Aba "Execução financeira": empenho → nota de lançamento → programação de desembolso → pagamento. */
-const props = defineProps<{ contrato: Contrato }>()
-const consulta = useExecucao(() => props.contrato.id)
+const props = defineProps<{ contrato?: Contrato; origem?: OrigemExecucao }>()
+const origem = computed(() => props.origem ?? origemDoContrato(props.contrato!))
+const consulta = useExecucao(() => origem.value.base)
 const execucao = computed(() => consulta.data.value ?? null)
 const aba = ref<'empenhos' | 'notas' | 'programacoes' | 'pagamentos'>('empenhos')
 
-const pct = (v: number, base: number) =>
+const pct = (v: number, base: number | null) =>
   base ? `${((v * 100) / base).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%` : ''
 </script>
 
@@ -27,7 +28,7 @@ const pct = (v: number, base: number) =>
     <p v-else-if="consulta.error.value" class="texto-alerta">Não foi possível carregar: {{ consulta.error.value.message }}</p>
     <template v-else-if="execucao">
       <dl class="resumo" aria-label="Resumo da execução">
-        <div><dt>Valor atualizado</dt><dd>{{ formatarMoeda(execucao.resumo.valorAtual) }}</dd></div>
+        <div v-if="execucao.resumo.valorAtual != null"><dt>Valor atualizado</dt><dd>{{ formatarMoeda(execucao.resumo.valorAtual) }}</dd></div>
         <div>
           <dt>Empenhado</dt>
           <dd>{{ formatarMoeda(execucao.resumo.empenhado) }} <span class="texto-secundario">{{ pct(execucao.resumo.empenhado, execucao.resumo.valorAtual) }}</span></dd>
@@ -37,7 +38,8 @@ const pct = (v: number, base: number) =>
           <dt>Pago</dt>
           <dd>{{ formatarMoeda(execucao.resumo.pago) }} <span class="texto-secundario">{{ pct(execucao.resumo.pago, execucao.resumo.valorAtual) }}</span></dd>
         </div>
-        <div class="destaque"><dt>Saldo a empenhar</dt><dd>{{ formatarMoeda(execucao.resumo.saldoAEmpenhar) }}</dd></div>
+        <div v-if="execucao.resumo.saldoAEmpenhar != null" class="destaque"><dt>Saldo a empenhar</dt><dd>{{ formatarMoeda(execucao.resumo.saldoAEmpenhar) }}</dd></div>
+        <div v-else class="destaque"><dt>Empenhado a liquidar</dt><dd>{{ formatarMoeda(execucao.resumo.aLiquidar) }}</dd></div>
         <div class="destaque"><dt>Liquidado a pagar</dt><dd>{{ formatarMoeda(execucao.resumo.aPagar) }}</dd></div>
       </dl>
 
@@ -49,7 +51,7 @@ const pct = (v: number, base: number) =>
       </q-tabs>
       <q-tab-panels v-model="aba" keep-alive>
         <q-tab-panel name="empenhos" class="q-px-none">
-          <ExecEmpenhos :contrato="contrato" :execucao="execucao" />
+          <ExecEmpenhos :origem="origem" :execucao="execucao" />
         </q-tab-panel>
         <q-tab-panel name="notas" class="q-px-none">
           <ExecNotas :execucao="execucao" />

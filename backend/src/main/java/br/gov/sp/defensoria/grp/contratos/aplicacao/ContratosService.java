@@ -6,6 +6,7 @@ import br.gov.sp.defensoria.grp.comum.UnidadeGestora;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestoraRepository;
 import br.gov.sp.defensoria.grp.contratos.dominio.Aditivo;
 import br.gov.sp.defensoria.grp.contratos.dominio.Anexo;
+import br.gov.sp.defensoria.grp.contratos.dominio.ProcessoFinanceiro;
 import br.gov.sp.defensoria.grp.contratos.dominio.Contrato;
 import br.gov.sp.defensoria.grp.contratos.dominio.Documento;
 import br.gov.sp.defensoria.grp.contratos.dominio.EspecieAditivo;
@@ -339,12 +340,18 @@ public class ContratosService {
 
     public Anexo incluirAnexo(Long contratoId, String titulo, Long tipoAnexoId, String nomeArquivo,
                               String tipoConteudo, byte[] conteudo) {
+        return incluirAnexo(contrato(contratoId), titulo, tipoAnexoId, nomeArquivo, tipoConteudo, conteudo);
+    }
+
+    /** Anexo de um contrato ou de uma despesa sem contrato. */
+    public Anexo incluirAnexo(ProcessoFinanceiro origem, String titulo, Long tipoAnexoId, String nomeArquivo,
+                              String tipoConteudo, byte[] conteudo) {
         if (conteudo != null && conteudo.length > TAMANHO_MAXIMO_ANEXO) {
             throw new RegraNegocioException("O arquivo passa de 20 MB.");
         }
         String nome = nomeArquivo == null || nomeArquivo.isBlank() ? "arquivo" : nomeArquivo.replaceAll("[\\\\/]", "_");
         String tipo = tipoConteudo == null || tipoConteudo.isBlank() ? "application/octet-stream" : tipoConteudo;
-        return anexos.save(new Anexo(contrato(contratoId), titulo, itemApoio(tipoAnexoId), nome, tipo, conteudo));
+        return anexos.save(new Anexo(origem, titulo, itemApoio(tipoAnexoId), nome, tipo, conteudo));
     }
 
     @Transactional(readOnly = true)

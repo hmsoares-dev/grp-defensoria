@@ -641,14 +641,15 @@ export function formatarTamanho(bytes: number): string {
   return `${(bytes / 1024 / 1024).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB`
 }
 
-export function useAnexos(contratoId: MaybeRefOrGetter<number>) {
+/** base: caminho do dono dos anexos na API, ex.: "/contratos/7" ou "/despesas-sem-contrato/3". */
+export function useAnexos(base: MaybeRefOrGetter<string>) {
   return useQuery({
-    queryKey: ['contratos', contratoId, 'anexos'],
-    queryFn: () => getJson<Anexo[]>(`/contratos/${toValue(contratoId)}/anexos`),
+    queryKey: computed(() => ['anexos', toValue(base)]),
+    queryFn: () => getJson<Anexo[]>(`${toValue(base)}/anexos`),
   })
 }
 
-export function useIncluirAnexo(contratoId: MaybeRefOrGetter<number>) {
+export function useIncluirAnexo(base: MaybeRefOrGetter<string>) {
   const cliente = useQueryClient()
   return useMutation({
     mutationFn: ({ titulo, tipoAnexoId, arquivo }: { titulo: string; tipoAnexoId: number; arquivo: File }) => {
@@ -656,16 +657,16 @@ export function useIncluirAnexo(contratoId: MaybeRefOrGetter<number>) {
       corpo.append('titulo', titulo)
       corpo.append('tipoAnexoId', String(tipoAnexoId))
       corpo.append('arquivo', arquivo)
-      return postForm<Anexo>(`/contratos/${toValue(contratoId)}/anexos`, corpo)
+      return postForm<Anexo>(`${toValue(base)}/anexos`, corpo)
     },
-    onSuccess: () => cliente.invalidateQueries({ queryKey: ['contratos', toValue(contratoId), 'anexos'] }),
+    onSuccess: () => cliente.invalidateQueries({ queryKey: ['anexos', toValue(base)] }),
   })
 }
 
-export function useDesativarAnexo(contratoId: MaybeRefOrGetter<number>) {
+export function useDesativarAnexo(base: MaybeRefOrGetter<string>) {
   const cliente = useQueryClient()
   return useMutation({
     mutationFn: (id: number) => postJson<Anexo>(`/anexos/${id}/desativacao`, {}),
-    onSuccess: () => cliente.invalidateQueries({ queryKey: ['contratos', toValue(contratoId), 'anexos'] }),
+    onSuccess: () => cliente.invalidateQueries({ queryKey: ['anexos', toValue(base)] }),
   })
 }

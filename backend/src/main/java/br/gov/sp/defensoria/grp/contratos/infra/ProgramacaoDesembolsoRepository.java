@@ -14,6 +14,12 @@ public interface ProgramacaoDesembolsoRepository extends JpaRepository<Programac
             """)
     List<ProgramacaoDesembolso> doContrato(@Param("contrato") Long contratoId);
 
+    @Query("""
+            SELECT p FROM ProgramacaoDesembolso p JOIN FETCH p.notaLancamento n JOIN FETCH n.empenho e
+            WHERE e.despesa.id = :despesa ORDER BY p.data, p.id
+            """)
+    List<ProgramacaoDesembolso> daDespesa(@Param("despesa") Long despesaId);
+
     List<ProgramacaoDesembolso> findAllByNotaLancamentoId(Long notaLancamentoId);
 
     boolean existsByNotaLancamentoId(Long notaLancamentoId);

@@ -1,8 +1,35 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, type MaybeRefOrGetter, toValue } from 'vue'
 import { deleteJson, getJson, postJson, putJson } from '../../api/cliente'
+import type { Contrato } from './contratos'
 
-/** Execução financeira do contrato: empenho → nota de lançamento → programação de desembolso → pagamento. */
+/**
+ * Execução financeira de um contrato ou de uma despesa sem contrato:
+ * empenho → nota de lançamento → programação de desembolso → pagamento.
+ */
+
+/** De onde vem a execução: o que as telas de empenho precisam saber do contrato ou da despesa. */
+export interface OrigemExecucao {
+  /** Caminho na API, ex.: "/contratos/7" ou "/despesas-sem-contrato/3". */
+  base: string
+  tipo: 'contrato' | 'despesa'
+  unidadeGestora: { id: number; codigo: string; nome: string }
+  fornecedores: { id: number; nome: string }[]
+  processoAdministrativo: string
+  /** Aceita novos empenhos (contrato vigente / despesa em execução). */
+  aberto: boolean
+}
+
+export function origemDoContrato(c: Contrato): OrigemExecucao {
+  return {
+    base: `/contratos/${c.id}`,
+    tipo: 'contrato',
+    unidadeGestora: c.unidadeGestora,
+    fornecedores: c.fornecedores,
+    processoAdministrativo: c.processoAdministrativo,
+    aberto: c.situacao === 'AGUARDANDO_ORDEM_SERVICO' || c.situacao === 'EM_EXECUCAO',
+  }
+}
 
 export interface DotacaoEmpenho {
   id: number
@@ -102,12 +129,13 @@ export interface Pagamento {
 }
 
 export interface ResumoExecucao {
-  valorAtual: number
+  /** Valor atualizado do contrato; null na despesa sem contrato (não há teto). */
+  valorAtual: number | null
   empenhado: number
   liquidado: number
   programado: number
   pago: number
-  saldoAEmpenhar: number
+  saldoAEmpenhar: number | null
   aLiquidar: number
   aPagar: number
 }
@@ -165,48 +193,53 @@ export interface DadosPagamento {
   observacao: string | null
 }
 
-export function useExecucao(contratoId: MaybeRefOrGetter<number>) {
+export function useExecucao(base: MaybeRefOrGetter<string>) {
   return useQuery({
-    queryKey: computed(() => ['contratos', toValue(contratoId), 'execucao']),
-    queryFn: () => getJson<Execucao>(`/contratos/${toValue(contratoId)}/execucao`),
+    queryKey: computed(() => ['execucao', toValue(base)]),
+    queryFn: () => getJson<Execucao>(`${toValue(base)}/execucao`),
   })
 }
 
 export function useDotacoesEmpenho(
-  contratoId: MaybeRefOrGetter<number>,
+  base: MaybeRefOrGetter<string>,
   ano: MaybeRefOrGetter<number | null>,
   unidadeGestoraId: MaybeRefOrGetter<number | null>,
 ) {
   return useQuery({
-    queryKey: computed(() => ['contratos', toValue(contratoId), 'dotacoes', toValue(ano), toValue(unidadeGestoraId)]),
+    queryKey: computed(() => ['execucao', toValue(base), 'dotacoes', toValue(ano), toValue(unidadeGestoraId)]),
     queryFn: () =>
       getJson<DotacaoEmpenho[]>(
-        `/contratos/${toValue(contratoId)}/dotacoes?ano=${toValue(ano)}&unidadeGestoraId=${toValue(unidadeGestoraId)}`,
+        `${toValue(base)}/dotacoes?ano=${toValue(ano)}&unidadeGestoraId=${toValue(unidadeGestoraId)}`,
       ),
     enabled: computed(() => !!toValue(ano) && toValue(ano)! >= 2000 && !!toValue(unidadeGestoraId)),
   })
 }
 
+function invalidar(cliente: ReturnType<typeof useQueryClient>) {
+  for (const chave of ['execucao', 'contratos', 'despesas']) cliente.invalidateQueries({ queryKey: [chave] })
+}
+
 /** Como cada item da cadeia é gravado: inclusão pelo "pai", alteração e exclusão pelo próprio id. */
 const CAMINHOS = {
-  empenho: { pai: (id: number) => `/contratos/${id}/empenhos`, item: (id: number) => `/empenhos/${id}` },
-  nota: { pai: (id: number) => `/empenhos/${id}/notas-lancamento`, item: (id: number) => `/notas-lancamento/${id}` },
+  empenho: { pai: (base: number | string) => `${base}/empenhos`, item: (id: number) => `/empenhos/${id}` },
+  nota: { pai: (id: number | string) => `/empenhos/${id}/notas-lancamento`, item: (id: number) => `/notas-lancamento/${id}` },
   programacao: {
-    pai: (id: number) => `/notas-lancamento/${id}/programacoes-desembolso`,
+    pai: (id: number | string) => `/notas-lancamento/${id}/programacoes-desembolso`,
     item: (id: number) => `/programacoes-desembolso/${id}`,
   },
-  pagamento: { pai: (id: number) => `/programacoes-desembolso/${id}/pagamentos`, item: (id: number) => `/pagamentos/${id}` },
+  pagamento: { pai: (id: number | string) => `/programacoes-desembolso/${id}/pagamentos`, item: (id: number) => `/pagamentos/${id}` },
 } as const
 
 export type ItemExecucao = keyof typeof CAMINHOS
 
-/** Salva e recarrega a execução (e o contrato, que mostra os totais). */
+/** Salva e recarrega a execução (e o contrato ou a despesa, que mostram os totais). */
 export function useSalvarExecucao<D>(tipo: ItemExecucao) {
   const cliente = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, paiId, dados }: { id: number | null; paiId: number | null; dados: D }) =>
+    /** paiId: id do item "pai"; no empenho, o caminho da origem (OrigemExecucao.base). */
+    mutationFn: ({ id, paiId, dados }: { id: number | null; paiId: number | string | null; dados: D }) =>
       id ? putJson<{ id: number }>(CAMINHOS[tipo].item(id), dados) : postJson<{ id: number }>(CAMINHOS[tipo].pai(paiId!), dados),
-    onSuccess: () => cliente.invalidateQueries({ queryKey: ['contratos'] }),
+    onSuccess: () => invalidar(cliente),
   })
 }
 
@@ -214,7 +247,7 @@ export function useExcluirExecucao(tipo: ItemExecucao) {
   const cliente = useQueryClient()
   return useMutation({
     mutationFn: (id: number) => deleteJson(CAMINHOS[tipo].item(id)),
-    onSuccess: () => cliente.invalidateQueries({ queryKey: ['contratos'] }),
+    onSuccess: () => invalidar(cliente),
   })
 }
 
