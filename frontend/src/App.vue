@@ -1,64 +1,19 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { TIPOS_DESPESA } from './features/orcamento/orcamento'
-
-const modulos = {
-  receita: {
-    nome: 'Receita',
-    inicio: '/',
-    secoes: [
-      { titulo: 'Início', itens: [{ para: '/', rotulo: 'Painel da receita', icone: 'sym_r_dashboard' }] },
-      {
-        titulo: 'Planejamento',
-        itens: [
-          { para: '/previsoes', rotulo: 'Previsões do exercício', icone: 'sym_r_event_note' },
-          { para: '/previsoes/comparativo', rotulo: 'Previsto x realizado', icone: 'sym_r_compare_arrows' },
-        ],
-      },
-      {
-        titulo: 'Execução',
-        itens: [
-          { para: '/receitas', rotulo: 'Receitas arrecadadas', icone: 'sym_r_payments' },
-          { para: '/receitas/nova', rotulo: 'Nova receita', icone: 'sym_r_add_circle' },
-        ],
-      },
-      {
-        titulo: 'Cadastros',
-        itens: [
-          { para: '/previsoes/cadastro', rotulo: 'Previsão de Receita', icone: 'sym_r_edit_calendar' },
-          { para: '/cadastros/naturezas', rotulo: 'Naturezas de receita', icone: 'sym_r_category' },
-          { para: '/cadastros/fontes', rotulo: 'Fontes de recurso', icone: 'sym_r_account_balance' },
-          { para: '/cadastros/fechamento-meses', rotulo: 'Fechamento de meses', icone: 'sym_r_lock_clock' },
-        ],
-      },
-    ],
-  },
-  orcamento: {
-    nome: 'Orçamento',
-    inicio: '/orcamento/loa',
-    secoes: [
-      {
-        titulo: 'Lei Orçamentária',
-        itens: [{ para: '/orcamento/loa', rotulo: 'LOA', icone: 'sym_r_gavel' }],
-      },
-      {
-        titulo: 'Cadastros',
-        itens: [
-          { para: TIPOS_DESPESA.FUNCAO.rota, rotulo: 'Funções', icone: 'sym_r_account_tree' },
-          { para: TIPOS_DESPESA.SUBFUNCAO.rota, rotulo: 'Subfunções', icone: 'sym_r_lan' },
-          { para: TIPOS_DESPESA.PROGRAMA.rota, rotulo: 'Programas', icone: 'sym_r_flag' },
-          { para: TIPOS_DESPESA.ACAO.rota, rotulo: 'Ações', icone: 'sym_r_task_alt' },
-          { para: TIPOS_DESPESA.NATUREZA.rota, rotulo: 'Naturezas de despesa', icone: 'sym_r_category' },
-        ],
-      },
-    ],
-  },
-} as const
+import { MODULOS, moduloDaRota, type ChaveModulo } from './features/inicio/modulos'
+import { useUsuarioAtual } from './features/inicio/usuario'
 
 const route = useRoute()
-const moduloAtual = computed(() => (route.path.startsWith('/orcamento') ? 'orcamento' : 'receita'))
-const modulo = computed(() => modulos[moduloAtual.value])
+const usuario = useUsuarioAtual()
+
+/** Só os módulos que o perfil do usuário enxerga (vêm da API). */
+const modulosAcessiveis = computed(() => (usuario.data.value?.modulos ?? []).map((m) => m.chave as ChaveModulo))
+const moduloAtual = computed(() => moduloDaRota(route.path))
+const modulo = computed(() => (moduloAtual.value ? MODULOS[moduloAtual.value] : null))
+const semAcesso = computed(
+  () => !!moduloAtual.value && !!usuario.data.value && !modulosAcessiveis.value.includes(moduloAtual.value),
+)
 
 const menuAberto = ref(false)
 </script>
@@ -68,6 +23,7 @@ const menuAberto = ref(false)
     <q-header class="cabecalho">
       <q-toolbar>
         <q-btn
+          v-if="modulo"
           flat
           round
           dense
@@ -82,12 +38,22 @@ const menuAberto = ref(false)
         </div>
         <nav aria-label="Módulos" class="modulos q-ml-lg">
           <q-btn
-            v-for="(m, chave) in modulos"
-            :key="chave"
-            :to="m.inicio"
+            to="/"
             flat
             no-caps
-            :label="m.nome"
+            icon="sym_r_home"
+            label="Início"
+            class="modulos__item"
+            :class="{ 'modulos__item--ativo': route.path === '/' }"
+            :aria-current="route.path === '/' ? 'page' : undefined"
+          />
+          <q-btn
+            v-for="chave in modulosAcessiveis"
+            :key="chave"
+            :to="MODULOS[chave].inicio"
+            flat
+            no-caps
+            :label="MODULOS[chave].nome"
             class="modulos__item"
             :class="{ 'modulos__item--ativo': chave === moduloAtual }"
             :aria-current="chave === moduloAtual ? 'page' : undefined"
@@ -98,7 +64,7 @@ const menuAberto = ref(false)
       </q-toolbar>
     </q-header>
 
-    <q-drawer v-model="menuAberto" show-if-above :width="260" class="bg-creme menu" bordered>
+    <q-drawer v-if="modulo && !semAcesso" v-model="menuAberto" show-if-above :width="260" class="bg-creme menu" bordered>
       <nav aria-label="Menu principal">
         <q-list>
           <template v-for="s in modulo.secoes" :key="s.titulo">
@@ -124,7 +90,14 @@ const menuAberto = ref(false)
 
     <q-page-container>
       <q-page padding class="pagina">
-        <router-view />
+        <section v-if="semAcesso" class="q-gutter-y-md">
+          <h1 class="titulo-pagina">Acesso não permitido</h1>
+          <p class="aviso aviso--alerta" role="alert">
+            Seu perfil não tem acesso ao módulo {{ MODULOS[moduloAtual!].nome }}.
+          </p>
+          <q-btn to="/" unelevated no-caps color="primary" icon="sym_r_home" label="Voltar para o início" />
+        </section>
+        <router-view v-else />
       </q-page>
     </q-page-container>
   </q-layout>
