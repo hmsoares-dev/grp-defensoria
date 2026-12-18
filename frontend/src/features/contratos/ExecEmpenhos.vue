@@ -184,7 +184,7 @@ const colunas = [
               <span class="codigo">{{ e.dotacao.programaTrabalho }}</span> · {{ e.dotacao.natureza }} · fonte {{ e.dotacao.fonte }}
               <div class="texto-secundario">{{ e.dotacao.acao }}</div>
               <div v-if="e.dotacaoExcedida" class="texto-alerta">
-                <q-icon name="sym_r_warning" /> Empenhado na dotação passa do valor fixado na LOA
+                <q-icon name="sym_r_warning" /> Empenhado na dotação passa da dotação atualizada
               </div>
             </template>
           </q-td>
@@ -228,7 +228,7 @@ const colunas = [
               />
               <p v-if="erros.dotacaoId" class="texto-alerta erro-campo">{{ erros.dotacaoId }}</p>
               <p v-if="dotacaoEscolhida" class="texto-secundario q-mb-none q-mt-xs">
-                {{ dotacaoEscolhida.acao }} · {{ dotacaoEscolhida.naturezaDescricao }} · fixado {{ formatarMoeda(dotacaoEscolhida.valor) }}
+                {{ dotacaoEscolhida.acao }} · {{ dotacaoEscolhida.naturezaDescricao }} · dotação atualizada {{ formatarMoeda(dotacaoEscolhida.valor) }}
               </p>
             </div>
             <div class="col-12">

@@ -26,13 +26,15 @@ class OrcamentoParaContratosService implements OrcamentoParaContratos {
     private final DotacaoInicialRepository dotacoes;
     private final LoaRepository loas;
     private final ReceitaParaOrcamento receita;
+    private final SaldoDotacoesService saldos;
 
     OrcamentoParaContratosService(ClassificacaoDespesaRepository classificacoes, DotacaoInicialRepository dotacoes,
-                                  LoaRepository loas, ReceitaParaOrcamento receita) {
+                                  LoaRepository loas, ReceitaParaOrcamento receita, SaldoDotacoesService saldos) {
         this.classificacoes = classificacoes;
         this.dotacoes = dotacoes;
         this.loas = loas;
         this.receita = receita;
+        this.saldos = saldos;
     }
 
     @Override
@@ -61,12 +63,13 @@ class OrcamentoParaContratosService implements OrcamentoParaContratos {
     private List<Dotacao> converter(List<DotacaoInicial> lista) {
         Map<Long, Fonte> fontes = receita.fontes(lista.stream().map(DotacaoInicial::getFonteId).collect(Collectors.toSet()))
                 .stream().collect(Collectors.toMap(Fonte::id, Function.identity()));
+        Map<Long, java.math.BigDecimal> atualizadas = saldos.atualizadas(lista);
         return lista.stream().map(d -> {
             Fonte f = fontes.get(d.getFonteId());
             return new Dotacao(d.getId(), d.getLoa().getExercicio(), d.getUnidadeGestora().getId(),
                     d.getProgramaTrabalho(), d.getAcao().getDescricao(), d.getNatureza().getCodigo(),
                     d.getNatureza().getDescricao(), f == null ? "?" : f.codigo(), f == null ? "" : f.descricao(),
-                    d.getValor());
+                    atualizadas.get(d.getId()));
         }).toList();
     }
 
