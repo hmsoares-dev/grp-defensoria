@@ -31,6 +31,15 @@ class ArrecadacaoApiIT {
                 .authorities(new SimpleGrantedAuthority("ROLE_OPERADOR"));
     }
 
+    static RequestPostProcessor administrador() {
+        return jwt().jwt(j -> j.subject("admin.teste"))
+                .authorities(new SimpleGrantedAuthority("ROLE_ADMINISTRADOR"));
+    }
+
+    static RequestPostProcessor gestor() {
+        return jwt().authorities(new SimpleGrantedAuthority("ROLE_GESTOR"));
+    }
+
     static RequestPostProcessor consulta() {
         return jwt().authorities(new SimpleGrantedAuthority("ROLE_CONSULTA"));
     }
@@ -80,6 +89,74 @@ class ArrecadacaoApiIT {
         mvc.perform(post("/api/v1/arrecadacoes").with(operador())
                         .contentType(MediaType.APPLICATION_JSON).content(receita("DOC-1", "1500.75", "2026-11-10")))
                 .andExpect(status().isCreated());
+    }
+
+    @Test
+    void administradorExcluiESoAparecemNoHistorico() throws Exception {
+        String resposta = mvc.perform(post("/api/v1/arrecadacoes").with(operador())
+                        .contentType(MediaType.APPLICATION_JSON).content(receita("DOC-EX", "321.00", "2026-10-05")))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        int id = JsonPath.read(resposta, "$.id");
+        String motivo = "{\"motivo\":\"Lançamento de teste\"}";
+
+        // operador e gestor não podem excluir nem ver o histórico
+        mvc.perform(post("/api/v1/arrecadacoes/" + id + "/exclusao").with(operador())
+                        .contentType(MediaType.APPLICATION_JSON).content(motivo))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/v1/arrecadacoes/" + id + "/exclusao").with(gestor())
+                        .contentType(MediaType.APPLICATION_JSON).content(motivo))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/arrecadacoes/exclusoes").with(gestor()))
+                .andExpect(status().isForbidden());
+
+        // motivo obrigatório
+        mvc.perform(post("/api/v1/arrecadacoes/" + id + "/exclusao").with(administrador())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"motivo\":\" \"}"))
+                .andExpect(status().isBadRequest());
+
+        mvc.perform(post("/api/v1/arrecadacoes/" + id + "/exclusao").with(administrador())
+                        .contentType(MediaType.APPLICATION_JSON).content(motivo))
+                .andExpect(status().isNoContent());
+
+        // some da pesquisa, do total e da consulta por id
+        mvc.perform(get("/api/v1/arrecadacoes").param("inicio", "2026-10-01").param("fim", "2026-10-31").with(consulta()))
+                .andExpect(jsonPath("$.total").value(0))
+                .andExpect(jsonPath("$.totalValor").value(0));
+        mvc.perform(get("/api/v1/arrecadacoes").param("situacao", "EXCLUIDA").with(consulta()))
+                .andExpect(jsonPath("$.total").value(0));
+        mvc.perform(get("/api/v1/arrecadacoes/" + id).with(consulta()))
+                .andExpect(status().isNotFound());
+
+        // fica no histórico, com os dados originais e quem excluiu
+        mvc.perform(get("/api/v1/arrecadacoes/exclusoes").with(administrador()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.itens[0].lancamento.id").value(id))
+                .andExpect(jsonPath("$.itens[0].lancamento.valor").value(321.00))
+                .andExpect(jsonPath("$.itens[0].lancamento.numeroDocumento").value("DOC-EX"))
+                .andExpect(jsonPath("$.itens[0].situacaoAnterior").value("REGISTRADA"))
+                .andExpect(jsonPath("$.itens[0].excluidoPor").value("admin.teste"))
+                .andExpect(jsonPath("$.itens[0].motivo").value("Lançamento de teste"));
+
+        // não exclui de novo, não estorna, e o documento pode ser lançado outra vez
+        mvc.perform(post("/api/v1/arrecadacoes/" + id + "/exclusao").with(administrador())
+                        .contentType(MediaType.APPLICATION_JSON).content(motivo))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/v1/arrecadacoes/" + id + "/estorno").with(operador())
+                        .contentType(MediaType.APPLICATION_JSON).content(motivo))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/v1/arrecadacoes").with(operador())
+                        .contentType(MediaType.APPLICATION_JSON).content(receita("DOC-EX", "321.00", "2026-10-05")))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    void informaPerfisDoUsuario() throws Exception {
+        mvc.perform(get("/api/v1/usuario-atual").with(administrador()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.login").value("admin.teste"))
+                .andExpect(jsonPath("$.perfis[0]").value("ADMINISTRADOR"));
     }
 
     @Test

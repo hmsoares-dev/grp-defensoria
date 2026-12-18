@@ -15,6 +15,20 @@ const semAcesso = computed(
   () => !!moduloAtual.value && !!usuario.data.value && !modulosAcessiveis.value.includes(moduloAtual.value),
 )
 
+/** Menu do módulo; no módulo Receita o Administrador também vê o Histórico de exclusões. */
+const ehAdministrador = computed(() => usuario.data.value?.perfis.includes('ADMINISTRADOR') ?? false)
+const secoesMenu = computed(() => {
+  if (!modulo.value) return []
+  if (moduloAtual.value !== 'receita' || !ehAdministrador.value) return modulo.value.secoes
+  return [
+    ...modulo.value.secoes,
+    {
+      titulo: 'Administração',
+      itens: [{ id: 'receita.exclusoes', para: '/receitas/exclusoes', rotulo: 'Histórico de exclusões', icone: 'sym_r_history' }],
+    },
+  ]
+})
+
 const menuAberto = ref(false)
 </script>
 
@@ -67,7 +81,7 @@ const menuAberto = ref(false)
     <q-drawer v-if="modulo && !semAcesso" v-model="menuAberto" show-if-above :width="260" class="bg-creme menu" bordered>
       <nav aria-label="Menu principal">
         <q-list>
-          <template v-for="s in modulo.secoes" :key="s.titulo">
+          <template v-for="s in secoesMenu" :key="s.titulo">
             <q-item-label header class="menu__secao">{{ s.titulo }}</q-item-label>
             <q-item
               v-for="m in s.itens"

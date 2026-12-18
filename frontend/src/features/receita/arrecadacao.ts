@@ -15,7 +15,7 @@ export interface UnidadeGestora {
 }
 
 export type TipoDocumento = 'GUIA' | 'DEPOSITO' | 'TED' | 'PIX' | 'GARE' | 'OUTRO'
-export type Situacao = 'REGISTRADA' | 'CONFERIDA' | 'ESTORNADA'
+export type Situacao = 'REGISTRADA' | 'CONFERIDA' | 'ESTORNADA' | 'EXCLUIDA'
 
 export const TIPOS_DOCUMENTO: Record<TipoDocumento, string> = {
   DEPOSITO: 'Depósito',
@@ -30,6 +30,7 @@ export const SITUACOES: Record<Situacao, string> = {
   REGISTRADA: 'Registrada',
   CONFERIDA: 'Conferida',
   ESTORNADA: 'Estornada',
+  EXCLUIDA: 'Excluída',
 }
 
 export interface Arrecadacao {
@@ -59,6 +60,22 @@ export interface Pagina {
   pagina: number
   tamanho: number
   totalValor: number
+}
+
+/** Item do histórico de exclusões: o lançamento como estava e quem o excluiu. */
+export interface Exclusao {
+  lancamento: Arrecadacao
+  situacaoAnterior: Situacao
+  excluidoEm: string
+  excluidoPor: string
+  motivo: string
+}
+
+export interface PaginaExclusoes {
+  itens: Exclusao[]
+  total: number
+  pagina: number
+  tamanho: number
 }
 
 export interface Filtro {
@@ -126,6 +143,25 @@ export function useEstornarArrecadacao() {
     mutationFn: ({ id, motivo }: { id: number; motivo: string }) =>
       postJson<Arrecadacao>(`/arrecadacoes/${id}/estorno`, { motivo }),
     onSuccess: () => cliente.invalidateQueries({ queryKey: ['arrecadacoes'] }),
+  })
+}
+
+export function useExcluirArrecadacao() {
+  const cliente = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, motivo }: { id: number; motivo: string }) =>
+      postJson<void>(`/arrecadacoes/${id}/exclusao`, { motivo }),
+    onSuccess: () => {
+      cliente.invalidateQueries({ queryKey: ['arrecadacoes'] })
+      cliente.invalidateQueries({ queryKey: ['exclusoes'] })
+    },
+  })
+}
+
+export function useExclusoes(pagina: MaybeRefOrGetter<number>) {
+  return useQuery({
+    queryKey: ['exclusoes', pagina],
+    queryFn: () => getJson<PaginaExclusoes>(`/arrecadacoes/exclusoes?pagina=${toValue(pagina)}&tamanho=20`),
   })
 }
 

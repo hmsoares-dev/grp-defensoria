@@ -37,6 +37,7 @@ describe('ReceitasPage', () => {
       if (u === '/api/v1/arrecadacoes/7/estorno' && init?.method === 'POST') {
         return new Response(JSON.stringify({ ...receita, situacao: 'ESTORNADA' }))
       }
+      if (u === '/api/v1/usuario-atual') return new Response(JSON.stringify({ login: 'op', perfis: ['OPERADOR'] }))
       return new Response('[]')
     })
     await renderizar(ReceitasPage, { props: { salvo: true }, rota: '/receitas' })
@@ -56,5 +57,45 @@ describe('ReceitasPage', () => {
       const envio = fetch.mock.calls.find(([url]) => String(url) === '/api/v1/arrecadacoes/7/estorno')
       expect(JSON.parse(String(envio?.[1]?.body))).toEqual({ motivo: 'Lançado em duplicidade' })
     })
+  })
+
+  it('não mostra Excluir para quem não é administrador', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      const u = String(url)
+      if (u.startsWith('/api/v1/arrecadacoes?')) {
+        return new Response(JSON.stringify({ itens: [receita], total: 1, pagina: 0, tamanho: 20, totalValor: 1234.56 }))
+      }
+      if (u === '/api/v1/usuario-atual') return new Response(JSON.stringify({ login: 'g', perfis: ['GESTOR'] }))
+      return new Response('[]')
+    })
+    await renderizar(ReceitasPage, { rota: '/receitas' })
+    expect(await screen.findByText('10/11/2026')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Estornar/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Excluir/ })).not.toBeInTheDocument()
+  })
+
+  it('administrador exclui com motivo e o lançamento vai para o histórico', async () => {
+    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+      const u = String(url)
+      if (u.startsWith('/api/v1/arrecadacoes?')) {
+        return new Response(JSON.stringify({ itens: [receita], total: 1, pagina: 0, tamanho: 20, totalValor: 1234.56 }))
+      }
+      if (u === '/api/v1/usuario-atual') return new Response(JSON.stringify({ login: 'adm', perfis: ['ADMINISTRADOR'] }))
+      if (u === '/api/v1/arrecadacoes/7/exclusao' && init?.method === 'POST') return new Response(null, { status: 204 })
+      return new Response('[]')
+    })
+    await renderizar(ReceitasPage, { rota: '/receitas' })
+
+    await fireEvent.click(await screen.findByRole('button', { name: /Excluir/ }))
+    const confirmar = await screen.findByRole('button', { name: 'Confirmar exclusão' })
+    expect(confirmar).toBeDisabled()
+    await fireEvent.update(screen.getByLabelText(/Motivo da exclusão/), 'Lançamento de teste')
+    await fireEvent.click(confirmar)
+
+    await waitFor(() => {
+      const envio = fetch.mock.calls.find(([url]) => String(url) === '/api/v1/arrecadacoes/7/exclusao')
+      expect(JSON.parse(String(envio?.[1]?.body))).toEqual({ motivo: 'Lançamento de teste' })
+    })
+    expect(await screen.findByText(/Lançamento excluído/)).toBeInTheDocument()
   })
 })

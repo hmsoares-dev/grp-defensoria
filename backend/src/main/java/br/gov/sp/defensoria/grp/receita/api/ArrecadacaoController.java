@@ -72,6 +72,10 @@ class ArrecadacaoController {
                           @Size(max = 500, message = "Máximo de 500 caracteres") String motivo) {
     }
 
+    record ExclusaoRequest(@NotBlank(message = "Informe o motivo da exclusão")
+                           @Size(max = 500, message = "Máximo de 500 caracteres") String motivo) {
+    }
+
     record Ref(Long id, String codigo, String descricao) {
     }
 
@@ -94,6 +98,18 @@ class ArrecadacaoController {
         }
     }
 
+    /** Item do histórico de exclusões: os dados originais do lançamento e a trilha da exclusão. */
+    record ExclusaoDto(ArrecadacaoDto lancamento, SituacaoArrecadacao situacaoAnterior,
+                       Instant excluidoEm, String excluidoPor, String motivo) {
+        static ExclusaoDto de(Arrecadacao a) {
+            return new ExclusaoDto(ArrecadacaoDto.de(a), a.getSituacaoAnteriorExclusao(),
+                    a.getExcluidoEm(), a.getExcluidoPor(), a.getMotivoExclusao());
+        }
+    }
+
+    record PaginaExclusoesDto(List<ExclusaoDto> itens, long total, int pagina, int tamanho) {
+    }
+
     record PaginaDto(List<ArrecadacaoDto> itens, long total, int pagina, int tamanho, BigDecimal totalValor) {
     }
 
@@ -112,7 +128,28 @@ class ArrecadacaoController {
         return ArrecadacaoDto.de(servico.estornar(id, r.motivo(), usuario == null ? "local" : usuario.getName()));
     }
 
-    @GetMapping("/{id}")
+    /** Só o Administrador (ver SegurancaConfig). O lançamento sai das telas e fica no histórico de exclusões. */
+    @PostMapping("/{id}/exclusao")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Transactional
+    void excluir(@PathVariable Long id, @Valid @RequestBody ExclusaoRequest r, Principal usuario) {
+        servico.excluir(id, r.motivo(), usuario == null ? "local" : usuario.getName());
+    }
+
+    /** Histórico de exclusões, mais recentes primeiro. Só o Administrador. */
+    @GetMapping("/exclusoes")
+    @Transactional(readOnly = true)
+    PaginaExclusoesDto exclusoes(@RequestParam(defaultValue = "0") int pagina,
+                                 @RequestParam(defaultValue = "20") int tamanho) {
+        Specification<Arrecadacao> excluidas = (raiz, consulta, cb) ->
+                cb.equal(raiz.get("situacao"), SituacaoArrecadacao.EXCLUIDA);
+        Page<Arrecadacao> pag = repositorio.findAll(excluidas, PageRequest.of(Math.max(pagina, 0),
+                Math.clamp(tamanho, 1, 100), Sort.by(Sort.Order.desc("excluidoEm"), Sort.Order.desc("id"))));
+        return new PaginaExclusoesDto(pag.getContent().stream().map(ExclusaoDto::de).toList(),
+                pag.getTotalElements(), pag.getNumber(), pag.getSize());
+    }
+
+    @GetMapping("/{id:\\d+}")
     @Transactional(readOnly = true)
     ArrecadacaoDto buscar(@PathVariable Long id) {
         return ArrecadacaoDto.de(servico.buscar(id));
@@ -130,6 +167,8 @@ class ArrecadacaoController {
                         @RequestParam(defaultValue = "20") int tamanho) {
         Specification<Arrecadacao> filtro = (raiz, consulta, cb) -> {
             List<Predicate> p = new ArrayList<>();
+            // excluídas nunca aparecem na pesquisa, só no histórico de exclusões
+            p.add(cb.notEqual(raiz.get("situacao"), SituacaoArrecadacao.EXCLUIDA));
             if (unidadeGestoraId != null) p.add(cb.equal(raiz.get("unidadeGestora").get("id"), unidadeGestoraId));
             if (inicio != null) p.add(cb.greaterThanOrEqualTo(raiz.get("dataCredito"), inicio));
             if (fim != null) p.add(cb.lessThanOrEqualTo(raiz.get("dataCredito"), fim));

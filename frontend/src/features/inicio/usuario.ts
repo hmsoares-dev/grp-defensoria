@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
+import { computed } from 'vue'
 import { getJson, putJson } from '../../api/cliente'
 import type { ChaveModulo } from './modulos'
 
@@ -20,6 +21,12 @@ const CHAVE = ['usuario-atual']
 
 export function useUsuarioAtual() {
   return useQuery({ queryKey: CHAVE, queryFn: () => getJson<UsuarioAtual>('/usuario-atual'), staleTime: 60_000 })
+}
+
+/** Se o usuário tem o perfil Administrador. A API confere de novo: isto só esconde o que o perfil não pode usar. */
+export function useEhAdministrador() {
+  const usuario = useUsuarioAtual()
+  return computed(() => usuario.data.value?.perfis.includes('ADMINISTRADOR') ?? false)
 }
 
 export function useSalvarTelaInicial() {

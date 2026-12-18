@@ -10,6 +10,11 @@ export const rotas: RouteRecordRaw[] = [
     component: () => import('./features/receita/ReceitasPage.vue'),
     props: (r) => ({ salvo: r.query.salvo === '1' }),
   },
+  {
+    path: '/receitas/exclusoes',
+    name: 'exclusoes',
+    component: () => import('./features/receita/ExclusoesPage.vue'),
+  },
   { path: '/previsoes', name: 'previsoes', component: () => import('./features/previsao/PrevisoesPage.vue') },
   {
     path: '/previsoes/cadastro',
