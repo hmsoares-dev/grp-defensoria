@@ -1,0 +1,34 @@
+package br.gov.sp.defensoria.grp.comum.usuario;
+
+import java.util.Set;
+
+/**
+ * Módulos do GRP e os perfis que enxergam cada um na tela inicial e no menu.
+ * As permissões de cada operação continuam na SegurancaConfig.
+ */
+public enum Modulo {
+    RECEITA("receita", "Receita", Set.of("CONSULTA", "OPERADOR", "GESTOR", "ADMINISTRADOR")),
+    ORCAMENTO("orcamento", "Orçamento", Set.of("CONSULTA", "GESTOR", "ADMINISTRADOR"));
+
+    private final String chave;
+    private final String nome;
+    private final Set<String> perfis;
+
+    Modulo(String chave, String nome, Set<String> perfis) {
+        this.chave = chave;
+        this.nome = nome;
+        this.perfis = perfis;
+    }
+
+    public String chave() {
+        return chave;
+    }
+
+    public String nome() {
+        return nome;
+    }
+
+    public boolean acessivelPor(Set<String> perfisDoUsuario) {
+        return perfisDoUsuario.stream().anyMatch(perfis::contains);
+    }
+}

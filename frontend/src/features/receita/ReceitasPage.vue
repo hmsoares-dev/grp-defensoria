@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
-import { useUsuario } from '../../api/usuario'
+import { useEhAdministrador } from '../inicio/usuario'
 import DialogoEstorno from './DialogoEstorno.vue'
 import DialogoExclusao from './DialogoExclusao.vue'
 import {
@@ -39,7 +39,7 @@ const filtro = ref<Filtro>(filtroInicial())
 const estornando = ref<Arrecadacao | null>(null)
 const excluindo = ref<Arrecadacao | null>(null)
 const excluidaAgora = ref(false)
-const { ehAdministrador } = useUsuario()
+const ehAdministrador = useEhAdministrador()
 
 const unidades = useUnidadesGestoras()
 const naturezas = useNaturezas()
@@ -89,7 +89,10 @@ const colunas = [
         <p class="sobretitulo">Execução</p>
         <h1 class="titulo-pagina">Receitas arrecadadas</h1>
       </div>
-      <q-btn unelevated color="primary" icon="sym_r_add" label="Nova receita" to="/receitas/nova" />
+      <div class="row q-gutter-sm">
+        <q-btn outline color="primary" icon="sym_r_edit_calendar" label="Previsão de Receita" to="/previsoes/cadastro" />
+        <q-btn unelevated color="primary" icon="sym_r_add" label="Nova receita" to="/receitas/nova" />
+      </div>
     </header>
 
     <p v-if="salvo" role="status" class="aviso"><q-icon name="sym_r_check_circle" class="icone-interface" />Receita salva.</p>

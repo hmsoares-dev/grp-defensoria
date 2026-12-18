@@ -1,38 +1,33 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { useUsuario } from './api/usuario'
+import { useRoute } from 'vue-router'
+import { MODULOS, moduloDaRota, type ChaveModulo } from './features/inicio/modulos'
+import { useUsuarioAtual } from './features/inicio/usuario'
 
-const { ehAdministrador } = useUsuario()
+const route = useRoute()
+const usuario = useUsuarioAtual()
 
-const secoesBase = [
-  { titulo: 'Início', itens: [{ para: '/', rotulo: 'Painel da receita', icone: 'sym_r_dashboard' }] },
-  {
-    titulo: 'Execução',
-    itens: [
-      { para: '/receitas', rotulo: 'Receitas arrecadadas', icone: 'sym_r_payments' },
-      { para: '/receitas/nova', rotulo: 'Nova receita', icone: 'sym_r_add_circle' },
-    ],
-  },
-  {
-    titulo: 'Cadastros',
-    itens: [
-      { para: '/cadastros/naturezas', rotulo: 'Naturezas de receita', icone: 'sym_r_category' },
-      { para: '/cadastros/fontes', rotulo: 'Fontes de recurso', icone: 'sym_r_account_balance' },
-    ],
-  },
-]
-
-const secoes = computed(() =>
-  ehAdministrador.value
-    ? [
-        ...secoesBase,
-        {
-          titulo: 'Administração',
-          itens: [{ para: '/receitas/exclusoes', rotulo: 'Histórico de exclusões', icone: 'sym_r_history' }],
-        },
-      ]
-    : secoesBase,
+/** Só os módulos que o perfil do usuário enxerga (vêm da API). */
+const modulosAcessiveis = computed(() => (usuario.data.value?.modulos ?? []).map((m) => m.chave as ChaveModulo))
+const moduloAtual = computed(() => moduloDaRota(route.path))
+const modulo = computed(() => (moduloAtual.value ? MODULOS[moduloAtual.value] : null))
+const semAcesso = computed(
+  () => !!moduloAtual.value && !!usuario.data.value && !modulosAcessiveis.value.includes(moduloAtual.value),
 )
+
+/** Menu do módulo; no módulo Receita o Administrador também vê o Histórico de exclusões. */
+const ehAdministrador = computed(() => usuario.data.value?.perfis.includes('ADMINISTRADOR') ?? false)
+const secoesMenu = computed(() => {
+  if (!modulo.value) return []
+  if (moduloAtual.value !== 'receita' || !ehAdministrador.value) return modulo.value.secoes
+  return [
+    ...modulo.value.secoes,
+    {
+      titulo: 'Administração',
+      itens: [{ id: 'receita.exclusoes', para: '/receitas/exclusoes', rotulo: 'Histórico de exclusões', icone: 'sym_r_history' }],
+    },
+  ]
+})
 
 const menuAberto = ref(false)
 </script>
@@ -42,6 +37,7 @@ const menuAberto = ref(false)
     <q-header class="cabecalho">
       <q-toolbar>
         <q-btn
+          v-if="modulo"
           flat
           round
           dense
@@ -52,17 +48,40 @@ const menuAberto = ref(false)
         />
         <div class="cabecalho__marca">
           <span class="cabecalho__sigla">GRP</span>
-          <span class="cabecalho__nome">Gestão de Recursos Públicos · Receita</span>
+          <span class="cabecalho__nome gt-xs">Gestão de Recursos Públicos</span>
         </div>
+        <nav aria-label="Módulos" class="modulos q-ml-lg">
+          <q-btn
+            to="/"
+            flat
+            no-caps
+            icon="sym_r_home"
+            label="Início"
+            class="modulos__item"
+            :class="{ 'modulos__item--ativo': route.path === '/' }"
+            :aria-current="route.path === '/' ? 'page' : undefined"
+          />
+          <q-btn
+            v-for="chave in modulosAcessiveis"
+            :key="chave"
+            :to="MODULOS[chave].inicio"
+            flat
+            no-caps
+            :label="MODULOS[chave].nome"
+            class="modulos__item"
+            :class="{ 'modulos__item--ativo': chave === moduloAtual }"
+            :aria-current="chave === moduloAtual ? 'page' : undefined"
+          />
+        </nav>
         <q-space />
         <span class="cabecalho__orgao gt-sm">Defensoria Pública do Estado de São Paulo</span>
       </q-toolbar>
     </q-header>
 
-    <q-drawer v-model="menuAberto" show-if-above :width="260" class="bg-creme menu" bordered>
+    <q-drawer v-if="modulo && !semAcesso" v-model="menuAberto" show-if-above :width="260" class="bg-creme menu" bordered>
       <nav aria-label="Menu principal">
         <q-list>
-          <template v-for="s in secoes" :key="s.titulo">
+          <template v-for="s in secoesMenu" :key="s.titulo">
             <q-item-label header class="menu__secao">{{ s.titulo }}</q-item-label>
             <q-item
               v-for="m in s.itens"
@@ -85,7 +104,14 @@ const menuAberto = ref(false)
 
     <q-page-container>
       <q-page padding class="pagina">
-        <router-view />
+        <section v-if="semAcesso" class="q-gutter-y-md">
+          <h1 class="titulo-pagina">Acesso não permitido</h1>
+          <p class="aviso aviso--alerta" role="alert">
+            Seu perfil não tem acesso ao módulo {{ MODULOS[moduloAtual!].nome }}.
+          </p>
+          <q-btn to="/" unelevated no-caps color="primary" icon="sym_r_home" label="Voltar para o início" />
+        </section>
+        <router-view v-else />
       </q-page>
     </q-page-container>
   </q-layout>
@@ -101,6 +127,17 @@ const menuAberto = ref(false)
 .cabecalho__marca { display: flex; align-items: baseline; gap: 0.75rem; padding-left: 0.5rem; }
 .cabecalho__sigla { color: var(--grp-primario); font-weight: 800; font-size: 1.35rem; }
 .cabecalho__nome { color: var(--grp-primario); font-weight: 600; }
+.modulos { display: flex; gap: 0.25rem; }
+.modulos__item {
+  color: var(--grp-texto);
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+}
+.modulos__item--ativo {
+  color: var(--grp-primario);
+  font-weight: 700;
+  border-bottom-color: var(--grp-interface);
+}
 .cabecalho__orgao { color: var(--grp-texto-secundario); font-size: 0.85rem; }
 .menu__secao {
   color: var(--grp-texto-secundario);

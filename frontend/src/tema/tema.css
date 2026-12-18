@@ -83,3 +83,21 @@ a, .texto-verde { color: var(--grp-texto-verde); }
   background: #000 !important;
   opacity: 0.18 !important;
 }
+
+/* Situação (ex.: LOA em elaboração / publicada): texto escuro, destaque só na borda */
+.situacao {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.1rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  border: 1px dashed var(--grp-texto-secundario);
+  color: var(--grp-texto);
+}
+.situacao--publicada {
+  border: 1px solid var(--grp-interface);
+  background: var(--grp-fundo-creme);
+  color: var(--grp-texto-verde);
+}

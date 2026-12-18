@@ -36,8 +36,16 @@ class SegurancaConfig {
                         // exclusão de lançamento e seu histórico: só o Administrador
                         .requestMatchers(HttpMethod.POST, "/api/v1/arrecadacoes/*/exclusao").hasRole("ADMINISTRADOR")
                         .requestMatchers(HttpMethod.GET, "/api/v1/arrecadacoes/exclusoes").hasRole("ADMINISTRADOR")
+                        // Tela inicial: todo usuário do GRP lê os próprios dados e personaliza a própria tela
+                        .requestMatchers("/api/v1/usuario-atual", "/api/v1/usuario-atual/**")
+                                .hasAnyRole("CONSULTA", "OPERADOR", "GESTOR", "ADMINISTRADOR")
                         .requestMatchers(HttpMethod.GET, "/api/**").hasAnyRole("CONSULTA", "OPERADOR", "GESTOR", "ADMINISTRADOR")
-                        .requestMatchers(HttpMethod.POST, "/api/v1/naturezas-receita", "/api/v1/fontes-recurso")
+                        .requestMatchers(HttpMethod.PUT, "/api/v1/meses-receita/**").hasRole("ADMINISTRADOR")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/loas/*/publicacao").hasRole("ADMINISTRADOR")
+                        .requestMatchers("/api/v1/loas/**", "/api/v1/dotacoes/**", "/api/v1/classificacoes-despesa/**")
+                                .hasAnyRole("GESTOR", "ADMINISTRADOR")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/naturezas-receita", "/api/v1/fontes-recurso",
+                                "/api/v1/previsoes-receita", "/api/v1/previsoes-receita/**")
                                 .hasAnyRole("GESTOR", "ADMINISTRADOR")
                         .requestMatchers("/api/**").hasAnyRole("OPERADOR", "GESTOR", "ADMINISTRADOR")
                         .anyRequest().denyAll())

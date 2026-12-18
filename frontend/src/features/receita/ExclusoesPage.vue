@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { useUsuario } from '../../api/usuario'
+import { useUsuarioAtual, useEhAdministrador } from '../inicio/usuario'
 import { type Exclusao, SITUACOES, TIPOS_DOCUMENTO, useExclusoes } from './arrecadacao'
 import { formatarData, formatarMoeda } from './formato'
 
-const usuario = useUsuario()
+const usuario = useUsuarioAtual()
+const ehAdministrador = useEhAdministrador()
 const pagina = ref(0)
 const exclusoes = useExclusoes(pagina)
 
@@ -44,7 +45,7 @@ const colunas = [
       </p>
     </header>
 
-    <p v-if="usuario.data.value && !usuario.ehAdministrador.value" class="texto-alerta">
+    <p v-if="usuario.data.value && !ehAdministrador" class="texto-alerta">
       Só o perfil Administrador pode ver o histórico de exclusões.
     </p>
     <template v-else>

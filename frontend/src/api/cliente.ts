@@ -42,3 +42,17 @@ export async function postJson<T>(caminho: string, corpo: unknown): Promise<T> {
   })
   return tratar<T>(resposta, caminho)
 }
+
+export async function putJson<T>(caminho: string, corpo: unknown): Promise<T> {
+  const resposta = await fetch(`/api/v1${caminho}`, {
+    method: 'PUT',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify(corpo),
+  })
+  return tratar<T>(resposta, caminho)
+}
+
+export async function deleteJson(caminho: string): Promise<void> {
+  const resposta = await fetch(`/api/v1${caminho}`, { method: 'DELETE', headers: { Accept: 'application/json' } })
+  return tratar<void>(resposta, caminho)
+}
