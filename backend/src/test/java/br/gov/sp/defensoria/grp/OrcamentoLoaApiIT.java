@@ -49,7 +49,7 @@ class OrcamentoLoaApiIT {
     }
 
     private long incluirClassificacao(String tipo, String codigo, String descricao) throws Exception {
-        String json = mvc.perform(post("/api/v1/classificacoes-despesa").with(gestor())
+        String json = mvc.perform(post("/api/v1/classificacoes-despesa").with(administrador())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"tipo":"%s","codigo":"%s","descricao":"%s"}
@@ -64,14 +64,14 @@ class OrcamentoLoaApiIT {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.codigo == '092')].descricao").value("REPRESENTAÇÃO JUDICIAL E EXTRAJUDICIAL"));
 
-        mvc.perform(post("/api/v1/classificacoes-despesa").with(gestor()).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/v1/classificacoes-despesa").with(administrador()).contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"tipo":"NATUREZA","codigo":"33903","descricao":"Errada"}
                                 """))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.detail").value("Código de natureza da despesa inválido. Use o formato 0.0.00.00."));
 
-        mvc.perform(post("/api/v1/classificacoes-despesa").with(operador()).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/v1/classificacoes-despesa").with(gestor()).contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"tipo":"PROGRAMA","codigo":"9990","descricao":"Sem permissão"}
                                 """))

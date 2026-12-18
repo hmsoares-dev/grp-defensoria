@@ -17,15 +17,15 @@ export type TipoItemApoio =
 
 /** Nome e rota de cada tabela de apoio do contrato. */
 export const TIPOS_APOIO: Record<TipoItemApoio, { titulo: string; singular: string; rota: string; icone: string }> = {
-  CENTRO_CUSTO: { titulo: 'Centros de custo', singular: 'centro de custo', rota: '/contratos/cadastros/centros-custo', icone: 'sym_r_apartment' },
-  CLASSIFICACAO: { titulo: 'Classificações da despesa', singular: 'classificação', rota: '/contratos/cadastros/classificacoes', icone: 'sym_r_category' },
-  MODALIDADE: { titulo: 'Modalidades de licitação', singular: 'modalidade', rota: '/contratos/cadastros/modalidades', icone: 'sym_r_gavel' },
-  FUNDAMENTACAO: { titulo: 'Fundamentações', singular: 'fundamentação', rota: '/contratos/cadastros/fundamentacoes', icone: 'sym_r_menu_book' },
-  DISPOSITIVO_LEGAL: { titulo: 'Dispositivos legais', singular: 'dispositivo legal', rota: '/contratos/cadastros/dispositivos-legais', icone: 'sym_r_balance' },
-  MODALIDADE_GARANTIA: { titulo: 'Modalidades de garantia', singular: 'modalidade de garantia', rota: '/contratos/cadastros/garantias', icone: 'sym_r_verified_user' },
-  INDICE_REAJUSTE: { titulo: 'Índices de reajuste', singular: 'índice', rota: '/contratos/cadastros/indices', icone: 'sym_r_trending_up' },
-  TIPO_ANEXO: { titulo: 'Tipos de anexo', singular: 'tipo de anexo', rota: '/contratos/cadastros/tipos-anexo', icone: 'sym_r_attach_file' },
-  TIPO_ADITIVO: { titulo: 'Tipos de aditivo', singular: 'tipo de aditivo', rota: '/contratos/cadastros/tipos-aditivo', icone: 'sym_r_post_add' },
+  CENTRO_CUSTO: { titulo: 'Centros de custo', singular: 'centro de custo', rota: '/tabelas/centros-custo', icone: 'sym_r_apartment' },
+  CLASSIFICACAO: { titulo: 'Classificações da despesa', singular: 'classificação', rota: '/tabelas/classificacoes', icone: 'sym_r_category' },
+  MODALIDADE: { titulo: 'Modalidades de licitação', singular: 'modalidade', rota: '/tabelas/modalidades', icone: 'sym_r_gavel' },
+  FUNDAMENTACAO: { titulo: 'Fundamentações', singular: 'fundamentação', rota: '/tabelas/fundamentacoes', icone: 'sym_r_menu_book' },
+  DISPOSITIVO_LEGAL: { titulo: 'Dispositivos legais', singular: 'dispositivo legal', rota: '/tabelas/dispositivos-legais', icone: 'sym_r_balance' },
+  MODALIDADE_GARANTIA: { titulo: 'Modalidades de garantia', singular: 'modalidade de garantia', rota: '/tabelas/garantias', icone: 'sym_r_verified_user' },
+  INDICE_REAJUSTE: { titulo: 'Índices de reajuste', singular: 'índice', rota: '/tabelas/indices', icone: 'sym_r_trending_up' },
+  TIPO_ANEXO: { titulo: 'Tipos de anexo', singular: 'tipo de anexo', rota: '/tabelas/tipos-anexo', icone: 'sym_r_attach_file' },
+  TIPO_ADITIVO: { titulo: 'Tipos de aditivo', singular: 'tipo de aditivo', rota: '/tabelas/tipos-aditivo', icone: 'sym_r_post_add' },
 }
 
 export interface ItemApoio {

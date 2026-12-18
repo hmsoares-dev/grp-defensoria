@@ -39,22 +39,25 @@ class SegurancaConfig {
                         // Tela inicial: todo usuário do GRP lê os próprios dados e personaliza a própria tela
                         .requestMatchers("/api/v1/usuario-atual", "/api/v1/usuario-atual/**")
                                 .hasAnyRole("CONSULTA", "OPERADOR", "GESTOR", "ADMINISTRADOR")
-                        // Módulo Tabelas (Unidades Gestoras...): consultar e alterar só o Administrador
+                        // Módulo Tabelas (Unidades Gestoras, plano de contas, filtros de receita...): consultar e alterar só o Administrador
                         .requestMatchers("/api/v1/tabelas/**").hasRole("ADMINISTRADOR")
                         .requestMatchers(HttpMethod.GET, "/api/**").hasAnyRole("CONSULTA", "OPERADOR", "GESTOR", "ADMINISTRADOR")
+                        // Tabelas que ficam no módulo Tabelas (naturezas, fontes, classificações do orçamento e listas de
+                        // apoio de contratos): todos consultam (para escolher nas telas), só o Administrador inclui/altera
+                        .requestMatchers(HttpMethod.POST, "/api/v1/naturezas-receita", "/api/v1/fontes-recurso").hasRole("ADMINISTRADOR")
+                        .requestMatchers("/api/v1/classificacoes-despesa/**", "/api/v1/apoio-contratos/**").hasRole("ADMINISTRADOR")
                         .requestMatchers(HttpMethod.PUT, "/api/v1/meses-receita/**").hasRole("ADMINISTRADOR")
                         .requestMatchers(HttpMethod.POST, "/api/v1/loas/*/publicacao").hasRole("ADMINISTRADOR")
-                        .requestMatchers("/api/v1/loas/**", "/api/v1/dotacoes/**", "/api/v1/classificacoes-despesa/**")
+                        .requestMatchers("/api/v1/loas/**", "/api/v1/dotacoes/**")
                                 .hasAnyRole("GESTOR", "ADMINISTRADOR")
-                        // Contratos: tabelas de apoio, desativação de anexo e exclusão de aditivo e da execução financeira só Gestor/Administrador;
+                        // Contratos: desativação de anexo e exclusão de aditivo e da execução financeira só Gestor/Administrador;
                         // contratos, fornecedores, aditivos, gestores/fiscais e anexos também o Operador (regra geral abaixo)
                         .requestMatchers(HttpMethod.DELETE, "/api/v1/aditivos/*", "/api/v1/empenhos/*",
                                 "/api/v1/notas-lancamento/*", "/api/v1/programacoes-desembolso/*", "/api/v1/pagamentos/*")
                                 .hasAnyRole("GESTOR", "ADMINISTRADOR")
-                        .requestMatchers("/api/v1/apoio-contratos/**", "/api/v1/anexos/*/desativacao")
+                        .requestMatchers("/api/v1/anexos/*/desativacao")
                                 .hasAnyRole("GESTOR", "ADMINISTRADOR")
-                        .requestMatchers(HttpMethod.POST, "/api/v1/naturezas-receita", "/api/v1/fontes-recurso",
-                                "/api/v1/previsoes-receita", "/api/v1/previsoes-receita/**")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/previsoes-receita", "/api/v1/previsoes-receita/**")
                                 .hasAnyRole("GESTOR", "ADMINISTRADOR")
                         .requestMatchers("/api/**").hasAnyRole("OPERADOR", "GESTOR", "ADMINISTRADOR")
                         .anyRequest().denyAll())

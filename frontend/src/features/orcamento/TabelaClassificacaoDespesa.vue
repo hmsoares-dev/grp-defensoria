@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, toRef } from 'vue'
+import { usePodeAlterarTabelas } from '../tabelas/tabelas'
 import DialogoClassificacaoDespesa from './DialogoClassificacaoDespesa.vue'
 import { TIPOS_DESPESA, type TipoClassificacaoDespesa, useClassificacoesDespesa } from './orcamento'
 
@@ -7,6 +8,7 @@ const props = defineProps<{ tipo: TipoClassificacaoDespesa }>()
 
 const tipo = toRef(props, 'tipo')
 const config = computed(() => TIPOS_DESPESA[props.tipo])
+const podeEditar = usePodeAlterarTabelas()
 const filtro = ref('')
 const incluindo = ref(false)
 const aviso = ref<string | null>(null)
@@ -29,7 +31,7 @@ const colunas = [
   <section class="q-gutter-y-md">
     <header class="row items-end justify-between cabecalho-pagina">
       <div>
-        <p class="sobretitulo">Orçamento · Cadastros</p>
+        <p class="sobretitulo">Tabelas › Orçamento</p>
         <h1 class="titulo-pagina">{{ config.titulo }}</h1>
       </div>
       <div class="row items-center q-gutter-sm">
@@ -45,7 +47,7 @@ const colunas = [
         >
           <template #prepend><q-icon name="sym_r_search" class="icone-interface" /></template>
         </q-input>
-        <q-btn unelevated color="primary" icon="sym_r_add" label="Adicionar" @click="(aviso = null), (incluindo = true)" />
+        <q-btn v-if="podeEditar" unelevated color="primary" icon="sym_r_add" label="Adicionar" @click="(aviso = null), (incluindo = true)" />
       </div>
     </header>
 

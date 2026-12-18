@@ -2,10 +2,10 @@
 import { useQuasar } from 'quasar'
 import { computed, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
-import { useUsuarioAtual } from '../inicio/usuario'
+import { usePodeAlterarTabelas } from '../tabelas/tabelas'
 import { type ItemApoio, TIPOS_APOIO, type TipoItemApoio, useAlterarItemApoio, useIncluirItemApoio, useItensApoio } from './contratos'
 
-/** Lista de apoio do contrato (centros de custo, modalidades...). Incluir e alterar: Gestor/Administrador. */
+/** Lista de apoio do contrato (centros de custo, modalidades...), no módulo Tabelas. Incluir e alterar: Administrador. */
 const props = defineProps<{ tipo: TipoItemApoio }>()
 const $q = useQuasar()
 
@@ -13,10 +13,7 @@ const config = computed(() => TIPOS_APOIO[props.tipo])
 const lista = useItensApoio(() => props.tipo)
 const incluir = useIncluirItemApoio()
 const alterar = useAlterarItemApoio()
-const usuario = useUsuarioAtual()
-const podeEditar = computed(() =>
-  (usuario.data.value?.perfis ?? []).some((p) => p === 'GESTOR' || p === 'ADMINISTRADOR'),
-)
+const podeEditar = usePodeAlterarTabelas()
 
 const aberto = ref(false)
 const editando = ref<ItemApoio | null>(null)
@@ -61,7 +58,7 @@ const colunas = [
   <section class="q-gutter-y-md">
     <header class="row items-end justify-between">
       <div>
-        <p class="sobretitulo">Contratos › Cadastros</p>
+        <p class="sobretitulo">Tabelas › Contratos</p>
         <h1 class="titulo-pagina">{{ config.titulo }}</h1>
       </div>
       <q-btn v-if="podeEditar" unelevated color="primary" icon="sym_r_add" label="Adicionar" @click="abrir(null)" />

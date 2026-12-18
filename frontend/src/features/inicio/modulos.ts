@@ -1,5 +1,6 @@
 import { TIPOS_APOIO } from '../contratos/contratos'
 import { TIPOS_DESPESA } from '../orcamento/orcamento'
+import { TIPOS_TABELA, type TipoTabela } from '../tabelas/tabelas'
 
 export type ChaveModulo = 'receita' | 'orcamento' | 'contratos' | 'tabelas'
 
@@ -17,6 +18,20 @@ export interface Modulo {
   icone: string
   inicio: string
   secoes: { titulo: string; itens: ItemMenu[] }[]
+}
+
+const ICONES_DESPESA: Record<string, string> = {
+  FUNCAO: 'sym_r_account_tree',
+  SUBFUNCAO: 'sym_r_lan',
+  PROGRAMA: 'sym_r_flag',
+  ACAO: 'sym_r_task_alt',
+  NATUREZA: 'sym_r_category',
+}
+
+/** Item de menu de uma tabela simples do módulo Tabelas. Id do atalho: "tabelas.<rota>". */
+function itemTabela(tipo: TipoTabela): ItemMenu {
+  const c = TIPOS_TABELA[tipo]
+  return { id: `tabelas.${c.rota.slice('/tabelas/'.length)}`, para: c.rota, rotulo: c.titulo, icone: c.icone }
 }
 
 /** Módulos do GRP, com o menu lateral de cada um. Quem enxerga cada módulo vem da API (/usuario-atual). */
@@ -59,8 +74,6 @@ export const MODULOS: Record<ChaveModulo, Modulo> = {
             rotulo: 'Previsão de Receita',
             icone: 'sym_r_edit_calendar',
           },
-          { id: 'receita.naturezas', para: '/cadastros/naturezas', rotulo: 'Naturezas de receita', icone: 'sym_r_category' },
-          { id: 'receita.fontes', para: '/cadastros/fontes', rotulo: 'Fontes de recurso', icone: 'sym_r_account_balance' },
           {
             id: 'receita.fechamento',
             para: '/cadastros/fechamento-meses',
@@ -81,21 +94,6 @@ export const MODULOS: Record<ChaveModulo, Modulo> = {
         titulo: 'Lei Orçamentária',
         itens: [{ id: 'orcamento.loa', para: '/orcamento/loa', rotulo: 'LOA', icone: 'sym_r_gavel' }],
       },
-      {
-        titulo: 'Cadastros',
-        itens: [
-          { id: 'orcamento.funcoes', para: TIPOS_DESPESA.FUNCAO.rota, rotulo: 'Funções', icone: 'sym_r_account_tree' },
-          { id: 'orcamento.subfuncoes', para: TIPOS_DESPESA.SUBFUNCAO.rota, rotulo: 'Subfunções', icone: 'sym_r_lan' },
-          { id: 'orcamento.programas', para: TIPOS_DESPESA.PROGRAMA.rota, rotulo: 'Programas', icone: 'sym_r_flag' },
-          { id: 'orcamento.acoes', para: TIPOS_DESPESA.ACAO.rota, rotulo: 'Ações', icone: 'sym_r_task_alt' },
-          {
-            id: 'orcamento.naturezas-despesa',
-            para: TIPOS_DESPESA.NATUREZA.rota,
-            rotulo: 'Naturezas de despesa',
-            icone: 'sym_r_category',
-          },
-        ],
-      },
     ],
   },
   contratos: {
@@ -115,24 +113,18 @@ export const MODULOS: Record<ChaveModulo, Modulo> = {
         titulo: 'Cadastros',
         itens: [
           { id: 'contratos.fornecedores', para: '/contratos/fornecedores', rotulo: 'Fornecedores', icone: 'sym_r_storefront' },
-          ...(Object.entries(TIPOS_APOIO) as [string, (typeof TIPOS_APOIO)[keyof typeof TIPOS_APOIO]][]).map(([tipo, c]) => ({
-            id: `contratos.apoio-${tipo.toLowerCase().replaceAll('_', '-')}`,
-            para: c.rota,
-            rotulo: c.titulo,
-            icone: c.icone,
-          })),
         ],
       },
     ],
   },
   tabelas: {
     nome: 'Tabelas',
-    descricao: 'Tabelas usadas pelos outros módulos, como as Unidades Gestoras.',
+    descricao: 'Tabelas usadas pelos outros módulos: UGs, classificações, listas de contratos e outras.',
     icone: 'sym_r_table_chart',
     inicio: '/tabelas/unidades-gestoras',
     secoes: [
       {
-        titulo: 'Tabelas',
+        titulo: 'Gerais',
         itens: [
           {
             id: 'tabelas.unidades-gestoras',
@@ -140,7 +132,58 @@ export const MODULOS: Record<ChaveModulo, Modulo> = {
             rotulo: 'Unidades Gestoras',
             icone: 'sym_r_corporate_fare',
           },
+          itemTabela('MODULO'),
+          itemTabela('STATUS'),
+          { id: 'tabelas.periodos-vigencia', para: '/tabelas/periodos-vigencia', rotulo: 'Períodos de vigência', icone: 'sym_r_notifications_active' },
         ],
+      },
+      {
+        titulo: 'Receita',
+        itens: [
+          { id: 'tabelas.naturezas-receita', para: '/tabelas/naturezas-receita', rotulo: 'Naturezas de receita', icone: 'sym_r_category' },
+          { id: 'tabelas.fontes-recurso', para: '/tabelas/fontes-recurso', rotulo: 'Fontes de recurso', icone: 'sym_r_account_balance' },
+          { id: 'tabelas.filtros-receita', para: '/tabelas/filtros-receita', rotulo: 'Filtros de receita', icone: 'sym_r_filter_alt' },
+        ],
+      },
+      {
+        titulo: 'Orçamento e contas',
+        itens: [
+          ...(Object.entries(TIPOS_DESPESA) as [string, (typeof TIPOS_DESPESA)[keyof typeof TIPOS_DESPESA]][]).map(([tipo, c]) => ({
+            id: `tabelas.${c.rota.slice('/tabelas/'.length)}`,
+            para: c.rota,
+            rotulo: c.titulo,
+            icone: ICONES_DESPESA[tipo] ?? 'sym_r_category',
+          })),
+          { id: 'tabelas.plano-contas', para: '/tabelas/plano-contas', rotulo: 'Plano de contas', icone: 'sym_r_account_tree' },
+          itemTabela('TIPO_CONTA'),
+        ],
+      },
+      {
+        titulo: 'Contratos',
+        itens: [
+          ...(Object.entries(TIPOS_APOIO) as [string, (typeof TIPOS_APOIO)[keyof typeof TIPOS_APOIO]][]).map(([tipo, c]) => ({
+            id: `tabelas.${tipo.toLowerCase().replaceAll('_', '-')}`,
+            para: c.rota,
+            rotulo: c.titulo,
+            icone: c.icone,
+          })),
+          itemTabela('TIPO_CENTRO_CUSTO'),
+          itemTabela('TIPO_CERTIDAO_FORNECEDOR'),
+          itemTabela('TIPO_ASSUNTO_CONTATO'),
+        ],
+      },
+      {
+        titulo: 'Execução e pagamento',
+        itens: [
+          { id: 'tabelas.assinatura-ar', para: '/tabelas/assinatura-ar', rotulo: 'AR: assinatura', icone: 'sym_r_signature' },
+          { id: 'tabelas.substituicao-ar', para: '/tabelas/substituicao-ar', rotulo: 'AR: substituição', icone: 'sym_r_swap_horiz' },
+          itemTabela('EVENTO_PAGAMENTO'),
+          itemTabela('TIPO_DOCUMENTO_PAGAMENTO'),
+        ],
+      },
+      {
+        titulo: 'Parcerias',
+        itens: [itemTabela('CATEGORIA_PARCERIA'), itemTabela('SETOR_PARCERIA')],
       },
     ],
   },

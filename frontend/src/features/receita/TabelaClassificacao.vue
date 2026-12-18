@@ -2,6 +2,7 @@
 import { useQuery } from '@tanstack/vue-query'
 import { computed, ref, toRef } from 'vue'
 import { getJson } from '../../api/cliente'
+import { usePodeAlterarTabelas } from '../tabelas/tabelas'
 import DialogoInclusaoClassificacao, { type TipoClassificacao } from './DialogoInclusaoClassificacao.vue'
 
 interface Item {
@@ -12,6 +13,7 @@ interface Item {
 
 const props = defineProps<{ titulo: string; caminho: string; tipo: TipoClassificacao }>()
 
+const podeEditar = usePodeAlterarTabelas()
 const filtro = ref('')
 const incluindo = ref(false)
 const aviso = ref<string | null>(null)
@@ -42,7 +44,10 @@ function adicionar() {
 <template>
   <section class="q-gutter-y-md">
     <header class="row items-end justify-between cabecalho-pagina">
-      <h1 class="titulo-pagina">{{ titulo }}</h1>
+      <div>
+        <p class="sobretitulo">Tabelas › Receita</p>
+        <h1 class="titulo-pagina">{{ titulo }}</h1>
+      </div>
       <div class="row items-center q-gutter-sm">
         <q-input
           v-model="filtro"
@@ -56,7 +61,7 @@ function adicionar() {
         >
           <template #prepend><q-icon name="sym_r_search" class="icone-interface" /></template>
         </q-input>
-        <q-btn unelevated color="primary" icon="sym_r_add" label="Adicionar" @click="adicionar" />
+        <q-btn v-if="podeEditar" unelevated color="primary" icon="sym_r_add" label="Adicionar" @click="adicionar" />
       </div>
     </header>
 
