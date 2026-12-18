@@ -41,6 +41,11 @@ rotas.push(
   { path: '/orcamento', redirect: '/orcamento/loa' },
   { path: '/orcamento/loa', name: 'loas', component: () => import('./features/orcamento/LoasPage.vue') },
   {
+    path: '/orcamento/loa/importar',
+    name: 'importar-loa',
+    component: () => import('./features/orcamento/ImportarLoaPage.vue'),
+  },
+  {
     path: '/orcamento/loa/:exercicio(\\d{4})',
     name: 'loa',
     component: () => import('./features/orcamento/LoaPage.vue'),

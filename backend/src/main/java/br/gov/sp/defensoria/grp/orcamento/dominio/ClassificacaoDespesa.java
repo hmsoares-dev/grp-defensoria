@@ -34,6 +34,14 @@ public class ClassificacaoDespesa extends EntidadeAuditavel {
         this.descricao = descricao;
     }
 
+    /** Corrige a descrição (ex.: na importação da LOA, com o texto da lei). */
+    public void alterarDescricao(String nova) {
+        if (nova == null || nova.isBlank()) {
+            throw new br.gov.sp.defensoria.grp.comum.RegraNegocioException("Informe a descrição.");
+        }
+        this.descricao = nova.trim();
+    }
+
     public TipoClassificacaoDespesa getTipo() { return tipo; }
     public String getCodigo() { return codigo; }
     public String getDescricao() { return descricao; }

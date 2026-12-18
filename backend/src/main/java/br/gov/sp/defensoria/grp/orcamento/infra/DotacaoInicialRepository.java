@@ -12,6 +12,10 @@ public interface DotacaoInicialRepository extends JpaRepository<DotacaoInicial, 
 
     long countByLoaIdAndAlteracaoIsNull(Long loaId);
 
+    java.util.Optional<DotacaoInicial> findFirstByLoaIdAndUnidadeGestoraIdAndFuncaoIdAndSubfuncaoIdAndProgramaIdAndAcaoIdAndNaturezaIdAndFonteIdAndAlteracaoIsNull(
+            Long loaId, Long unidadeGestoraId, Long funcaoId, Long subfuncaoId, Long programaId, Long acaoId,
+            Long naturezaId, Long fonteId);
+
     boolean existsByLoaIdAndUnidadeGestoraIdAndFuncaoIdAndSubfuncaoIdAndProgramaIdAndAcaoIdAndNaturezaIdAndFonteId(
             Long loaId, Long unidadeGestoraId, Long funcaoId, Long subfuncaoId, Long programaId, Long acaoId,
             Long naturezaId, Long fonteId);

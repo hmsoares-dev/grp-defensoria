@@ -48,6 +48,7 @@ const resumo = {
 function api(situacao: 'EM_ELABORACAO' | 'PUBLICADA') {
   return vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
     const u = String(url)
+    if (u.endsWith('/usuario-atual')) return new Response(JSON.stringify({ login: 'admin', perfis: ['ADMINISTRADOR'] }))
     if (u.endsWith('/loas/2027')) return new Response(JSON.stringify(loa(situacao)))
     if (u.includes('/resumo')) return new Response(JSON.stringify(resumo))
     if (u.includes('/dotacoes')) return new Response(JSON.stringify({ itens: [dotacao], total: 50000 }))
@@ -69,6 +70,8 @@ describe('LoaPage', () => {
     expect(screen.getByText(/10\.000,00/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Adicionar dotação/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Publicar LOA/ })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: /Importar do PDF/ })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: /Arquivos da LOA/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Excluir 03.128.4801.5801' })).toBeInTheDocument()
   })
 

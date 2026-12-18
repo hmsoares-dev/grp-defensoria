@@ -9,5 +9,7 @@ public interface ClassificacaoDespesaRepository extends JpaRepository<Classifica
 
     List<ClassificacaoDespesa> findAllByTipoOrderByCodigoAsc(TipoClassificacaoDespesa tipo);
 
+    java.util.Optional<ClassificacaoDespesa> findByTipoAndCodigo(TipoClassificacaoDespesa tipo, String codigo);
+
     boolean existsByTipoAndCodigo(TipoClassificacaoDespesa tipo, String codigo);
 }

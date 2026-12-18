@@ -43,6 +43,21 @@ class ReceitaParaOrcamentoService implements ReceitaParaOrcamento {
                 .toList();
     }
 
+    @Override
+    public List<Fonte> todasFontes() {
+        return fontes.findAllByOrderByCodigoAsc().stream().map(ReceitaParaOrcamentoService::de).toList();
+    }
+
+    @Override
+    @Transactional
+    public Fonte criarFonte(String codigo, String descricao) {
+        String cod = codigo.trim();
+        if (fontes.existsByCodigo(cod)) {
+            throw new br.gov.sp.defensoria.grp.comum.RegraNegocioException("Já existe fonte de recurso com o código " + cod + ".");
+        }
+        return de(fontes.save(new FonteRecurso(cod, descricao.trim())));
+    }
+
     private static Fonte de(FonteRecurso f) {
         return new Fonte(f.getId(), f.getCodigo(), f.getDescricao());
     }
