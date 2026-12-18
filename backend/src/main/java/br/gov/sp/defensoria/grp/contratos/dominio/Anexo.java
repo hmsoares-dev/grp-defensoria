@@ -16,7 +16,7 @@ import java.time.Instant;
 @Table(schema = "contratos", name = "anexo")
 public class Anexo extends EntidadeAuditavel {
 
-    /** Contrato ou despesa sem contrato a que o anexo pertence (só um dos dois). */
+    /** Dono do anexo: contrato, despesa sem contrato ou Ata de Registro de Preço (só um dos três). */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "contrato_id", updatable = false)
     private Contrato contrato;
@@ -24,6 +24,9 @@ public class Anexo extends EntidadeAuditavel {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "despesa_id", updatable = false)
     private DespesaSemContrato despesa;
+
+    @Column(name = "ata_id", updatable = false)
+    private Long ataId;
 
     @Column(nullable = false, length = 200)
     private String titulo;
@@ -59,13 +62,25 @@ public class Anexo extends EntidadeAuditavel {
 
     public Anexo(ProcessoFinanceiro origem, String titulo, ItemApoio tipoAnexo, String nomeArquivo, String tipoConteudo,
                  byte[] conteudo) {
-        if (conteudo == null || conteudo.length == 0) {
-            throw new RegraNegocioException("O arquivo está vazio.");
-        }
+        this(titulo, tipoAnexo, nomeArquivo, tipoConteudo, conteudo);
         switch (origem) {
             case Contrato c -> this.contrato = c;
             case DespesaSemContrato ds -> this.despesa = ds;
             default -> throw new IllegalArgumentException("Origem de anexo desconhecida");
+        }
+    }
+
+    /** Anexo de uma Ata de Registro de Preço. */
+    public static Anexo daAta(Long ataId, String titulo, ItemApoio tipoAnexo, String nomeArquivo, String tipoConteudo,
+                              byte[] conteudo) {
+        Anexo a = new Anexo(titulo, tipoAnexo, nomeArquivo, tipoConteudo, conteudo);
+        a.ataId = ataId;
+        return a;
+    }
+
+    private Anexo(String titulo, ItemApoio tipoAnexo, String nomeArquivo, String tipoConteudo, byte[] conteudo) {
+        if (conteudo == null || conteudo.length == 0) {
+            throw new RegraNegocioException("O arquivo está vazio.");
         }
         this.titulo = titulo.trim();
         this.tipoAnexo = tipoAnexo.exigirTipo(TipoItemApoio.TIPO_ANEXO);
@@ -86,6 +101,7 @@ public class Anexo extends EntidadeAuditavel {
 
     public Contrato getContrato() { return contrato; }
     public DespesaSemContrato getDespesa() { return despesa; }
+    public Long getAtaId() { return ataId; }
     public String getTitulo() { return titulo; }
     public ItemApoio getTipoAnexo() { return tipoAnexo; }
     public String getNomeArquivo() { return nomeArquivo; }

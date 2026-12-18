@@ -14,6 +14,7 @@ export type TipoItemApoio =
   | 'INDICE_REAJUSTE'
   | 'TIPO_ANEXO'
   | 'TIPO_ADITIVO'
+  | 'UNIDADE_FORNECIMENTO'
 
 /** Nome e rota de cada tabela de apoio do contrato. */
 export const TIPOS_APOIO: Record<TipoItemApoio, { titulo: string; singular: string; rota: string; icone: string }> = {
@@ -26,6 +27,12 @@ export const TIPOS_APOIO: Record<TipoItemApoio, { titulo: string; singular: stri
   INDICE_REAJUSTE: { titulo: 'Índices de reajuste', singular: 'índice', rota: '/tabelas/indices', icone: 'sym_r_trending_up' },
   TIPO_ANEXO: { titulo: 'Tipos de anexo', singular: 'tipo de anexo', rota: '/tabelas/tipos-anexo', icone: 'sym_r_attach_file' },
   TIPO_ADITIVO: { titulo: 'Tipos de aditivo', singular: 'tipo de aditivo', rota: '/tabelas/tipos-aditivo', icone: 'sym_r_post_add' },
+  UNIDADE_FORNECIMENTO: {
+    titulo: 'Unidades de fornecimento',
+    singular: 'unidade de fornecimento',
+    rota: '/tabelas/unidades-fornecimento',
+    icone: 'sym_r_inventory_2',
+  },
 }
 
 export interface ItemApoio {

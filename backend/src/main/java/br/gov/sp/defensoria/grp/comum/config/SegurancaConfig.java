@@ -55,6 +55,9 @@ class SegurancaConfig {
                         .requestMatchers(HttpMethod.DELETE, "/api/v1/aditivos/*", "/api/v1/empenhos/*",
                                 "/api/v1/notas-lancamento/*", "/api/v1/programacoes-desembolso/*", "/api/v1/pagamentos/*")
                                 .hasAnyRole("GESTOR", "ADMINISTRADOR")
+                        // Atas de Registro de Preço: excluir ARP, item ou pedido só Gestor/Administrador
+                        .requestMatchers(HttpMethod.DELETE, "/api/v1/atas/*", "/api/v1/itens-ata/*", "/api/v1/pedidos-ata/*")
+                                .hasAnyRole("GESTOR", "ADMINISTRADOR")
                         .requestMatchers("/api/v1/anexos/*/desativacao")
                                 .hasAnyRole("GESTOR", "ADMINISTRADOR")
                         .requestMatchers(HttpMethod.POST, "/api/v1/previsoes-receita", "/api/v1/previsoes-receita/**")

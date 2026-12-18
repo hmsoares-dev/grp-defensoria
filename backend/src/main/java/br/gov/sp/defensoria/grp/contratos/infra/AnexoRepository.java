@@ -8,5 +8,6 @@ public interface AnexoRepository extends JpaRepository<Anexo, Long> {
 
     List<Anexo> findAllByContratoIdOrderByCriadoEmDesc(Long contratoId);
 
+    List<Anexo> findAllByAtaIdOrderByCriadoEmDesc(Long ataId);
     List<Anexo> findAllByDespesaIdOrderByCriadoEmDesc(Long despesaId);
 }

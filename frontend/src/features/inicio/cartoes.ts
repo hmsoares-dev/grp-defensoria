@@ -59,6 +59,15 @@ export const CARTOES: CartaoInicio[] = [
     para: '/contratos',
     componente: defineAsyncComponent(() => import('./cartoes/CartaoVencimentos.vue')),
   },
+  {
+    id: 'atas.vencimentos',
+    modulo: 'atas',
+    titulo: 'ARPs a vencer',
+    descricao: 'Atas de Registro de Preço em execução que vencem nos próximos 150 dias.',
+    icone: 'sym_r_inventory_2',
+    para: '/atas',
+    componente: defineAsyncComponent(() => import('./cartoes/CartaoVencimentosAtas.vue')),
+  },
 ]
 
 /** O que aparece para quem ainda não personalizou a tela (filtrado pelos módulos do perfil). */
