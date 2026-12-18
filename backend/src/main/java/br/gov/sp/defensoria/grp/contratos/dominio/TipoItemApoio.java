@@ -9,7 +9,8 @@ public enum TipoItemApoio {
     CENTRO_CUSTO("centro de custo"),
     MODALIDADE_GARANTIA("modalidade de garantia"),
     INDICE_REAJUSTE("índice de reajuste"),
-    TIPO_ANEXO("tipo de anexo");
+    TIPO_ANEXO("tipo de anexo"),
+    TIPO_ADITIVO("tipo de aditivo");
 
     private final String nome;
 

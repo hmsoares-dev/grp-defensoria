@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calcularDataFinal, cnpjValido, cpfValido, filtrosVazios, formatarDocumento, parametros, textoVencimento } from './contratos'
+import { calcularDataFinal, cnpjValido, diaSeguinte, valorReajuste, cpfValido, filtrosVazios, formatarDocumento, parametros, textoVencimento } from './contratos'
 
 describe('contratos', () => {
   it('calcula a data final como o servidor', () => {
@@ -33,5 +33,12 @@ describe('contratos', () => {
     expect(textoVencimento(1)).toBe('Vence amanhã')
     expect(textoVencimento(0)).toBe('Vence hoje')
     expect(textoVencimento(-5)).toBe('Venceu há 5 dias')
+  })
+
+  it('calcula o valor do reajuste e o dia seguinte ao fim da vigência', () => {
+    expect(valorReajuste(150000.6, 4.5)).toBe(6750.03)
+    expect(valorReajuste(1000, 3.1234)).toBe(31.23)
+    expect(diaSeguinte('2026-12-31')).toBe('2027-01-01')
+    expect(diaSeguinte('2028-02-28')).toBe('2028-02-29')
   })
 })

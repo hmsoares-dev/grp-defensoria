@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { formatarData, formatarMoeda } from '../receita/formato'
+import AbaAditivos from './AbaAditivos.vue'
 import AbaAnexos from './AbaAnexos.vue'
 import AbaResponsaveis from './AbaResponsaveis.vue'
 import { type Contrato, SITUACOES_CONTRATO, useContrato } from './contratos'
@@ -15,7 +16,7 @@ const router = useRouter()
 const contratoId = computed(() => props.id ?? null)
 const consulta = useContrato(contratoId)
 const contrato = computed(() => consulta.data.value ?? null)
-const aba = ref<'contrato' | 'responsaveis' | 'anexos'>('contrato')
+const aba = ref<'contrato' | 'aditivos' | 'responsaveis' | 'anexos'>('contrato')
 const aviso = ref<string | null>(null)
 
 function salvo(c: Contrato) {
@@ -27,7 +28,7 @@ function salvo(c: Contrato) {
 }
 
 if (router.currentRoute.value.query.salvo === '1') {
-  aviso.value = 'Contrato cadastrado. Agora você pode incluir gestores/fiscais e anexos.'
+  aviso.value = 'Contrato cadastrado. Agora você pode incluir aditivos, gestores/fiscais e anexos.'
 }
 </script>
 
@@ -52,10 +53,14 @@ if (router.currentRoute.value.query.salvo === '1') {
         <div><span class="texto-secundario">Status</span> {{ SITUACOES_CONTRATO[contrato.situacao] }}</div>
         <div>
           <span class="texto-secundario">Vigência</span> {{ formatarData(contrato.dataInicioVigencia) }} a
-          {{ formatarData(contrato.dataFinal) }}
+          {{ formatarData(contrato.dataFinalAtual) }}
+          <span v-if="contrato.dataFinalAtual !== contrato.dataFinal" class="texto-secundario">(prorrogada)</span>
           <SeloVencimento :alerta="contrato.alerta" :dias="contrato.diasParaVencimento" />
         </div>
         <div><span class="texto-secundario">Valor original</span> {{ formatarMoeda(contrato.valorOriginal) }}</div>
+        <div v-if="contrato.valorAtual !== contrato.valorOriginal">
+          <span class="texto-secundario">Valor atualizado</span> <strong>{{ formatarMoeda(contrato.valorAtual) }}</strong>
+        </div>
         <div class="col-12 objeto"><span class="texto-secundario">Objeto</span> {{ contrato.objeto }}</div>
       </div>
 
@@ -63,11 +68,12 @@ if (router.currentRoute.value.query.salvo === '1') {
 
       <q-tabs v-model="aba" align="left" no-caps active-color="primary" indicator-color="primary" class="abas">
         <q-tab name="contrato" icon="sym_r_description" label="Contrato" />
+        <q-tab name="aditivos" icon="sym_r_post_add" label="Aditivos e reajustes" :disable="!contrato" />
         <q-tab name="responsaveis" icon="sym_r_badge" label="Gestores e fiscais" :disable="!contrato" />
         <q-tab name="anexos" icon="sym_r_attach_file" label="Anexos" :disable="!contrato" />
       </q-tabs>
       <p v-if="!contrato" class="texto-secundario q-mt-sm">
-        Salve o contrato para incluir gestores/fiscais e anexos.
+        Salve o contrato para incluir aditivos, gestores/fiscais e anexos.
       </p>
 
       <q-tab-panels v-model="aba" animated keep-alive>
@@ -84,6 +90,9 @@ if (router.currentRoute.value.query.salvo === '1') {
               · alterado por {{ contrato.alteradoPor }} em {{ formatarData(contrato.alteradoEm.slice(0, 10)) }}
             </template>
           </p>
+        </q-tab-panel>
+        <q-tab-panel v-if="contrato" name="aditivos" class="q-px-none q-pt-lg">
+          <AbaAditivos :contrato="contrato" />
         </q-tab-panel>
         <q-tab-panel v-if="contrato" name="responsaveis" class="q-px-none q-pt-lg">
           <AbaResponsaveis :contrato-id="contrato.id" />

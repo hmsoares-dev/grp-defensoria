@@ -111,6 +111,14 @@ public class Contrato extends EntidadeAuditavel {
     @Column(name = "data_final", nullable = false)
     private LocalDate dataFinal;
 
+    /** Fim da vigência com as prorrogações dos aditivos. */
+    @Column(name = "data_final_atual", nullable = false)
+    private LocalDate dataFinalAtual;
+
+    /** Valor original mais acréscimos, menos supressões, mais reajustes. */
+    @Column(name = "valor_atual", nullable = false, precision = 15, scale = 2)
+    private BigDecimal valorAtual;
+
     @Column(name = "com_reajuste", nullable = false)
     private boolean comReajuste;
 
@@ -170,6 +178,31 @@ public class Contrato extends EntidadeAuditavel {
 
     public Contrato(Dados d) {
         definir(d);
+        atualizarComAditivos(java.util.List.of());
+    }
+
+    /** Recalcula vigência e valor atualizados a partir dos aditivos e reajustes. */
+    public void atualizarComAditivos(Collection<Aditivo> aditivos) {
+        LocalDate fim = dataFinal;
+        BigDecimal valor = valorOriginal;
+        for (Aditivo a : aditivos) {
+            if (a.getDataFinal() != null && a.getDataFinal().isAfter(fim)) {
+                fim = a.getDataFinal();
+            }
+            valor = valor.add(a.getValor());
+        }
+        if (valor.signum() < 0) {
+            throw new RegraNegocioException("As supressões não podem deixar o valor do contrato negativo.");
+        }
+        this.dataFinalAtual = fim;
+        this.valorAtual = valor;
+    }
+
+    /** Aditivo e reajuste só em contrato vigente (aguardando ordem de serviço ou em execução). */
+    public void exigirVigente() {
+        if (!situacao.vigente()) {
+            throw new RegraNegocioException("Contrato encerrado ou rescindido não recebe aditivo nem reajuste.");
+        }
     }
 
     public void alterar(Dados d) {
@@ -249,7 +282,7 @@ public class Contrato extends EntidadeAuditavel {
 
     /** Dias que faltam para o fim da vigência (negativo se já venceu). */
     public long diasParaVencimento(LocalDate hoje) {
-        return ChronoUnit.DAYS.between(hoje, dataFinal);
+        return ChronoUnit.DAYS.between(hoje, dataFinalAtual);
     }
 
     /** Número no formato do sistema atual: 0000000012/2024. */
@@ -283,6 +316,8 @@ public class Contrato extends EntidadeAuditavel {
     public int getPrazoVigencia() { return prazoVigencia; }
     public UnidadePrazo getUnidadePrazo() { return unidadePrazo; }
     public LocalDate getDataFinal() { return dataFinal; }
+    public LocalDate getDataFinalAtual() { return dataFinalAtual; }
+    public BigDecimal getValorAtual() { return valorAtual; }
     public boolean isComReajuste() { return comReajuste; }
     public ItemApoio getIndiceReajuste() { return indiceReajuste; }
     public Short getMesReajuste() { return mesReajuste; }

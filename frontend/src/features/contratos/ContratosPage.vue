@@ -62,8 +62,8 @@ const colunas = [
   { name: 'fornecedores', label: 'Fornecedores', field: 'id', align: 'left' as const },
   { name: 'classificacao', label: 'Classificação', field: 'id', align: 'left' as const },
   { name: 'situacao', label: 'Status', field: 'situacao', align: 'left' as const },
-  { name: 'vigencia', label: 'Vigência', field: 'dataFinal', align: 'left' as const },
-  { name: 'valor', label: 'Valor original', field: 'valorOriginal', align: 'right' as const },
+  { name: 'vigencia', label: 'Vigência', field: 'dataFinalAtual', align: 'left' as const },
+  { name: 'valor', label: 'Valor atualizado', field: 'valorAtual', align: 'right' as const },
   { name: 'centros', label: 'Centros de custo', field: 'id', align: 'left' as const },
 ]
 </script>
@@ -190,10 +190,13 @@ const colunas = [
             <q-td>{{ c.classificacao?.descricao ?? '—' }}</q-td>
             <q-td>{{ SITUACOES_CONTRATO[c.situacao] }}</q-td>
             <q-td>
-              <div>{{ formatarData(c.dataInicioVigencia) }} a {{ formatarData(c.dataFinal) }}</div>
+              <div>{{ formatarData(c.dataInicioVigencia) }} a {{ formatarData(c.dataFinalAtual) }}</div>
               <SeloVencimento :alerta="c.alerta" :dias="c.diasParaVencimento" />
             </q-td>
-            <q-td class="text-right codigo">{{ formatarMoeda(c.valorOriginal) }}</q-td>
+            <q-td class="text-right codigo">
+              {{ formatarMoeda(c.valorAtual) }}
+              <div v-if="c.valorAtual !== c.valorOriginal" class="texto-secundario valor-original">original {{ formatarMoeda(c.valorOriginal) }}</div>
+            </q-td>
             <q-td class="quebra">{{ c.centrosCusto.map((x) => x.descricao).join(', ') || '—' }}</q-td>
           </q-tr>
         </template>
@@ -203,6 +206,7 @@ const colunas = [
 </template>
 
 <style scoped>
+.valor-original { font-family: Figtree, sans-serif; font-size: 0.75rem; }
 .filtros {
   padding: 1rem;
   border-radius: 8px;
