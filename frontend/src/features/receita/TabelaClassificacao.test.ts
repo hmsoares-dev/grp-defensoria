@@ -1,6 +1,6 @@
 import { fireEvent, screen } from '@testing-library/vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { renderizar } from '../../test/renderizar'
+import { renderizar, respostaAdministrador } from '../../test/renderizar'
 import TabelaClassificacao from './TabelaClassificacao.vue'
 
 const naturezas = [
@@ -14,7 +14,7 @@ describe('TabelaClassificacao', () => {
   afterEach(() => vi.restoreAllMocks())
 
   it('lista e filtra os registros vindos da API', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify(naturezas)))
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => respostaAdministrador(url) ?? new Response(JSON.stringify(naturezas)))
     await renderizar(TabelaClassificacao, { props })
 
     expect(await screen.findByText('1122.01.11')).toBeInTheDocument()
@@ -26,7 +26,7 @@ describe('TabelaClassificacao', () => {
   })
 
   it('mostra erro quando a API falha', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('', { status: 500 }))
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => respostaAdministrador(url) ?? new Response('', { status: 500 }))
     await renderizar(TabelaClassificacao, { props })
     expect(await screen.findByText(/Não foi possível carregar/)).toBeInTheDocument()
   })

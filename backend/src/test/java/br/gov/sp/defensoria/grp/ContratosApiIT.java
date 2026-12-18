@@ -44,6 +44,10 @@ class ContratosApiIT {
         return jwt().jwt(j -> j.subject("gestor.contratos")).authorities(new SimpleGrantedAuthority("ROLE_GESTOR"));
     }
 
+    static RequestPostProcessor administrador() {
+        return jwt().jwt(j -> j.subject("admin.contratos")).authorities(new SimpleGrantedAuthority("ROLE_ADMINISTRADOR"));
+    }
+
     static RequestPostProcessor consulta() {
         return jwt().authorities(new SimpleGrantedAuthority("ROLE_CONSULTA"));
     }
@@ -212,14 +216,17 @@ class ContratosApiIT {
     }
 
     @Test
-    void apoioSoGestorEGestoresFiscaisEAnexos() throws Exception {
+    void apoioSoAdministradorEGestoresFiscaisEAnexos() throws Exception {
         mvc.perform(post("/api/v1/apoio-contratos").with(operador()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"tipo\":\"CENTRO_CUSTO\",\"descricao\":\"CTI\"}"))
                 .andExpect(status().isForbidden());
-        long cc1 = criar("/api/v1/apoio-contratos", gestor(), "{\"tipo\":\"CENTRO_CUSTO\",\"descricao\":\"CTI\"}");
-        long cc2 = criar("/api/v1/apoio-contratos", gestor(),
-                "{\"tipo\":\"CENTRO_CUSTO\",\"descricao\":\"Coordenadoria de Gestão de Pessoas\"}");
         mvc.perform(post("/api/v1/apoio-contratos").with(gestor()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"tipo\":\"CENTRO_CUSTO\",\"descricao\":\"CTI\"}"))
+                .andExpect(status().isForbidden());
+        long cc1 = criar("/api/v1/apoio-contratos", administrador(), "{\"tipo\":\"CENTRO_CUSTO\",\"descricao\":\"CTI\"}");
+        long cc2 = criar("/api/v1/apoio-contratos", administrador(),
+                "{\"tipo\":\"CENTRO_CUSTO\",\"descricao\":\"Coordenadoria de Gestão de Pessoas\"}");
+        mvc.perform(post("/api/v1/apoio-contratos").with(administrador()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"tipo\":\"CENTRO_CUSTO\",\"descricao\":\"cti\"}"))
                 .andExpect(status().isUnprocessableContent());
 

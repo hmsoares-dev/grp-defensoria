@@ -24,3 +24,10 @@ export async function renderizar(componente: Component, opcoes: { props?: Record
   })
   return { ...r, router }
 }
+
+/** Resposta de /usuario-atual para testes de telas do módulo Tabelas (só o Administrador altera). */
+export function respostaAdministrador(url: unknown): Response | null {
+  return String(url).endsWith('/usuario-atual')
+    ? new Response(JSON.stringify({ login: 'admin', perfis: ['ADMINISTRADOR'], modulos: [], telaInicial: {} }))
+    : null
+}

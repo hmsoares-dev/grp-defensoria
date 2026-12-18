@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { TIPOS_APOIO, type TipoItemApoio } from './features/contratos/contratos'
 import { TIPOS_DESPESA, type TipoClassificacaoDespesa } from './features/orcamento/orcamento'
+import { TIPOS_TABELA, type TipoTabela } from './features/tabelas/tabelas'
 
 export const rotas: RouteRecordRaw[] = [
   { path: '/', name: 'inicio', component: () => import('./features/inicio/InicioPage.vue') },
@@ -33,16 +34,6 @@ export const rotas: RouteRecordRaw[] = [
     component: () => import('./features/previsao/ComparativoPage.vue'),
   },
   { path: '/receitas/nova', name: 'nova-receita', component: () => import('./features/receita/NovaReceitaPage.vue') },
-  {
-    path: '/cadastros/naturezas',
-    component: () => import('./features/receita/TabelaClassificacao.vue'),
-    props: { titulo: 'Naturezas de receita', caminho: '/naturezas-receita', tipo: 'natureza' },
-  },
-  {
-    path: '/cadastros/fontes',
-    component: () => import('./features/receita/TabelaClassificacao.vue'),
-    props: { titulo: 'Fontes de recurso', caminho: '/fontes-recurso', tipo: 'fonte' },
-  },
 ]
 
 // ---------- Módulo de Orçamento ----------
@@ -86,13 +77,42 @@ rotas.push(
   })),
 )
 
-// ---------- Módulo Tabelas ----------
+// ---------- Módulo Tabelas (só Administrador) ----------
+// Naturezas, fontes, classificações do orçamento e listas de apoio de contratos também ficam aqui.
 rotas.push(
   { path: '/tabelas', redirect: '/tabelas/unidades-gestoras' },
   {
     path: '/tabelas/unidades-gestoras',
     name: 'unidades-gestoras',
     component: () => import('./features/tabelas/UnidadesGestorasPage.vue'),
+  },
+  {
+    path: '/tabelas/naturezas-receita',
+    component: () => import('./features/receita/TabelaClassificacao.vue'),
+    props: { titulo: 'Naturezas de receita', caminho: '/naturezas-receita', tipo: 'natureza' },
+  },
+  {
+    path: '/tabelas/fontes-recurso',
+    component: () => import('./features/receita/TabelaClassificacao.vue'),
+    props: { titulo: 'Fontes de recurso', caminho: '/fontes-recurso', tipo: 'fonte' },
+  },
+  { path: '/tabelas/filtros-receita', component: () => import('./features/tabelas/FiltrosReceitaPage.vue') },
+  { path: '/tabelas/plano-contas', component: () => import('./features/tabelas/ContasPage.vue') },
+  { path: '/tabelas/periodos-vigencia', component: () => import('./features/tabelas/PeriodosVigenciaPage.vue') },
+  { path: '/tabelas/assinatura-ar', component: () => import('./features/tabelas/AssinantesArPage.vue') },
+  { path: '/tabelas/substituicao-ar', component: () => import('./features/tabelas/SubstituicoesArPage.vue') },
+  ...(Object.entries(TIPOS_TABELA) as [TipoTabela, (typeof TIPOS_TABELA)[TipoTabela]][]).map(([tipo, c]) => ({
+    path: c.rota,
+    component: () => import('./features/tabelas/TabelaSimplesPage.vue'),
+    props: { tipo },
+  })),
+  // endereços antigos (antes de as tabelas irem para o módulo Tabelas)
+  { path: '/cadastros/naturezas', redirect: '/tabelas/naturezas-receita' },
+  { path: '/cadastros/fontes', redirect: '/tabelas/fontes-recurso' },
+  { path: '/orcamento/cadastros/:tabela', redirect: (r) => `/tabelas/${r.params.tabela}` },
+  {
+    path: '/contratos/cadastros/:tabela',
+    redirect: (r) => `/tabelas/${r.params.tabela}`,
   },
 )
 

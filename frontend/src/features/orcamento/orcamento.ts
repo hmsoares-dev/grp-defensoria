@@ -10,16 +10,16 @@ export const TIPOS_DESPESA: Record<
   TipoClassificacaoDespesa,
   { titulo: string; singular: string; formato: RegExp; exemplo: string; rota: string }
 > = {
-  FUNCAO: { titulo: 'Funções', singular: 'função', formato: /^\d{2}$/, exemplo: '00', rota: '/orcamento/cadastros/funcoes' },
-  SUBFUNCAO: { titulo: 'Subfunções', singular: 'subfunção', formato: /^\d{3}$/, exemplo: '000', rota: '/orcamento/cadastros/subfuncoes' },
-  PROGRAMA: { titulo: 'Programas', singular: 'programa', formato: /^\d{4}$/, exemplo: '0000', rota: '/orcamento/cadastros/programas' },
-  ACAO: { titulo: 'Ações', singular: 'ação', formato: /^\d{4}$/, exemplo: '0000', rota: '/orcamento/cadastros/acoes' },
+  FUNCAO: { titulo: 'Funções', singular: 'função', formato: /^\d{2}$/, exemplo: '00', rota: '/tabelas/funcoes' },
+  SUBFUNCAO: { titulo: 'Subfunções', singular: 'subfunção', formato: /^\d{3}$/, exemplo: '000', rota: '/tabelas/subfuncoes' },
+  PROGRAMA: { titulo: 'Programas', singular: 'programa', formato: /^\d{4}$/, exemplo: '0000', rota: '/tabelas/programas' },
+  ACAO: { titulo: 'Ações', singular: 'ação', formato: /^\d{4}$/, exemplo: '0000', rota: '/tabelas/acoes' },
   NATUREZA: {
     titulo: 'Naturezas de despesa',
     singular: 'natureza de despesa',
     formato: /^\d\.\d\.\d{2}\.\d{2}$/,
     exemplo: '0.0.00.00',
-    rota: '/orcamento/cadastros/naturezas-despesa',
+    rota: '/tabelas/naturezas-despesa',
   },
 }
 

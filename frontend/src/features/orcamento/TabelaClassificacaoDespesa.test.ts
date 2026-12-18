@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor } from '@testing-library/vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { renderizar } from '../../test/renderizar'
+import { renderizar, respostaAdministrador } from '../../test/renderizar'
 import TabelaClassificacaoDespesa from './TabelaClassificacaoDespesa.vue'
 
 describe('TabelaClassificacaoDespesa', () => {
@@ -8,6 +8,8 @@ describe('TabelaClassificacaoDespesa', () => {
 
   it('lista programas e valida o código antes de incluir', async () => {
     const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+      const admin = respostaAdministrador(url)
+      if (admin) return admin
       if (init?.method === 'POST') {
         return new Response(JSON.stringify({ id: 9, tipo: 'PROGRAMA', codigo: '4801', descricao: 'Novo', ativa: true }), {
           status: 201,

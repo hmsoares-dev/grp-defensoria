@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor } from '@testing-library/vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { renderizar } from '../../test/renderizar'
+import { renderizar, respostaAdministrador } from '../../test/renderizar'
 import TabelaClassificacao from './TabelaClassificacao.vue'
 
 const fontes = [{ id: 1, codigo: '001.001.001', descricao: 'TESOURO DO ESTADO GERAL' }]
@@ -10,7 +10,9 @@ describe('Adicionar na tabela de classificação', () => {
   afterEach(() => vi.restoreAllMocks())
 
   it('abre o pop-up, valida o código e salva a nova fonte', async () => {
-    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+      const admin = respostaAdministrador(url)
+      if (admin) return admin
       if (init?.method === 'POST') {
         return new Response(JSON.stringify({ id: 2, codigo: '999.888.777', descricao: 'CONVÊNIO X' }), { status: 201 })
       }
@@ -36,7 +38,9 @@ describe('Adicionar na tabela de classificação', () => {
   })
 
   it('mostra a mensagem do servidor quando o código já existe', async () => {
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+      const admin = respostaAdministrador(url)
+      if (admin) return admin
       if (init?.method === 'POST') {
         return new Response(JSON.stringify({ detail: 'Já existe fonte de recurso com o código 001.001.001.' }), {
           status: 422,

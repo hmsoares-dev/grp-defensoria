@@ -37,6 +37,10 @@ class ContratosExecucaoApiIT {
         return jwt().jwt(j -> j.subject("gestor.execucao")).authorities(new SimpleGrantedAuthority("ROLE_GESTOR"));
     }
 
+    static RequestPostProcessor administrador() {
+        return jwt().jwt(j -> j.subject("admin.execucao")).authorities(new SimpleGrantedAuthority("ROLE_ADMINISTRADOR"));
+    }
+
     static RequestPostProcessor consulta() {
         return jwt().authorities(new SimpleGrantedAuthority("ROLE_CONSULTA"));
     }
@@ -76,8 +80,8 @@ class ContratosExecucaoApiIT {
         long fonte = buscar("/api/v1/fontes-recurso", "", "codigo", "001.001.001");
         mvc.perform(post("/api/v1/loas").with(gestor()).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"exercicio\":%d}".formatted(ano))).andExpect(status().isCreated());
-        long programa = criar("/api/v1/classificacoes-despesa", gestor(), "{\"tipo\":\"PROGRAMA\",\"codigo\":\"4810\",\"descricao\":\"Programa X\"}");
-        long acao = criar("/api/v1/classificacoes-despesa", gestor(), "{\"tipo\":\"ACAO\",\"codigo\":\"5810\",\"descricao\":\"Ação X\"}");
+        long programa = criar("/api/v1/classificacoes-despesa", administrador(), "{\"tipo\":\"PROGRAMA\",\"codigo\":\"4810\",\"descricao\":\"Programa X\"}");
+        long acao = criar("/api/v1/classificacoes-despesa", administrador(), "{\"tipo\":\"ACAO\",\"codigo\":\"5810\",\"descricao\":\"Ação X\"}");
         long dotacao = criar("/api/v1/loas/" + ano + "/dotacoes", gestor(), """
                 {"unidadeGestoraId":%d,"funcaoId":%d,"subfuncaoId":%d,"programaId":%d,"acaoId":%d,
                  "naturezaId":%d,"fonteId":%d,"valor":50000}
