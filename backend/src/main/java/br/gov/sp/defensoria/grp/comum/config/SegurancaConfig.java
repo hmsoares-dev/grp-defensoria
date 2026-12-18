@@ -39,6 +39,8 @@ class SegurancaConfig {
                         // Tela inicial: todo usuário do GRP lê os próprios dados e personaliza a própria tela
                         .requestMatchers("/api/v1/usuario-atual", "/api/v1/usuario-atual/**")
                                 .hasAnyRole("CONSULTA", "OPERADOR", "GESTOR", "ADMINISTRADOR")
+                        // Módulo Tabelas (Unidades Gestoras...): consultar e alterar só o Administrador
+                        .requestMatchers("/api/v1/tabelas/**").hasRole("ADMINISTRADOR")
                         .requestMatchers(HttpMethod.GET, "/api/**").hasAnyRole("CONSULTA", "OPERADOR", "GESTOR", "ADMINISTRADOR")
                         .requestMatchers(HttpMethod.PUT, "/api/v1/meses-receita/**").hasRole("ADMINISTRADOR")
                         .requestMatchers(HttpMethod.POST, "/api/v1/loas/*/publicacao").hasRole("ADMINISTRADOR")

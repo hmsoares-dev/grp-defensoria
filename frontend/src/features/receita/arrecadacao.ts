@@ -12,7 +12,12 @@ export interface UnidadeGestora {
   id: number
   codigo: string
   nome: string
+  sigla?: string | null
 }
+
+/** Módulo que vai usar a lista: só vêm as UGs liberadas para ele no módulo Tabelas. */
+export type UsoUnidadeGestora = 'receita' | 'orcamento' | 'contratos'
+
 
 export type TipoDocumento = 'GUIA' | 'DEPOSITO' | 'TED' | 'PIX' | 'GARE' | 'OUTRO'
 export type Situacao = 'REGISTRADA' | 'CONFERIDA' | 'ESTORNADA' | 'EXCLUIDA'
@@ -100,8 +105,13 @@ export interface NovaArrecadacao {
   historico: string
 }
 
-export function useUnidadesGestoras() {
-  return useQuery({ queryKey: ['unidades-gestoras'], queryFn: () => getJson<UnidadeGestora[]>('/unidades-gestoras') })
+/**
+ * UGs ativas. Sem "modulo": todas (filtros de pesquisa). Com "modulo": só as liberadas para ele
+ * (telas de inclusão), conforme o cadastro do módulo Tabelas.
+ */
+export function useUnidadesGestoras(modulo?: UsoUnidadeGestora) {
+  const caminho = modulo ? `/unidades-gestoras?modulo=${modulo}` : '/unidades-gestoras'
+  return useQuery({ queryKey: ['unidades-gestoras', modulo ?? 'todas'], queryFn: () => getJson<UnidadeGestora[]>(caminho) })
 }
 
 export function useNaturezas() {

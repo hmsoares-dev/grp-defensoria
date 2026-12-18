@@ -1,7 +1,7 @@
 import { TIPOS_APOIO } from '../contratos/contratos'
 import { TIPOS_DESPESA } from '../orcamento/orcamento'
 
-export type ChaveModulo = 'receita' | 'orcamento' | 'contratos'
+export type ChaveModulo = 'receita' | 'orcamento' | 'contratos' | 'tabelas'
 
 export interface ItemMenu {
   /** Identificador do atalho na tela inicial: "<módulo>.<item>". */
@@ -125,6 +125,25 @@ export const MODULOS: Record<ChaveModulo, Modulo> = {
       },
     ],
   },
+  tabelas: {
+    nome: 'Tabelas',
+    descricao: 'Tabelas usadas pelos outros módulos, como as Unidades Gestoras.',
+    icone: 'sym_r_table_chart',
+    inicio: '/tabelas/unidades-gestoras',
+    secoes: [
+      {
+        titulo: 'Tabelas',
+        itens: [
+          {
+            id: 'tabelas.unidades-gestoras',
+            para: '/tabelas/unidades-gestoras',
+            rotulo: 'Unidades Gestoras',
+            icone: 'sym_r_corporate_fare',
+          },
+        ],
+      },
+    ],
+  },
 }
 
 const PREFIXOS_RECEITA = ['/receita', '/receitas', '/previsoes', '/cadastros']
@@ -133,6 +152,7 @@ const PREFIXOS_RECEITA = ['/receita', '/receitas', '/previsoes', '/cadastros']
 export function moduloDaRota(caminho: string): ChaveModulo | null {
   if (caminho === '/orcamento' || caminho.startsWith('/orcamento/')) return 'orcamento'
   if (caminho === '/contratos' || caminho.startsWith('/contratos/')) return 'contratos'
+  if (caminho === '/tabelas' || caminho.startsWith('/tabelas/')) return 'tabelas'
   if (PREFIXOS_RECEITA.some((p) => caminho === p || caminho.startsWith(`${p}/`))) return 'receita'
   return null
 }

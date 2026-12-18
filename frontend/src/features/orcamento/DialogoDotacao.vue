@@ -10,7 +10,7 @@ const props = defineProps<{ exercicio: number }>()
 const aberto = defineModel<boolean>({ required: true })
 const emit = defineEmits<{ salvo: [mensagem: string] }>()
 
-const unidades = useUnidadesGestoras()
+const unidades = useUnidadesGestoras('orcamento')
 const fontes = useFontes()
 const funcoes = useClassificacoesDespesa('FUNCAO')
 const subfuncoes = useClassificacoesDespesa('SUBFUNCAO')

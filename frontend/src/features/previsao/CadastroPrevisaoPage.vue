@@ -11,7 +11,7 @@ import GradeMeses from './GradeMeses.vue'
 import PainelHistoricoPrevisao from './PainelHistoricoPrevisao.vue'
 import { exercicios, useIncluirPrevisao, useMeses, usePrevisoes } from './previsao'
 
-const unidades = useUnidadesGestoras()
+const unidades = useUnidadesGestoras('receita')
 const naturezas = useNaturezas()
 const fontes = useFontes()
 const incluir = useIncluirPrevisao()

@@ -4,7 +4,7 @@ import { renderizar } from '../../test/renderizar'
 import NovaReceitaPage from './NovaReceitaPage.vue'
 
 const respostas: Record<string, unknown> = {
-  '/api/v1/unidades-gestoras': [{ id: 1, codigo: '420101', nome: 'DEFENSORIA GERAL' }],
+  '/api/v1/unidades-gestoras?modulo=receita': [{ id: 1, codigo: '420101', nome: 'DEFENSORIA GERAL' }],
   '/api/v1/naturezas-receita': [{ id: 1, codigo: '1122.01.11', descricao: 'TAXA FAJ' }],
   '/api/v1/fontes-recurso': [{ id: 2, codigo: '002.001.055', descricao: 'TX EXTRAJUD' }],
 }
