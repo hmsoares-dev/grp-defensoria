@@ -86,13 +86,16 @@ export const MODULOS: Record<ChaveModulo, Modulo> = {
   },
   orcamento: {
     nome: 'Orçamento',
-    descricao: 'LOA, créditos adicionais, remanejamentos e saldo das dotações.',
+    descricao: 'LOA, comparação POS/PLOA/LOA, créditos adicionais, remanejamentos e saldo das dotações.',
     icone: 'sym_r_gavel',
     inicio: '/orcamento/loa',
     secoes: [
       {
         titulo: 'Lei Orçamentária',
-        itens: [{ id: 'orcamento.loa', para: '/orcamento/loa', rotulo: 'LOA', icone: 'sym_r_gavel' }],
+        itens: [
+          { id: 'orcamento.loa', para: '/orcamento/loa', rotulo: 'LOA', icone: 'sym_r_gavel' },
+          { id: 'orcamento.propostas', para: '/orcamento/propostas', rotulo: 'POS, PLOA e LOA', icone: 'sym_r_compare' },
+        ],
       },
       {
         titulo: 'Execução orçamentária',

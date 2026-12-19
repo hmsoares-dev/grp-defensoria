@@ -55,7 +55,8 @@ class SegurancaConfig {
                         // Execução orçamentária: créditos e remanejamentos em rascunho Gestor/Administrador;
                         // efetivar (muda as dotações) só o Administrador, como publicar a LOA
                         .requestMatchers(HttpMethod.POST, "/api/v1/alteracoes-orcamentarias/*/efetivacao").hasRole("ADMINISTRADOR")
-                        .requestMatchers("/api/v1/loas/**", "/api/v1/dotacoes/**", "/api/v1/alteracoes-orcamentarias/**")
+                        .requestMatchers("/api/v1/loas/**", "/api/v1/dotacoes/**", "/api/v1/alteracoes-orcamentarias/**",
+                                "/api/v1/propostas-orcamentarias/**")
                                 .hasAnyRole("GESTOR", "ADMINISTRADOR")
                         // Contratos: desativação de anexo e exclusão de aditivo e da execução financeira só Gestor/Administrador;
                         // contratos, fornecedores, aditivos, gestores/fiscais e anexos também o Operador (regra geral abaixo)

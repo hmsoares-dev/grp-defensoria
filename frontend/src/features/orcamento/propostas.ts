@@ -1,0 +1,154 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
+import { type MaybeRefOrGetter, toValue } from 'vue'
+import { getJson, putJson } from '../../api/cliente'
+import type { Ref } from '../receita/arrecadacao'
+
+/** As três etapas do orçamento, na ordem em que acontecem. */
+export type Etapa = 'pos' | 'ploa' | 'loa'
+
+export const ETAPAS: { chave: Etapa; sigla: string; nome: string; cor: string }[] = [
+  { chave: 'pos', sigla: 'POS', nome: 'Proposta Orçamentária Setorial (Defensoria)', cor: '#257de0' },
+  { chave: 'ploa', sigla: 'PLOA', nome: 'Projeto da LOA (Governo → ALESP)', cor: '#f47230' },
+  { chave: 'loa', sigla: 'LOA', nome: 'Lei aprovada', cor: '#00b894' },
+]
+
+/** Uma dotação nas três etapas. null = a etapa não tem a dotação (ou o valor ainda não foi informado). */
+export interface LinhaProposta {
+  propostaId: number | null
+  unidadeGestora: Ref
+  programaTrabalho: string
+  funcao: Ref
+  subfuncao: Ref
+  programa: Ref
+  acao: Ref
+  natureza: Ref
+  fonte: Ref
+  pos: number | null
+  ploa: number | null
+  loa: number | null
+}
+
+export interface ComparacaoPropostas {
+  exercicio: number
+  temLoa: boolean
+  situacaoLoa: 'EM_ELABORACAO' | 'PUBLICADA' | null
+  linhas: LinhaProposta[]
+  totalPos: number
+  totalPloa: number
+  totalLoa: number
+}
+
+export interface ValoresProposta {
+  unidadeGestoraId: number
+  funcaoId: number
+  subfuncaoId: number
+  programaId: number
+  acaoId: number
+  naturezaId: number
+  fonteId: number
+  pos: number | null
+  ploa: number | null
+}
+
+export function useComparacaoPropostas(exercicio: MaybeRefOrGetter<number | null>) {
+  return useQuery({
+    queryKey: ['propostas-orcamentarias', exercicio],
+    queryFn: () => getJson<ComparacaoPropostas>(`/propostas-orcamentarias/${toValue(exercicio)}`),
+    enabled: () => !!toValue(exercicio),
+  })
+}
+
+export function useSalvarProposta() {
+  const cliente = useQueryClient()
+  return useMutation({
+    mutationFn: ({ exercicio, valores }: { exercicio: number; valores: ValoresProposta }) =>
+      putJson<void>(`/propostas-orcamentarias/${exercicio}`, valores),
+    onSuccess: () => cliente.invalidateQueries({ queryKey: ['propostas-orcamentarias'] }),
+  })
+}
+
+// ---------- Agrupamento para a comparação ----------
+
+export type Agrupamento = 'UG' | 'GRUPO' | 'NATUREZA' | 'PROGRAMA' | 'ACAO' | 'FONTE' | 'DOTACAO'
+
+export const AGRUPAMENTOS: { value: Agrupamento; label: string }[] = [
+  { value: 'GRUPO', label: 'Grupo de despesa' },
+  { value: 'NATUREZA', label: 'Natureza da despesa' },
+  { value: 'UG', label: 'Unidade Gestora' },
+  { value: 'PROGRAMA', label: 'Programa' },
+  { value: 'ACAO', label: 'Ação (programa de trabalho)' },
+  { value: 'FONTE', label: 'Fonte de recurso' },
+  { value: 'DOTACAO', label: 'Dotação (linha a linha)' },
+]
+
+/** Grupos de natureza de despesa (Portaria Interministerial 163/2001): 2º dígito da natureza. */
+const GRUPOS_DESPESA: Record<string, string> = {
+  '1': 'Pessoal e encargos sociais',
+  '2': 'Juros e encargos da dívida',
+  '3': 'Outras despesas correntes',
+  '4': 'Investimentos',
+  '5': 'Inversões financeiras',
+  '6': 'Amortização da dívida',
+  '9': 'Reserva de contingência',
+}
+
+export interface LinhaComparada {
+  chave: string
+  codigo: string
+  descricao: string
+  pos: number
+  ploa: number
+  loa: number
+}
+
+function grupo(l: LinhaProposta): { codigo: string; descricao: string } {
+  const [categoria, g] = l.natureza.codigo.split('.')
+  return { codigo: `${categoria}.${g}`, descricao: GRUPOS_DESPESA[g] ?? 'Outros' }
+}
+
+function rotulo(l: LinhaProposta, a: Agrupamento): { codigo: string; descricao: string } {
+  switch (a) {
+    case 'UG':
+      return l.unidadeGestora
+    case 'GRUPO':
+      return grupo(l)
+    case 'NATUREZA':
+      return l.natureza
+    case 'PROGRAMA':
+      return l.programa
+    case 'ACAO':
+      return { codigo: l.programaTrabalho, descricao: l.acao.descricao }
+    case 'FONTE':
+      return l.fonte
+    case 'DOTACAO':
+      return {
+        codigo: `${l.unidadeGestora.codigo} · ${l.programaTrabalho} · ${l.natureza.codigo} · ${l.fonte.codigo}`,
+        descricao: `${l.acao.descricao} · ${l.natureza.descricao}`,
+      }
+  }
+}
+
+/** Soma POS, PLOA e LOA pelo agrupamento escolhido (valor vazio conta como zero), em ordem de código. */
+export function agrupar(linhas: LinhaProposta[], a: Agrupamento): LinhaComparada[] {
+  const mapa = new Map<string, LinhaComparada>()
+  for (const l of linhas) {
+    const r = rotulo(l, a)
+    const item = mapa.get(r.codigo) ?? { chave: r.codigo, codigo: r.codigo, descricao: r.descricao, pos: 0, ploa: 0, loa: 0 }
+    item.pos += l.pos ?? 0
+    item.ploa += l.ploa ?? 0
+    item.loa += l.loa ?? 0
+    mapa.set(r.codigo, item)
+  }
+  return [...mapa.values()].sort((x, y) => x.codigo.localeCompare(y.codigo, 'pt-BR', { numeric: true }))
+}
+
+/** Variação percentual de "de" para "para"; null quando "de" é zero (não há base para comparar). */
+export function variacao(de: number, para: number): number | null {
+  return de === 0 ? null : ((para - de) / de) * 100
+}
+
+export function formatarVariacao(p: number | null): string {
+  if (p === null) return '—'
+  const s = Math.abs(p).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+  return `${p > 0 ? '+' : p < 0 ? '−' : ''}${s}%`
+}
