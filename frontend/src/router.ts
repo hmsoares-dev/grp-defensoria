@@ -51,6 +51,13 @@ rotas.push(
     component: () => import('./features/orcamento/LoaPage.vue'),
     props: (r) => ({ exercicio: Number(r.params.exercicio) }),
   },
+  // POS (proposta da Defensoria) e PLOA (projeto do Governo) comparadas com a LOA aprovada
+  {
+    path: '/orcamento/propostas',
+    name: 'propostas',
+    component: () => import('./features/orcamento/PropostasPage.vue'),
+    props: (r) => ({ exercicioInicial: r.query.exercicio ? Number(r.query.exercicio) : undefined }),
+  },
   // Execução orçamentária: saldo das dotações, créditos adicionais e remanejamentos
   { path: '/orcamento/saldos', name: 'saldos-dotacoes', component: () => import('./features/orcamento/SaldoDotacoesPage.vue') },
   { path: '/orcamento/alteracoes', name: 'alteracoes', component: () => import('./features/orcamento/AlteracoesPage.vue') },

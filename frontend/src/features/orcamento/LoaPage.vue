@@ -140,6 +140,7 @@ const colunasResumo = (titulo: string) => [
         </h1>
       </div>
       <div v-if="loa.data.value" class="row q-gutter-sm">
+        <q-btn outline color="primary" icon="sym_r_compare" label="Comparar com POS e PLOA" :to="`/orcamento/propostas?exercicio=${exercicio}`" />
         <q-btn
           v-if="emElaboracao && ehAdministrador"
           outline
