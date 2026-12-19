@@ -78,7 +78,7 @@ const colunas = [
   { name: 'papel', label: 'Tipo', field: 'papel', align: 'left' as const },
   { name: 'nome', label: 'Nome', field: 'nome', align: 'left' as const },
   { name: 'centro', label: 'Centro de custo', field: 'id', align: 'left' as const },
-  { name: 'publicacao', label: 'Publicação no DOE', field: 'dataPublicacao', align: 'left' as const },
+  { name: 'publicacao', label: 'Publicação no DOE/PNCP', field: 'dataPublicacao', align: 'left' as const },
   { name: 'fim', label: 'Data final', field: 'dataFim', align: 'left' as const },
   { name: 'alterado', label: 'Alterado por/data', field: 'alteradoEm', align: 'left' as const },
   { name: 'acoes', label: 'Ações', field: 'id', align: 'right' as const, headerClasses: 'sr-only' },
@@ -159,7 +159,7 @@ const colunas = [
               :opcoes="opcoesApoio(centros.data.value, [form.centroCustoId])"
               rotulo="Centro de custo"
             />
-            <q-input v-model="form.dataPublicacao" class="col-6" type="date" stack-label label="Publicação no DOE" outlined dense />
+            <q-input v-model="form.dataPublicacao" class="col-6" type="date" stack-label label="Publicação no DOE/PNCP" outlined dense />
             <q-input
               v-model="form.dataFim"
               class="col-6"

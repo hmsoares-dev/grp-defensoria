@@ -8,7 +8,7 @@ const contrato = {
   id: 9,
   situacao: 'EM_EXECUCAO',
   unidadeGestora: { id: 1, codigo: '420101', nome: 'Defensoria Geral' },
-  processoAdministrativo: '1012/2024',
+  processoAdministrativo: '2024/0001012',
   fornecedores: [{ id: 3, documento: '11222333000181', nome: 'Agência Ltda' }],
 }
 

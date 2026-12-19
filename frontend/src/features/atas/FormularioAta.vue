@@ -307,7 +307,7 @@ async function enviar() {
           class="col-6 col-md-3"
           type="date"
           stack-label
-          label="Publicação no DOE"
+          label="Publicação no DOE/PNCP"
           outlined
           dense
           :error="!!erros.dataPublicacao"

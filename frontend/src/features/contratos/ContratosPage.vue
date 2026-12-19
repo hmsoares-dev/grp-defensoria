@@ -86,7 +86,7 @@ const colunas = [
           <q-input v-model="form.numero" class="col-7" label="Nº do contrato" outlined dense inputmode="numeric" />
           <q-input v-model="form.ano" class="col-5" label="Ano" outlined dense inputmode="numeric" maxlength="4" />
         </div>
-        <q-input v-model="form.processo" class="col-12 col-md-4" label="Processo administrativo ou piloto" outlined dense />
+        <q-input v-model="form.processo" class="col-12 col-md-4" label="Processo administrativo" placeholder="Ex.: 2026/0014587" outlined dense />
         <q-select
           v-model="form.situacao"
           class="col-12 col-md-4"

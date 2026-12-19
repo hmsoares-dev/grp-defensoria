@@ -80,7 +80,8 @@ public class Fornecedor extends EntidadeAuditavel {
     }
 
     private void definir(Dados d) {
-        String doc = Documento.somenteDigitos(d.documento());
+        String doc = d.tipoPessoa() == TipoPessoa.JURIDICA
+                ? Documento.somenteAlfanumericos(d.documento()) : Documento.somenteDigitos(d.documento());
         if (d.tipoPessoa() == TipoPessoa.JURIDICA && !Documento.cnpjValido(doc)) {
             throw new RegraNegocioException("CNPJ inválido.");
         }

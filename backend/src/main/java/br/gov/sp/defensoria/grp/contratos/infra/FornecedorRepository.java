@@ -11,7 +11,7 @@ public interface FornecedorRepository extends JpaRepository<Fornecedor, Long> {
 
     boolean existsByDocumentoAndIdNot(String documento, Long id);
 
-    /** Pesquisa por nome, nome fantasia ou CPF/CNPJ (só dígitos). Termo vazio traz todos. */
+    /** Pesquisa por nome, nome fantasia ou CPF/CNPJ (só letras e números). Termo vazio traz todos. */
     @Query("""
             select f from Fornecedor f
             where (:termo = ''

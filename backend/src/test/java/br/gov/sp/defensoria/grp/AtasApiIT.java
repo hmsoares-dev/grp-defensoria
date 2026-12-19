@@ -75,7 +75,7 @@ class AtasApiIT {
     private String ata(long ug, int numero, String fornecedores, LocalDate inicio) throws Exception {
         long modalidade = idApoio("MODALIDADE", "Pregão Eletrônico");
         return """
-                {"unidadeGestoraId":%d,"numero":%d,"ano":2026,"processoAdministrativo":"26099/2026",
+                {"unidadeGestoraId":%d,"numero":%d,"ano":2026,"processoAdministrativo":"2026/0026099",
                  "tipo":"FORNECIMENTO","situacao":"EM_EXECUCAO","objeto":"Registro de preços de carimbos",
                  "formaContratacao":"LICITACAO","modalidadeId":%d,"numeroLicitacao":"90012/2026",
                  "dataInicioVigencia":"%s","prazoVigencia":12,"unidadePrazo":"MESES","fornecedorIds":[%s]}
@@ -210,7 +210,7 @@ class AtasApiIT {
         long modalidade = idApoio("MODALIDADE", "Pregão Eletrônico");
         long ata = criar("/api/v1/atas", operador(), ata(ug, 41, String.valueOf(f), LocalDate.now()));
         long contrato = criar("/api/v1/contratos", operador(), """
-                {"unidadeGestoraId":%d,"numero":4101,"ano":2026,"processoAdministrativo":"26099/2026",
+                {"unidadeGestoraId":%d,"numero":4101,"ano":2026,"processoAdministrativo":"2026/0026099",
                  "situacao":"EM_EXECUCAO","objeto":"Contrato da ARP","formaContratacao":"LICITACAO",
                  "modalidadeId":%d,"valorOriginal":1000,"dataInicioVigencia":"%s","prazoVigencia":12,
                  "unidadePrazo":"MESES","fornecedorIds":[%d]}

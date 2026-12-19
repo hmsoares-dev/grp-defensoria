@@ -32,8 +32,7 @@ public record ContratoFiltros(Long unidadeGestoraId, String fornecedor, Integer 
             }
             if (processo != null && !processo.isBlank()) {
                 String t = "%" + processo.trim().toLowerCase() + "%";
-                p.add(cb.or(cb.like(cb.lower(raiz.get("processoAdministrativo")), t),
-                        cb.like(cb.lower(cb.coalesce(raiz.get("processoPiloto"), "")), t)));
+                p.add(cb.like(cb.lower(raiz.get("processoAdministrativo")), t));
             }
             if (situacoes != null && !situacoes.isEmpty()) {
                 p.add(raiz.get("situacao").in(situacoes));

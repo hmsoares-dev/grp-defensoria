@@ -18,6 +18,12 @@ describe('contratos', () => {
     expect(cpfValido('111.111.111-11')).toBe(false)
     expect(formatarDocumento('11222333000181')).toBe('11.222.333/0001-81')
     expect(formatarDocumento('52998224725')).toBe('529.982.247-25')
+    // CNPJ alfanumérico (exemplo da Receita Federal)
+    expect(cnpjValido('12.ABC.345/01DE-35')).toBe(true)
+    expect(cnpjValido('12.abc.345/01de-35')).toBe(true)
+    expect(cnpjValido('12.ABC.345/01DE-34')).toBe(false)
+    expect(cnpjValido('12.ABC.345/01DE-3A')).toBe(false)
+    expect(formatarDocumento('12ABC34501DE35')).toBe('12.ABC.345/01DE-35')
   })
 
   it('monta os parâmetros da pesquisa', () => {

@@ -88,7 +88,8 @@ async function enviar() {
             v-model="form.documento"
             class="col-12 col-sm-5"
             :label="pj ? 'CNPJ *' : 'CPF *'"
-            :mask="pj ? '##.###.###/####-##' : '###.###.###-##'"
+            :mask="pj ? 'XX.XXX.XXX/XXXX-##' : '###.###.###-##'"
+            :hint="pj ? 'Aceita CNPJ com letras (ex.: 12.ABC.345/01DE-35)' : undefined"
             outlined
             dense
             :error="!!erros.documento"

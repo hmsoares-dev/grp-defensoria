@@ -93,9 +93,9 @@ class ContratosExecucaoApiIT {
                 "{\"tipoPessoa\":\"JURIDICA\",\"documento\":\"04.252.011/0001-10\",\"nome\":\"Execução Ltda\"}");
         long modalidade = buscar("/api/v1/apoio-contratos", "MODALIDADE", "descricao", "Pregão Eletrônico");
         long contrato = criar("/api/v1/contratos", operador(), """
-                {"unidadeGestoraId":%d,"numero":3001,"ano":2033,"processoAdministrativo":"1/2033","situacao":"EM_EXECUCAO",
+                {"unidadeGestoraId":%d,"numero":3001,"ano":2033,"processoAdministrativo":"2033/0000001","situacao":"EM_EXECUCAO",
                  "objeto":"Limpeza","formaContratacao":"LICITACAO","modalidadeId":%d,"valorOriginal":60000,
-                 "dataInicioVigencia":"2033-01-01","prazoVigencia":12,"unidadePrazo":"MESES","fornecedorIds":[%d]}
+                 "dataInicioVigencia":"2026-01-01","prazoVigencia":12,"unidadePrazo":"MESES","fornecedorIds":[%d]}
                 """.formatted(ug, modalidade, f));
 
         mvc.perform(get("/api/v1/contratos/" + contrato + "/dotacoes").param("ano", "2033")
