@@ -1,6 +1,10 @@
 package br.gov.sp.defensoria.grp.contratos.dominio;
 
-/** Validação de CPF e CNPJ (dígitos verificadores). */
+/**
+ * Validação de CPF e CNPJ (dígitos verificadores). O CNPJ aceita o formato alfanumérico da Receita Federal:
+ * 12 posições com letras ou números e 2 dígitos verificadores numéricos. No cálculo, cada posição vale o
+ * código ASCII menos 48 (0-9 valem 0-9, A vale 17, B vale 18...), com os mesmos pesos de antes.
+ */
 public final class Documento {
 
     private Documento() {
@@ -8,6 +12,11 @@ public final class Documento {
 
     public static String somenteDigitos(String s) {
         return s == null ? "" : s.replaceAll("\\D", "");
+    }
+
+    /** Só letras (em maiúsculas) e números: "12.ABC.345/01DE-35" vira "12ABC34501DE35". */
+    public static String somenteAlfanumericos(String s) {
+        return s == null ? "" : s.toUpperCase(java.util.Locale.ROOT).replaceAll("[^A-Z0-9]", "");
     }
 
     public static boolean cpfValido(String cpf) {
@@ -27,7 +36,7 @@ public final class Documento {
     }
 
     public static boolean cnpjValido(String cnpj) {
-        if (!cnpj.matches("\\d{14}") || cnpj.chars().distinct().count() == 1) {
+        if (!cnpj.matches("[A-Z0-9]{12}\\d{2}") || cnpj.chars().distinct().count() == 1) {
             return false;
         }
         return digitoCnpj(cnpj, 12) == cnpj.charAt(12) - '0' && digitoCnpj(cnpj, 13) == cnpj.charAt(13) - '0';

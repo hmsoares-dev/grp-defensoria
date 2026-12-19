@@ -9,6 +9,7 @@ import {
   formatarTamanho,
   opcoesApoio,
   TAMANHO_MAXIMO_ANEXO,
+  useAlterarTituloAnexo,
   useAnexos,
   useDesativarAnexo,
   useIncluirAnexo,
@@ -25,6 +26,8 @@ const tipos = useItensApoio('TIPO_ANEXO')
 const incluir = useIncluirAnexo(base)
 const desativar = useDesativarAnexo(base)
 const usuario = useUsuarioAtual()
+const alterarTitulo = useAlterarTituloAnexo(base)
+const podeEditar = computed(() => (usuario.data.value?.perfis ?? []).some((p) => p !== 'CONSULTA'))
 const podeDesativar = computed(() =>
   (usuario.data.value?.perfis ?? []).some((p) => p === 'GESTOR' || p === 'ADMINISTRADOR'),
 )
@@ -53,6 +56,30 @@ async function enviar() {
     arquivo.value = null
   } catch (err) {
     erroGeral.value = err instanceof ErroApi ? err.message : 'Não foi possível enviar. Tente novamente.'
+  }
+}
+
+const editando = ref<Anexo | null>(null)
+const novoTitulo = ref('')
+const erroTitulo = ref<string | null>(null)
+
+function abrirEdicao(a: Anexo) {
+  editando.value = a
+  novoTitulo.value = a.titulo
+  erroTitulo.value = null
+}
+
+async function salvarTitulo() {
+  const t = novoTitulo.value.trim()
+  if (!t) {
+    erroTitulo.value = 'Informe o título'
+    return
+  }
+  try {
+    await alterarTitulo.mutateAsync({ id: editando.value!.id, titulo: t })
+    editando.value = null
+  } catch (err) {
+    erroTitulo.value = err instanceof ErroApi ? err.message : 'Não foi possível salvar. Tente novamente.'
   }
 }
 
@@ -161,6 +188,16 @@ const colunas = [
               target="_blank"
             />
             <q-btn
+              v-if="a.ativo && podeEditar"
+              flat
+              dense
+              no-caps
+              color="primary"
+              icon="sym_r_edit"
+              label="Editar título"
+              @click="abrirEdicao(a)"
+            />
+            <q-btn
               v-if="a.ativo && podeDesativar"
               flat
               dense
@@ -174,6 +211,33 @@ const colunas = [
         </q-tr>
       </template>
     </q-table>
+
+    <q-dialog :model-value="!!editando" @update:model-value="(v: boolean) => { if (!v) editando = null }">
+      <q-card class="dialogo" style="width: min(560px, 92vw)" role="dialog" aria-labelledby="titulo-editar-anexo">
+        <q-form novalidate @submit.prevent="salvarTitulo">
+          <q-card-section>
+            <h2 id="titulo-editar-anexo" class="titulo-dialogo">Editar título do anexo</h2>
+            <p class="texto-secundario q-mb-none">Arquivo: {{ editando?.nomeArquivo }}</p>
+          </q-card-section>
+          <q-card-section>
+            <q-input
+              v-model="novoTitulo"
+              label="Título *"
+              outlined
+              dense
+              autofocus
+              maxlength="200"
+              :error="!!erroTitulo"
+              :error-message="erroTitulo ?? undefined"
+            />
+          </q-card-section>
+          <q-card-actions align="right" class="q-px-md q-pb-md">
+            <q-btn outline color="primary" label="Cancelar" @click="editando = null" />
+            <q-btn type="submit" unelevated color="primary" label="Salvar" :loading="alterarTitulo.isPending.value" />
+          </q-card-actions>
+        </q-form>
+      </q-card>
+    </q-dialog>
   </div>
 </template>
 

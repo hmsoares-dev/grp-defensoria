@@ -31,10 +31,22 @@ describe('FormularioContrato', () => {
     expect(screen.getByText('Informe a modalidade')).toBeInTheDocument()
     expect(screen.getByText('Informe o início da vigência')).toBeInTheDocument()
     expect(posts).toHaveLength(0)
+    expect(screen.queryByLabelText('Processo piloto')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Processo de pagamento')).not.toBeInTheDocument()
+    for (const forma of ['Licitação', 'Dispensa', 'Inexigibilidade']) {
+      expect(screen.getByRole('radio', { name: forma })).toBeInTheDocument()
+    }
+    expect(screen.getByLabelText('Publicação no DOE/PNCP')).toBeInTheDocument()
 
     await fireEvent.update(screen.getByLabelText('Início da vigência *'), '2024-07-01')
     await fireEvent.update(screen.getByLabelText('Prazo de vigência *'), '30')
     await waitFor(() => expect(screen.getByText('31/12/2026')).toBeInTheDocument())
+
+    await fireEvent.update(screen.getByLabelText('Processo administrativo *'), '2026/001')
+    await fireEvent.update(screen.getByLabelText('Assinatura'), '2099-01-10')
+    await fireEvent.click(screen.getByRole('button', { name: /Salvar contrato/ }))
+    expect(await screen.findByText('Use o formato AAAA/NNNNNNN (ex.: 2026/0014587)')).toBeInTheDocument()
+    expect(screen.getByText('Não pode ser data futura')).toBeInTheDocument()
 
     await fireEvent.click(screen.getByLabelText('Contrato com reajuste'))
     await fireEvent.click(screen.getByRole('button', { name: /Salvar contrato/ }))

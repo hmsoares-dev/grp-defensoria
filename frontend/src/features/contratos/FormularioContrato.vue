@@ -4,7 +4,7 @@ import { ErroApi } from '../../api/cliente'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
 import { useClassificacoesDespesa } from '../orcamento/orcamento'
 import { opcoes, useUnidadesGestoras } from '../receita/arrecadacao'
-import { formatarData, lerValor, MESES } from '../receita/formato'
+import { formatarData, hojeIso, lerValor, MESES } from '../receita/formato'
 import {
   calcularDataFinal,
   type Contrato,
@@ -13,7 +13,9 @@ import {
   FORMAS_CONTRATACAO,
   type FormaContratacao,
   formatarDocumento,
+  MASCARA_PROCESSO,
   opcoesApoio,
+  PADRAO_PROCESSO,
   SITUACOES_CONTRATO,
   type SituacaoContrato,
   useFornecedores,
@@ -44,8 +46,6 @@ function vazio(): DadosContrato {
     numero: null,
     ano: new Date().getFullYear(),
     processoAdministrativo: '',
-    processoPiloto: null,
-    processoPagamento: null,
     situacao: 'EM_EXECUCAO',
     objeto: '',
     justificativa: null,
@@ -142,13 +142,19 @@ function validar(): boolean {
   if (!form.numero || form.numero < 1) e.numero = 'Informe o número'
   if (!form.ano || form.ano < 1990 || form.ano > 2100) e.ano = 'Ano inválido'
   if (!form.processoAdministrativo.trim()) e.processoAdministrativo = 'Informe o processo administrativo'
+  else if (!PADRAO_PROCESSO.test(form.processoAdministrativo.trim()))
+    e.processoAdministrativo = 'Use o formato AAAA/NNNNNNN (ex.: 2026/0014587)'
   if (!form.objeto.trim()) e.objeto = 'Informe o objeto'
   if (form.fornecedorIds.length === 0) e.fornecedorIds = 'Informe ao menos um fornecedor'
   if (form.formaContratacao === 'LICITACAO' && !form.modalidadeId) e.modalidadeId = 'Informe a modalidade'
   const valor = lerValor(valorTexto.value)
   if (Number.isNaN(valor)) e.valorOriginal = 'Informe o valor (ex.: 1.234,56)'
   else form.valorOriginal = valor
+  const hoje = hojeIso()
   if (!form.dataInicioVigencia) e.dataInicioVigencia = 'Informe o início da vigência'
+  else if (form.dataInicioVigencia > hoje) e.dataInicioVigencia = 'Não pode ser data futura'
+  if (form.dataAssinatura && form.dataAssinatura > hoje) e.dataAssinatura = 'Não pode ser data futura'
+  if (form.dataPublicacao && form.dataPublicacao > hoje) e.dataPublicacao = 'Não pode ser data futura'
   if (!form.prazoVigencia || form.prazoVigencia < 1) e.prazoVigencia = 'Informe o prazo'
   if (form.dataAssinatura && form.dataPublicacao && form.dataPublicacao < form.dataAssinatura)
     e.dataPublicacao = 'Não pode ser anterior à assinatura'
@@ -229,21 +235,12 @@ async function enviar() {
           v-model="form.processoAdministrativo"
           class="col-12 col-md-4"
           label="Processo administrativo *"
-          placeholder="Ex.: 3779/2024"
+          :mask="MASCARA_PROCESSO"
+          hint="Ano/número: 2026/0014587"
           outlined
           dense
-          maxlength="30"
           :error="!!erros.processoAdministrativo"
           :error-message="erros.processoAdministrativo"
-        />
-        <q-input v-model="form.processoPiloto" class="col-12 col-md-4" label="Processo piloto" outlined dense maxlength="30" />
-        <q-input
-          v-model="form.processoPagamento"
-          class="col-12 col-md-4"
-          label="Processo de pagamento"
-          outlined
-          dense
-          maxlength="30"
         />
         <q-select
           v-model="form.situacao"
@@ -403,13 +400,25 @@ async function enviar() {
           :error-message="erros.valorOriginal"
         />
         <q-input v-model="form.assinadoPor" class="col-12 col-md-8" label="Assinado por" outlined dense maxlength="200" />
-        <q-input v-model="form.dataAssinatura" class="col-6 col-md-3" type="date" stack-label label="Assinatura" outlined dense />
+        <q-input
+          v-model="form.dataAssinatura"
+          class="col-6 col-md-3"
+          type="date"
+          stack-label
+          label="Assinatura"
+          :max="hojeIso()"
+          outlined
+          dense
+          :error="!!erros.dataAssinatura"
+          :error-message="erros.dataAssinatura"
+        />
         <q-input
           v-model="form.dataPublicacao"
           class="col-6 col-md-3"
           type="date"
           stack-label
-          label="Publicação no DOE"
+          label="Publicação no DOE/PNCP"
+          :max="hojeIso()"
           outlined
           dense
           :error="!!erros.dataPublicacao"
@@ -421,6 +430,7 @@ async function enviar() {
           type="date"
           stack-label
           label="Início da vigência *"
+          :max="hojeIso()"
           outlined
           dense
           :error="!!erros.dataInicioVigencia"

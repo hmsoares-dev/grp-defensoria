@@ -117,7 +117,7 @@ public class ContratosService {
     @Transactional(readOnly = true)
     public List<Fornecedor> pesquisarFornecedores(String termo, boolean somenteAtivos) {
         String t = termo == null ? "" : termo.trim();
-        return fornecedores.pesquisar(t, Documento.somenteDigitos(t), somenteAtivos);
+        return fornecedores.pesquisar(t, Documento.somenteAlfanumericos(t), somenteAtivos);
     }
 
     @Transactional(readOnly = true)
@@ -151,7 +151,7 @@ public class ContratosService {
 
     /** Dados do formulário do contrato, com as referências por id. */
     public record DadosContrato(Long unidadeGestoraId, int numero, int ano, String processoAdministrativo,
-                                String processoPiloto, String processoPagamento, SituacaoContrato situacao,
+                                SituacaoContrato situacao,
                                 String objeto, String justificativa, Long naturezaDespesaId, Long classificacaoId,
                                 boolean rateioCentrosCusto, FormaContratacao formaContratacao, Long modalidadeId,
                                 String numeroLicitacao, Long fundamentacaoId, Long dispositivoLegalId,
@@ -219,8 +219,10 @@ public class ContratosService {
         if (d.centroCustoIds() != null && centros.size() != d.centroCustoIds().stream().distinct().count()) {
             throw new RecursoNaoEncontradoException("Centro de custo não encontrado.");
         }
-        return new Contrato.Dados(ug, d.numero(), d.ano(), d.processoAdministrativo(), d.processoPiloto(),
-                d.processoPagamento(), d.situacao(), d.objeto(), d.justificativa(), d.naturezaDespesaId(),
+        exigirNaoFutura(d.dataInicioVigencia(), "início da vigência");
+        exigirNaoFutura(d.dataAssinatura(), "assinatura");
+        exigirNaoFutura(d.dataPublicacao(), "publicação");
+        return new Contrato.Dados(ug, d.numero(), d.ano(), d.processoAdministrativo(), d.situacao(), d.objeto(), d.justificativa(), d.naturezaDespesaId(),
                 itemOuNulo(d.classificacaoId()), d.rateioCentrosCusto(), d.formaContratacao(),
                 itemOuNulo(d.modalidadeId()), d.numeroLicitacao(), itemOuNulo(d.fundamentacaoId()),
                 itemOuNulo(d.dispositivoLegalId()), d.valorOriginal(), d.assinadoPor(), d.dataAssinatura(),
@@ -228,6 +230,13 @@ public class ContratosService {
                 d.unidadePrazo(), d.comReajuste(), itemOuNulo(d.indiceReajusteId()), d.mesReajuste(),
                 d.dataReajuste(), d.comGarantia(), d.garantiaPercentual(), itemOuNulo(d.garantiaModalidadeId()),
                 d.garantiaDataRecebimento(), d.garantiaDataDevolucao(), fs, centros);
+    }
+
+    /** Datas de início, assinatura e publicação do contrato não podem estar no futuro. */
+    private void exigirNaoFutura(LocalDate data, String rotulo) {
+        if (data != null && data.isAfter(hoje())) {
+            throw new RegraNegocioException("A data de " + rotulo + " não pode ser futura.");
+        }
     }
 
     /** Naturezas de despesa (módulo de Orçamento) dos contratos, por id. */
@@ -357,6 +366,12 @@ public class ContratosService {
     @Transactional(readOnly = true)
     public Anexo anexo(Long id) {
         return anexos.findById(id).orElseThrow(() -> new RecursoNaoEncontradoException("Anexo não encontrado."));
+    }
+
+    public Anexo alterarTituloAnexo(Long id, String titulo) {
+        Anexo a = anexo(id);
+        a.alterarTitulo(titulo);
+        return a;
     }
 
     public Anexo desativarAnexo(Long id) {

@@ -7,6 +7,7 @@ import br.gov.sp.defensoria.grp.contratos.aplicacao.ContratosService.DadosAditiv
 import br.gov.sp.defensoria.grp.contratos.dominio.Aditivo;
 import br.gov.sp.defensoria.grp.contratos.dominio.AlertaVencimento;
 import br.gov.sp.defensoria.grp.contratos.dominio.Anexo;
+import br.gov.sp.defensoria.grp.contratos.dominio.ProcessoAdministrativo;
 import br.gov.sp.defensoria.grp.contratos.dominio.Contrato;
 import br.gov.sp.defensoria.grp.contratos.dominio.EspecieAditivo;
 import br.gov.sp.defensoria.grp.contratos.dominio.FormaContratacao;
@@ -27,6 +28,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -156,7 +158,7 @@ class ContratoController {
     // ---------- Cadastro ----------
 
     record ContratoDto(Long id, UnidadeRef unidadeGestora, String numeroFormatado, int numero, int ano,
-                       String processoAdministrativo, String processoPiloto, String processoPagamento,
+                       String processoAdministrativo,
                        SituacaoContrato situacao, String objeto, String justificativa, NaturezaRef naturezaDespesa,
                        Ref classificacao, boolean rateioCentrosCusto, FormaContratacao formaContratacao,
                        Ref modalidade, String numeroLicitacao, Ref fundamentacao, Ref dispositivoLegal,
@@ -177,8 +179,7 @@ class ContratoController {
         NaturezaDespesa natureza = c.getNaturezaDespesaId() == null ? null
                 : servico.naturezas(List.of(c)).get(c.getNaturezaDespesaId());
         return new ContratoDto(c.getId(), new UnidadeRef(ug.getId(), ug.getCodigo(), ug.getNome()), c.numeroFormatado(),
-                c.getNumero(), c.getAno(), c.getProcessoAdministrativo(), c.getProcessoPiloto(),
-                c.getProcessoPagamento(), c.getSituacao(), c.getObjeto(), c.getJustificativa(),
+                c.getNumero(), c.getAno(), c.getProcessoAdministrativo(), c.getSituacao(), c.getObjeto(), c.getJustificativa(),
                 NaturezaRef.de(natureza), Ref.de(c.getClassificacao()), c.isRateioCentrosCusto(),
                 c.getFormaContratacao(), Ref.de(c.getModalidade()), c.getNumeroLicitacao(),
                 Ref.de(c.getFundamentacao()), Ref.de(c.getDispositivoLegal()), c.getValorOriginal(),
@@ -200,9 +201,8 @@ class ContratoController {
             @NotNull(message = "Informe o ano") @Min(value = 1990, message = "Ano inválido")
             @Max(value = 2100, message = "Ano inválido") Integer ano,
             @NotBlank(message = "Informe o processo administrativo")
-            @Size(max = 30, message = "No máximo 30 caracteres") String processoAdministrativo,
-            @Size(max = 30, message = "No máximo 30 caracteres") String processoPiloto,
-            @Size(max = 30, message = "No máximo 30 caracteres") String processoPagamento,
+            @Pattern(regexp = ProcessoAdministrativo.PADRAO, message = "Use o formato AAAA/NNNNNNN (ex.: 2026/0014587)")
+            String processoAdministrativo,
             @NotNull(message = "Informe o status") SituacaoContrato situacao,
             @NotBlank(message = "Informe o objeto") @Size(max = 2000, message = "No máximo 2000 caracteres") String objeto,
             @Size(max = 2000, message = "No máximo 2000 caracteres") String justificativa,
@@ -239,8 +239,7 @@ class ContratoController {
             List<Long> centroCustoIds) {
 
         DadosContrato dados() {
-            return new DadosContrato(unidadeGestoraId, numero, ano, processoAdministrativo, processoPiloto,
-                    processoPagamento, situacao, objeto, justificativa, naturezaDespesaId, classificacaoId,
+            return new DadosContrato(unidadeGestoraId, numero, ano, processoAdministrativo, situacao, objeto, justificativa, naturezaDespesaId, classificacaoId,
                     Boolean.TRUE.equals(rateioCentrosCusto), formaContratacao, modalidadeId, numeroLicitacao, fundamentacaoId,
                     dispositivoLegalId, valorOriginal, assinadoPor, dataAssinatura, dataPublicacao, dataInicioVigencia,
                     dataOrdemServico, prazoVigencia, unidadePrazo, Boolean.TRUE.equals(comReajuste), indiceReajusteId, mesReajuste,
@@ -478,6 +477,16 @@ class ContratoController {
                                 .build().toString())
                 .contentType(MediaType.parseMediaType(a.getTipoConteudo()))
                 .body(a.getConteudo());
+    }
+
+    record TituloAnexoRequest(@NotBlank(message = "Informe o título do anexo")
+                              @Size(max = 200, message = "No máximo 200 caracteres") String titulo) {
+    }
+
+    @PutMapping("/anexos/{id}")
+    @Transactional
+    AnexoDto alterarTitulo(@PathVariable Long id, @Valid @RequestBody TituloAnexoRequest req) {
+        return AnexoDto.de(servico.alterarTituloAnexo(id, req.titulo()));
     }
 
     @PostMapping("/anexos/{id}/desativacao")

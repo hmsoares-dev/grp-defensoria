@@ -38,12 +38,6 @@ public class Contrato extends EntidadeAuditavel implements ProcessoFinanceiro {
     @Column(name = "processo_administrativo", nullable = false, length = 30)
     private String processoAdministrativo;
 
-    @Column(name = "processo_piloto", length = 30)
-    private String processoPiloto;
-
-    @Column(name = "processo_pagamento", length = 30)
-    private String processoPagamento;
-
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
     private SituacaoContrato situacao;
@@ -160,7 +154,7 @@ public class Contrato extends EntidadeAuditavel implements ProcessoFinanceiro {
 
     /** Todos os dados da aba "Contrato", já com as referências resolvidas. */
     public record Dados(UnidadeGestora unidadeGestora, int numero, int ano, String processoAdministrativo,
-                        String processoPiloto, String processoPagamento, SituacaoContrato situacao, String objeto,
+                        SituacaoContrato situacao, String objeto,
                         String justificativa, Long naturezaDespesaId, ItemApoio classificacao,
                         boolean rateioCentrosCusto, FormaContratacao formaContratacao, ItemApoio modalidade,
                         String numeroLicitacao, ItemApoio fundamentacao, ItemApoio dispositivoLegal,
@@ -250,9 +244,7 @@ public class Contrato extends EntidadeAuditavel implements ProcessoFinanceiro {
         this.unidadeGestora = d.unidadeGestora();
         this.numero = d.numero();
         this.ano = (short) d.ano();
-        this.processoAdministrativo = d.processoAdministrativo().trim();
-        this.processoPiloto = Fornecedor.vazioComoNulo(d.processoPiloto());
-        this.processoPagamento = Fornecedor.vazioComoNulo(d.processoPagamento());
+        this.processoAdministrativo = ProcessoAdministrativo.exigirValido(d.processoAdministrativo());
         this.situacao = d.situacao();
         this.objeto = d.objeto().trim();
         this.justificativa = Fornecedor.vazioComoNulo(d.justificativa());
@@ -311,8 +303,6 @@ public class Contrato extends EntidadeAuditavel implements ProcessoFinanceiro {
     public short getAno() { return ano; }
     @Override
     public String getProcessoAdministrativo() { return processoAdministrativo; }
-    public String getProcessoPiloto() { return processoPiloto; }
-    public String getProcessoPagamento() { return processoPagamento; }
     public SituacaoContrato getSituacao() { return situacao; }
     public String getObjeto() { return objeto; }
     public String getJustificativa() { return justificativa; }

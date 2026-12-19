@@ -107,9 +107,13 @@ export interface Fornecedor extends DadosFornecedor {
   alteradoPor: string
 }
 
-/** 11222333000181 → 11.222.333/0001-81; 52998224725 → 529.982.247-25. */
+/** Processo administrativo: ano com 4 dígitos, barra e número com 7 dígitos (2026/0014587). */
+export const PADRAO_PROCESSO = /^\d{4}\/\d{7}$/
+export const MASCARA_PROCESSO = '####/#######'
+
+/** 11222333000181 → 11.222.333/0001-81; 12ABC34501DE35 → 12.ABC.345/01DE-35; 52998224725 → 529.982.247-25. */
 export function formatarDocumento(doc: string): string {
-  if (doc.length === 14) return doc.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5')
+  if (doc.length === 14) return doc.replace(/^(\w{2})(\w{3})(\w{3})(\w{4})(\d{2})$/, '$1.$2.$3/$4-$5')
   if (doc.length === 11) return doc.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4')
   return doc
 }
@@ -129,9 +133,14 @@ export function cpfValido(cpf: string): boolean {
   return dv(9) === d[9] && dv(10) === d[10]
 }
 
+/**
+ * CNPJ numérico ou alfanumérico (Receita Federal): 12 posições com letras ou números e 2 dígitos verificadores.
+ * Cada posição vale o código ASCII menos 48 (A = 17, B = 18...), com os mesmos pesos do CNPJ numérico.
+ */
 export function cnpjValido(cnpj: string): boolean {
-  const d = digitos(cnpj)
-  if (d.length !== 14 || new Set(d).size === 1) return false
+  const s = cnpj.toUpperCase().replace(/[^A-Z0-9]/g, '')
+  if (!/^[A-Z0-9]{12}\d{2}$/.test(s) || new Set(s).size === 1) return false
+  const d = s.split('').map((c) => c.charCodeAt(0) - 48)
   const dv = (n: number) => {
     const pesos = n === 12 ? [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2] : [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]
     const r = d.slice(0, n).reduce((s, x, i) => s + x * pesos[i]!, 0) % 11
@@ -179,11 +188,12 @@ export const SITUACOES_CONTRATO: Record<SituacaoContrato, string> = {
   RESCINDIDO: 'Rescindido',
 }
 
-export type FormaContratacao = 'LICITACAO' | 'DISPENSA_INEXIGIBILIDADE'
+export type FormaContratacao = 'LICITACAO' | 'DISPENSA' | 'INEXIGIBILIDADE'
 
 export const FORMAS_CONTRATACAO: Record<FormaContratacao, string> = {
   LICITACAO: 'Licitação',
-  DISPENSA_INEXIGIBILIDADE: 'Dispensa / inexigibilidade',
+  DISPENSA: 'Dispensa',
+  INEXIGIBILIDADE: 'Inexigibilidade',
 }
 
 export type UnidadePrazo = 'DIAS' | 'MESES'
@@ -239,8 +249,6 @@ export interface DadosContrato {
   numero: number | null
   ano: number | null
   processoAdministrativo: string
-  processoPiloto: string | null
-  processoPagamento: string | null
   situacao: SituacaoContrato
   objeto: string
   justificativa: string | null
@@ -280,8 +288,6 @@ export interface Contrato {
   numero: number
   ano: number
   processoAdministrativo: string
-  processoPiloto: string | null
-  processoPagamento: string | null
   situacao: SituacaoContrato
   objeto: string
   justificativa: string | null
@@ -330,8 +336,6 @@ export function dadosDoContrato(c: Contrato): DadosContrato {
     numero: c.numero,
     ano: c.ano,
     processoAdministrativo: c.processoAdministrativo,
-    processoPiloto: c.processoPiloto,
-    processoPagamento: c.processoPagamento,
     situacao: c.situacao,
     objeto: c.objeto,
     justificativa: c.justificativa,
@@ -666,6 +670,14 @@ export function useIncluirAnexo(base: MaybeRefOrGetter<string>) {
       corpo.append('arquivo', arquivo)
       return postForm<Anexo>(`${toValue(base)}/anexos`, corpo)
     },
+    onSuccess: () => cliente.invalidateQueries({ queryKey: ['anexos', toValue(base)] }),
+  })
+}
+
+export function useAlterarTituloAnexo(base: MaybeRefOrGetter<string>) {
+  const cliente = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, titulo }: { id: number; titulo: string }) => putJson<Anexo>(`/anexos/${id}`, { titulo }),
     onSuccess: () => cliente.invalidateQueries({ queryKey: ['anexos', toValue(base)] }),
   })
 }

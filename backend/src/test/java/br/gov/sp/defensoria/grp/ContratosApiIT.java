@@ -82,7 +82,7 @@ class ContratosApiIT {
                             String extra) throws Exception {
         long modalidade = idApoio("MODALIDADE", "Pregão Eletrônico");
         return """
-                {"unidadeGestoraId":%d,"numero":%d,"ano":2026,"processoAdministrativo":"9974/2026",
+                {"unidadeGestoraId":%d,"numero":%d,"ano":2026,"processoAdministrativo":"2026/0009974",
                  "situacao":"EM_EXECUCAO","objeto":"Fornecimento de mobiliário","formaContratacao":"LICITACAO",
                  "modalidadeId":%d,"valorOriginal":125000.50,"dataInicioVigencia":"%s","prazoVigencia":%d,
                  "unidadePrazo":"%s","fornecedorIds":[%d]%s}
@@ -112,10 +112,58 @@ class ContratosApiIT {
         mvc.perform(get("/api/v1/fornecedores").param("termo", "222.333").with(consulta()))
                 .andExpect(jsonPath("$[*].nome", contains("Fornecedor de Teste Ltda")));
 
+        // CNPJ alfanumérico (exemplo da Receita Federal: 12.ABC.345/01DE-35)
+        mvc.perform(post("/api/v1/fornecedores").with(operador()).contentType(MediaType.APPLICATION_JSON).content("""
+                        {"tipoPessoa":"JURIDICA","documento":"12.ABC.345/01DE-34","nome":"Alfa errado"}
+                        """))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.detail").value("CNPJ inválido."));
+        long alfa = fornecedor("12.abc.345/01de-35", "Fornecedor Alfanumérico Ltda");
+        mvc.perform(get("/api/v1/fornecedores/" + alfa).with(consulta()))
+                .andExpect(jsonPath("$.documento").value("12ABC34501DE35"));
+        mvc.perform(get("/api/v1/fornecedores").param("termo", "abc.345").with(consulta()))
+                .andExpect(jsonPath("$[*].nome", contains("Fornecedor Alfanumérico Ltda")));
+
         mvc.perform(post("/api/v1/fornecedores").with(consulta()).contentType(MediaType.APPLICATION_JSON).content("""
                         {"tipoPessoa":"FISICA","documento":"529.982.247-25","nome":"Sem permissão"}
                         """))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void processoNoFormatoDatasNaoFuturasEFormasDeContratacao() throws Exception {
+        long ug = idUg("420101");
+        long f = fornecedor("19.131.243/0001-97", "Formato Ltda");
+        LocalDate hoje = LocalDate.now();
+
+        mvc.perform(post("/api/v1/contratos").with(operador()).contentType(MediaType.APPLICATION_JSON)
+                        .content(contrato(ug, 5001, f, hoje, 12, "MESES", "").replace("2026/0009974", "9974/2026")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.campos.processoAdministrativo").value("Use o formato AAAA/NNNNNNN (ex.: 2026/0014587)"));
+
+        mvc.perform(post("/api/v1/contratos").with(operador()).contentType(MediaType.APPLICATION_JSON)
+                        .content(contrato(ug, 5001, f, hoje.plusDays(1), 12, "MESES", "")))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.detail").value("A data de início da vigência não pode ser futura."));
+        mvc.perform(post("/api/v1/contratos").with(operador()).contentType(MediaType.APPLICATION_JSON)
+                        .content(contrato(ug, 5001, f, hoje, 12, "MESES", ",\"dataAssinatura\":\"%s\"".formatted(hoje.plusDays(1)))))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.detail").value("A data de assinatura não pode ser futura."));
+        mvc.perform(post("/api/v1/contratos").with(operador()).contentType(MediaType.APPLICATION_JSON)
+                        .content(contrato(ug, 5001, f, hoje, 12, "MESES", ",\"dataPublicacao\":\"%s\"".formatted(hoje.plusDays(1)))))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.detail").value("A data de publicação não pode ser futura."));
+
+        for (String forma : List.of("DISPENSA", "INEXIGIBILIDADE")) {
+            int numero = forma.equals("DISPENSA") ? 5002 : 5003;
+            String corpo = contrato(ug, numero, f, hoje, 12, "MESES", "")
+                    .replace("\"formaContratacao\":\"LICITACAO\"", "\"formaContratacao\":\"" + forma + "\"");
+            mvc.perform(post("/api/v1/contratos").with(operador()).contentType(MediaType.APPLICATION_JSON).content(corpo))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.formaContratacao").value(forma))
+                    .andExpect(jsonPath("$.processoAdministrativo").value("2026/0009974"))
+                    .andExpect(jsonPath("$.processoPiloto").doesNotExist());
+        }
     }
 
     @Test
@@ -259,6 +307,17 @@ class ContratosApiIT {
                 .andExpect(status().isOk())
                 .andExpect(header().string("Content-Type", "application/pdf"))
                 .andExpect(content().bytes("PDF de teste".getBytes()));
+
+        mvc.perform(put("/api/v1/anexos/" + anexo).with(operador()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"titulo\":\"  Contrato 7/2026 assinado \"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.titulo").value("Contrato 7/2026 assinado"));
+        mvc.perform(put("/api/v1/anexos/" + anexo).with(operador()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"titulo\":\" \"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(put("/api/v1/anexos/" + anexo).with(consulta()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"titulo\":\"X\"}"))
+                .andExpect(status().isForbidden());
 
         mvc.perform(post("/api/v1/anexos/" + anexo + "/desativacao").with(operador())).andExpect(status().isForbidden());
         mvc.perform(post("/api/v1/anexos/" + anexo + "/desativacao").with(gestor()))

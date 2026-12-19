@@ -9,7 +9,7 @@ const contrato = {
   numeroFormatado: '0000000012/2024',
   numero: 12,
   ano: 2024,
-  processoAdministrativo: '3779/2024',
+  processoAdministrativo: '2024/0003779',
   fornecedores: [{ id: 1, documento: '11222333000181', nome: 'Centro de Integração Empresa Escola - CIEE' }],
   classificacao: { id: 6, descricao: 'Estagiários em geral' },
   situacao: 'EM_EXECUCAO',

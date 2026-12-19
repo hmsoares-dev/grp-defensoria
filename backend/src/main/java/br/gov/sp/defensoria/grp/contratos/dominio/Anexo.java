@@ -90,6 +90,16 @@ public class Anexo extends EntidadeAuditavel {
         this.tamanho = conteudo.length;
     }
 
+    public void alterarTitulo(String novo) {
+        if (novo == null || novo.isBlank()) {
+            throw new RegraNegocioException("Informe o título do anexo.");
+        }
+        if (!ativo) {
+            throw new RegraNegocioException("Anexo desativado não pode ser alterado.");
+        }
+        this.titulo = novo.trim();
+    }
+
     public void desativar(String usuario, Instant agora) {
         if (!ativo) {
             throw new RegraNegocioException("Este anexo já está desativado.");
