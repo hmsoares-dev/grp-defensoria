@@ -5,10 +5,13 @@ import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
 import { opcoes, useFontes, useUnidadesGestoras } from '../receita/arrecadacao'
 import { formatarMoeda, lerValor } from '../receita/formato'
 import { useClassificacoesDespesa } from './orcamento'
-import { type LinhaProposta, useSalvarProposta } from './propostas'
+import { type EtapaCadastro, type LinhaProposta, useSalvarEtapa, useSalvarProposta } from './propostas'
 
-/** Inclui uma dotação na POS/PLOA (sem "linha") ou altera os valores de uma que já está na tabela. */
-const props = defineProps<{ exercicio: number; linha: LinhaProposta | null }>()
+/**
+ * Inclui uma dotação na POS/PLOA (sem "linha") ou altera os valores de uma que já está na tabela.
+ * Com "etapa", cuida só daquela etapa (telas POS e PLOA) e não mexe no valor da outra.
+ */
+const props = defineProps<{ exercicio: number; linha: LinhaProposta | null; etapa?: EtapaCadastro }>()
 const aberto = defineModel<boolean>({ required: true })
 const emit = defineEmits<{ salvo: [mensagem: string] }>()
 
@@ -20,6 +23,9 @@ const programas = useClassificacoesDespesa('PROGRAMA')
 const acoes = useClassificacoesDespesa('ACAO')
 const naturezas = useClassificacoesDespesa('NATUREZA')
 const salvarProposta = useSalvarProposta()
+const salvarEtapa = useSalvarEtapa()
+const salvando = computed(() => salvarProposta.isPending.value || salvarEtapa.isPending.value)
+const SIGLA = { pos: 'POS', ploa: 'PLOA' } as const
 
 const texto = (i: { descricao: string }) => i.descricao
 const opcoesUg = computed(() => opcoes(unidades.data.value, (u) => u.nome))
@@ -58,6 +64,16 @@ const form = reactive({
 const erros = ref<Record<string, string>>({})
 const erroGeral = ref<string | null>(null)
 const editando = computed(() => props.linha !== null)
+const titulo = computed(() => {
+  const sigla = props.etapa ? SIGLA[props.etapa] : 'POS e PLOA'
+  return editando.value ? `${sigla} da dotação` : `Adicionar dotação à ${props.etapa ? sigla : 'POS/PLOA'}`
+})
+/** Pode apagar: na tela de uma etapa, se ela tem valor; na tela geral, se há POS ou PLOA gravada. */
+const podeApagar = computed(() => {
+  const l = props.linha
+  if (!l) return false
+  return props.etapa ? l[props.etapa] !== null : l.propostaId !== null
+})
 
 function preparar() {
   const l = props.linha
@@ -89,29 +105,35 @@ async function salvar(apagar = false) {
   erroGeral.value = null
   const e: Record<string, string> = {}
   for (const [campo, msg] of OBRIGATORIOS) if (!form[campo]) e[campo] = msg
-  const pos = apagar ? null : ler('pos', e)
-  const ploa = apagar ? null : ler('ploa', e)
-  if (!apagar && pos === null && ploa === null && !e.pos && !e.ploa) e.pos = 'Informe a POS, a PLOA ou as duas'
+  const etapa = props.etapa
+  const pos = apagar || etapa === 'ploa' ? null : ler('pos', e)
+  const ploa = apagar || etapa === 'pos' ? null : ler('ploa', e)
+  if (!apagar) {
+    if (etapa && (etapa === 'pos' ? pos : ploa) === null && !e[etapa]) e[etapa] = `Informe o valor da ${SIGLA[etapa]} (0 se não houver)`
+    if (!etapa && pos === null && ploa === null && !e.pos && !e.ploa) e.pos = 'Informe a POS, a PLOA ou as duas'
+  }
   erros.value = e
   if (Object.keys(e).length) return
+  const chave = {
+    unidadeGestoraId: form.unidadeGestoraId!,
+    funcaoId: form.funcaoId!,
+    subfuncaoId: form.subfuncaoId!,
+    programaId: form.programaId!,
+    acaoId: form.acaoId!,
+    naturezaId: form.naturezaId!,
+    fonteId: form.fonteId!,
+  }
   try {
-    await salvarProposta.mutateAsync({
-      exercicio: props.exercicio,
-      valores: {
-        unidadeGestoraId: form.unidadeGestoraId!,
-        funcaoId: form.funcaoId!,
-        subfuncaoId: form.subfuncaoId!,
-        programaId: form.programaId!,
-        acaoId: form.acaoId!,
-        naturezaId: form.naturezaId!,
-        fonteId: form.fonteId!,
-        pos,
-        ploa,
-      },
-    })
+    if (etapa) {
+      await salvarEtapa.mutateAsync({ exercicio: props.exercicio, etapa, chave, valor: etapa === 'pos' ? pos : ploa })
+    } else {
+      await salvarProposta.mutateAsync({ exercicio: props.exercicio, valores: { ...chave, pos, ploa } })
+    }
     const l = props.linha
     const descricao = l ? `${l.programaTrabalho} · ${l.natureza.codigo}` : 'Dotação'
-    emit('salvo', apagar ? `POS e PLOA de ${descricao} apagadas.` : `POS e PLOA de ${descricao} salvas.`)
+    const sigla = etapa ? SIGLA[etapa] : 'POS e PLOA'
+    const plural = etapa ? '' : 's'
+    emit('salvo', apagar ? `${sigla} de ${descricao} apagada${plural}.` : `${sigla} de ${descricao} salva${plural}.`)
     aberto.value = false
   } catch (err) {
     erroGeral.value = err instanceof ErroApi ? err.message : 'Não foi possível salvar. Tente novamente.'
@@ -126,10 +148,11 @@ async function salvar(apagar = false) {
       <q-form novalidate @submit.prevent="salvar()">
         <q-card-section>
           <h2 id="titulo-proposta" class="titulo-dialogo">
-            {{ editando ? 'POS e PLOA da dotação' : 'Adicionar dotação à POS/PLOA' }} · {{ exercicio }}
+            {{ titulo }} · {{ exercicio }}
           </h2>
           <p class="texto-secundario q-mb-none q-mt-sm">
-            Deixe vazio o valor que ainda não tem. Use 0 quando a etapa não previu nada para a dotação.
+            <template v-if="etapa">Use 0 quando a {{ SIGLA[etapa] }} não previu nada para a dotação.</template>
+            <template v-else>Deixe vazio o valor que ainda não tem. Use 0 quando a etapa não previu nada para a dotação.</template>
           </p>
         </q-card-section>
 
@@ -139,6 +162,7 @@ async function salvar(apagar = false) {
             <div><dt>Programa de trabalho</dt><dd><span class="codigo">{{ linha.programaTrabalho }}</span> · {{ linha.acao.descricao }}</dd></div>
             <div><dt>Natureza</dt><dd><span class="codigo">{{ linha.natureza.codigo }}</span> · {{ linha.natureza.descricao }}</dd></div>
             <div><dt>Fonte</dt><dd><span class="codigo">{{ linha.fonte.codigo }}</span> · {{ linha.fonte.descricao }}</dd></div>
+            <div v-if="etapa === 'ploa'"><dt>POS (Defensoria)</dt><dd class="codigo">{{ linha.pos === null ? 'não informada' : formatarMoeda(linha.pos) }}</dd></div>
             <div><dt>LOA aprovada</dt><dd class="codigo">{{ linha.loa === null ? 'não está na LOA' : formatarMoeda(linha.loa) }}</dd></div>
           </dl>
           <template v-else>
@@ -155,8 +179,10 @@ async function salvar(apagar = false) {
 
           <div class="row q-col-gutter-md">
             <q-input
+              v-if="etapa !== 'ploa'"
               v-model="form.pos"
-              class="col-12 col-sm-6"
+              class="col-12"
+              :class="{ 'col-sm-6': !etapa }"
               label="POS (R$)"
               hint="Proposta da Defensoria"
               outlined
@@ -168,8 +194,10 @@ async function salvar(apagar = false) {
               :error-message="erros.pos"
             />
             <q-input
+              v-if="etapa !== 'pos'"
               v-model="form.ploa"
-              class="col-12 col-sm-6"
+              class="col-12"
+              :class="{ 'col-sm-6': !etapa }"
               label="PLOA (R$)"
               hint="Enviado pelo Governo à ALESP"
               outlined
@@ -186,17 +214,17 @@ async function salvar(apagar = false) {
 
         <q-card-actions align="right" class="q-pa-md">
           <q-btn
-            v-if="linha?.propostaId"
+            v-if="podeApagar"
             flat
             color="negative"
             icon="sym_r_delete"
-            label="Apagar POS e PLOA"
+            :label="etapa ? `Apagar ${SIGLA[etapa]}` : 'Apagar POS e PLOA'"
             class="q-mr-auto"
-            :loading="salvarProposta.isPending.value"
+            :loading="salvando"
             @click="salvar(true)"
           />
           <q-btn v-close-popup outline color="primary" label="Fechar" />
-          <q-btn type="submit" unelevated color="primary" label="Salvar" :loading="salvarProposta.isPending.value" />
+          <q-btn type="submit" unelevated color="primary" label="Salvar" :loading="salvando" />
         </q-card-actions>
       </q-form>
     </q-card>

@@ -112,6 +112,29 @@ class PropostaOrcamentariaApiIT {
                 .andExpect(jsonPath("$.linhas.length()").value(2))
                 .andExpect(jsonPath("$.totalPos").value(1000000));
 
+        // telas POS e PLOA: grava uma etapa sem mexer na outra; vazio apaga só aquela etapa
+        mvc.perform(put("/api/v1/propostas-orcamentarias/{a}/ploa", ano).with(gestor()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{%s,\"naturezaId\":%d,\"valor\":880000}".formatted(chave, pessoal)))
+                .andExpect(status().isNoContent());
+        mvc.perform(put("/api/v1/propostas-orcamentarias/{a}/pos", ano).with(gestor()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{%s,\"naturezaId\":%d,\"valor\":5000}".formatted(chave, equipamentos)))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/v1/propostas-orcamentarias/{a}", ano).with(operador()))
+                .andExpect(jsonPath("$.linhas[0].pos").value(1000000))
+                .andExpect(jsonPath("$.linhas[0].ploa").value(880000))
+                .andExpect(jsonPath("$.linhas[1].pos").value(5000))
+                .andExpect(jsonPath("$.linhas[1].ploa").doesNotExist())
+                .andExpect(jsonPath("$.linhas[1].loa").value(30000));
+        mvc.perform(put("/api/v1/propostas-orcamentarias/{a}/pos", ano).with(gestor()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{%s,\"naturezaId\":%d}".formatted(chave, equipamentos)))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/v1/propostas-orcamentarias/{a}", ano).with(operador()))
+                .andExpect(jsonPath("$.linhas[1].pos").doesNotExist())
+                .andExpect(jsonPath("$.linhas[1].propostaId").doesNotExist());
+        mvc.perform(put("/api/v1/propostas-orcamentarias/{a}/loa", ano).with(gestor()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{%s,\"naturezaId\":%d,\"valor\":1}".formatted(chave, pessoal)))
+                .andExpect(status().isNotFound());
+
         // validações e permissão
         mvc.perform(put("/api/v1/propostas-orcamentarias/{a}", ano).with(gestor()).contentType(MediaType.APPLICATION_JSON)
                         .content("{%s,\"naturezaId\":%d,\"pos\":-1}".formatted(chave, pessoal)))
