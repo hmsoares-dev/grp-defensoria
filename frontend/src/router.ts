@@ -61,6 +61,16 @@ rotas.push(
       exercicioInicial: r.query.exercicio ? Number(r.query.exercicio) : undefined,
     }),
   })),
+  // Importação da POS (PDF ou Excel) e da PLOA (PDF)
+  ...(['pos', 'ploa'] as const).map((etapa) => ({
+    path: `/orcamento/${etapa}/importar`,
+    name: `importar-${etapa}`,
+    component: () => import('./features/orcamento/ImportarPropostaPage.vue'),
+    props: (r: { query: Record<string, unknown> }) => ({
+      etapa,
+      exercicioInicial: r.query.exercicio ? Number(r.query.exercicio) : undefined,
+    }),
+  })),
   // POS (proposta da Defensoria) e PLOA (projeto do Governo) comparadas com a LOA aprovada
   {
     path: '/orcamento/propostas',

@@ -50,6 +50,10 @@ class SegurancaConfig {
                         .requestMatchers(HttpMethod.POST, "/api/v1/loas/*/publicacao").hasRole("ADMINISTRADOR")
                         // Importação da LOA pelo PDF: cria programas, ações e fontes (tabelas do Administrador)
                         .requestMatchers("/api/v1/importacao-loa", "/api/v1/importacao-loa/**").hasRole("ADMINISTRADOR")
+                        // Importação da POS e da PLOA (PDF ou planilha): cria programas, ações e fontes, como a da LOA
+                        .requestMatchers("/api/v1/importacao-propostas/**").hasRole("ADMINISTRADOR")
+                        // Arquivos da POS e da PLOA: excluir Gestor/Administrador (enviar: regra de propostas-orcamentarias)
+                        .requestMatchers("/api/v1/arquivos-propostas/**").hasAnyRole("GESTOR", "ADMINISTRADOR")
                         // Arquivos da LOA: enviar e excluir Gestor/Administrador (baixar, todos: regra do GET acima)
                         .requestMatchers("/api/v1/arquivos-loa/**").hasAnyRole("GESTOR", "ADMINISTRADOR")
                         // Execução orçamentária: créditos e remanejamentos em rascunho Gestor/Administrador;

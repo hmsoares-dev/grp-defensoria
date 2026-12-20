@@ -46,10 +46,13 @@ public class ImportacaoLoaService {
     private final DotacaoInicialRepository dotacoes;
     private final UnidadeGestoraRepository unidades;
     private final ReceitaParaOrcamento receita;
+    private final ConfirmacaoImportacao confirmacao;
 
     public ImportacaoLoaService(LoaRepository loas, ArquivoLoaRepository arquivos,
                                 ClassificacaoDespesaRepository classificacoes, DotacaoInicialRepository dotacoes,
-                                UnidadeGestoraRepository unidades, ReceitaParaOrcamento receita) {
+                                UnidadeGestoraRepository unidades, ReceitaParaOrcamento receita,
+                                ConfirmacaoImportacao confirmacao) {
+        this.confirmacao = confirmacao;
         this.loas = loas;
         this.arquivos = arquivos;
         this.classificacoes = classificacoes;
@@ -160,14 +163,10 @@ public class ImportacaoLoaService {
     }
 
     private void adicionar(List<ClassificacaoLida> lidas, TipoClassificacaoDespesa tipo, Map<String, String> itens) {
-        itens.forEach((codigo, descricao) -> {
-            var atual = classificacoes.findByTipoAndCodigo(tipo, codigo);
-            lidas.add(new ClassificacaoLida(tipo, codigo, descricao, atual.isPresent(),
-                    atual.map(ClassificacaoDespesa::getDescricao).orElse(null)));
-        });
+        confirmacao.adicionarLidas(lidas, tipo, itens);
     }
 
-    private static String descricaoGrupo(GrupoDespesa g) {
+    static String descricaoGrupo(GrupoDespesa g) {
         return switch (g) {
             case PESSOAL -> "PESSOAL E ENCARGOS SOCIAIS";
             case JUROS -> "JUROS E ENCARGOS DA DÍVIDA";
@@ -235,49 +234,14 @@ public class ImportacaoLoaService {
                     imp.dataLei() == null ? loa.getDataLei() : imp.dataLei(), loa.getDataPublicacao(), loa.getObservacao());
         }
 
-        // Classificações: cria as que faltam e corrige descrições
-        int criadas = 0;
-        int atualizadas = 0;
-        Map<String, ClassificacaoDespesa> porChave = new HashMap<>();
-        for (ClassificacaoConfirmada c : imp.classificacoes()) {
-            String codigo = c.codigo().trim();
-            if (!c.tipo().codigoValido(codigo)) {
-                throw new RegraNegocioException("Código de " + c.tipo().nome() + " inválido: " + codigo + ".");
-            }
-            if (vazio(c.descricao())) {
-                throw new RegraNegocioException("Informe a descrição de " + c.tipo().nome() + " " + codigo + ".");
-            }
-            var existente = classificacoes.findByTipoAndCodigo(c.tipo(), codigo);
-            ClassificacaoDespesa item;
-            if (existente.isPresent()) {
-                item = existente.get();
-                if (!item.getDescricao().equals(c.descricao().trim())) {
-                    item.alterarDescricao(c.descricao());
-                    atualizadas++;
-                }
-            } else {
-                item = classificacoes.save(new ClassificacaoDespesa(c.tipo(), codigo, c.descricao().trim()));
-                criadas++;
-            }
-            porChave.put(c.tipo() + ":" + codigo, item);
-        }
-
-        // Fontes: a escolhida, ou cria com o código da LOA
-        int fontesCriadas = 0;
-        Map<String, Long> fontes = new HashMap<>();
-        for (FonteConfirmada f : imp.fontes()) {
-            if (f.fonteId() != null) {
-                receita.fonte(f.fonteId())
-                        .orElseThrow(() -> new RecursoNaoEncontradoException("Fonte de recurso não encontrada."));
-                fontes.put(f.codigoLoa(), f.fonteId());
-            } else {
-                if (vazio(f.descricao())) {
-                    throw new RegraNegocioException("Informe a descrição da fonte " + f.codigoLoa() + ".");
-                }
-                fontes.put(f.codigoLoa(), receita.criarFonte(f.codigoLoa(), f.descricao()).id());
-                fontesCriadas++;
-            }
-        }
+        // Classificações: cria as que faltam e corrige descrições; fontes: a escolhida ou uma nova
+        ConfirmacaoImportacao.Classificacoes cls = confirmacao.confirmarClassificacoes(imp.classificacoes());
+        int criadas = cls.criadas();
+        int atualizadas = cls.atualizadas();
+        Map<String, ClassificacaoDespesa> porChave = cls.porChave();
+        ConfirmacaoImportacao.Fontes confirmadas = confirmacao.confirmarFontes(imp.fontes());
+        int fontesCriadas = confirmadas.criadas();
+        Map<String, Long> fontes = confirmadas.porCodigo();
 
         // Dotações: soma linhas repetidas, atualiza a que já existe ou cria
         Map<List<Object>, BigDecimal> somadas = new LinkedHashMap<>();

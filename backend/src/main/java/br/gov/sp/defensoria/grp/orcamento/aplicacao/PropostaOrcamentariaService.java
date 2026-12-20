@@ -6,6 +6,7 @@ import br.gov.sp.defensoria.grp.comum.UnidadeGestora;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestoraRepository;
 import br.gov.sp.defensoria.grp.orcamento.dominio.ClassificacaoDespesa;
 import br.gov.sp.defensoria.grp.orcamento.dominio.DotacaoInicial;
+import br.gov.sp.defensoria.grp.orcamento.dominio.EtapaProposta;
 import br.gov.sp.defensoria.grp.orcamento.dominio.PropostaOrcamentaria;
 import br.gov.sp.defensoria.grp.orcamento.infra.ClassificacaoDespesaRepository;
 import br.gov.sp.defensoria.grp.orcamento.infra.DotacaoInicialRepository;
@@ -188,18 +189,15 @@ public class PropostaOrcamentariaService {
                 classificacao(c.naturezaId()), fonte.id(), pos, ploa)));
     }
 
-    /** Etapa que se cadastra sozinha (telas POS e PLOA). */
-    public enum Etapa { POS, PLOA }
-
     /** Grava só o valor de uma etapa, mantendo o da outra. Valor vazio apaga o valor dessa etapa. */
-    public Optional<PropostaOrcamentaria> salvarEtapa(int exercicio, Chave c, Etapa etapa, BigDecimal valor) {
+    public Optional<PropostaOrcamentaria> salvarEtapa(int exercicio, Chave c, EtapaProposta etapa, BigDecimal valor) {
         var existente = propostas
                 .findByExercicioAndUnidadeGestoraIdAndFuncaoIdAndSubfuncaoIdAndProgramaIdAndAcaoIdAndNaturezaIdAndFonteId(
                         (short) exercicio, c.unidadeGestoraId(), c.funcaoId(), c.subfuncaoId(), c.programaId(),
                         c.acaoId(), c.naturezaId(), c.fonteId());
         BigDecimal pos = existente.map(PropostaOrcamentaria::getValorPos).orElse(null);
         BigDecimal ploa = existente.map(PropostaOrcamentaria::getValorPloa).orElse(null);
-        if (etapa == Etapa.POS) {
+        if (etapa == EtapaProposta.POS) {
             pos = valor;
         } else {
             ploa = valor;

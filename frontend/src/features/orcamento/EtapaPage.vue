@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
-import { useUsuarioAtual } from '../inicio/usuario'
+import { useEhAdministrador, useUsuarioAtual } from '../inicio/usuario'
 import { opcoes, useUnidadesGestoras } from '../receita/arrecadacao'
 import { formatarMoeda } from '../receita/formato'
+import ArquivosProposta from './ArquivosProposta.vue'
 import DialogoProposta from './DialogoProposta.vue'
 import { useLoas } from './orcamento'
 import { ETAPAS, type EtapaCadastro, type LinhaProposta, listaExercicios, useComparacaoPropostas } from './propostas'
@@ -43,6 +44,8 @@ const dados = computed(() => comparacao.data.value)
 
 const usuario = useUsuarioAtual()
 const podeAlterar = computed(() => (usuario.data.value?.perfis ?? []).some((p) => p === 'GESTOR' || p === 'ADMINISTRADOR'))
+const ehAdministrador = useEhAdministrador()
+const aba = ref<'valores' | 'arquivos'>('valores')
 
 const unidades = useUnidadesGestoras()
 const opcoesUg = computed(() => opcoes(unidades.data.value, (u) => u.nome))
@@ -92,6 +95,14 @@ function abrir(l: LinhaProposta | null) {
       <div class="row q-gutter-sm items-center">
         <q-select v-model="exercicio" :options="exercicios" label="Exercício" outlined dense style="min-width: 140px" />
         <q-btn
+          v-if="ehAdministrador"
+          unelevated
+          color="primary"
+          icon="sym_r_upload_file"
+          :label="etapa === 'pos' ? 'Importar PDF ou Excel' : 'Importar PDF'"
+          :to="`/orcamento/${etapa}/importar${exercicio ? `?exercicio=${exercicio}` : ''}`"
+        />
+        <q-btn
           v-if="exercicio"
           outline
           color="primary"
@@ -102,6 +113,14 @@ function abrir(l: LinhaProposta | null) {
       </div>
     </header>
 
+    <q-tabs v-model="aba" align="left" dense no-caps active-color="primary" indicator-color="primary" class="abas">
+      <q-tab name="valores" icon="sym_r_table" label="Valores" />
+      <q-tab name="arquivos" icon="sym_r_attach_file" :label="`Arquivos da ${sigla}`" />
+    </q-tabs>
+
+    <ArquivosProposta v-if="aba === 'arquivos' && exercicio" :exercicio="exercicio" :etapa="etapa" />
+
+    <template v-if="aba === 'valores'">
     <p class="texto-secundario q-mb-none">
       {{ texto.explicacao }} As dotações da LOA e as já lançadas na outra etapa aparecem na lista para facilitar.
       <template v-if="podeAlterar">Clique numa linha para informar o valor; use "Adicionar dotação" para uma que ainda não está na lista.</template>
@@ -173,6 +192,7 @@ function abrir(l: LinhaProposta | null) {
         </template>
       </q-table>
     </template>
+    </template>
 
     <DialogoProposta v-if="exercicio" v-model="dialogo" :exercicio="exercicio" :linha="linhaEditada" :etapa="etapa" @salvo="aviso = $event" />
   </section>
@@ -199,6 +219,7 @@ function abrir(l: LinhaProposta | null) {
   white-space: nowrap;
 }
 .linha-total td { font-weight: 700; border-top: 2px solid var(--grp-interface); background: var(--grp-fundo-creme); }
+.abas { border-bottom: 1px solid var(--grp-borda); }
 .vazio {
   border: 1px dashed var(--grp-interface);
   border-radius: 8px;

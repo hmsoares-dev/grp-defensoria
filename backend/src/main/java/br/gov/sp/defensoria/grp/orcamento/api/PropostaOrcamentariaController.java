@@ -3,7 +3,7 @@ package br.gov.sp.defensoria.grp.orcamento.api;
 import br.gov.sp.defensoria.grp.orcamento.aplicacao.PropostaOrcamentariaService;
 import br.gov.sp.defensoria.grp.orcamento.aplicacao.PropostaOrcamentariaService.Chave;
 import br.gov.sp.defensoria.grp.orcamento.aplicacao.PropostaOrcamentariaService.Comparacao;
-import br.gov.sp.defensoria.grp.orcamento.aplicacao.PropostaOrcamentariaService.Etapa;
+import br.gov.sp.defensoria.grp.orcamento.dominio.EtapaProposta;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
@@ -75,11 +75,7 @@ class PropostaOrcamentariaController {
     @Transactional
     ResponseEntity<Void> salvarEtapa(@PathVariable int exercicio, @PathVariable String etapa,
                                      @Valid @RequestBody ValorEtapaRequest r) {
-        Etapa e = switch (etapa) {
-            case "pos" -> Etapa.POS;
-            case "ploa" -> Etapa.PLOA;
-            default -> throw new br.gov.sp.defensoria.grp.comum.RecursoNaoEncontradoException("Etapa inválida: use pos ou ploa.");
-        };
+        EtapaProposta e = EtapaProposta.daUrl(etapa);
         servico.salvarEtapa(exercicio, new Chave(r.unidadeGestoraId(), r.funcaoId(), r.subfuncaoId(), r.programaId(),
                 r.acaoId(), r.naturezaId(), r.fonteId()), e, r.valor());
         return ResponseEntity.noContent().build();
