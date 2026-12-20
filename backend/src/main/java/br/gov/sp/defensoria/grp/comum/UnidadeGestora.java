@@ -39,6 +39,14 @@ public class UnidadeGestora extends EntidadeAuditavel {
     @Column(name = "usa_contratos", nullable = false)
     private boolean usaContratos = true;
 
+    /** Código do município na lista "Municípios e Entidades" do Audesp (TCE-SP). */
+    @Column(name = "audesp_municipio")
+    private Integer audespMunicipio;
+
+    /** Código da entidade na lista "Municípios e Entidades" do Audesp (TCE-SP). */
+    @Column(name = "audesp_entidade")
+    private Integer audespEntidade;
+
     protected UnidadeGestora() {
     }
 
@@ -57,6 +65,12 @@ public class UnidadeGestora extends EntidadeAuditavel {
         this.usaReceita = usaReceita;
         this.usaOrcamento = usaOrcamento;
         this.usaContratos = usaContratos;
+    }
+
+    /** Códigos do Audesp, usados no cabeçalho dos arquivos enviados ao TCE-SP. */
+    public void definirAudesp(Integer municipio, Integer entidade) {
+        this.audespMunicipio = municipio;
+        this.audespEntidade = entidade;
     }
 
     /** Pode ser escolhida em novos registros do módulo: ativa e marcada para ele. */
@@ -101,5 +115,13 @@ public class UnidadeGestora extends EntidadeAuditavel {
 
     public boolean isUsaContratos() {
         return usaContratos;
+    }
+
+    public Integer getAudespMunicipio() {
+        return audespMunicipio;
+    }
+
+    public Integer getAudespEntidade() {
+        return audespEntidade;
     }
 }

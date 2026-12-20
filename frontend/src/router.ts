@@ -148,6 +148,23 @@ rotas.push(
   },
 )
 
+// ---------- Módulo de Obras ----------
+rotas.push(
+  { path: '/obras', name: 'obras', component: () => import('./features/obras/ObrasPage.vue') },
+  { path: '/obras/nova', name: 'nova-obra', component: () => import('./features/obras/ObraPage.vue') },
+  {
+    path: '/obras/:id(\\d+)',
+    name: 'obra',
+    component: () => import('./features/obras/ObraPage.vue'),
+    props: (r) => ({ id: Number(r.params.id) }),
+  },
+  {
+    path: '/obras/atualizacao-semestral',
+    name: 'atualizacao-semestral',
+    component: () => import('./features/obras/AtualizacaoSemestralPage.vue'),
+  },
+)
+
 // ---------- Módulo Tabelas (só Administrador) ----------
 // Naturezas, fontes, classificações do orçamento e listas de apoio de contratos também ficam aqui.
 rotas.push(

@@ -17,7 +17,7 @@ spring:
       max-file-size: 60MB
       max-request-size: 61MB
   flyway:
-    schemas: comum,receita,orcamento,contratos,tabelas
+    schemas: comum,receita,orcamento,contratos,tabelas,obras
     default-schema: comum
   security:
     oauth2:

@@ -1,0 +1,306 @@
+package br.gov.sp.defensoria.grp.obras.api;
+
+import br.gov.sp.defensoria.grp.contratos.ContratosParaObras.Contrato;
+import br.gov.sp.defensoria.grp.contratos.ContratosParaObras.Pessoa;
+import br.gov.sp.defensoria.grp.obras.aplicacao.AudespService;
+import br.gov.sp.defensoria.grp.obras.aplicacao.AudespService.Arquivo;
+import br.gov.sp.defensoria.grp.obras.aplicacao.ObrasService;
+import br.gov.sp.defensoria.grp.obras.aplicacao.ObrasService.GrupoSituacao;
+import br.gov.sp.defensoria.grp.obras.aplicacao.ObrasService.ObraComContrato;
+import br.gov.sp.defensoria.grp.obras.dominio.DocumentoAudesp;
+import br.gov.sp.defensoria.grp.obras.dominio.DominiosAudesp;
+import br.gov.sp.defensoria.grp.obras.dominio.EnvioAudesp;
+import br.gov.sp.defensoria.grp.obras.dominio.Obra;
+import br.gov.sp.defensoria.grp.obras.dominio.SituacaoObra;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+/** Obras: cadastro, situações, atualização semestral e arquivos do Audesp (TCE-SP). */
+@RestController
+@RequestMapping("/api/v1/obras")
+@Transactional
+class ObraController {
+
+    private final ObrasService obras;
+    private final AudespService audesp;
+
+    ObraController(ObrasService obras, AudespService audesp) {
+        this.obras = obras;
+        this.audesp = audesp;
+    }
+
+    // ---------- DTOs ----------
+
+    record Item(Integer codigo, String descricao) {
+        static Item de(Map<Integer, String> dominio, Integer codigo) {
+            return codigo == null ? null : new Item(codigo, dominio.get(codigo));
+        }
+    }
+
+    record PessoaDto(String tipoPessoa, String documento, String nome) {
+        static PessoaDto de(Pessoa p) {
+            return new PessoaDto(p.tipoPessoa(), p.documento(), p.nome());
+        }
+    }
+
+    record ContratoDto(Long id, Long unidadeGestoraId, String unidadeGestoraCodigo, String unidadeGestoraNome,
+                       boolean ugComCodigosAudesp, String numeroAno, String processo, String situacao, String objeto,
+                       String formaContratacao, String numeroLicitacao, BigDecimal valorOriginal, BigDecimal valorAtual,
+                       LocalDate dataAssinatura, LocalDate dataInicioVigencia, LocalDate dataFinal,
+                       LocalDate dataFinalAtual, List<PessoaDto> fornecedores) {
+        static ContratoDto de(Contrato c) {
+            return new ContratoDto(c.id(), c.unidadeGestoraId(), c.unidadeGestoraCodigo(), c.unidadeGestoraNome(),
+                    c.audespMunicipio() != null && c.audespEntidade() != null, c.numeroAno(), c.processo(),
+                    c.situacao(), c.objeto(), c.formaContratacao(), c.numeroLicitacao(), c.valorOriginal(),
+                    c.valorAtual(), c.dataAssinatura(), c.dataInicioVigencia(), c.dataFinal(), c.dataFinalAtual(),
+                    c.fornecedores().stream().map(PessoaDto::de).toList());
+        }
+    }
+
+    record SituacaoDto(Long id, int codigo, String descricao, GrupoSituacao grupo, LocalDate dataSituacao,
+                       LocalDate dataParalisacao, String motivo, Instant criadoEm, String criadoPor) {
+        static SituacaoDto de(SituacaoObra s) {
+            return s == null ? null : new SituacaoDto(s.getId(), s.getCodigo(), s.getDescricao(), GrupoSituacao.de(s),
+                    s.getDataSituacao(), s.getDataParalisacao(), s.getMotivo(), s.getCriadoEm(), s.getCriadoPor());
+        }
+    }
+
+    record ObraResumoDto(Long id, String nome, Item categoria, Item tipoObraServico, ContratoDto contrato,
+                         SituacaoDto situacaoAtual, GrupoSituacao grupo, String local) {
+        static ObraResumoDto de(ObraComContrato x) {
+            Obra o = x.obra();
+            String local = o.getEnderecos().isEmpty() ? null : o.getEnderecos().getFirst().getDescricao();
+            return new ObraResumoDto(o.getId(), o.getNome(), Item.de(DominiosAudesp.CATEGORIA, o.getCategoria()),
+                    Item.de(DominiosAudesp.TIPO_OBRA_SERVICO, o.getTipoObraServico()), ContratoDto.de(x.contrato()),
+                    SituacaoDto.de(x.situacaoAtual()), GrupoSituacao.de(x.situacaoAtual()), local);
+        }
+    }
+
+    record EnderecoDto(Integer municipioAudesp, String municipioNome, String descricao, BigDecimal latitude,
+                       BigDecimal longitude) {
+    }
+
+    record LicencaDto(String tipo, String numero, LocalDate dataEmissao, LocalDate dataValidade) {
+    }
+
+    record ObraDto(Long id, String nome, ContratoDto contrato, SituacaoDto situacaoAtual, GrupoSituacao grupo,
+                   int categoria, int tipoObjeto, int tipoContrato, String codigoContratoAudesp,
+                   String codigoEditalAudesp, String itensLicitacao, Integer numeroParcelas, BigDecimal valorParcela,
+                   String subcontratadaTipoPessoa, String subcontratadaDocumento, String subcontratadaNome,
+                   Integer fonteRecursoAudesp, Integer areaAtuacao, int tipoObraServico, int regimeExecucao,
+                   boolean remanescente, String codigoEditalRemanescente, boolean licencaAmbiental,
+                   LocalDate dataInicioObra, Integer prazoExecucaoDias, LocalDate dataPrevistaTermino,
+                   String responsavelTecnico, String artRrt, String observacao, List<EnderecoDto> enderecos,
+                   List<LicencaDto> licencas, Instant criadoEm, String criadoPor, Instant alteradoEm,
+                   String alteradoPor) {
+    }
+
+    private ObraDto dto(Obra o) {
+        SituacaoObra atual = obras.situacoesAtuais(List.of(o.getId())).get(o.getId());
+        LocalDate termino = o.getDataInicioObra() == null || o.getPrazoExecucaoDias() == null ? null
+                : o.getDataInicioObra().plusDays(o.getPrazoExecucaoDias() - 1L);
+        return new ObraDto(o.getId(), o.getNome(), ContratoDto.de(obras.contrato(o)), SituacaoDto.de(atual),
+                GrupoSituacao.de(atual), o.getCategoria(), o.getTipoObjeto(), o.getTipoContrato(),
+                o.getCodigoContratoAudesp(), o.getCodigoEditalAudesp(), o.getItensLicitacao(), o.getNumeroParcelas(),
+                o.getValorParcela(), o.getSubcontratadaTipoPessoa(), o.getSubcontratadaDocumento(),
+                o.getSubcontratadaNome(), o.getFonteRecursoAudesp(), o.getAreaAtuacao(), o.getTipoObraServico(),
+                o.getRegimeExecucao(), o.isRemanescente(), o.getCodigoEditalRemanescente(), o.isLicencaAmbiental(),
+                o.getDataInicioObra(), o.getPrazoExecucaoDias(), termino, o.getResponsavelTecnico(), o.getArtRrt(),
+                o.getObservacao(),
+                o.getEnderecos().stream().map(e -> new EnderecoDto(e.getMunicipioAudesp(), e.getMunicipioNome(),
+                        e.getDescricao(), e.getLatitude(), e.getLongitude())).toList(),
+                o.getLicencas().stream().map(l -> new LicencaDto(l.getTipo(), l.getNumero(), l.getDataEmissao(),
+                        l.getDataValidade())).toList(),
+                o.getCriadoEm(), o.getCriadoPor(), o.getAlteradoEm() != null ? o.getAlteradoEm() : o.getCriadoEm(),
+                o.getAlteradoPor() != null ? o.getAlteradoPor() : o.getCriadoPor());
+    }
+
+    record ObraRequest(Long contratoId,
+                       @NotBlank(message = "Informe o nome da obra") String nome,
+                       @NotNull(message = "Escolha se é obra ou serviço de engenharia") Integer categoria,
+                       Integer tipoObjeto, Integer tipoContrato, String codigoContratoAudesp,
+                       String codigoEditalAudesp, String itensLicitacao, Integer numeroParcelas,
+                       BigDecimal valorParcela, String subcontratadaTipoPessoa, String subcontratadaDocumento,
+                       String subcontratadaNome, Integer fonteRecursoAudesp, Integer areaAtuacao,
+                       @NotNull(message = "Escolha o tipo de obra ou serviço") Integer tipoObraServico,
+                       @NotNull(message = "Escolha o regime de execução") Integer regimeExecucao,
+                       Boolean remanescente, String codigoEditalRemanescente, Boolean licencaAmbiental,
+                       LocalDate dataInicioObra, Integer prazoExecucaoDias, String responsavelTecnico, String artRrt,
+                       String observacao, List<EnderecoDto> enderecos, List<LicencaDto> licencas) {
+
+        Obra.Dados dados() {
+            return new Obra.Dados(nome, categoria, tipoObjeto == null ? 19 : tipoObjeto,
+                    tipoContrato == null ? 1 : tipoContrato, codigoContratoAudesp, codigoEditalAudesp,
+                    itensLicitacao, numeroParcelas, valorParcela, subcontratadaTipoPessoa, subcontratadaDocumento,
+                    subcontratadaNome, fonteRecursoAudesp, areaAtuacao, tipoObraServico, regimeExecucao,
+                    Boolean.TRUE.equals(remanescente), codigoEditalRemanescente, Boolean.TRUE.equals(licencaAmbiental),
+                    dataInicioObra, prazoExecucaoDias, responsavelTecnico, artRrt, observacao,
+                    enderecos == null ? List.of() : enderecos.stream().map(e -> new Obra.Endereco(e.municipioAudesp(),
+                            e.municipioNome(), e.descricao(), e.latitude(), e.longitude())).toList(),
+                    licencas == null ? List.of() : licencas.stream().map(l -> new Obra.Licenca(l.tipo(), l.numero(),
+                            l.dataEmissao(), l.dataValidade())).toList());
+        }
+    }
+
+    // ---------- Listas de valores ----------
+
+    @GetMapping("/dominios")
+    Map<String, List<DominiosAudesp.Item>> dominios() {
+        Map<String, List<DominiosAudesp.Item>> m = new LinkedHashMap<>();
+        m.put("categoria", DominiosAudesp.itens(DominiosAudesp.CATEGORIA));
+        m.put("tipoObjeto", DominiosAudesp.itens(DominiosAudesp.TIPO_OBJETO));
+        m.put("tipoContrato", DominiosAudesp.itens(DominiosAudesp.TIPO_CONTRATO));
+        m.put("regimeExecucao", DominiosAudesp.itens(DominiosAudesp.REGIME_EXECUCAO));
+        m.put("areaAtuacao", DominiosAudesp.itens(DominiosAudesp.AREA_ATUACAO));
+        m.put("tipoObraServico", DominiosAudesp.itens(DominiosAudesp.TIPO_OBRA_SERVICO));
+        m.put("situacaoObra", DominiosAudesp.itens(DominiosAudesp.SITUACAO_OBRA));
+        m.put("fonteRecurso", DominiosAudesp.itens(DominiosAudesp.FONTE_RECURSO));
+        return m;
+    }
+
+    // ---------- Obras ----------
+
+    @GetMapping
+    List<ObraResumoDto> pesquisar(@RequestParam(required = false) String texto,
+                                  @RequestParam(required = false) GrupoSituacao situacao,
+                                  @RequestParam(required = false) Long unidadeGestoraId) {
+        return obras.pesquisar(texto, situacao, unidadeGestoraId).stream().map(ObraResumoDto::de).toList();
+    }
+
+    @GetMapping("/contratos-disponiveis")
+    List<ContratoDto> contratosDisponiveis(@RequestParam(required = false) String texto) {
+        return obras.contratosDisponiveis(texto).stream().map(ContratoDto::de).toList();
+    }
+
+    @GetMapping("/{id:\\d+}")
+    ObraDto consultar(@PathVariable Long id) {
+        return dto(obras.obra(id));
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    ObraDto incluir(@Valid @RequestBody ObraRequest r) {
+        return dto(obras.incluir(r.contratoId(), r.dados()));
+    }
+
+    @PutMapping("/{id:\\d+}")
+    ObraDto alterar(@PathVariable Long id, @Valid @RequestBody ObraRequest r) {
+        return dto(obras.alterar(id, r.dados()));
+    }
+
+    @DeleteMapping("/{id:\\d+}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void excluir(@PathVariable Long id) {
+        obras.excluir(id);
+    }
+
+    // ---------- Situações ----------
+
+    record SituacaoRequest(@NotNull(message = "Escolha a situação") Integer codigo,
+                           @NotNull(message = "Informe a data da situação") LocalDate dataSituacao,
+                           LocalDate dataParalisacao, String motivo) {
+    }
+
+    @GetMapping("/{id:\\d+}/situacoes")
+    List<SituacaoDto> situacoes(@PathVariable Long id) {
+        return obras.historico(id).stream().map(SituacaoDto::de).toList();
+    }
+
+    @PostMapping("/{id:\\d+}/situacoes")
+    @ResponseStatus(HttpStatus.CREATED)
+    SituacaoDto incluirSituacao(@PathVariable Long id, @Valid @RequestBody SituacaoRequest r) {
+        return SituacaoDto.de(obras.incluirSituacao(id, r.codigo(), r.dataSituacao(), r.dataParalisacao(), r.motivo()));
+    }
+
+    @DeleteMapping("/{id:\\d+}/situacoes/{situacaoId:\\d+}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void excluirSituacao(@PathVariable Long id, @PathVariable Long situacaoId) {
+        obras.excluirSituacao(id, situacaoId);
+    }
+
+    // ---------- Audesp ----------
+
+    record EnvioDto(Long id, DocumentoAudesp documento, String referencia, boolean retificacao, String protocolo,
+                    LocalDate dataEnvio, Instant registradoEm, String registradoPor) {
+        static EnvioDto de(EnvioAudesp e) {
+            return e == null ? null : new EnvioDto(e.getId(), e.getDocumento(), e.getReferencia(), e.isRetificacao(),
+                    e.getProtocolo(), e.getDataEnvio(), e.getCriadoEm(), e.getCriadoPor());
+        }
+    }
+
+    record DocumentoDto(DocumentoAudesp documento, String referencia, String titulo, List<String> pendencias,
+                        EnvioDto ultimoEnvio) {
+    }
+
+    @GetMapping("/{id:\\d+}/audesp")
+    List<DocumentoDto> conferencia(@PathVariable Long id) {
+        return audesp.conferencia(id).stream().map(d -> new DocumentoDto(d.documento(), d.referencia(), d.titulo(),
+                d.pendencias(), EnvioDto.de(d.ultimoEnvio()))).toList();
+    }
+
+    static ResponseEntity<byte[]> baixar(Arquivo a, MediaType tipo) {
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment().filename(a.nome(), StandardCharsets.UTF_8).build().toString())
+                .contentType(tipo)
+                .body(a.conteudo());
+    }
+
+    @GetMapping("/{id:\\d+}/audesp/arquivo")
+    ResponseEntity<byte[]> arquivo(@PathVariable Long id, @RequestParam DocumentoAudesp documento,
+                                   @RequestParam(required = false) String referencia) {
+        return baixar(audesp.gerar(id, documento, referencia), MediaType.APPLICATION_JSON);
+    }
+
+    record EnvioRequest(@NotNull(message = "Informe o documento") DocumentoAudesp documento, String referencia,
+                        String protocolo, LocalDate dataEnvio) {
+    }
+
+    @GetMapping("/{id:\\d+}/envios")
+    List<EnvioDto> envios(@PathVariable Long id) {
+        return audesp.envios(id).stream().map(EnvioDto::de).toList();
+    }
+
+    @PostMapping("/{id:\\d+}/envios")
+    @ResponseStatus(HttpStatus.CREATED)
+    EnvioDto registrarEnvio(@PathVariable Long id, @Valid @RequestBody EnvioRequest r) {
+        return EnvioDto.de(audesp.registrarEnvio(id, r.documento(), r.referencia(), r.protocolo(), r.dataEnvio()));
+    }
+
+    @GetMapping("/{id:\\d+}/envios/{envioId:\\d+}/arquivo")
+    ResponseEntity<byte[]> arquivoEnviado(@PathVariable Long id, @PathVariable Long envioId) {
+        EnvioAudesp e = audesp.envio(id, envioId);
+        String nome = "audesp-" + e.getDocumento().arquivo() + "-enviado-" + e.getDataEnvio() + ".json";
+        return baixar(new Arquivo(nome, e.getConteudo().getBytes(StandardCharsets.UTF_8)), MediaType.APPLICATION_JSON);
+    }
+
+    @DeleteMapping("/{id:\\d+}/envios/{envioId:\\d+}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void excluirEnvio(@PathVariable Long id, @PathVariable Long envioId) {
+        audesp.excluirEnvio(id, envioId);
+    }
+}
