@@ -12,6 +12,9 @@ export interface UnidadeGestoraCadastro {
   usaReceita: boolean
   usaOrcamento: boolean
   usaContratos: boolean
+  /** Códigos do Audesp (TCE-SP), usados nos arquivos de envio de obras e contratos. */
+  audespMunicipio: number | null
+  audespEntidade: number | null
 }
 
 export interface DadosUnidadeGestora {
@@ -23,6 +26,8 @@ export interface DadosUnidadeGestora {
   usaReceita: boolean
   usaOrcamento: boolean
   usaContratos: boolean
+  audespMunicipio: number | null
+  audespEntidade: number | null
 }
 
 const CHAVE = ['tabelas', 'unidades-gestoras']

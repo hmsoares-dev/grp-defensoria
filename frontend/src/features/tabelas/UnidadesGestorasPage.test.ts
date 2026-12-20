@@ -13,6 +13,8 @@ const faj = {
   usaReceita: true,
   usaOrcamento: false,
   usaContratos: true,
+  audespMunicipio: 7107,
+  audespEntidade: 10048,
 }
 
 function simularApi(chamadas: { url: string; metodo: string; corpo: unknown }[]) {
@@ -88,7 +90,14 @@ describe('UnidadesGestorasPage', () => {
     await waitFor(() => expect(chamadas.some((c) => c.metodo === 'PUT')).toBe(true))
     const put = chamadas.find((c) => c.metodo === 'PUT')!
     expect(put.url).toBe('/api/v1/tabelas/unidades-gestoras/2')
-    expect(put.corpo).toMatchObject({ nome: faj.nome, cnpj: '12345678000190', ativa: false, usaOrcamento: false })
+    expect(put.corpo).toMatchObject({
+      nome: faj.nome,
+      cnpj: '12345678000190',
+      ativa: false,
+      usaOrcamento: false,
+      audespMunicipio: 7107,
+      audespEntidade: 10048,
+    })
     expect(put.corpo).not.toHaveProperty('codigo')
   })
 })

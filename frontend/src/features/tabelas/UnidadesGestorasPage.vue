@@ -27,7 +27,7 @@ const erros = reactive<Record<string, string>>({})
 const erroGeral = ref<string | null>(null)
 
 function vazio(): DadosUnidadeGestora {
-  return { codigo: '', nome: '', sigla: '', cnpj: '', ativa: true, usaReceita: true, usaOrcamento: true, usaContratos: true }
+  return { codigo: '', nome: '', sigla: '', cnpj: '', ativa: true, usaReceita: true, usaOrcamento: true, usaContratos: true, audespMunicipio: null, audespEntidade: null }
 }
 
 function limparErros() {
@@ -49,11 +49,18 @@ function abrir(u: UnidadeGestoraCadastro | null) {
           usaReceita: u.usaReceita,
           usaOrcamento: u.usaOrcamento,
           usaContratos: u.usaContratos,
+          audespMunicipio: u.audespMunicipio,
+          audespEntidade: u.audespEntidade,
         }
       : vazio(),
   )
   limparErros()
   aberto.value = true
+}
+
+/** Campo numérico apagado vira "" no v-model.number. */
+function numeroOuNulo(v: number | string | null): number | null {
+  return v === null || v === '' ? null : Number(v)
 }
 
 function validar(): boolean {
@@ -62,6 +69,10 @@ function validar(): boolean {
   if (!form.nome.trim()) erros.nome = 'Informe o nome'
   const cnpj = form.cnpj.replace(/\D/g, '')
   if (cnpj && cnpj.length !== 14) erros.cnpj = 'O CNPJ tem 14 números'
+  if (form.audespMunicipio != null && (form.audespMunicipio < 1 || form.audespMunicipio > 9999))
+    erros.audespMunicipio = 'O código do município no Audesp vai de 1 a 9999'
+  if (form.audespEntidade != null && (form.audespEntidade < 1 || form.audespEntidade > 99999))
+    erros.audespEntidade = 'O código da entidade no Audesp vai de 1 a 99999'
   return Object.keys(erros).length === 0
 }
 
@@ -70,7 +81,14 @@ async function enviar() {
   try {
     await salvar.mutateAsync({
       id: editando.value?.id ?? null,
-      dados: { ...form, codigo: form.codigo.trim(), nome: form.nome.trim(), cnpj: form.cnpj.replace(/\D/g, '') },
+      dados: {
+        ...form,
+        codigo: form.codigo.trim(),
+        nome: form.nome.trim(),
+        cnpj: form.cnpj.replace(/\D/g, ''),
+        audespMunicipio: numeroOuNulo(form.audespMunicipio),
+        audespEntidade: numeroOuNulo(form.audespEntidade),
+      },
     })
     aberto.value = false
     $q.notify({ message: 'Unidade Gestora salva.', color: 'primary', icon: 'sym_r_check_circle', timeout: 2000 })
@@ -208,6 +226,40 @@ const colunas = [
                 <q-checkbox v-model="form.usaReceita" label="Receita" />
                 <q-checkbox v-model="form.usaOrcamento" label="Orçamento" />
                 <q-checkbox v-model="form.usaContratos" label="Contratos" />
+              </fieldset>
+            </div>
+            <div class="col-12">
+              <fieldset class="grupo-modulos">
+                <legend>Códigos no Audesp (TCE-SP)</legend>
+                <p class="texto-secundario q-my-xs">
+                  Usados nos arquivos de envio ao TCE-SP (obras). Veja os códigos no cadastro da entidade no Audesp.
+                </p>
+                <div class="row q-col-gutter-md">
+                  <q-input
+                    v-model.number="form.audespMunicipio"
+                    class="col-12 col-sm-6"
+                    type="number"
+                    label="Município no Audesp"
+                    outlined
+                    dense
+                    clearable
+                    :error="!!erros.audespMunicipio"
+                    :error-message="erros.audespMunicipio"
+                    @clear="form.audespMunicipio = null"
+                  />
+                  <q-input
+                    v-model.number="form.audespEntidade"
+                    class="col-12 col-sm-6"
+                    type="number"
+                    label="Entidade no Audesp"
+                    outlined
+                    dense
+                    clearable
+                    :error="!!erros.audespEntidade"
+                    :error-message="erros.audespEntidade"
+                    @clear="form.audespEntidade = null"
+                  />
+                </div>
               </fieldset>
             </div>
             <div v-if="editando" class="col-12">

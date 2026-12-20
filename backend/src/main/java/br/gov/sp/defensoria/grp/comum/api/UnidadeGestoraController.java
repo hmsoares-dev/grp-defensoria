@@ -6,6 +6,8 @@ import br.gov.sp.defensoria.grp.comum.UnidadeGestora;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestora.UsoModulo;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestoraRepository;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -42,10 +44,12 @@ class UnidadeGestoraController {
     }
 
     record UnidadeGestoraCadastroDto(Long id, String codigo, String nome, String sigla, String cnpj, boolean ativa,
-            boolean usaReceita, boolean usaOrcamento, boolean usaContratos) {
+            boolean usaReceita, boolean usaOrcamento, boolean usaContratos, Integer audespMunicipio,
+            Integer audespEntidade) {
         static UnidadeGestoraCadastroDto de(UnidadeGestora u) {
             return new UnidadeGestoraCadastroDto(u.getId(), u.getCodigo(), u.getNome(), u.getSigla(), u.getCnpj(),
-                    u.isAtiva(), u.isUsaReceita(), u.isUsaOrcamento(), u.isUsaContratos());
+                    u.isAtiva(), u.isUsaReceita(), u.isUsaOrcamento(), u.isUsaContratos(), u.getAudespMunicipio(),
+                    u.getAudespEntidade());
         }
     }
 
@@ -59,7 +63,11 @@ class UnidadeGestoraController {
             String nome,
             @Size(max = 20, message = "Sigla: no máximo 20 caracteres") String sigla,
             @Pattern(regexp = CNPJ, message = "O CNPJ tem 14 números") String cnpj,
-            Boolean usaReceita, Boolean usaOrcamento, Boolean usaContratos) {
+            Boolean usaReceita, Boolean usaOrcamento, Boolean usaContratos,
+            @Min(value = 1, message = "Código do município no Audesp: de 1 a 9999")
+            @Max(value = 9999, message = "Código do município no Audesp: de 1 a 9999") Integer audespMunicipio,
+            @Min(value = 1, message = "Código da entidade no Audesp: de 1 a 99999")
+            @Max(value = 99999, message = "Código da entidade no Audesp: de 1 a 99999") Integer audespEntidade) {
     }
 
     record AlterarUnidadeRequest(
@@ -67,7 +75,11 @@ class UnidadeGestoraController {
             String nome,
             @Size(max = 20, message = "Sigla: no máximo 20 caracteres") String sigla,
             @Pattern(regexp = CNPJ, message = "O CNPJ tem 14 números") String cnpj,
-            Boolean ativa, Boolean usaReceita, Boolean usaOrcamento, Boolean usaContratos) {
+            Boolean ativa, Boolean usaReceita, Boolean usaOrcamento, Boolean usaContratos,
+            @Min(value = 1, message = "Código do município no Audesp: de 1 a 9999")
+            @Max(value = 9999, message = "Código do município no Audesp: de 1 a 9999") Integer audespMunicipio,
+            @Min(value = 1, message = "Código da entidade no Audesp: de 1 a 99999")
+            @Max(value = 99999, message = "Código da entidade no Audesp: de 1 a 99999") Integer audespEntidade) {
     }
 
     @GetMapping("/api/v1/unidades-gestoras")
@@ -97,6 +109,7 @@ class UnidadeGestoraController {
         UnidadeGestora u = new UnidadeGestora(codigo, r.nome().trim());
         u.alterar(r.nome().trim(), texto(r.sigla()), texto(r.cnpj()), true,
                 sim(r.usaReceita()), sim(r.usaOrcamento()), sim(r.usaContratos()));
+        u.definirAudesp(r.audespMunicipio(), r.audespEntidade());
         return UnidadeGestoraCadastroDto.de(repositorio.save(u));
     }
 
@@ -107,6 +120,7 @@ class UnidadeGestoraController {
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Unidade Gestora não encontrada."));
         u.alterar(r.nome().trim(), texto(r.sigla()), texto(r.cnpj()), sim(r.ativa()),
                 sim(r.usaReceita()), sim(r.usaOrcamento()), sim(r.usaContratos()));
+        u.definirAudesp(r.audespMunicipio(), r.audespEntidade());
         return UnidadeGestoraCadastroDto.de(u);
     }
 

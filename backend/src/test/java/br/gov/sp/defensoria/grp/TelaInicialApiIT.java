@@ -37,14 +37,14 @@ class TelaInicialApiIT {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.login").value("gestor.inicio"))
                 .andExpect(jsonPath("$.perfis", contains("GESTOR")))
-                .andExpect(jsonPath("$.modulos[*].chave", contains("receita", "orcamento", "contratos", "atas", "despesas")))
+                .andExpect(jsonPath("$.modulos[*].chave", contains("receita", "orcamento", "contratos", "atas", "despesas", "obras")))
                 .andExpect(jsonPath("$.telaInicial.personalizada").value(false))
                 .andExpect(jsonPath("$.telaInicial.cartoes", hasSize(0)));
 
         // Operador não enxerga o módulo de Orçamento
         mvc.perform(get("/api/v1/usuario-atual").with(usuario("operador.inicio", "OPERADOR")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.modulos[*].chave", contains("receita", "contratos", "atas", "despesas")));
+                .andExpect(jsonPath("$.modulos[*].chave", contains("receita", "contratos", "atas", "despesas", "obras")));
     }
 
     @Test

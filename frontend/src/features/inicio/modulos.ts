@@ -2,7 +2,7 @@ import { TIPOS_APOIO } from '../contratos/contratos'
 import { TIPOS_DESPESA } from '../orcamento/orcamento'
 import { TIPOS_TABELA, type TipoTabela } from '../tabelas/tabelas'
 
-export type ChaveModulo = 'receita' | 'orcamento' | 'contratos' | 'atas' | 'despesas' | 'tabelas'
+export type ChaveModulo = 'receita' | 'orcamento' | 'contratos' | 'atas' | 'despesas' | 'obras' | 'tabelas'
 
 export interface ItemMenu {
   /** Identificador do atalho na tela inicial: "<módulo>.<item>". */
@@ -164,6 +164,32 @@ export const MODULOS: Record<ChaveModulo, Modulo> = {
       },
     ],
   },
+  obras: {
+    nome: 'Obras',
+    descricao: 'Obras e serviços de engenharia: cadastro, situação e arquivos de envio ao TCE-SP (Audesp).',
+    icone: 'sym_r_construction',
+    inicio: '/obras',
+    secoes: [
+      {
+        titulo: 'Obras',
+        itens: [
+          { id: 'obras.pesquisa', para: '/obras', rotulo: 'Pesquisa de obras', icone: 'sym_r_search' },
+          { id: 'obras.nova', para: '/obras/nova', rotulo: 'Nova obra', icone: 'sym_r_add_circle' },
+        ],
+      },
+      {
+        titulo: 'TCE-SP (Audesp)',
+        itens: [
+          {
+            id: 'obras.atualizacao-semestral',
+            para: '/obras/atualizacao-semestral',
+            rotulo: 'Atualização semestral',
+            icone: 'sym_r_event_repeat',
+          },
+        ],
+      },
+    ],
+  },
   tabelas: {
     nome: 'Tabelas',
     descricao: 'Tabelas usadas pelos outros módulos: UGs, classificações, listas de contratos e outras.',
@@ -244,6 +270,7 @@ export function moduloDaRota(caminho: string): ChaveModulo | null {
   if (caminho === '/contratos' || caminho.startsWith('/contratos/')) return 'contratos'
   if (caminho === '/atas' || caminho.startsWith('/atas/')) return 'atas'
   if (caminho === '/despesas' || caminho.startsWith('/despesas/')) return 'despesas'
+  if (caminho === '/obras' || caminho.startsWith('/obras/')) return 'obras'
   if (caminho === '/tabelas' || caminho.startsWith('/tabelas/')) return 'tabelas'
   if (PREFIXOS_RECEITA.some((p) => caminho === p || caminho.startsWith(`${p}/`))) return 'receita'
   return null
