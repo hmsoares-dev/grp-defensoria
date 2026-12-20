@@ -4,6 +4,7 @@ import static br.gov.sp.defensoria.grp.comum.acesso.Area.ATAS;
 import static br.gov.sp.defensoria.grp.comum.acesso.Area.CONTRATOS;
 import static br.gov.sp.defensoria.grp.comum.acesso.Area.DESPESAS;
 import static br.gov.sp.defensoria.grp.comum.acesso.Area.FROTA;
+import static br.gov.sp.defensoria.grp.comum.acesso.Area.IMOVEIS;
 import static br.gov.sp.defensoria.grp.comum.acesso.Area.OBRAS;
 import static br.gov.sp.defensoria.grp.comum.acesso.Area.OBRAS_REABERTURA;
 import static br.gov.sp.defensoria.grp.comum.acesso.Area.ORCAMENTO;
@@ -104,6 +105,8 @@ public class RegrasDeAcesso implements AuthorizationManager<RequestAuthorization
             // Listas para escolher nas telas: todos consultam; incluir/alterar é do módulo Tabelas
             regra(GET, new Catalogo(), "/api/v1/unidades-gestoras", "/api/v1/naturezas-receita", "/api/v1/fontes-recurso",
                     "/api/v1/classificacoes-despesa/**", "/api/v1/apoio-contratos/**"),
+            // Tabelas do módulo de Imóveis (regionais, características...): quem usa Imóveis consulta
+            regra(QUALQUER, modulo(List.of(TABELAS), List.of(IMOVEIS)), "/api/v1/apoio-imoveis/**"),
             regra(QUALQUER, modulo(TABELAS), "/api/v1/tabelas/**", "/api/v1/naturezas-receita", "/api/v1/fontes-recurso",
                     "/api/v1/classificacoes-despesa/**", "/api/v1/apoio-contratos/**"),
 
@@ -144,7 +147,10 @@ public class RegrasDeAcesso implements AuthorizationManager<RequestAuthorization
             // Frota: cadastros do DIM (unidades, empresas, veículos) e devolver atestado exigem acesso completo
             regra(POST_PUT, fixo(COMPLETO, FROTA), "/api/v1/frota/unidades/**", "/api/v1/frota/empresas/**",
                     "/api/v1/frota/veiculos/**", "/api/v1/frota/atestados/*/devolucao"),
-            regra(QUALQUER, modulo(FROTA), "/api/v1/frota/**"));
+            regra(QUALQUER, modulo(FROTA), "/api/v1/frota/**"),
+
+            // Imóveis e Unidades (contratos e obras são lidos pelo próprio módulo)
+            regra(QUALQUER, modulo(IMOVEIS), "/api/v1/imoveis/**"));
 
     private final ServicoAcesso servico;
 

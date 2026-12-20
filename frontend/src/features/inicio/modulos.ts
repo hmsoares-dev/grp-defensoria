@@ -1,8 +1,9 @@
 import { TIPOS_APOIO } from '../contratos/contratos'
+import { TIPOS_APOIO as TIPOS_APOIO_IMOVEIS } from '../imoveis/imoveis'
 import { TIPOS_DESPESA } from '../orcamento/orcamento'
 import { TIPOS_TABELA, type TipoTabela } from '../tabelas/tabelas'
 
-export type ChaveModulo = 'receita' | 'orcamento' | 'contratos' | 'atas' | 'despesas' | 'obras' | 'frota' | 'tabelas' | 'perfis'
+export type ChaveModulo = 'receita' | 'orcamento' | 'contratos' | 'atas' | 'despesas' | 'obras' | 'frota' | 'imoveis' | 'tabelas' | 'perfis'
 
 export interface ItemMenu {
   /** Identificador do atalho na tela inicial: "<módulo>.<item>". */
@@ -215,6 +216,22 @@ export const MODULOS: Record<ChaveModulo, Modulo> = {
       },
     ],
   },
+  imoveis: {
+    nome: 'Imóveis e Unidades',
+    descricao: 'Imóveis próprios, cedidos e alugados por regional: contratos, obras, contas, AVCB, vistorias e quanto custa cada Unidade.',
+    icone: 'sym_r_apartment',
+    inicio: '/imoveis',
+    secoes: [
+      {
+        titulo: 'Imóveis',
+        itens: [
+          { id: 'imoveis.painel', para: '/imoveis', rotulo: 'Painel de imóveis', icone: 'sym_r_dashboard' },
+          { id: 'imoveis.pesquisa', para: '/imoveis/pesquisa', rotulo: 'Pesquisa de imóveis', icone: 'sym_r_search' },
+          { id: 'imoveis.novo', para: '/imoveis/novo', rotulo: 'Novo imóvel', icone: 'sym_r_add_circle' },
+        ],
+      },
+    ],
+  },
   tabelas: {
     nome: 'Tabelas',
     descricao: 'Tabelas usadas pelos outros módulos: UGs, classificações, listas de contratos e outras.',
@@ -280,6 +297,12 @@ export const MODULOS: Record<ChaveModulo, Modulo> = {
         ],
       },
       {
+        titulo: 'Imóveis',
+        itens: (Object.entries(TIPOS_APOIO_IMOVEIS) as [string, (typeof TIPOS_APOIO_IMOVEIS)[keyof typeof TIPOS_APOIO_IMOVEIS]][]).map(
+          ([, c]) => ({ id: `tabelas.imoveis-${c.rota.split('/').pop()}`, para: c.rota, rotulo: c.titulo, icone: c.icone }),
+        ),
+      },
+      {
         titulo: 'Parcerias',
         itens: [itemTabela('CATEGORIA_PARCERIA'), itemTabela('SETOR_PARCERIA')],
       },
@@ -312,6 +335,7 @@ export function moduloDaRota(caminho: string): ChaveModulo | null {
   if (caminho === '/despesas' || caminho.startsWith('/despesas/')) return 'despesas'
   if (caminho === '/obras' || caminho.startsWith('/obras/')) return 'obras'
   if (caminho === '/frota' || caminho.startsWith('/frota/')) return 'frota'
+  if (caminho === '/imoveis' || caminho.startsWith('/imoveis/')) return 'imoveis'
   if (caminho === '/tabelas' || caminho.startsWith('/tabelas/')) return 'tabelas'
   if (caminho === '/perfis' || caminho.startsWith('/perfis/')) return 'perfis'
   if (PREFIXOS_RECEITA.some((p) => caminho === p || caminho.startsWith(`${p}/`))) return 'receita'

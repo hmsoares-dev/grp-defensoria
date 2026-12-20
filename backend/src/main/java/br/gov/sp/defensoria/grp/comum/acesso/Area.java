@@ -30,6 +30,8 @@ public enum Area {
     OBRAS_REABERTURA("obras.reabertura-medicao", "Reabrir medição aprovada", OBRAS,
             "Voltar para rascunho uma medição de obra já aprovada."),
     FROTA("frota", "Frota", null, "Atestados das Unidades, veículos, revisões e reparos, painel de gastos."),
+    IMOVEIS("imoveis", "Imóveis e Unidades", null,
+            "Imóveis próprios, cedidos e alugados, contratos e obras de cada Unidade, vistorias, AVCB, contas e custos."),
     TABELAS("tabelas", "Tabelas", null,
             "Unidades Gestoras, naturezas, fontes, classificações e demais tabelas do sistema."),
     PERFIS("perfis", "Perfis de acesso", null, "Criar perfis e dar acesso aos usuários.");
