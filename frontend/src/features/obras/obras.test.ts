@@ -3,10 +3,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderizar } from '../../test/renderizar'
 import { moduloDaRota } from '../inicio/modulos'
 import AbaAudesp from './AbaAudesp.vue'
+import AbaPlanilha from './AbaPlanilha.vue'
 import AtualizacaoSemestralPage from './AtualizacaoSemestralPage.vue'
 import FormularioObra from './FormularioObra.vue'
 import ObrasPage from './ObrasPage.vue'
 import {
+  agruparPorEtapa,
   dadosDaObra,
   nomeDoArquivo,
   type Obra,
@@ -198,12 +200,13 @@ describe('Obras', () => {
       if (u === '/api/v1/obras/7/audesp')
         return new Response(
           JSON.stringify([
-            { documento: 'AJUSTE', referencia: '', titulo: 'Ajuste (contrato 3501/2026)', pendencias: [], ultimoEnvio: null },
+            { documento: 'AJUSTE', referencia: '', titulo: 'Ajuste (contrato 3501/2026)', pendencias: [], avisos: [], ultimoEnvio: null },
             {
               documento: 'EMPENHO',
               referencia: '2035NE00123',
               titulo: 'Empenho 2035NE00123',
               pendencias: ['Cadastre a data de assinatura do contrato.'],
+              avisos: [],
               ultimoEnvio: null,
             },
           ]),
@@ -262,5 +265,118 @@ describe('Obras', () => {
     const post = chamadas.find((c) => c.metodo === 'POST')!
     expect(post.corpo).toMatchObject({ obraIds: [7], protocolo: 'P-123' })
     expect(await screen.findByText('Envio registrado para 1 obra(s).')).toBeInTheDocument()
+  })
+
+  it('planilha orçamentária: agrupa por etapa, mostra totais e avisos e importa o arquivo', async () => {
+    const item = {
+      fonte: 'CPOS',
+      dataBase: '2026/03',
+      etapa: '1 - Serviços preliminares',
+      subetapa: '1.1 - Demolições',
+      codigo: '03.01.020',
+      descricao: 'Demolição manual de alvenaria',
+      unidade: 'm3',
+      quantidade: 100,
+      custoUnitario: 1000,
+      custoTotal: 100000,
+      bdi: 25,
+      precoUnitario: 1250,
+      precoTotal: 125000,
+    }
+    const item2 = { ...item, etapa: '2 - Estrutura', codigo: '94965', descricao: 'Concreto', custoTotal: 1500000, precoTotal: 1875000 }
+    expect(agruparPorEtapa([item, item2, { ...item, codigo: 'X' }]).map((g) => [g.etapa, g.itens.length, g.precoTotal])).toEqual([
+      ['1 - Serviços preliminares', 2, 250000],
+      ['2 - Estrutura', 1, 1875000],
+    ])
+
+    const chamadas: { url: string; metodo: string; corpo: unknown }[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+      const u = String(url)
+      const metodo = init?.method ?? 'GET'
+      chamadas.push({ url: u, metodo, corpo: init?.body ?? null })
+      if (u.endsWith('/usuario-atual')) return usuario('OPERADOR')
+      if (u === '/api/v1/obras/7/planilha')
+        return new Response(
+          JSON.stringify({
+            itens: [item, item2],
+            custoTotal: 1600000,
+            precoTotal: 2000000,
+            avisos: ['O preço total da planilha (R$ 2.000.000,00) é diferente do valor inicial do contrato (R$ 1.000.000,00).'],
+            exigeFaro: true,
+            arquivo: 'orcamento.xlsx',
+            importadaEm: '2026-12-20T06:00:00Z',
+            importadaPor: 'maria',
+          }),
+        )
+      return new Response('[]')
+    })
+    await renderizar(AbaPlanilha, { props: { obra } })
+
+    expect(await screen.findByText('Demolição manual de alvenaria')).toBeInTheDocument()
+    expect(screen.getByText('2 - Estrutura')).toBeInTheDocument()
+    expect(screen.getByText(/o TCE-SP exige a planilha no FARO/)).toBeInTheDocument()
+    expect(screen.getByText(/é diferente do valor inicial do contrato/)).toBeInTheDocument()
+    expect(screen.getAllByText(/2\.000\.000,00/).length).toBeGreaterThan(0)
+    expect(screen.getByRole('link', { name: /Baixar modelo/ })).toHaveAttribute('href', '/api/v1/obras/planilha-modelo')
+    // Operador não exclui a planilha
+    expect(screen.queryByRole('button', { name: /Excluir planilha/ })).toBeNull()
+  })
+
+  it('termo aditivo: abre os dados do termo e grava o código do Audesp', async () => {
+    const chamadas: { url: string; metodo: string; corpo: unknown }[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+      const u = String(url)
+      const metodo = init?.method ?? 'GET'
+      chamadas.push({ url: u, metodo, corpo: init?.body ? JSON.parse(String(init.body)) : null })
+      if (u.endsWith('/usuario-atual')) return usuario('OPERADOR')
+      if (u === '/api/v1/obras/7/audesp')
+        return new Response(
+          JSON.stringify([
+            {
+              documento: 'TERMO_ADITIVO',
+              referencia: '55',
+              titulo: 'Termo aditivo 1 (1º Termo Aditivo)',
+              pendencias: ['Informe o código do termo aditivo no Audesp/PNCP (botão Dados do termo).'],
+              avisos: [],
+              ultimoEnvio: null,
+            },
+          ]),
+        )
+      if (u === '/api/v1/obras/7/termos' && metodo === 'GET')
+        return new Response(
+          JSON.stringify([
+            {
+              aditivoId: 55,
+              sequencia: 1,
+              nome: '1º Termo Aditivo',
+              tipo: null,
+              valor: 500000,
+              dataAssinatura: '2026-11-10',
+              dataFinal: '2027-09-09',
+              codigoTermoAudesp: null,
+              numeroTermo: null,
+              alteraFornecedor: false,
+              alteraValorUnitario: false,
+              fundamentoLegal: null,
+            },
+          ]),
+        )
+      if (u === '/api/v1/obras/7/termos/55') return new Response(JSON.stringify({ aditivoId: 55 }))
+      return new Response('[]')
+    })
+    await renderizar(AbaAudesp, { props: { obra } })
+
+    await fireEvent.click(await screen.findByRole('button', { name: 'Dados do termo: Termo aditivo 1 (1º Termo Aditivo)' }))
+    const dialogo = await screen.findByRole('dialog', { name: /Dados do termo aditivo/ })
+    expect(within(dialogo).getByLabelText('Número do termo')).toHaveValue('1')
+    await fireEvent.update(within(dialogo).getByLabelText(/Código do termo/), '012345678901232000018202601')
+    await fireEvent.click(within(dialogo).getByRole('button', { name: 'Salvar' }))
+
+    await waitFor(() => expect(chamadas.some((c) => c.metodo === 'PUT')).toBe(true))
+    expect(chamadas.find((c) => c.metodo === 'PUT')!.corpo).toMatchObject({
+      codigoTermoAudesp: '012345678901232000018202601',
+      numeroTermo: '1',
+      alteraFornecedor: false,
+    })
   })
 })

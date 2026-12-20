@@ -34,6 +34,14 @@ public interface ContratosParaObras {
                    Pessoa credor) {
     }
 
+    /**
+     * Termo aditivo do contrato (só a espécie ADITIVO: reajuste por apostila não vai ao TCE-SP).
+     * valor: com sinal (negativo é supressão). dataFinal: nova data final, se o aditivo prorroga.
+     */
+    record Aditivo(Long id, String nome, String tipo, BigDecimal valor, LocalDate dataAssinatura,
+                   LocalDate dataInicioVigencia, LocalDate dataFinal, String observacao) {
+    }
+
     Optional<Contrato> contrato(Long id);
 
     List<Contrato> contratos(Collection<Long> ids);
@@ -42,4 +50,7 @@ public interface ContratosParaObras {
     List<Contrato> pesquisar(String texto);
 
     List<Empenho> empenhos(Long contratoId);
+
+    /** Termos aditivos do contrato, na ordem em que foram assinados. */
+    List<Aditivo> aditivos(Long contratoId);
 }

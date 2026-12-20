@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -18,13 +19,20 @@ import com.networknt.schema.JsonSchemaFactory;
 import com.networknt.schema.SpecVersion;
 import com.networknt.schema.ValidationMessage;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.zip.ZipInputStream;
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.ss.usermodel.WorkbookFactory;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -315,5 +323,164 @@ class ObrasApiIT {
                 .andExpect(jsonPath("$.situacaoObra.length()").value(21))
                 .andExpect(jsonPath("$.tipoObraServico[?(@.codigo == 212)].descricao")
                         .value("Serviços de engenharia: sistemas de climatização e ar condicionado"));
+    }
+
+    /** Planilha da contratada: cabeçalho numa linha abaixo do título, colunas em outra ordem, números em texto. */
+    private static byte[] planilhaContratada(String dataBaseSegundaLinha) throws Exception {
+        try (Workbook wb = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            Sheet aba = wb.createSheet("Orçamento");
+            aba.createRow(0).createCell(0).setCellValue("ORÇAMENTO CONTRATADO - REFORMA");
+            String[] cab = {"Fonte", "Data-base", "Etapa", "Sub-etapa", "Código do item", "Descrição",
+                    "Unidade de medida", "Quantidade", "Custo unitário", "Custo total", "BDI (%)", "Preço unitário",
+                    "Preço total"};
+            Row c = aba.createRow(2);
+            for (int i = 0; i < cab.length; i++) {
+                c.createCell(i).setCellValue(cab[i]);
+            }
+            Row r1 = aba.createRow(3);
+            Object[] l1 = {"CPOS", "2026/03", "1 - Serviços preliminares", "1.1 - Remoções e demolições", "03.01.020",
+                    "Demolição manual de alvenaria", "m3", 100.0, 1000.0, 100000.0, 25.0, 1250.0, 125000.0};
+            Row r2 = aba.createRow(4);
+            Object[] l2 = {"SINAPI", dataBaseSegundaLinha, "2 - Estrutura", "2.1 - Concreto", "94965",
+                    "Concreto fck 25 MPa", "m3", "1.000,00", "1.500,00", "1.500.000,00", "25", "1.875,00",
+                    "1.875.000,00"};
+            for (int i = 0; i < l1.length; i++) {
+                if (l1[i] instanceof Double d) r1.createCell(i).setCellValue(d); else r1.createCell(i).setCellValue((String) l1[i]);
+                r2.createCell(i).setCellValue((String) (l2[i] instanceof String t ? t : String.valueOf(l2[i])));
+            }
+            wb.write(out);
+            return out.toByteArray();
+        }
+    }
+
+    @Test
+    void faroETermoAditivo() throws Exception {
+        long ug = idUg("420031");
+        String ugJson = mvc.perform(get("/api/v1/tabelas/unidades-gestoras").with(administrador()))
+                .andReturn().getResponse().getContentAsString();
+        String nomeUg = JsonPath.<List<String>>read(ugJson, "$[?(@.id == %d)].nome".formatted(ug)).getFirst();
+        String siglaUg = JsonPath.<List<String>>read(ugJson, "$[?(@.id == %d)].sigla".formatted(ug)).getFirst();
+        String cnpjUg = JsonPath.<List<String>>read(ugJson, "$[?(@.id == %d)].cnpj".formatted(ug)).getFirst();
+        mvc.perform(put("/api/v1/tabelas/unidades-gestoras/" + ug).with(administrador()).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"nome":"%s","sigla":"%s","cnpj":%s,"ativa":true,"usaReceita":true,"usaOrcamento":true,"usaContratos":true,
+                                 "audespMunicipio":7107,"audespEntidade":10049}
+                                """.formatted(nomeUg, siglaUg, cnpjUg == null ? "null" : "\"" + cnpjUg + "\"")))
+                .andExpect(status().isOk());
+        long natureza = buscar("/api/v1/classificacoes-despesa", "NATUREZA", "codigo", "4.4.90.51");
+        long modalidade = buscar("/api/v1/apoio-contratos", "MODALIDADE", "descricao", "Pregão Eletrônico");
+        long f = criar("/api/v1/fornecedores", operador(),
+                "{\"tipoPessoa\":\"JURIDICA\",\"documento\":\"55.666.777/0001-81\",\"nome\":\"Construtora Grande Ltda\"}");
+        long contrato = criar("/api/v1/contratos", operador(), """
+                {"unidadeGestoraId":%d,"numero":3503,"ano":2026,"processoAdministrativo":"2026/0003503","situacao":"EM_EXECUCAO",
+                 "objeto":"Construção da nova sede regional","formaContratacao":"LICITACAO","modalidadeId":%d,
+                 "naturezaDespesaId":%d,"valorOriginal":2000000,"dataAssinatura":"2026-03-10",
+                 "dataInicioVigencia":"2026-03-10","prazoVigencia":12,"unidadePrazo":"MESES","fornecedorIds":[%d]}
+                """.formatted(ug, modalidade, natureza, f));
+        long tipo = buscar("/api/v1/apoio-contratos", "TIPO_ADITIVO", "descricao",
+                "Acréscimo de valor e prorrogação do prazo contratual");
+        long aditivo = criar("/api/v1/contratos/" + contrato + "/aditivos", operador(), """
+                {"especie":"ADITIVO","nome":"1º Termo Aditivo","tipoAditivoId":%d,"valor":500000,
+                 "dataAssinatura":"2026-11-10","dataInicioVigencia":"2027-03-10","prazoVigencia":6,"unidadePrazo":"MESES",
+                 "observacao":"Inclui fundação especial"}
+                """.formatted(tipo));
+        long obra = criar("/api/v1/obras", operador(), """
+                {"contratoId":%d,"nome":"Nova sede regional","categoria":7,"tipoObraServico":101,"regimeExecucao":2,
+                 "codigoContratoAudesp":"0123456789012320000182026","codigoEditalAudesp":"012345678901231000182026",
+                 "itensLicitacao":"1",
+                 "enderecos":[{"municipioAudesp":7107,"descricao":"Av. Paulista, 1","latitude":-23.56,"longitude":-46.65}]}
+                """.formatted(contrato));
+
+        // Contrato de R$ 2,5 mi (com o aditivo): FARO obrigatório; falta a planilha e o envio do Ajuste
+        mvc.perform(get("/api/v1/obras/" + obra + "/audesp").with(consulta()))
+                .andExpect(jsonPath("$[?(@.documento == 'FARO')].pendencias[0]")
+                        .value("Importe a planilha orçamentária contratada (aba Planilha orçamentária)."))
+                .andExpect(jsonPath("$[?(@.documento == 'TERMO_ADITIVO')].pendencias[0]")
+                        .value("Informe o código do termo aditivo no Audesp/PNCP (botão Dados do termo)."));
+
+        // Planilha fora do leiaute: erro com a linha
+        mvc.perform(multipart("/api/v1/obras/" + obra + "/planilha")
+                        .file(new MockMultipartFile("arquivo", "orcamento.xlsx", "application/octet-stream",
+                                planilhaContratada("março/26")))
+                        .with(operador()))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("Linha 5: Data-base")));
+
+        // Importa: data-base 03/2026 vira 2026/03; números em texto com milhar
+        mvc.perform(multipart("/api/v1/obras/" + obra + "/planilha")
+                        .file(new MockMultipartFile("arquivo", "orcamento.xlsx", "application/octet-stream",
+                                planilhaContratada("03/2026")))
+                        .with(operador()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.itens.length()").value(2))
+                .andExpect(jsonPath("$.itens[1].dataBase").value("2026/03"))
+                .andExpect(jsonPath("$.itens[1].precoTotal").value(1875000.00))
+                .andExpect(jsonPath("$.precoTotal").value(2000000.00))
+                .andExpect(jsonPath("$.custoTotal").value(1600000.00))
+                .andExpect(jsonPath("$.exigeFaro").value(true))
+                .andExpect(jsonPath("$.arquivo").value("orcamento.xlsx"))
+                .andExpect(jsonPath("$.avisos.length()").value(0));
+
+        // Sem o envio do Ajuste, o FARO não pode ser gerado
+        mvc.perform(get("/api/v1/obras/" + obra + "/audesp/arquivo").param("documento", "FARO").with(consulta()))
+                .andExpect(status().isUnprocessableContent());
+        criar("/api/v1/obras/" + obra + "/envios", operador(),
+                "{\"documento\":\"AJUSTE\",\"dataEnvio\":\"2026-12-01\"}");
+        mvc.perform(get("/api/v1/obras/" + obra + "/audesp").with(consulta()))
+                .andExpect(jsonPath("$[?(@.documento == 'FARO')].pendencias.length()").value(0))
+                .andExpect(jsonPath("$[?(@.documento == 'FARO')].avisos[0]").value(
+                        "Prazo do FARO: até 11/12/2026 (10 dias corridos depois do envio do Ajuste em 01/12/2026)."));
+
+        // Planilha gerada para o FARO: 13 colunas na ordem do leiaute
+        byte[] xlsx = mvc.perform(get("/api/v1/obras/" + obra + "/audesp/arquivo").param("documento", "FARO").with(consulta()))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Type",
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                .andReturn().getResponse().getContentAsByteArray();
+        try (Workbook wb = WorkbookFactory.create(new ByteArrayInputStream(xlsx))) {
+            Sheet aba = wb.getSheetAt(0);
+            assertThat(aba.getRow(0).getCell(0).getStringCellValue()).isEqualTo("Fonte");
+            assertThat(aba.getRow(0).getCell(12).getStringCellValue()).isEqualTo("Preço total");
+            assertThat(aba.getRow(2).getCell(1).getStringCellValue()).isEqualTo("2026/03");
+            assertThat(aba.getRow(2).getCell(12).getNumericCellValue()).isEqualTo(1875000.0);
+        }
+        long envioFaro = criar("/api/v1/obras/" + obra + "/envios", operador(),
+                "{\"documento\":\"FARO\",\"protocolo\":\"FARO-1\",\"dataEnvio\":\"2026-12-05\"}");
+        byte[] enviado = mvc.perform(get("/api/v1/obras/" + obra + "/envios/" + envioFaro + "/arquivo").with(consulta()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+        try (Workbook wb = WorkbookFactory.create(new ByteArrayInputStream(enviado))) {
+            assertThat(wb.getSheetAt(0).getLastRowNum()).isEqualTo(2);
+        }
+        mvc.perform(get("/api/v1/obras/planilha-modelo").with(consulta())).andExpect(status().isOk());
+
+        // Termo aditivo: dados do Audesp e arquivo
+        mvc.perform(put("/api/v1/obras/" + obra + "/termos/" + aditivo).with(operador()).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"codigoTermoAudesp":"012345678901232000018202601","fundamentoLegal":"Lei 14.133/2021, art. 124"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sequencia").value(1))
+                .andExpect(jsonPath("$.codigoTermoAudesp").value("012345678901232000018202601"));
+        JsonNode t = JSON.readTree(baixar("/api/v1/obras/" + obra + "/audesp/arquivo", "documento", "TERMO_ADITIVO",
+                "referencia", String.valueOf(aditivo)));
+        assertThat(t.at("/descritor/codigoTermoContrato").asText()).isEqualTo("012345678901232000018202601");
+        assertThat(t.at("/descritor/entidade").asInt()).isEqualTo(10049);
+        assertThat(t.at("/tipoTermoContratoId").asInt()).isEqualTo(2);
+        assertThat(t.at("/numeroTermoContrato").asText()).isEqualTo("1");
+        assertThat(t.at("/qualificacaoAcrescimoSupressao").asBoolean()).isTrue();
+        assertThat(t.at("/qualificacaoVigencia").asBoolean()).isTrue();
+        assertThat(t.at("/qualificacaoInformativo").asBoolean()).isTrue();
+        assertThat(t.at("/valorAcrescido").decimalValue()).isEqualByComparingTo("500000");
+        assertThat(t.at("/valorGlobal").decimalValue()).isEqualByComparingTo("2500000");
+        assertThat(t.at("/prazoAditadoDias").asInt()).isEqualTo(184);
+        assertThat(t.at("/dataVigenciaFim").asText()).isEqualTo("2027-09-09");
+        assertThat(t.at("/fundamentoLegal").asText()).isEqualTo("Lei 14.133/2021, art. 124");
+
+        // Excluir a planilha: só Gestor/Administrador
+        mvc.perform(delete("/api/v1/obras/" + obra + "/planilha").with(operador())).andExpect(status().isForbidden());
+        mvc.perform(delete("/api/v1/obras/" + obra + "/planilha").with(gestor())).andExpect(status().isNoContent());
+        mvc.perform(get("/api/v1/obras/" + obra + "/planilha").with(consulta()))
+                .andExpect(jsonPath("$.itens.length()").value(0))
+                .andExpect(jsonPath("$.arquivo").doesNotExist());
     }
 }

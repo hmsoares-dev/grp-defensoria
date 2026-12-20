@@ -7,14 +7,18 @@ import br.gov.sp.defensoria.grp.obras.aplicacao.AudespService.Arquivo;
 import br.gov.sp.defensoria.grp.obras.aplicacao.ObrasService;
 import br.gov.sp.defensoria.grp.obras.aplicacao.ObrasService.GrupoSituacao;
 import br.gov.sp.defensoria.grp.obras.aplicacao.ObrasService.ObraComContrato;
+import br.gov.sp.defensoria.grp.obras.aplicacao.PlanilhaService;
 import br.gov.sp.defensoria.grp.obras.dominio.DocumentoAudesp;
 import br.gov.sp.defensoria.grp.obras.dominio.DominiosAudesp;
 import br.gov.sp.defensoria.grp.obras.dominio.EnvioAudesp;
+import br.gov.sp.defensoria.grp.obras.dominio.ItemPlanilha;
 import br.gov.sp.defensoria.grp.obras.dominio.Obra;
 import br.gov.sp.defensoria.grp.obras.dominio.SituacaoObra;
+import br.gov.sp.defensoria.grp.obras.dominio.TermoAditivoAudesp;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -36,8 +40,10 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 /** Obras: cadastro, situações, atualização semestral e arquivos do Audesp (TCE-SP). */
 @RestController
@@ -47,10 +53,12 @@ class ObraController {
 
     private final ObrasService obras;
     private final AudespService audesp;
+    private final PlanilhaService planilhas;
 
-    ObraController(ObrasService obras, AudespService audesp) {
+    ObraController(ObrasService obras, AudespService audesp, PlanilhaService planilhas) {
         this.obras = obras;
         this.audesp = audesp;
+        this.planilhas = planilhas;
     }
 
     // ---------- DTOs ----------
@@ -253,27 +261,27 @@ class ObraController {
     }
 
     record DocumentoDto(DocumentoAudesp documento, String referencia, String titulo, List<String> pendencias,
-                        EnvioDto ultimoEnvio) {
+                        List<String> avisos, EnvioDto ultimoEnvio) {
     }
 
     @GetMapping("/{id:\\d+}/audesp")
     List<DocumentoDto> conferencia(@PathVariable Long id) {
         return audesp.conferencia(id).stream().map(d -> new DocumentoDto(d.documento(), d.referencia(), d.titulo(),
-                d.pendencias(), EnvioDto.de(d.ultimoEnvio()))).toList();
+                d.pendencias(), d.avisos(), EnvioDto.de(d.ultimoEnvio()))).toList();
     }
 
-    static ResponseEntity<byte[]> baixar(Arquivo a, MediaType tipo) {
+    static ResponseEntity<byte[]> baixar(Arquivo a) {
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION,
                         ContentDisposition.attachment().filename(a.nome(), StandardCharsets.UTF_8).build().toString())
-                .contentType(tipo)
+                .contentType(MediaType.parseMediaType(a.tipo()))
                 .body(a.conteudo());
     }
 
     @GetMapping("/{id:\\d+}/audesp/arquivo")
     ResponseEntity<byte[]> arquivo(@PathVariable Long id, @RequestParam DocumentoAudesp documento,
                                    @RequestParam(required = false) String referencia) {
-        return baixar(audesp.gerar(id, documento, referencia), MediaType.APPLICATION_JSON);
+        return baixar(audesp.gerar(id, documento, referencia));
     }
 
     record EnvioRequest(@NotNull(message = "Informe o documento") DocumentoAudesp documento, String referencia,
@@ -293,14 +301,91 @@ class ObraController {
 
     @GetMapping("/{id:\\d+}/envios/{envioId:\\d+}/arquivo")
     ResponseEntity<byte[]> arquivoEnviado(@PathVariable Long id, @PathVariable Long envioId) {
-        EnvioAudesp e = audesp.envio(id, envioId);
-        String nome = "audesp-" + e.getDocumento().arquivo() + "-enviado-" + e.getDataEnvio() + ".json";
-        return baixar(new Arquivo(nome, e.getConteudo().getBytes(StandardCharsets.UTF_8)), MediaType.APPLICATION_JSON);
+        return baixar(audesp.arquivoEnviado(id, envioId));
     }
 
     @DeleteMapping("/{id:\\d+}/envios/{envioId:\\d+}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void excluirEnvio(@PathVariable Long id, @PathVariable Long envioId) {
         audesp.excluirEnvio(id, envioId);
+    }
+
+    // ---------- Planilha orçamentária (FARO) ----------
+
+    record ItemPlanilhaDto(String fonte, String dataBase, String etapa, String subetapa, String codigo,
+                           String descricao, String unidade, BigDecimal quantidade, BigDecimal custoUnitario,
+                           BigDecimal custoTotal, BigDecimal bdi, BigDecimal precoUnitario, BigDecimal precoTotal) {
+        static ItemPlanilhaDto de(ItemPlanilha.Linha l) {
+            return new ItemPlanilhaDto(l.fonte(), l.dataBase(), l.etapa(), l.subetapa(), l.codigo(), l.descricao(),
+                    l.unidade(), l.quantidade(), l.custoUnitario(), l.custoTotal(), l.bdi(), l.precoUnitario(),
+                    l.precoTotal());
+        }
+    }
+
+    record PlanilhaDto(List<ItemPlanilhaDto> itens, BigDecimal custoTotal, BigDecimal precoTotal, List<String> avisos,
+                       boolean exigeFaro, String arquivo, Instant importadaEm, String importadaPor) {
+    }
+
+    private PlanilhaDto planilhaDto(Long id, PlanilhaService.Resumo r) {
+        Obra o = obras.obra(id);
+        return new PlanilhaDto(r.itens().stream().map(ItemPlanilhaDto::de).toList(), r.custoTotal(), r.precoTotal(),
+                r.avisos(), PlanilhaService.exigeFaro(obras.contrato(o)), r.arquivo(), r.importadaEm(),
+                r.importadaPor());
+    }
+
+    @GetMapping("/{id:\\d+}/planilha")
+    PlanilhaDto planilha(@PathVariable Long id) {
+        return planilhaDto(id, planilhas.resumo(id));
+    }
+
+    /** Importa a planilha do Excel no leiaute do FARO; troca a planilha anterior inteira. */
+    @PostMapping(path = "/{id:\\d+}/planilha", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    PlanilhaDto importarPlanilha(@PathVariable Long id, @RequestPart("arquivo") MultipartFile arquivo)
+            throws IOException {
+        return planilhaDto(id, planilhas.importar(id, arquivo.getOriginalFilename(), arquivo.getBytes()));
+    }
+
+    @DeleteMapping("/{id:\\d+}/planilha")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void excluirPlanilha(@PathVariable Long id) {
+        planilhas.excluir(id);
+    }
+
+    @GetMapping("/planilha-modelo")
+    ResponseEntity<byte[]> modeloPlanilha() {
+        return baixar(new Arquivo("modelo-planilha-faro.xlsx", PlanilhaService.modelo(), Arquivo.XLSX));
+    }
+
+    // ---------- Termos aditivos ----------
+
+    record TermoDto(Long aditivoId, int sequencia, String nome, String tipo, BigDecimal valor, LocalDate dataAssinatura,
+                    LocalDate dataFinal, String codigoTermoAudesp, String numeroTermo, boolean alteraFornecedor,
+                    boolean alteraValorUnitario, String fundamentoLegal) {
+        static TermoDto de(AudespService.Termo t) {
+            TermoAditivoAudesp d = t.dados();
+            return new TermoDto(t.aditivo().id(), t.sequencia(), t.aditivo().nome(), t.aditivo().tipo(),
+                    t.aditivo().valor(), t.aditivo().dataAssinatura(), t.aditivo().dataFinal(),
+                    d == null ? null : d.getCodigoTermoAudesp(), d == null ? null : d.getNumeroTermo(),
+                    d != null && d.isAlteraFornecedor(), d != null && d.isAlteraValorUnitario(),
+                    d == null ? null : d.getFundamentoLegal());
+        }
+    }
+
+    record TermoRequest(String codigoTermoAudesp, String numeroTermo, Boolean alteraFornecedor,
+                        Boolean alteraValorUnitario, String fundamentoLegal) {
+    }
+
+    @GetMapping("/{id:\\d+}/termos")
+    List<TermoDto> termos(@PathVariable Long id) {
+        return audesp.termos(id).stream().map(TermoDto::de).toList();
+    }
+
+    @PutMapping("/{id:\\d+}/termos/{aditivoId:\\d+}")
+    TermoDto alterarTermo(@PathVariable Long id, @PathVariable Long aditivoId, @RequestBody TermoRequest r) {
+        audesp.alterarTermo(id, aditivoId, r.codigoTermoAudesp(), r.numeroTermo(),
+                Boolean.TRUE.equals(r.alteraFornecedor()), Boolean.TRUE.equals(r.alteraValorUnitario()),
+                r.fundamentoLegal());
+        return audesp.termos(id).stream().filter(t -> t.aditivo().id().equals(aditivoId)).findFirst()
+                .map(TermoDto::de).orElseThrow();
     }
 }

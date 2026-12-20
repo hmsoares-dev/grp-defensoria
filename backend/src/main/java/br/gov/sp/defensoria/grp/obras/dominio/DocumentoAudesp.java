@@ -9,7 +9,11 @@ public enum DocumentoAudesp {
     /** Atualização Semestral de Obras (referência AAAA-06 ou AAAA-12). */
     ATUALIZACAO_SEMESTRAL("atualizacao-semestral"),
     /** Empenho de Contrato (referência: id do empenho no GRP). */
-    EMPENHO("empenho");
+    EMPENHO("empenho"),
+    /** Termo de Contrato (só termo aditivo; referência: id do aditivo no módulo Contratos). */
+    TERMO_ADITIVO("termo-aditivo"),
+    /** Planilha orçamentária contratada para o FARO (planilha Excel, não JSON; obras acima de R$ 2 milhões). */
+    FARO("faro");
 
     private final String arquivo;
 

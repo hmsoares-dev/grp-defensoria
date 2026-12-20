@@ -59,8 +59,7 @@ class AtualizacaoSemestralController {
     @GetMapping("/arquivo")
     ResponseEntity<byte[]> arquivo(@RequestParam Integer ano, @RequestParam Integer mes,
                                    @RequestParam(required = false) Long unidadeGestoraId) {
-        return ObraController.baixar(audesp.zipSemestral(referencia(ano, mes), unidadeGestoraId),
-                MediaType.parseMediaType("application/zip"));
+        return ObraController.baixar(audesp.zipSemestral(referencia(ano, mes), unidadeGestoraId));
     }
 
     record EnvioLoteRequest(Integer ano, Integer mes, List<Long> obraIds, LocalDate dataEnvio, String protocolo) {
