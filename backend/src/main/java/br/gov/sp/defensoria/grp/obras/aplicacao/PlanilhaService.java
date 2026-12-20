@@ -5,6 +5,7 @@ import br.gov.sp.defensoria.grp.contratos.ContratosParaObras.Contrato;
 import br.gov.sp.defensoria.grp.obras.dominio.ItemPlanilha;
 import br.gov.sp.defensoria.grp.obras.dominio.Obra;
 import br.gov.sp.defensoria.grp.obras.infra.ItemPlanilhaRepository;
+import br.gov.sp.defensoria.grp.obras.infra.MedicaoRepository;
 import java.math.BigDecimal;
 import java.text.NumberFormat;
 import java.util.ArrayList;
@@ -31,12 +32,21 @@ public class PlanilhaService {
 
     private final ObrasService obras;
     private final ItemPlanilhaRepository itens;
+    private final MedicaoRepository medicoes;
     private final AuditorAware<String> auditor;
 
-    PlanilhaService(ObrasService obras, ItemPlanilhaRepository itens, AuditorAware<String> auditor) {
+    PlanilhaService(ObrasService obras, ItemPlanilhaRepository itens, MedicaoRepository medicoes,
+                    AuditorAware<String> auditor) {
         this.obras = obras;
         this.itens = itens;
+        this.medicoes = medicoes;
         this.auditor = auditor;
+    }
+
+    private void exigirSemMedicoes(Long obraId) {
+        if (medicoes.existsByObraId(obraId)) {
+            throw new RegraNegocioException("A obra já tem medições: a planilha não pode mais ser trocada nem excluída.");
+        }
     }
 
     public static boolean exigeFaro(Contrato c) {
@@ -50,6 +60,7 @@ public class PlanilhaService {
         if (conteudo == null || conteudo.length == 0) {
             throw new RegraNegocioException("Escolha o arquivo da planilha.");
         }
+        exigirSemMedicoes(obraId);
         PlanilhaFaro.Resultado r = PlanilhaFaro.ler(conteudo);
         itens.excluirDaObra(obraId);
         int ordem = 1;
@@ -65,6 +76,7 @@ public class PlanilhaService {
 
     public void excluir(Long obraId) {
         obras.obra(obraId);
+        exigirSemMedicoes(obraId);
         itens.excluirDaObra(obraId);
         obras.obra(obraId).limparPlanilha();
     }
