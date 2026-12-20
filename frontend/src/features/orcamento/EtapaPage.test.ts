@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor } from '@testing-library/vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { renderizar } from '../../test/renderizar'
+import { renderizar, usuarioTeste } from '../../test/renderizar'
 import EtapaPage from './EtapaPage.vue'
 
 const ref = (id: number, codigo: string, descricao = `DESC ${codigo}`) => ({ id, codigo, descricao })
@@ -31,7 +31,7 @@ const comparacao = {
 function api() {
   return vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
     const u = String(url)
-    if (u.endsWith('/usuario-atual')) return new Response(JSON.stringify({ login: 'g', perfis: ['GESTOR'] }))
+    if (u.endsWith('/usuario-atual')) return new Response(JSON.stringify(usuarioTeste('GESTOR', 'g')))
     if (u.endsWith('/loas')) return new Response(JSON.stringify([{ exercicio: 2027, situacao: 'PUBLICADA' }]))
     if (init?.method === 'PUT') return new Response(null, { status: 204 })
     if (u.endsWith('/propostas-orcamentarias/2027')) return new Response(JSON.stringify(comparacao))

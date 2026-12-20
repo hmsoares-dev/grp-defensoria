@@ -3,7 +3,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ErroApi } from '../../api/cliente'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
-import { useUsuarioAtual } from '../inicio/usuario'
+import { useAcesso } from '../inicio/usuario'
 import { formatarData, formatarMoeda } from '../receita/formato'
 import {
   anosRecentes,
@@ -21,8 +21,7 @@ import {
 
 /** Frota › Atestados: pesquisa dos atestados das Unidades e abertura de um novo atestado. */
 const router = useRouter()
-const usuario = useUsuarioAtual()
-const podeEditar = computed(() => (usuario.data.value?.perfis ?? []).some((p) => p !== 'CONSULTA'))
+const podeEditar = useAcesso('frota').editar
 const unidades = useUnidadesFrota()
 const hoje = new Date()
 

@@ -2,7 +2,7 @@
 import { useQuasar } from 'quasar'
 import { computed, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
-import { useUsuarioAtual } from '../inicio/usuario'
+import { useAcesso } from '../inicio/usuario'
 import { formatarData, hojeIso } from '../receita/formato'
 import {
   type DadosRecebimento,
@@ -21,8 +21,7 @@ import {
  */
 const props = defineProps<{ obra: Obra }>()
 const $q = useQuasar()
-const usuario = useUsuarioAtual()
-const podeRegistrar = computed(() => (usuario.data.value?.perfis ?? []).some((p) => p === 'GESTOR' || p === 'ADMINISTRADOR'))
+const podeRegistrar = useAcesso('obras').completo
 
 const obraId = computed(() => props.obra.id)
 const recebimento = useRecebimento(obraId)

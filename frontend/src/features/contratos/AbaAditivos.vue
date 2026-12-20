@@ -3,7 +3,7 @@ import { useQuasar } from 'quasar'
 import { computed, reactive, ref, watch } from 'vue'
 import { ErroApi } from '../../api/cliente'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
-import { useUsuarioAtual } from '../inicio/usuario'
+import { useAcesso } from '../inicio/usuario'
 import { formatarData, formatarMoeda, lerValor } from '../receita/formato'
 import {
   type Aditivo,
@@ -32,10 +32,7 @@ const indices = useItensApoio('INDICE_REAJUSTE')
 const garantias = useItensApoio('MODALIDADE_GARANTIA')
 const salvar = useSalvarAditivo(() => props.contrato.id)
 const excluir = useExcluirAditivo()
-const usuario = useUsuarioAtual()
-const podeExcluir = computed(() =>
-  (usuario.data.value?.perfis ?? []).some((p) => p === 'GESTOR' || p === 'ADMINISTRADOR'),
-)
+const podeExcluir = useAcesso('contratos').completo
 const vigente = computed(() => props.contrato.situacao === 'AGUARDANDO_ORDEM_SERVICO' || props.contrato.situacao === 'EM_EXECUCAO')
 
 type Efeito = 'NENHUM' | 'ACRESCIMO' | 'SUPRESSAO'

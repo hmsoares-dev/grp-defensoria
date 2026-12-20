@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor } from '@testing-library/vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { renderizar } from '../../test/renderizar'
+import { renderizar, usuarioTeste } from '../../test/renderizar'
 import ReceitasPage from './ReceitasPage.vue'
 
 const ref = (id: number, codigo: string) => ({ id, codigo, descricao: `DESC ${codigo}` })
@@ -37,7 +37,7 @@ describe('ReceitasPage', () => {
       if (u === '/api/v1/arrecadacoes/7/estorno' && init?.method === 'POST') {
         return new Response(JSON.stringify({ ...receita, situacao: 'ESTORNADA' }))
       }
-      if (u === '/api/v1/usuario-atual') return new Response(JSON.stringify({ login: 'op', perfis: ['OPERADOR'] }))
+      if (u === '/api/v1/usuario-atual') return new Response(JSON.stringify(usuarioTeste('OPERADOR', 'op')))
       return new Response('[]')
     })
     await renderizar(ReceitasPage, { props: { salvo: true }, rota: '/receitas' })
@@ -65,7 +65,7 @@ describe('ReceitasPage', () => {
       if (u.startsWith('/api/v1/arrecadacoes?')) {
         return new Response(JSON.stringify({ itens: [receita], total: 1, pagina: 0, tamanho: 20, totalValor: 1234.56 }))
       }
-      if (u === '/api/v1/usuario-atual') return new Response(JSON.stringify({ login: 'g', perfis: ['GESTOR'] }))
+      if (u === '/api/v1/usuario-atual') return new Response(JSON.stringify(usuarioTeste('GESTOR', 'g')))
       return new Response('[]')
     })
     await renderizar(ReceitasPage, { rota: '/receitas' })
@@ -80,7 +80,7 @@ describe('ReceitasPage', () => {
       if (u.startsWith('/api/v1/arrecadacoes?')) {
         return new Response(JSON.stringify({ itens: [receita], total: 1, pagina: 0, tamanho: 20, totalValor: 1234.56 }))
       }
-      if (u === '/api/v1/usuario-atual') return new Response(JSON.stringify({ login: 'adm', perfis: ['ADMINISTRADOR'] }))
+      if (u === '/api/v1/usuario-atual') return new Response(JSON.stringify(usuarioTeste('ADMINISTRADOR', 'adm')))
       if (u === '/api/v1/arrecadacoes/7/exclusao' && init?.method === 'POST') return new Response(null, { status: 204 })
       return new Response('[]')
     })

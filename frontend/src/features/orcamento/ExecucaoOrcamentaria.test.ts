@@ -1,6 +1,6 @@
 import { screen, waitFor } from '@testing-library/vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { renderizar } from '../../test/renderizar'
+import { renderizar, usuarioTeste } from '../../test/renderizar'
 import AlteracaoPage from './AlteracaoPage.vue'
 import SaldoDotacoesPage from './SaldoDotacoesPage.vue'
 
@@ -28,7 +28,7 @@ function api(extra: (u: string) => unknown | undefined = () => undefined) {
     const resposta = extra(u)
     if (resposta !== undefined) return new Response(JSON.stringify(resposta))
     if (u.endsWith('/loas')) return new Response(JSON.stringify([loa]))
-    if (u.includes('/usuario-atual')) return new Response(JSON.stringify({ login: 'g', perfis: ['GESTOR'], modulos: [], telaInicial: {} }))
+    if (u.includes('/usuario-atual')) return new Response(JSON.stringify(usuarioTeste('GESTOR', 'g')))
     if (u.includes('/saldos'))
       return new Response(
         JSON.stringify({

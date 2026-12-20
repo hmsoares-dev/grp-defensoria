@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { renderizar } from '../../test/renderizar'
+import { renderizar, usuarioTeste } from '../../test/renderizar'
 import AbaAditivos from './AbaAditivos.vue'
 
 const contrato = {
@@ -49,7 +49,7 @@ describe('AbaAditivos', () => {
       if (u.includes('/aditivos')) return new Response(JSON.stringify(aditivos))
       if (u.includes('tipo=TIPO_ADITIVO')) return new Response(JSON.stringify([{ id: 5, tipo: 'TIPO_ADITIVO', descricao: 'Supressão de valor', ativo: true }]))
       if (u.includes('tipo=INDICE_REAJUSTE')) return new Response(JSON.stringify([{ id: 21, tipo: 'INDICE_REAJUSTE', descricao: 'IPCA/IBGE', ativo: true }]))
-      if (u.includes('usuario-atual')) return new Response(JSON.stringify({ login: 'op', perfis: ['OPERADOR'], modulos: [] }))
+      if (u.includes('usuario-atual')) return new Response(JSON.stringify(usuarioTeste('OPERADOR', 'op')))
       return new Response('[]')
     })
   }

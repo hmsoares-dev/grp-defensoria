@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
-import { useUsuarioAtual } from '../inicio/usuario'
+import { useAcesso } from '../inicio/usuario'
 import { opcoes, useUnidadesGestoras } from '../receita/arrecadacao'
 import { formatarMoeda } from '../receita/formato'
 import DialogoProposta from './DialogoProposta.vue'
@@ -42,8 +42,7 @@ watch(
 const comparacao = useComparacaoPropostas(exercicio)
 const dados = computed(() => comparacao.data.value)
 
-const usuario = useUsuarioAtual()
-const podeAlterar = computed(() => (usuario.data.value?.perfis ?? []).some((p) => p === 'GESTOR' || p === 'ADMINISTRADOR'))
+const podeAlterar = useAcesso('orcamento').editar
 
 const unidades = useUnidadesGestoras()
 const opcoesUg = computed(() => opcoes(unidades.data.value, (u) => u.nome))

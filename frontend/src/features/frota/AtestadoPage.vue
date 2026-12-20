@@ -3,7 +3,7 @@ import { useQuasar } from 'quasar'
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ErroApi } from '../../api/cliente'
-import { useUsuarioAtual } from '../inicio/usuario'
+import { useAcesso } from '../inicio/usuario'
 import { baixarArquivo } from '../obras/obras'
 import { formatarData, formatarMoeda } from '../receita/formato'
 import {
@@ -30,10 +30,7 @@ const empresas = useEmpresasFrota()
 const veiculos = useVeiculos()
 const salvar = useSalvarAtestado(id)
 const acao = useAcaoAtestado(id)
-const usuario = useUsuarioAtual()
-const perfis = computed(() => usuario.data.value?.perfis ?? [])
-const podeEditar = computed(() => perfis.value.some((p) => p !== 'CONSULTA'))
-const ehDim = computed(() => perfis.value.some((p) => p === 'GESTOR' || p === 'ADMINISTRADOR'))
+const { editar: podeEditar, completo: ehDim } = useAcesso('frota')
 
 const a = computed(() => consulta.data.value)
 const tipo = computed(() => a.value?.resumo.tipo ?? 'LOCACAO')

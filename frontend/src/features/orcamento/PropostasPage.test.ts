@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { renderizar } from '../../test/renderizar'
+import { renderizar, usuarioTeste } from '../../test/renderizar'
 import PropostasPage from './PropostasPage.vue'
 
 // o gráfico (canvas) não roda no jsdom: troca pelo nome do tipo escolhido
@@ -36,7 +36,7 @@ const comparacao = {
 function api() {
   return vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
     const u = String(url)
-    if (u.endsWith('/usuario-atual')) return new Response(JSON.stringify({ login: 'g', perfis: ['GESTOR'] }))
+    if (u.endsWith('/usuario-atual')) return new Response(JSON.stringify(usuarioTeste('GESTOR', 'g')))
     if (u.endsWith('/loas')) return new Response(JSON.stringify([{ exercicio: 2027, situacao: 'PUBLICADA' }]))
     if (u.endsWith('/propostas-orcamentarias/2027')) {
       return init?.method === 'PUT' ? new Response(null, { status: 204 }) : new Response(JSON.stringify(comparacao))

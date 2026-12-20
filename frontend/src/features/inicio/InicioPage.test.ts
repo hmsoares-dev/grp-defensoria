@@ -7,11 +7,13 @@ import { moduloDaRota } from './modulos'
 
 const gestor: UsuarioAtual = {
   login: 'maria.silva',
-  perfis: ['GESTOR'],
+  perfis: ['Gestor'],
   modulos: [
     { chave: 'receita', nome: 'Receita' },
     { chave: 'orcamento', nome: 'Orçamento' },
   ],
+  acessos: { receita: 'COMPLETO', orcamento: 'COMPLETO' },
+  simulacao: null,
   telaInicial: { personalizada: false, cartoes: [], atalhos: [] },
 }
 
@@ -63,7 +65,7 @@ describe('InicioPage', () => {
   })
 
   it('não mostra o que é de módulo sem acesso', async () => {
-    api({ ...gestor, perfis: ['OPERADOR'], modulos: [{ chave: 'receita', nome: 'Receita' }] })
+    api({ ...gestor, perfis: ['Operador'], modulos: [{ chave: 'receita', nome: 'Receita' }], acessos: { receita: 'EDICAO' } })
     await renderizar(InicioPage)
 
     const modulos = await screen.findByRole('region', { name: 'Seus módulos' })

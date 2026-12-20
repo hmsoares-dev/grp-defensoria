@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
-import { useEhAdministrador, useUsuarioAtual } from '../inicio/usuario'
+import { useAcesso } from '../inicio/usuario'
 import { opcoes, useUnidadesGestoras } from '../receita/arrecadacao'
 import { formatarMoeda } from '../receita/formato'
 import ArquivosProposta from './ArquivosProposta.vue'
@@ -42,9 +42,8 @@ watch(
 const comparacao = useComparacaoPropostas(exercicio)
 const dados = computed(() => comparacao.data.value)
 
-const usuario = useUsuarioAtual()
-const podeAlterar = computed(() => (usuario.data.value?.perfis ?? []).some((p) => p === 'GESTOR' || p === 'ADMINISTRADOR'))
-const ehAdministrador = useEhAdministrador()
+const podeAlterar = useAcesso('orcamento').editar
+const podeImportar = useAcesso('orcamento.importacao').editar
 const aba = ref<'valores' | 'arquivos'>('valores')
 
 const unidades = useUnidadesGestoras()
@@ -95,7 +94,7 @@ function abrir(l: LinhaProposta | null) {
       <div class="row q-gutter-sm items-center">
         <q-select v-model="exercicio" :options="exercicios" label="Exercício" outlined dense style="min-width: 140px" />
         <q-btn
-          v-if="ehAdministrador"
+          v-if="podeImportar"
           unelevated
           color="primary"
           icon="sym_r_upload_file"

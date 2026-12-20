@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor } from '@testing-library/vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { renderizar } from '../../test/renderizar'
+import { renderizar, usuarioTeste } from '../../test/renderizar'
 import AbaExecucao from '../contratos/AbaExecucao.vue'
 import DespesasPage from './DespesasPage.vue'
 import { origemDaDespesa, parametros, filtrosVazios, type Despesa } from './despesas'
@@ -69,7 +69,7 @@ describe('Despesa sem contrato', () => {
             pagamentos: [],
           }),
         )
-      if (u.includes('usuario-atual')) return new Response(JSON.stringify({ login: 'op', perfis: ['OPERADOR'], modulos: [] }))
+      if (u.includes('usuario-atual')) return new Response(JSON.stringify(usuarioTeste('OPERADOR', 'op')))
       return new Response('[]')
     })
     await renderizar(AbaExecucao, { props: { origem: origemDaDespesa(despesa as Despesa) } })

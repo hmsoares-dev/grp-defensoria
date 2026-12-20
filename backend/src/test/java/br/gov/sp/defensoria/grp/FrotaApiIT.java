@@ -149,7 +149,7 @@ class FrotaApiIT {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.resumo.situacao").value("ENVIADO"));
         enviar(put("/api/v1/frota/atestados/" + id), operador(), dados.formatted(c.locadora(), c.locado(), "5346"))
                 .andExpect(status().isUnprocessableEntity());
-        mvc.perform(delete("/api/v1/frota/atestados/" + id).with(operador())).andExpect(status().isUnprocessableEntity());
+        mvc.perform(delete("/api/v1/frota/atestados/" + id).with(gestor())).andExpect(status().isUnprocessableEntity());
 
         // painel do DIM: entregue e com gasto da locação
         String painel = mvc.perform(get("/api/v1/frota/painel?ano=" + ym.getYear() + "&mes=" + ym.getMonthValue())
@@ -267,7 +267,8 @@ class FrotaApiIT {
         mvc.perform(post("/api/v1/frota/atestados/" + id + "/envio").with(operador()))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("ocorrências")));
-        mvc.perform(delete("/api/v1/frota/atestados/" + id).with(operador())).andExpect(status().isNoContent());
+        mvc.perform(delete("/api/v1/frota/atestados/" + id).with(operador())).andExpect(status().isForbidden());
+        mvc.perform(delete("/api/v1/frota/atestados/" + id).with(gestor())).andExpect(status().isNoContent());
     }
 
     @Test

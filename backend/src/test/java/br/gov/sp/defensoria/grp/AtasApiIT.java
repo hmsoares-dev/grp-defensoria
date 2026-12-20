@@ -233,7 +233,9 @@ class AtasApiIT {
         // com contrato vinculado, não
         mvc.perform(delete("/api/v1/atas/" + ata).with(gestor())).andExpect(status().isUnprocessableContent());
 
-        mvc.perform(delete("/api/v1/atas/" + ata + "/contratos/" + contrato).with(operador()))
+        // desvincular é exclusão: o Operador (inclui e altera) não pode; o Gestor (acesso completo) pode
+        mvc.perform(delete("/api/v1/atas/" + ata + "/contratos/" + contrato).with(operador())).andExpect(status().isForbidden());
+        mvc.perform(delete("/api/v1/atas/" + ata + "/contratos/" + contrato).with(gestor()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(0)));
 

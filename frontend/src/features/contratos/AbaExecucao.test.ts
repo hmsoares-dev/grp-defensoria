@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { renderizar } from '../../test/renderizar'
+import { renderizar, usuarioTeste } from '../../test/renderizar'
 import AbaExecucao from './AbaExecucao.vue'
 import { lerNumeroOuNulo, totalMeses } from './execucao'
 
@@ -50,7 +50,7 @@ describe('AbaExecucao', () => {
       if (u.includes('/execucao')) return new Response(JSON.stringify(execucao))
       if (u.includes('/dotacoes')) return new Response(JSON.stringify([empenho.dotacao]))
       if (u.includes('unidades-gestoras')) return new Response(JSON.stringify([contrato.unidadeGestora]))
-      if (u.includes('usuario-atual')) return new Response(JSON.stringify({ login: 'op', perfis: ['OPERADOR'], modulos: [] }))
+      if (u.includes('usuario-atual')) return new Response(JSON.stringify(usuarioTeste('OPERADOR', 'op')))
       return new Response('[]')
     })
     await renderizar(AbaExecucao, { props: { contrato } })

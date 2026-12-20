@@ -3,7 +3,7 @@ import { useQuasar } from 'quasar'
 import { computed, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
-import { useUsuarioAtual } from '../inicio/usuario'
+import { useAcesso } from '../inicio/usuario'
 import { formatarData, formatarMoeda, hojeIso } from '../receita/formato'
 import {
   type DadosManutencao,
@@ -17,10 +17,7 @@ import {
 
 /** Frota › Revisões e reparos: acompanhamento da manutenção dos veículos próprios (sem atestado). */
 const $q = useQuasar()
-const usuario = useUsuarioAtual()
-const perfis = computed(() => usuario.data.value?.perfis ?? [])
-const podeEditar = computed(() => perfis.value.some((p) => p !== 'CONSULTA'))
-const podeExcluir = computed(() => perfis.value.some((p) => p === 'GESTOR' || p === 'ADMINISTRADOR'))
+const { editar: podeEditar, completo: podeExcluir } = useAcesso('frota')
 const lista = useManutencoes()
 const veiculos = useVeiculos()
 const salvar = useSalvarManutencao()

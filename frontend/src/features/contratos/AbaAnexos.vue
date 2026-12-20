@@ -3,7 +3,7 @@ import { useQuasar } from 'quasar'
 import { computed, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
 import { formatarData } from '../receita/formato'
-import { useUsuarioAtual } from '../inicio/usuario'
+import { moduloDaBase, useAcesso } from '../inicio/usuario'
 import {
   type Anexo,
   formatarTamanho,
@@ -25,12 +25,8 @@ const lista = useAnexos(base)
 const tipos = useItensApoio('TIPO_ANEXO')
 const incluir = useIncluirAnexo(base)
 const desativar = useDesativarAnexo(base)
-const usuario = useUsuarioAtual()
 const alterarTitulo = useAlterarTituloAnexo(base)
-const podeEditar = computed(() => (usuario.data.value?.perfis ?? []).some((p) => p !== 'CONSULTA'))
-const podeDesativar = computed(() =>
-  (usuario.data.value?.perfis ?? []).some((p) => p === 'GESTOR' || p === 'ADMINISTRADOR'),
-)
+const { editar: podeEditar, completo: podeDesativar } = useAcesso(() => moduloDaBase(base.value))
 const mostrarInativos = ref(false)
 const visiveis = computed(() => (lista.data.value ?? []).filter((a) => mostrarInativos.value || a.ativo))
 

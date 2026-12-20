@@ -292,7 +292,8 @@ class ContratosApiIT {
         mvc.perform(get("/api/v1/contratos/" + id + "/responsaveis").with(consulta()))
                 .andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].centroCusto.descricao").value("CTI"));
-        mvc.perform(delete("/api/v1/responsaveis/" + r).with(operador())).andExpect(status().isNoContent());
+        mvc.perform(delete("/api/v1/responsaveis/" + r).with(operador())).andExpect(status().isForbidden());
+        mvc.perform(delete("/api/v1/responsaveis/" + r).with(gestor())).andExpect(status().isNoContent());
 
         long tipo = idApoio("TIPO_ANEXO", "Contrato assinado");
         var arquivo = new MockMultipartFile("arquivo", "contrato.pdf", "application/pdf", "PDF de teste".getBytes());

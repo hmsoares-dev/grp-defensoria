@@ -3,7 +3,7 @@ import { useQuasar } from 'quasar'
 import { computed, reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
 import { opcoesApoio, useItensApoio } from '../contratos/contratos'
-import { useUsuarioAtual } from '../inicio/usuario'
+import { useAcesso } from '../inicio/usuario'
 import { formatarMoeda } from '../receita/formato'
 import {
   type Ata,
@@ -25,10 +25,7 @@ const lista = useItensAta(() => props.ata.id)
 const unidades = useItensApoio('UNIDADE_FORNECIMENTO')
 const salvar = useSalvarItemAta(() => props.ata.id)
 const excluir = useExcluirItemAta()
-const usuario = useUsuarioAtual()
-const podeExcluir = computed(() =>
-  (usuario.data.value?.perfis ?? []).some((p) => p === 'GESTOR' || p === 'ADMINISTRADOR'),
-)
+const podeExcluir = useAcesso('atas').completo
 
 const totais = computed(() => {
   const itens = lista.data.value ?? []

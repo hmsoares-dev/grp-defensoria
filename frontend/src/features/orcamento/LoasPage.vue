@@ -2,14 +2,14 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { formatarData, formatarMoeda } from '../receita/formato'
-import { useEhAdministrador } from '../inicio/usuario'
+import { useAcesso } from '../inicio/usuario'
 import DialogoDadosLei from './DialogoDadosLei.vue'
 import { type Loa, SITUACOES_LOA, useLoas } from './orcamento'
 
 const router = useRouter()
 const lista = useLoas()
 const criando = ref(false)
-const ehAdministrador = useEhAdministrador()
+const podeImportar = useAcesso('orcamento.importacao').editar
 
 function abrir(loa: Loa) {
   router.push(`/orcamento/loa/${loa.exercicio}`)
@@ -35,7 +35,7 @@ const colunas = [
       </div>
       <div class="row q-gutter-sm">
         <q-btn
-          v-if="ehAdministrador"
+          v-if="podeImportar"
           outline
           color="primary"
           icon="sym_r_upload_file"

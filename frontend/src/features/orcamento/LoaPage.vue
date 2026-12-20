@@ -5,7 +5,7 @@ import { ErroApi } from '../../api/cliente'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
 import { opcoes, useUnidadesGestoras } from '../receita/arrecadacao'
 import { formatarData, formatarMoeda, lerValor } from '../receita/formato'
-import { useEhAdministrador } from '../inicio/usuario'
+import { useAcesso } from '../inicio/usuario'
 import AbaArquivosLoa from './AbaArquivosLoa.vue'
 import DialogoDadosLei from './DialogoDadosLei.vue'
 import DialogoDotacao from './DialogoDotacao.vue'
@@ -32,7 +32,8 @@ const opcoesUg = computed(() => opcoes(unidades.data.value, (u) => u.nome))
 
 const emElaboracao = computed(() => loa.data.value?.situacao === 'EM_ELABORACAO')
 const aba = ref<'despesa' | 'receita' | 'resumo' | 'arquivos'>('despesa')
-const ehAdministrador = useEhAdministrador()
+const podeImportar = useAcesso('orcamento.importacao').editar
+const podePublicar = useAcesso('orcamento.publicacao').editar
 const editandoLei = ref(false)
 const incluindo = ref(false)
 const aviso = ref<string | null>(null)
@@ -142,7 +143,7 @@ const colunasResumo = (titulo: string) => [
       <div v-if="loa.data.value" class="row q-gutter-sm">
         <q-btn outline color="primary" icon="sym_r_compare" label="Comparar com POS e PLOA" :to="`/orcamento/propostas?exercicio=${exercicio}`" />
         <q-btn
-          v-if="emElaboracao && ehAdministrador"
+          v-if="emElaboracao && podeImportar"
           outline
           color="primary"
           icon="sym_r_upload_file"
@@ -158,7 +159,7 @@ const colunasResumo = (titulo: string) => [
           @click="editandoLei = true"
         />
         <q-btn
-          v-if="emElaboracao"
+          v-if="emElaboracao && podePublicar"
           unelevated
           color="primary"
           icon="sym_r_verified"

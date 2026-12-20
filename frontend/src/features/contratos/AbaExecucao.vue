@@ -54,13 +54,13 @@ const pct = (v: number, base: number | null) =>
           <ExecEmpenhos :origem="origem" :execucao="execucao" />
         </q-tab-panel>
         <q-tab-panel name="notas" class="q-px-none">
-          <ExecNotas :execucao="execucao" />
+          <ExecNotas :origem="origem" :execucao="execucao" />
         </q-tab-panel>
         <q-tab-panel name="programacoes" class="q-px-none">
-          <ExecProgramacoes :execucao="execucao" />
+          <ExecProgramacoes :origem="origem" :execucao="execucao" />
         </q-tab-panel>
         <q-tab-panel name="pagamentos" class="q-px-none">
-          <ExecPagamentos :execucao="execucao" />
+          <ExecPagamentos :origem="origem" :execucao="execucao" />
         </q-tab-panel>
       </q-tab-panels>
     </template>

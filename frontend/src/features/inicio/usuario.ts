@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
-import { computed } from 'vue'
+import { computed, type MaybeRefOrGetter, toValue } from 'vue'
 import { getJson, putJson } from '../../api/cliente'
 import type { ChaveModulo } from './modulos'
 
@@ -10,10 +10,20 @@ export interface TelaInicial {
   atalhos: string[]
 }
 
+/** Níveis de acesso de um perfil em cada módulo ou tarefa (módulo Perfis de acesso). */
+export type Nivel = 'CONSULTA' | 'EDICAO' | 'COMPLETO'
+
 export interface UsuarioAtual {
   login: string
+  /** Nomes dos perfis do usuário. */
   perfis: string[]
   modulos: { chave: ChaveModulo; nome: string }[]
+  /** Nível em cada módulo ou tarefa (ex.: "contratos", "receita.exclusao"); sem chave = sem acesso. */
+  acessos: Record<string, Nivel>
+  /** Nome do perfil que o Administrador está simulando (só no computador local); null no uso normal. */
+  simulacao: string | null
+  /** Se dá para simular perfis (só no computador local, sem login). */
+  simulacaoDisponivel?: boolean
   telaInicial: TelaInicial
 }
 
@@ -23,10 +33,29 @@ export function useUsuarioAtual() {
   return useQuery({ queryKey: CHAVE, queryFn: () => getJson<UsuarioAtual>('/usuario-atual'), staleTime: 60_000 })
 }
 
-/** Se o usuário tem o perfil Administrador. A API confere de novo: isto só esconde o que o perfil não pode usar. */
-export function useEhAdministrador() {
+const ORDEM: Record<Nivel, number> = { CONSULTA: 1, EDICAO: 2, COMPLETO: 3 }
+
+/** Se o usuário tem pelo menos o nível exigido no módulo ou tarefa. */
+export function temNivel(usuario: UsuarioAtual | undefined, area: string, exigido: Nivel): boolean {
+  const nivel = usuario?.acessos?.[area]
+  return !!nivel && ORDEM[nivel] >= ORDEM[exigido]
+}
+
+/**
+ * O que o usuário pode fazer num módulo ou tarefa: consultar, incluir e alterar (editar) ou tudo (completo,
+ * que também exclui e aprova). A API confere de novo: isto só esconde o que o perfil não pode usar.
+ */
+export function useAcesso(area: MaybeRefOrGetter<string>) {
   const usuario = useUsuarioAtual()
-  return computed(() => usuario.data.value?.perfis.includes('ADMINISTRADOR') ?? false)
+  const nivel = (exigido: Nivel) => computed(() => temNivel(usuario.data.value, toValue(area), exigido))
+  return { consultar: nivel('CONSULTA'), editar: nivel('EDICAO'), completo: nivel('COMPLETO') }
+}
+
+/** Módulo dono de um endereço da API usado por telas compartilhadas (anexos, execução financeira). */
+export function moduloDaBase(base: string): 'contratos' | 'atas' | 'despesas' {
+  if (base.startsWith('/atas')) return 'atas'
+  if (base.startsWith('/despesas-sem-contrato')) return 'despesas'
+  return 'contratos'
 }
 
 export function useSalvarTelaInicial() {
@@ -35,11 +64,4 @@ export function useSalvarTelaInicial() {
     mutationFn: (tela: { cartoes: string[]; atalhos: string[] }) => putJson<UsuarioAtual>('/usuario-atual/tela-inicial', tela),
     onSuccess: (usuario) => cliente.setQueryData(CHAVE, usuario),
   })
-}
-
-export const NOMES_PERFIS: Record<string, string> = {
-  CONSULTA: 'Consulta',
-  OPERADOR: 'Operador',
-  GESTOR: 'Gestor',
-  ADMINISTRADOR: 'Administrador',
 }

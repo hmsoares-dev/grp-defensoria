@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { ErroApi } from '../../api/cliente'
-import { useUsuarioAtual } from '../inicio/usuario'
+import { useAcesso } from '../inicio/usuario'
 import { formatarMoeda, hojeIso, lerValor } from '../receita/formato'
 import GraficoCurvaS from './GraficoCurvaS.vue'
 import {
@@ -20,8 +20,7 @@ import {
  * executado em cada mês, comparado com o medido (medições aprovadas).
  */
 const props = defineProps<{ obra: Obra }>()
-const usuario = useUsuarioAtual()
-const podeEditar = computed(() => (usuario.data.value?.perfis ?? []).some((p) => p !== 'CONSULTA'))
+const podeEditar = useAcesso('obras').editar
 
 const obraId = computed(() => props.obra.id)
 const cronograma = useCronograma(obraId)
