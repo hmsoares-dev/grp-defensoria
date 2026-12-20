@@ -327,14 +327,43 @@ class ContratosApiIT {
     }
 
     @Test
+    void tiposDeAditivoSaoOs17DoSistemaAtualEPodemSerExcluidosSeNaoUsados() throws Exception {
+        mvc.perform(get("/api/v1/apoio-contratos").param("tipo", "TIPO_ADITIVO").with(consulta()))
+                .andExpect(jsonPath("$", hasSize(17)))
+                .andExpect(jsonPath("$[?(@.descricao == 'Reajustamento de preços')]", hasSize(1)))
+                .andExpect(jsonPath("$[?(@.descricao == 'Substituição de garantia de execução')]", hasSize(1)))
+                .andExpect(jsonPath("$[?(@.descricao == 'Supressão de valor')]", hasSize(0)));
+
+        long novo = criar("/api/v1/apoio-contratos", administrador(),
+                "{\"tipo\":\"TIPO_ADITIVO\",\"descricao\":\"Tipo provisório\"}");
+        mvc.perform(delete("/api/v1/apoio-contratos/" + novo).with(gestor())).andExpect(status().isForbidden());
+        mvc.perform(delete("/api/v1/apoio-contratos/" + novo).with(administrador())).andExpect(status().isNoContent());
+
+        // em uso: não exclui, orienta a desativar
+        long ug = idUg("420101");
+        long f = fornecedor("26.587.364/0001-03", "Tipo em Uso Ltda");
+        long id = criar("/api/v1/contratos", operador(), contrato(ug, 6001, f, LocalDate.of(2026, 1, 1), 12, "MESES", ""));
+        long emUso = criar("/api/v1/apoio-contratos", administrador(),
+                "{\"tipo\":\"TIPO_ADITIVO\",\"descricao\":\"Tipo em uso\"}");
+        criar("/api/v1/contratos/" + id + "/aditivos", operador(), """
+                {"especie":"ADITIVO","nome":"1º Termo Aditivo","tipoAditivoId":%d,"valor":0}
+                """.formatted(emUso));
+        mvc.perform(delete("/api/v1/apoio-contratos/" + emUso).with(administrador()))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.startsWith("Este item já é usado")));
+        mvc.perform(get("/api/v1/apoio-contratos").param("tipo", "TIPO_ADITIVO").with(consulta()))
+                .andExpect(jsonPath("$[?(@.descricao == 'Tipo em uso')]", hasSize(1)));
+    }
+
+    @Test
     void aditivosProrrogamEAtualizamValorEReajusteAplicaIndice() throws Exception {
         long ug = idUg("420101");
         long f = fornecedor("60.701.190/0001-04", "Aditivos Ltda");
         // 125.000,50 de 01/01/2026 a 31/12/2026
         long id = criar("/api/v1/contratos", operador(),
                 contrato(ug, 2001, f, LocalDate.of(2026, 1, 1), 12, "MESES", ""));
-        long prorrogacao = idApoio("TIPO_ADITIVO", "Acréscimo de valor e prorrogação do prazo contratual");
-        long supressao = idApoio("TIPO_ADITIVO", "Supressão de valor");
+        long prorrogacao = idApoio("TIPO_ADITIVO", "Acréscimo de valor por aumento de quantitativo");
+        long supressao = idApoio("TIPO_ADITIVO", "Redução de valor por supressão de quantitativo");
         long indice = idApoio("INDICE_REAJUSTE", "IPCA/IBGE");
 
         // 1º aditivo: + 25.000,10 (20%) e mais 12 meses a partir de 01/01/2027

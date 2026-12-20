@@ -3,9 +3,9 @@ import { useQuasar } from 'quasar'
 import { computed, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
 import { usePodeAlterarTabelas } from '../tabelas/tabelas'
-import { type ItemApoio, TIPOS_APOIO, type TipoItemApoio, useAlterarItemApoio, useIncluirItemApoio, useItensApoio } from './contratos'
+import { type ItemApoio, TIPOS_APOIO, type TipoItemApoio, useAlterarItemApoio, useExcluirItemApoio, useIncluirItemApoio, useItensApoio } from './contratos'
 
-/** Lista de apoio do contrato (centros de custo, modalidades...), no módulo Tabelas. Incluir e alterar: Administrador. */
+/** Lista de apoio do contrato (centros de custo, modalidades...), no módulo Tabelas. Incluir, alterar e excluir: Administrador. */
 const props = defineProps<{ tipo: TipoItemApoio }>()
 const $q = useQuasar()
 
@@ -13,6 +13,7 @@ const config = computed(() => TIPOS_APOIO[props.tipo])
 const lista = useItensApoio(() => props.tipo)
 const incluir = useIncluirItemApoio()
 const alterar = useAlterarItemApoio()
+const excluir = useExcluirItemApoio()
 const podeEditar = usePodeAlterarTabelas()
 
 const aberto = ref(false)
@@ -41,10 +42,27 @@ async function salvar() {
       await incluir.mutateAsync({ tipo: props.tipo, descricao: descricao.value.trim() })
     }
     aberto.value = false
-    $q.notify({ message: 'Salvo.', color: 'primary', icon: 'sym_r_check_circle', timeout: 2000 })
   } catch (e) {
     erro.value = e instanceof ErroApi ? e.message : 'Não foi possível salvar.'
   }
+}
+
+const erroExclusao = ref<string | null>(null)
+
+function confirmarExclusao(item: ItemApoio) {
+  $q.dialog({
+    title: `Excluir ${config.value.singular}?`,
+    message: `“${item.descricao}” será excluído. Se já estiver em uso, o sistema não deixa excluir; nesse caso, desative.`,
+    cancel: { label: 'Cancelar', outline: true, color: 'primary' },
+    ok: { label: 'Excluir', unelevated: true, color: 'negative' },
+  }).onOk(async () => {
+    erroExclusao.value = null
+    try {
+      await excluir.mutateAsync(item.id)
+    } catch (e) {
+      erroExclusao.value = e instanceof ErroApi ? e.message : 'Não foi possível excluir.'
+    }
+  })
 }
 
 const colunas = [
@@ -67,6 +85,8 @@ const colunas = [
       Itens inativos não aparecem para escolher em novos contratos, mas continuam nos contratos antigos.
     </p>
 
+    <p v-if="erroExclusao" role="alert" class="aviso aviso--alerta"><q-icon name="sym_r_error" />{{ erroExclusao }}</p>
+
     <p v-if="lista.isPending.value" class="texto-secundario">Carregando…</p>
     <p v-else-if="lista.data.value?.length === 0" class="texto-secundario">Nenhum item cadastrado.</p>
     <q-table
@@ -87,6 +107,16 @@ const colunas = [
           <q-td>{{ i.ativo ? 'Ativo' : 'Inativo' }}</q-td>
           <q-td class="text-right">
             <q-btn v-if="podeEditar" flat dense no-caps color="primary" icon="sym_r_edit" label="Alterar" @click="abrir(i)" />
+            <q-btn
+              v-if="podeEditar"
+              flat
+              dense
+              no-caps
+              color="primary"
+              icon="sym_r_delete"
+              label="Excluir"
+              @click="confirmarExclusao(i)"
+            />
           </q-td>
         </q-tr>
       </template>
