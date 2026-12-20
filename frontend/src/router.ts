@@ -150,6 +150,18 @@ rotas.push(
 
 // ---------- Módulo de Obras ----------
 rotas.push(
+  { path: '/frota', name: 'painel-frota', component: () => import('./features/frota/PainelFrotaPage.vue') },
+  { path: '/frota/atestados', name: 'atestados-frota', component: () => import('./features/frota/AtestadosPage.vue') },
+  {
+    path: '/frota/atestados/:id(\\d+)',
+    name: 'atestado-frota',
+    component: () => import('./features/frota/AtestadoPage.vue'),
+    props: (r) => ({ id: Number(r.params.id) }),
+  },
+  { path: '/frota/veiculos', name: 'veiculos-frota', component: () => import('./features/frota/VeiculosPage.vue') },
+  { path: '/frota/manutencoes', name: 'manutencoes-frota', component: () => import('./features/frota/ManutencoesPage.vue') },
+  { path: '/frota/unidades', name: 'unidades-frota', component: () => import('./features/frota/UnidadesPage.vue') },
+  { path: '/frota/empresas', name: 'empresas-frota', component: () => import('./features/frota/EmpresasPage.vue') },
   { path: '/obras', name: 'obras', component: () => import('./features/obras/ObrasPage.vue') },
   { path: '/obras/nova', name: 'nova-obra', component: () => import('./features/obras/ObraPage.vue') },
   { path: '/obras/painel', name: 'painel-obras', component: () => import('./features/obras/PainelObrasPage.vue') },
