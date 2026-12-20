@@ -3,12 +3,18 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderizar } from '../../test/renderizar'
 import { moduloDaRota } from '../inicio/modulos'
 import AbaAudesp from './AbaAudesp.vue'
+import AbaCronograma from './AbaCronograma.vue'
+import AbaDiario from './AbaDiario.vue'
+import AbaMedicoes from './AbaMedicoes.vue'
 import AbaPlanilha from './AbaPlanilha.vue'
 import AtualizacaoSemestralPage from './AtualizacaoSemestralPage.vue'
 import FormularioObra from './FormularioObra.vue'
 import ObrasPage from './ObrasPage.vue'
 import {
   agruparPorEtapa,
+  mesesEntre,
+  rotuloMes,
+  somarMeses,
   dadosDaObra,
   nomeDoArquivo,
   type Obra,
@@ -18,6 +24,11 @@ import {
   situacaoParalisada,
   urlArquivoAudesp,
 } from './obras'
+
+// o gráfico (canvas) não roda no jsdom
+vi.mock('vue-echarts', () => ({
+  default: { props: ['option'], template: '<div data-testid="grafico">{{ option.series.length }} séries</div>' },
+}))
 
 const contrato = {
   id: 10,
@@ -377,6 +388,155 @@ describe('Obras', () => {
       codigoTermoAudesp: '012345678901232000018202601',
       numeroTermo: '1',
       alteraFornecedor: false,
+    })
+  })
+
+  it('meses do cronograma', () => {
+    expect(rotuloMes('2026-10')).toBe('out/2026')
+    expect(somarMeses('2026-11', 3)).toBe('2027-02')
+    expect(somarMeses('2026-01', -1)).toBe('2025-12')
+    expect(mesesEntre('2026-10', '2027-01')).toBe(4)
+  })
+
+  it('cronograma: mostra etapas e medido, distribui e salva os valores por mês', async () => {
+    const chamadas: { url: string; metodo: string; corpo: unknown }[] = []
+    const cronograma = {
+      valorTotal: 2000000,
+      etapas: [
+        { etapa: '1 - Serviços preliminares', valorPlanilha: 125000, previsto: 125000, realizado: 125000, percentualRealizado: 100 },
+        { etapa: '2 - Estrutura', valorPlanilha: 1875000, previsto: 375000, realizado: 0, percentualRealizado: 0 },
+      ],
+      parcelas: [
+        { etapa: '1 - Serviços preliminares', mes: '2026-10', valor: 125000 },
+        { etapa: '2 - Estrutura', mes: '2026-11', valor: 375000 },
+      ],
+      realizados: [{ etapa: '1 - Serviços preliminares', mes: '2026-10', valor: 125000 }],
+      meses: [
+        { mes: '2026-10', previsto: 125000, previstoAcumulado: 125000, percentualPrevistoAcumulado: 6.25, realizado: 125000, realizadoAcumulado: 125000, percentualRealizadoAcumulado: 6.25 },
+        { mes: '2026-11', previsto: 375000, previstoAcumulado: 500000, percentualPrevistoAcumulado: 25, realizado: 0, realizadoAcumulado: 125000, percentualRealizadoAcumulado: 6.25 },
+      ],
+      avisos: ['Etapa 2 - Estrutura: o cronograma prevê R$ 375.000,00, mas a etapa vale R$ 1.875.000,00 na planilha.'],
+    }
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+      const u = String(url)
+      const metodo = init?.method ?? 'GET'
+      chamadas.push({ url: u, metodo, corpo: init?.body ? JSON.parse(String(init.body)) : null })
+      if (u.endsWith('/usuario-atual')) return usuario('OPERADOR')
+      if (u === '/api/v1/obras/7/cronograma') return new Response(JSON.stringify(cronograma))
+      return new Response('[]')
+    })
+    await renderizar(AbaCronograma, { props: { obra } })
+
+    expect(await screen.findByText(/o cronograma prevê/)).toBeInTheDocument()
+    expect(screen.getByTestId('grafico')).toHaveTextContent('4 séries')
+    expect(screen.getByText('medido 125.000,00')).toBeInTheDocument()
+    // período vem das parcelas: out/2026 e nov/2026
+    expect(screen.getByLabelText('2 - Estrutura, nov/2026')).toHaveValue('375.000,00')
+    expect(screen.getByLabelText('2 - Estrutura, out/2026')).toHaveValue('')
+
+    await fireEvent.update(screen.getByLabelText('2 - Estrutura, out/2026'), '1.500.000,00')
+    await fireEvent.click(screen.getByRole('button', { name: 'Salvar cronograma' }))
+    await waitFor(() => expect(chamadas.some((c) => c.metodo === 'PUT')).toBe(true))
+    expect(chamadas.find((c) => c.metodo === 'PUT')!.corpo).toEqual({
+      parcelas: [
+        { etapa: '1 - Serviços preliminares', mes: '2026-10', valor: 125000 },
+        { etapa: '2 - Estrutura', mes: '2026-10', valor: 1500000 },
+        { etapa: '2 - Estrutura', mes: '2026-11', valor: 375000 },
+      ],
+    })
+  })
+
+  it('medições: lança a nova medição, avisa acima do contratado e o gestor aprova', async () => {
+    const chamadas: { url: string; metodo: string; corpo: unknown }[] = []
+    const linha = {
+      itemId: 1, etapa: '1 - Serviços preliminares', subetapa: '1.1', codigo: '03.01.020', descricao: 'Demolição manual',
+      unidade: 'm3', quantidadeContratada: 100, precoUnitario: 1250, anterior: 40, nesta: 0, acumulado: 40, saldo: 60,
+      valorNesta: 0, valorAcumulado: 50000,
+    }
+    const medicao = {
+      id: 9, numero: 2, periodoInicio: '2026-11-01', periodoFim: '2026-11-30', observacao: null, situacao: 'RASCUNHO',
+      valor: 25000, valorAcumulado: 75000, percentualAcumulado: 60, aprovadaEm: null, aprovadaPor: null,
+      criadoEm: '2026-12-01T10:00:00Z', criadoPor: 'maria',
+    }
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+      const u = String(url)
+      const metodo = init?.method ?? 'GET'
+      chamadas.push({ url: u, metodo, corpo: init?.body ? JSON.parse(String(init.body)) : null })
+      if (u.endsWith('/usuario-atual')) return usuario('GESTOR')
+      if (u === '/api/v1/obras/7/planilha') return new Response(JSON.stringify({ itens: [{}], avisos: [] }))
+      if (u === '/api/v1/obras/7/medicoes' && metodo === 'GET') return new Response(JSON.stringify([]))
+      if (u === '/api/v1/obras/7/medicoes/nova') return new Response(JSON.stringify([linha]))
+      if (u === '/api/v1/obras/7/medicoes' && metodo === 'POST')
+        return new Response(JSON.stringify({ medicao, linhas: [{ ...linha, nesta: 20 }], valorContratado: 125000 }))
+      if (u === '/api/v1/obras/7/medicoes/9')
+        return new Response(JSON.stringify({ medicao, linhas: [{ ...linha, nesta: 20 }], valorContratado: 125000 }))
+      if (u === '/api/v1/obras/7/medicoes/9/aprovacao')
+        return new Response(JSON.stringify({ medicao: { ...medicao, situacao: 'APROVADA' }, linhas: [], valorContratado: 125000 }))
+      return new Response('[]')
+    })
+    await renderizar(AbaMedicoes, { props: { obra } })
+
+    await fireEvent.click(await screen.findByRole('button', { name: 'Nova medição' }))
+    const entrada = await screen.findByLabelText('Quantidade medida de 03.01.020')
+    await fireEvent.update(entrada, '70')
+    expect(screen.getByText(/acumulado acima do contratado/)).toBeInTheDocument()
+    await fireEvent.update(entrada, '20')
+    expect(screen.queryByText(/acumulado acima do contratado/)).toBeNull()
+    expect(screen.getAllByText('25.000,00').length).toBeGreaterThan(0)
+
+    await fireEvent.update(screen.getByLabelText('Início do período *'), '2026-11-01')
+    await fireEvent.update(screen.getByLabelText('Fim do período *'), '2026-11-30')
+    await fireEvent.click(screen.getByRole('button', { name: 'Salvar medição' }))
+    await waitFor(() => expect(chamadas.some((c) => c.metodo === 'POST')).toBe(true))
+    expect(chamadas.find((c) => c.metodo === 'POST')!.corpo).toEqual({
+      periodoInicio: '2026-11-01', periodoFim: '2026-11-30', observacao: null, itens: [{ itemId: 1, quantidade: 20 }],
+    })
+    expect(await screen.findByText(/Medição 2 salva/)).toBeInTheDocument()
+
+    await fireEvent.click(await screen.findByRole('button', { name: 'Aprovar' }))
+    const dialogo = await screen.findByRole('dialog')
+    await fireEvent.click(within(dialogo).getByRole('button', { name: 'Aprovar' }))
+    await waitFor(() => expect(chamadas.some((c) => c.url.endsWith('/medicoes/9/aprovacao'))).toBe(true))
+  })
+
+  it('diário de obra: lista com tempo e ocorrência e grava um registro novo', async () => {
+    const chamadas: { url: string; metodo: string; corpo: unknown }[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+      const u = String(url)
+      const metodo = init?.method ?? 'GET'
+      chamadas.push({ url: u, metodo, corpo: init?.body ? JSON.parse(String(init.body)) : null })
+      if (u.endsWith('/usuario-atual')) return usuario('OPERADOR')
+      if (u === '/api/v1/obras/7/diario' && metodo === 'GET')
+        return new Response(
+          JSON.stringify([
+            {
+              id: 1, data: '2026-12-01', climaManha: 'BOM', climaTarde: 'CHUVA', trabalhadores: 12,
+              atividades: 'Concretagem da laje', ocorrencias: 'Chuva parou a obra às 15h', responsavel: 'Eng. Maria',
+              criadoEm: '2026-12-01T20:00:00Z', criadoPor: 'maria', alteradoEm: null, alteradoPor: null,
+            },
+          ]),
+        )
+      if (u === '/api/v1/obras/7/diario' && metodo === 'POST') return new Response(JSON.stringify({ id: 2, data: '2026-12-02' }))
+      return new Response('[]')
+    })
+    await renderizar(AbaDiario, { props: { obra } })
+
+    expect(await screen.findByText('Concretagem da laje')).toBeInTheDocument()
+    expect(screen.getByText(/Chuva parou a obra/)).toBeInTheDocument()
+    expect(screen.getByText(/1 com ocorrência/)).toBeInTheDocument()
+    // Operador não exclui
+    expect(screen.queryByRole('button', { name: /Excluir o registro/ })).toBeNull()
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Novo registro' }))
+    const dialogo = await screen.findByRole('dialog')
+    await fireEvent.update(within(dialogo).getByLabelText('Data *'), '2026-12-02')
+    await fireEvent.update(within(dialogo).getByLabelText('Trabalhadores na obra *'), '8')
+    await fireEvent.update(within(dialogo).getByLabelText('Atividades do dia *'), 'Alvenaria do 2º pavimento')
+    await fireEvent.click(within(dialogo).getByRole('button', { name: 'Salvar' }))
+    await waitFor(() => expect(chamadas.some((c) => c.metodo === 'POST')).toBe(true))
+    expect(chamadas.find((c) => c.metodo === 'POST')!.corpo).toMatchObject({
+      data: '2026-12-02', climaManha: 'BOM', climaTarde: 'BOM', trabalhadores: 8, atividades: 'Alvenaria do 2º pavimento',
+      ocorrencias: null,
     })
   })
 })

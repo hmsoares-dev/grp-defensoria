@@ -588,3 +588,229 @@ export function useSalvarTermo(obraId: MaybeRefOrGetter<number>) {
     onSuccess: () => invalidarObras(cliente),
   })
 }
+
+// ---------- Cronograma físico-financeiro (gestão interna) ----------
+
+export interface ParcelaCronograma {
+  etapa: string
+  /** "AAAA-MM" */
+  mes: string
+  valor: number
+}
+
+export interface EtapaCronograma {
+  etapa: string
+  valorPlanilha: number
+  previsto: number
+  realizado: number
+  percentualRealizado: number
+}
+
+export interface MesCronograma {
+  mes: string
+  previsto: number
+  previstoAcumulado: number
+  percentualPrevistoAcumulado: number
+  realizado: number
+  realizadoAcumulado: number
+  percentualRealizadoAcumulado: number
+}
+
+export interface Cronograma {
+  valorTotal: number
+  etapas: EtapaCronograma[]
+  parcelas: ParcelaCronograma[]
+  realizados: ParcelaCronograma[]
+  meses: MesCronograma[]
+  avisos: string[]
+}
+
+export function useCronograma(obraId: MaybeRefOrGetter<number>) {
+  return useQuery({
+    queryKey: ['obras', 'cronograma', computed(() => toValue(obraId))],
+    queryFn: () => getJson<Cronograma>(`/obras/${toValue(obraId)}/cronograma`),
+  })
+}
+
+export function useSalvarCronograma(obraId: MaybeRefOrGetter<number>) {
+  const cliente = useQueryClient()
+  return useMutation({
+    mutationFn: (parcelas: ParcelaCronograma[]) =>
+      putJson<Cronograma>(`/obras/${toValue(obraId)}/cronograma`, { parcelas }),
+    onSuccess: () => invalidarObras(cliente),
+  })
+}
+
+const MESES_CURTOS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
+
+/** "2026-10" → "out/2026" */
+export function rotuloMes(mes: string): string {
+  const [ano, m] = mes.split('-')
+  return `${MESES_CURTOS[Number(m) - 1]}/${ano}`
+}
+
+/** "2026-11" + 3 → "2027-02" */
+export function somarMeses(mes: string, n: number): string {
+  const [ano, m] = mes.split('-').map(Number)
+  const total = ano * 12 + (m - 1) + n
+  return `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, '0')}`
+}
+
+/** Quantos meses de "inicio" a "fim", contando os dois ("2026-10" a "2026-12" → 3). */
+export function mesesEntre(inicio: string, fim: string): number {
+  const [a1, m1] = inicio.split('-').map(Number)
+  const [a2, m2] = fim.split('-').map(Number)
+  return (a2 * 12 + m2) - (a1 * 12 + m1) + 1
+}
+
+// ---------- Medições ----------
+
+export type SituacaoMedicao = 'RASCUNHO' | 'APROVADA'
+
+export interface Medicao {
+  id: number
+  numero: number
+  periodoInicio: string
+  periodoFim: string
+  observacao: string | null
+  situacao: SituacaoMedicao
+  valor: number
+  valorAcumulado: number
+  percentualAcumulado: number
+  aprovadaEm: string | null
+  aprovadaPor: string | null
+  criadoEm: string
+  criadoPor: string
+}
+
+export interface LinhaMedicao {
+  itemId: number
+  etapa: string
+  subetapa: string
+  codigo: string
+  descricao: string
+  unidade: string
+  quantidadeContratada: number
+  precoUnitario: number
+  anterior: number
+  nesta: number
+  acumulado: number
+  saldo: number
+  valorNesta: number
+  valorAcumulado: number
+}
+
+export interface BoletimMedicao {
+  medicao: Medicao
+  linhas: LinhaMedicao[]
+  valorContratado: number
+}
+
+export interface DadosMedicao {
+  periodoInicio: string
+  periodoFim: string
+  observacao: string | null
+  itens: { itemId: number; quantidade: number }[]
+}
+
+export function useMedicoes(obraId: MaybeRefOrGetter<number>) {
+  return useQuery({
+    queryKey: ['obras', 'medicoes', computed(() => toValue(obraId))],
+    queryFn: () => getJson<Medicao[]>(`/obras/${toValue(obraId)}/medicoes`),
+  })
+}
+
+/** Linhas para a medição aberta: a nova (id null) ou uma já lançada. */
+export function useBoletim(obraId: MaybeRefOrGetter<number>, medicaoId: MaybeRefOrGetter<number | null>) {
+  return useQuery({
+    queryKey: ['obras', 'medicoes', computed(() => toValue(obraId)), computed(() => toValue(medicaoId) ?? 'nova')],
+    queryFn: async (): Promise<BoletimMedicao | { medicao: null; linhas: LinhaMedicao[] }> => {
+      const id = toValue(medicaoId)
+      if (id == null) {
+        return { medicao: null, linhas: await getJson<LinhaMedicao[]>(`/obras/${toValue(obraId)}/medicoes/nova`) }
+      }
+      return getJson<BoletimMedicao>(`/obras/${toValue(obraId)}/medicoes/${id}`)
+    },
+  })
+}
+
+export function useSalvarMedicao(obraId: MaybeRefOrGetter<number>) {
+  const cliente = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, dados }: { id: number | null; dados: DadosMedicao }) =>
+      id == null
+        ? postJson<BoletimMedicao>(`/obras/${toValue(obraId)}/medicoes`, dados)
+        : putJson<BoletimMedicao>(`/obras/${toValue(obraId)}/medicoes/${id}`, dados),
+    onSuccess: () => invalidarObras(cliente),
+  })
+}
+
+export function useAcaoMedicao(obraId: MaybeRefOrGetter<number>) {
+  const cliente = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, acao }: { id: number; acao: 'aprovacao' | 'reabertura' | 'exclusao' }): Promise<unknown> =>
+      acao === 'exclusao'
+        ? deleteJson(`/obras/${toValue(obraId)}/medicoes/${id}`)
+        : postJson<BoletimMedicao>(`/obras/${toValue(obraId)}/medicoes/${id}/${acao}`, {}),
+    onSuccess: () => invalidarObras(cliente),
+  })
+}
+
+export function urlBoletimMedicao(obraId: number, medicaoId: number): string {
+  return `/api/v1/obras/${obraId}/medicoes/${medicaoId}/boletim`
+}
+
+// ---------- Diário de obra ----------
+
+export type Clima = 'BOM' | 'NUBLADO' | 'CHUVA' | 'IMPRATICAVEL'
+
+export const CLIMAS: { value: Clima; label: string; icone: string }[] = [
+  { value: 'BOM', label: 'Bom', icone: 'sym_r_sunny' },
+  { value: 'NUBLADO', label: 'Nublado', icone: 'sym_r_cloud' },
+  { value: 'CHUVA', label: 'Chuva', icone: 'sym_r_rainy' },
+  { value: 'IMPRATICAVEL', label: 'Impraticável', icone: 'sym_r_thunderstorm' },
+]
+
+export interface DadosRegistroDiario {
+  data: string
+  climaManha: Clima
+  climaTarde: Clima
+  trabalhadores: number
+  atividades: string
+  ocorrencias: string | null
+  responsavel: string | null
+}
+
+export interface RegistroDiario extends DadosRegistroDiario {
+  id: number
+  criadoEm: string
+  criadoPor: string
+  alteradoEm: string | null
+  alteradoPor: string | null
+}
+
+export function useDiario(obraId: MaybeRefOrGetter<number>) {
+  return useQuery({
+    queryKey: ['obras', 'diario', computed(() => toValue(obraId))],
+    queryFn: () => getJson<RegistroDiario[]>(`/obras/${toValue(obraId)}/diario`),
+  })
+}
+
+export function useSalvarRegistroDiario(obraId: MaybeRefOrGetter<number>) {
+  const cliente = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, dados }: { id: number | null; dados: DadosRegistroDiario }) =>
+      id == null
+        ? postJson<RegistroDiario>(`/obras/${toValue(obraId)}/diario`, dados)
+        : putJson<RegistroDiario>(`/obras/${toValue(obraId)}/diario/${id}`, dados),
+    onSuccess: () => invalidarObras(cliente),
+  })
+}
+
+export function useExcluirRegistroDiario(obraId: MaybeRefOrGetter<number>) {
+  const cliente = useQueryClient()
+  return useMutation({
+    mutationFn: (id: number) => deleteJson(`/obras/${toValue(obraId)}/diario/${id}`),
+    onSuccess: () => invalidarObras(cliente),
+  })
+}

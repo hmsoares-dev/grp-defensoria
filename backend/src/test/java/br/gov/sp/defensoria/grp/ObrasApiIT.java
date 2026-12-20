@@ -81,6 +81,12 @@ class ObrasApiIT {
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
     }
 
+    private long criarMedicao(String base, String corpo) throws Exception {
+        String r = mvc.perform(post(base + "/medicoes").with(operador()).contentType(MediaType.APPLICATION_JSON).content(corpo))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        return JsonPath.<Number>read(r, "$.medicao.id").longValue();
+    }
+
     private long buscar(String url, String tipo, String campo, String valor) throws Exception {
         String json = mvc.perform(get(url).param("tipo", tipo).with(consulta())).andReturn().getResponse().getContentAsString();
         List<Integer> ids = JsonPath.read(json, "$[?(@." + campo + " == '" + valor + "')].id");
@@ -482,5 +488,181 @@ class ObrasApiIT {
         mvc.perform(get("/api/v1/obras/" + obra + "/planilha").with(consulta()))
                 .andExpect(jsonPath("$.itens.length()").value(0))
                 .andExpect(jsonPath("$.arquivo").doesNotExist());
+    }
+
+    @Test
+    void cronogramaMedicoesEDiario() throws Exception {
+        long ug = idUg("420101");
+        long natureza = buscar("/api/v1/classificacoes-despesa", "NATUREZA", "codigo", "4.4.90.51");
+        long modalidade = buscar("/api/v1/apoio-contratos", "MODALIDADE", "descricao", "Pregão Eletrônico");
+        long f = criar("/api/v1/fornecedores", operador(),
+                "{\"tipoPessoa\":\"JURIDICA\",\"documento\":\"77.889.900/0001-66\",\"nome\":\"Construtora Medida Ltda\"}");
+        long contrato = criar("/api/v1/contratos", operador(), """
+                {"unidadeGestoraId":%d,"numero":3504,"ano":2026,"processoAdministrativo":"2026/0003504","situacao":"EM_EXECUCAO",
+                 "objeto":"Ampliação do prédio","formaContratacao":"LICITACAO","modalidadeId":%d,
+                 "naturezaDespesaId":%d,"valorOriginal":2000000,"dataAssinatura":"2026-09-10",
+                 "dataInicioVigencia":"2026-09-10","prazoVigencia":12,"unidadePrazo":"MESES","fornecedorIds":[%d]}
+                """.formatted(ug, modalidade, natureza, f));
+        long obra = criar("/api/v1/obras", operador(), """
+                {"contratoId":%d,"nome":"Ampliação do prédio","categoria":7,"tipoObraServico":101,"regimeExecucao":2,
+                 "enderecos":[{"municipioAudesp":7107,"descricao":"Rua A, 1","latitude":-23.56,"longitude":-46.65}]}
+                """.formatted(contrato));
+        String base = "/api/v1/obras/" + obra;
+
+        // Sem planilha: nem cronograma nem medição
+        mvc.perform(put(base + "/cronograma").with(operador()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"parcelas\":[]}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.detail").value("Importe a planilha orçamentária antes de montar o cronograma."));
+        mvc.perform(post(base + "/medicoes").with(operador()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"periodoInicio\":\"2026-10-01\",\"periodoFim\":\"2026-10-31\",\"itens\":[]}"))
+                .andExpect(status().isUnprocessableContent());
+        mvc.perform(multipart(base + "/planilha")
+                        .file(new MockMultipartFile("arquivo", "orcamento.xlsx", "application/octet-stream",
+                                planilhaContratada("03/2026")))
+                        .with(operador()))
+                .andExpect(status().isOk());
+
+        // Cronograma: etapa 2 prevista com R$ 50 mil a menos que a planilha (aviso)
+        mvc.perform(put(base + "/cronograma").with(operador()).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"parcelas":[
+                                  {"etapa":"1 - Serviços preliminares","mes":"2026-10","valor":125000},
+                                  {"etapa":"2 - Estrutura","mes":"2026-10","valor":375000},
+                                  {"etapa":"2 - Estrutura","mes":"2026-11","valor":750000},
+                                  {"etapa":"2 - Estrutura","mes":"2026-12","valor":700000},
+                                  {"etapa":"2 - Estrutura","mes":"2027-01","valor":0}]}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.valorTotal").value(2000000.00))
+                .andExpect(jsonPath("$.parcelas.length()").value(4))
+                .andExpect(jsonPath("$.meses.length()").value(3))
+                .andExpect(jsonPath("$.meses[0].mes").value("2026-10"))
+                .andExpect(jsonPath("$.meses[2].previstoAcumulado").value(1950000.00))
+                .andExpect(jsonPath("$.meses[2].percentualPrevistoAcumulado").value(97.50))
+                .andExpect(jsonPath("$.avisos.length()").value(1))
+                .andExpect(jsonPath("$.avisos[0]").value(org.hamcrest.Matchers.startsWith("Etapa 2 - Estrutura: o cronograma prevê")));
+        mvc.perform(put(base + "/cronograma").with(operador()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"parcelas\":[{\"etapa\":\"9 - Inexistente\",\"mes\":\"2026-10\",\"valor\":1}]}"))
+                .andExpect(status().isUnprocessableContent());
+
+        // Itens para a medição nova
+        String nova = mvc.perform(get(base + "/medicoes/nova").with(consulta()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[1].saldo").value(1000.00))
+                .andReturn().getResponse().getContentAsString();
+        long demolicao = JsonPath.<Number>read(nova, "$[0].itemId").longValue();
+        long concreto = JsonPath.<Number>read(nova, "$[1].itemId").longValue();
+
+        long m1 = criarMedicao(base, """
+                {"periodoInicio":"2026-10-01","periodoFim":"2026-10-31","observacao":"Primeira medição",
+                 "itens":[{"itemId":%d,"quantidade":100},{"itemId":%d,"quantidade":200}]}
+                """.formatted(demolicao, concreto));
+        mvc.perform(get(base + "/medicoes").with(consulta()))
+                .andExpect(jsonPath("$[0].numero").value(1))
+                .andExpect(jsonPath("$[0].situacao").value("RASCUNHO"))
+                .andExpect(jsonPath("$[0].valor").value(500000.00));
+        // período sobreposto e acumulado acima do contratado
+        mvc.perform(post(base + "/medicoes").with(operador()).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"periodoInicio":"2026-10-15","periodoFim":"2026-11-30","itens":[{"itemId":%d,"quantidade":1}]}
+                                """.formatted(concreto)))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("sobrepõe ao da medição 1")));
+        mvc.perform(post(base + "/medicoes").with(operador()).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"periodoInicio":"2026-11-01","periodoFim":"2026-11-30","itens":[{"itemId":%d,"quantidade":1}]}
+                                """.formatted(demolicao)))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("passa da quantidade contratada")));
+        long m2 = criarMedicao(base, """
+                {"periodoInicio":"2026-11-01","periodoFim":"2026-11-30","itens":[{"itemId":%d,"quantidade":300.5}]}
+                """.formatted(concreto));
+        mvc.perform(put(base + "/medicoes/" + m2).with(operador()).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"periodoInicio":"2026-11-01","periodoFim":"2026-11-30","itens":[{"itemId":%d,"quantidade":300}]}
+                                """.formatted(concreto)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.medicao.valor").value(562500.00));
+
+        // Com medições, a planilha fica travada
+        mvc.perform(multipart(base + "/planilha")
+                        .file(new MockMultipartFile("arquivo", "orcamento.xlsx", "application/octet-stream",
+                                planilhaContratada("03/2026")))
+                        .with(operador()))
+                .andExpect(status().isUnprocessableContent());
+        mvc.perform(delete(base + "/planilha").with(gestor())).andExpect(status().isUnprocessableContent());
+
+        // Aprovar: Gestor/Administrador; aprovada fica travada e entra no realizado
+        mvc.perform(post(base + "/medicoes/" + m1 + "/aprovacao").with(operador())).andExpect(status().isForbidden());
+        mvc.perform(post(base + "/medicoes/" + m1 + "/aprovacao").with(gestor()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.medicao.situacao").value("APROVADA"));
+        mvc.perform(put(base + "/medicoes/" + m1).with(operador()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"periodoInicio\":\"2026-10-01\",\"periodoFim\":\"2026-10-31\",\"itens\":[]}"))
+                .andExpect(status().isUnprocessableContent());
+        mvc.perform(get(base + "/cronograma").with(consulta()))
+                .andExpect(jsonPath("$.meses[0].realizado").value(500000.00))
+                .andExpect(jsonPath("$.meses[1].realizado").value(0))
+                .andExpect(jsonPath("$.meses[2].percentualRealizadoAcumulado").value(25.00))
+                .andExpect(jsonPath("$.etapas[0].percentualRealizado").value(100.00))
+                .andExpect(jsonPath("$.etapas[1].realizado").value(375000.00));
+        mvc.perform(get(base + "/medicoes/" + m2).with(consulta()))
+                .andExpect(jsonPath("$.linhas[1].anterior").value(200.00))
+                .andExpect(jsonPath("$.linhas[1].nesta").value(300.00))
+                .andExpect(jsonPath("$.linhas[1].saldo").value(500.00))
+                .andExpect(jsonPath("$.medicao.valorAcumulado").value(1062500.00))
+                .andExpect(jsonPath("$.medicao.percentualAcumulado").value(53.13));
+        byte[] boletim = mvc.perform(get(base + "/medicoes/" + m2 + "/boletim").with(consulta()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+        try (Workbook wb = WorkbookFactory.create(new ByteArrayInputStream(boletim))) {
+            assertThat(wb.getSheetAt(0).getRow(0).getCell(0).getStringCellValue()).isEqualTo("Boletim de medição nº 2");
+        }
+
+        // Excluir: só rascunho e só a última; reabrir só o Administrador
+        mvc.perform(delete(base + "/medicoes/" + m1).with(gestor())).andExpect(status().isUnprocessableContent());
+        mvc.perform(post(base + "/medicoes/" + m1 + "/reabertura").with(gestor())).andExpect(status().isForbidden());
+        mvc.perform(post(base + "/medicoes/" + m1 + "/reabertura").with(administrador()))
+                .andExpect(jsonPath("$.medicao.situacao").value("RASCUNHO"));
+        mvc.perform(delete(base + "/medicoes/" + m1).with(gestor()))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.startsWith("Só a última medição")));
+        mvc.perform(delete(base + "/medicoes/" + m2).with(operador())).andExpect(status().isForbidden());
+        mvc.perform(delete(base + "/medicoes/" + m2).with(gestor())).andExpect(status().isNoContent());
+
+        // Diário de obra: um registro por dia, sem data futura
+        mvc.perform(post(base + "/diario").with(operador()).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"data":"%s","climaManha":"BOM","climaTarde":"BOM","trabalhadores":5,"atividades":"x"}
+                                """.formatted(java.time.LocalDate.now().plusDays(1))))
+                .andExpect(status().isUnprocessableContent());
+        long r1 = criar(base + "/diario", operador(), """
+                {"data":"2026-12-01","climaManha":"BOM","climaTarde":"CHUVA","trabalhadores":12,
+                 "atividades":"Concretagem da laje do 1º pavimento","ocorrencias":"Chuva às 15h parou a obra",
+                 "responsavel":"Eng. Maria"}
+                """);
+        mvc.perform(post(base + "/diario").with(operador()).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"data":"2026-12-01","climaManha":"BOM","climaTarde":"BOM","trabalhadores":5,"atividades":"y"}
+                                """))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.detail").value("Já há registro no diário para 01/12/2026. Altere o registro existente."));
+        mvc.perform(put(base + "/diario/" + r1).with(operador()).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"data":"2026-12-01","climaManha":"NUBLADO","climaTarde":"CHUVA","trabalhadores":14,
+                                 "atividades":"Concretagem da laje do 1º pavimento"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.trabalhadores").value(14))
+                .andExpect(jsonPath("$.ocorrencias").doesNotExist());
+        mvc.perform(get(base + "/diario").with(consulta()))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].climaManha").value("NUBLADO"));
+        mvc.perform(delete(base + "/diario/" + r1).with(operador())).andExpect(status().isForbidden());
+        mvc.perform(delete(base + "/diario/" + r1).with(gestor())).andExpect(status().isNoContent());
+
+        // A obra (sem envio ao TCE-SP) ainda pode ser excluída com medições e cronograma
+        mvc.perform(delete(base).with(gestor())).andExpect(status().isNoContent());
     }
 }

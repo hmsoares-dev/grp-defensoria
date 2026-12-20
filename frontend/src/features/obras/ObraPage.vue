@@ -6,6 +6,9 @@ import { ErroApi } from '../../api/cliente'
 import { useUsuarioAtual } from '../inicio/usuario'
 import { formatarData, formatarMoeda } from '../receita/formato'
 import AbaAudesp from './AbaAudesp.vue'
+import AbaCronograma from './AbaCronograma.vue'
+import AbaDiario from './AbaDiario.vue'
+import AbaMedicoes from './AbaMedicoes.vue'
 import AbaPlanilha from './AbaPlanilha.vue'
 import AbaSituacoes from './AbaSituacoes.vue'
 import FormularioObra from './FormularioObra.vue'
@@ -26,9 +29,10 @@ const consulta = useObra(obraId)
 const obra = computed(() => consulta.data.value ?? null)
 const excluir = useExcluirObra()
 
-type Aba = 'obra' | 'situacoes' | 'planilha' | 'audesp'
+const ABAS = ['obra', 'situacoes', 'planilha', 'cronograma', 'medicoes', 'diario', 'audesp'] as const
+type Aba = (typeof ABAS)[number]
 const abaInicial = router.currentRoute.value.query.aba
-const aba = ref<Aba>(abaInicial === 'situacoes' || abaInicial === 'planilha' || abaInicial === 'audesp' ? abaInicial : 'obra')
+const aba = ref<Aba>(ABAS.includes(abaInicial as Aba) ? (abaInicial as Aba) : 'obra')
 const aviso = ref<string | null>(null)
 const erro = ref<string | null>(null)
 
@@ -50,7 +54,7 @@ function confirmarExclusao() {
   erro.value = null
   $q.dialog({
     title: 'Excluir esta obra?',
-    message: `“${o.nome}” e o histórico de situações serão apagados. O contrato continua no módulo Contratos.`,
+    message: `“${o.nome}”, o histórico de situações, a planilha, o cronograma, as medições e o diário serão apagados. O contrato continua no módulo Contratos.`,
     cancel: { label: 'Cancelar', outline: true, color: 'primary' },
     ok: { label: 'Excluir', unelevated: true, color: 'negative' },
   }).onOk(async () => {
@@ -112,6 +116,9 @@ function confirmarExclusao() {
         <q-tab name="obra" icon="sym_r_construction" label="Dados da obra" />
         <q-tab name="situacoes" icon="sym_r_timeline" label="Situação" :disable="!obra" />
         <q-tab name="planilha" icon="sym_r_table_view" label="Planilha orçamentária" :disable="!obra" />
+        <q-tab name="cronograma" icon="sym_r_calendar_month" label="Cronograma" :disable="!obra" />
+        <q-tab name="medicoes" icon="sym_r_straighten" label="Medições" :disable="!obra" />
+        <q-tab name="diario" icon="sym_r_menu_book" label="Diário de obra" :disable="!obra" />
         <q-tab name="audesp" icon="sym_r_cloud_upload" label="Envio ao TCE-SP" :disable="!obra" />
       </q-tabs>
       <p v-if="!obra" class="texto-secundario q-mt-sm">Salve a obra para registrar a situação e gerar os arquivos do TCE-SP.</p>
@@ -131,6 +138,15 @@ function confirmarExclusao() {
         </q-tab-panel>
         <q-tab-panel v-if="obra" name="planilha" class="q-px-none q-pt-lg">
           <AbaPlanilha :obra="obra" />
+        </q-tab-panel>
+        <q-tab-panel v-if="obra" name="cronograma" class="q-px-none q-pt-lg">
+          <AbaCronograma :obra="obra" />
+        </q-tab-panel>
+        <q-tab-panel v-if="obra" name="medicoes" class="q-px-none q-pt-lg">
+          <AbaMedicoes :obra="obra" />
+        </q-tab-panel>
+        <q-tab-panel v-if="obra" name="diario" class="q-px-none q-pt-lg">
+          <AbaDiario :obra="obra" />
         </q-tab-panel>
         <q-tab-panel v-if="obra" name="audesp" class="q-px-none q-pt-lg">
           <AbaAudesp :obra="obra" />
