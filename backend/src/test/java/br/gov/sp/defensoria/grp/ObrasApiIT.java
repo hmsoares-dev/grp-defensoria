@@ -384,7 +384,7 @@ class ObrasApiIT {
                  "dataInicioVigencia":"2026-03-10","prazoVigencia":12,"unidadePrazo":"MESES","fornecedorIds":[%d]}
                 """.formatted(ug, modalidade, natureza, f));
         long tipo = buscar("/api/v1/apoio-contratos", "TIPO_ADITIVO", "descricao",
-                "Acréscimo de valor e prorrogação do prazo contratual");
+                "Acréscimo de valor por aumento de quantitativo");
         long aditivo = criar("/api/v1/contratos/" + contrato + "/aditivos", operador(), """
                 {"especie":"ADITIVO","nome":"1º Termo Aditivo","tipoAditivoId":%d,"valor":500000,
                  "dataAssinatura":"2026-11-10","dataInicioVigencia":"2027-03-10","prazoVigencia":6,"unidadePrazo":"MESES",
