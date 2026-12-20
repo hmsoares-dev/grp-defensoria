@@ -665,4 +665,112 @@ class ObrasApiIT {
         // A obra (sem envio ao TCE-SP) ainda pode ser excluída com medições e cronograma
         mvc.perform(delete(base).with(gestor())).andExpect(status().isNoContent());
     }
+
+    @Test
+    void recebimentoEPainel() throws Exception {
+        long ug = idUg("420101");
+        long natureza = buscar("/api/v1/classificacoes-despesa", "NATUREZA", "codigo", "4.4.90.51");
+        long modalidade = buscar("/api/v1/apoio-contratos", "MODALIDADE", "descricao", "Pregão Eletrônico");
+        long f = criar("/api/v1/fornecedores", operador(),
+                "{\"tipoPessoa\":\"JURIDICA\",\"documento\":\"66.554.400/0001-57\",\"nome\":\"Construtora Entrega Ltda\"}");
+        long contrato = criar("/api/v1/contratos", operador(), """
+                {"unidadeGestoraId":%d,"numero":3505,"ano":2026,"processoAdministrativo":"2026/0003505","situacao":"EM_EXECUCAO",
+                 "objeto":"Reforma do anexo","formaContratacao":"LICITACAO","modalidadeId":%d,
+                 "naturezaDespesaId":%d,"valorOriginal":2000000,"dataAssinatura":"2026-01-02",
+                 "dataInicioVigencia":"2026-01-02","prazoVigencia":12,"unidadePrazo":"MESES","fornecedorIds":[%d]}
+                """.formatted(ug, modalidade, natureza, f));
+        long obra = criar("/api/v1/obras", operador(), """
+                {"contratoId":%d,"nome":"Reforma do anexo","categoria":7,"tipoObraServico":101,"regimeExecucao":2,
+                 "dataInicioObra":"2026-01-05","prazoExecucaoDias":100,
+                 "enderecos":[{"municipioAudesp":7107,"descricao":"Rua B, 2","latitude":-23.56,"longitude":-46.65}]}
+                """.formatted(contrato));
+        String base = "/api/v1/obras/" + obra;
+        mvc.perform(multipart(base + "/planilha")
+                        .file(new MockMultipartFile("arquivo", "orcamento.xlsx", "application/octet-stream",
+                                planilhaContratada("03/2026")))
+                        .with(operador()))
+                .andExpect(status().isOk());
+        mvc.perform(put(base + "/cronograma").with(operador()).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"parcelas":[{"etapa":"1 - Serviços preliminares","mes":"2026-02","valor":125000},
+                                             {"etapa":"2 - Estrutura","mes":"2026-03","valor":1875000}]}
+                                """))
+                .andExpect(status().isOk());
+        criar(base + "/situacoes", operador(), "{\"codigo\":10,\"dataSituacao\":\"2026-01-05\"}");
+
+        // Painel: prazo vencido, medido abaixo do previsto e diário vazio
+        String painel = mvc.perform(get("/api/v1/obras/painel").with(consulta()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String linha = "$[?(@.id == %d)]".formatted(obra);
+        assertThat(JsonPath.<List<Object>>read(painel, linha + ".dataPrevistaTermino")).containsExactly("2026-04-14");
+        assertThat(JsonPath.<List<Number>>read(painel, linha + ".percentualPrevisto").getFirst().doubleValue()).isEqualTo(100.0);
+        assertThat(JsonPath.<List<Number>>read(painel, linha + ".percentualMedido").getFirst().doubleValue()).isEqualTo(0.0);
+        assertThat(JsonPath.<List<List<String>>>read(painel, linha + ".alertas").getFirst()).contains(
+                "Prazo de execução vencido em 14/04/2026.",
+                "Medido (0,0%) abaixo do previsto (100,0%).",
+                "Diário de obra sem nenhum registro.");
+
+        // Recebimento: definitivo só depois do provisório; registrar só Gestor/Administrador
+        mvc.perform(put(base + "/recebimento/definitivo").with(gestor()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"dataRecebimento\":\"2026-07-10\",\"responsaveis\":\"Comissão\"}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.detail").value("Registre antes o recebimento provisório."));
+        String provisorio = """
+                {"dataComunicacao":"2026-05-10","dataRecebimento":"2026-06-01","responsaveis":"Eng. Ana Souza - fiscal do contrato",
+                 "observacao":"Pintura da fachada com retoques","prazoDefinitivoDias":30}
+                """;
+        mvc.perform(put(base + "/recebimento/provisorio").with(operador()).contentType(MediaType.APPLICATION_JSON)
+                        .content(provisorio))
+                .andExpect(status().isForbidden());
+        mvc.perform(put(base + "/recebimento/provisorio").with(gestor()).contentType(MediaType.APPLICATION_JSON)
+                        .content(provisorio))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.provisorio.prazoDefinitivo").value("2026-07-01"))
+                .andExpect(jsonPath("$.definitivo").doesNotExist())
+                .andExpect(jsonPath("$.avisos[0]").value(org.hamcrest.Matchers.startsWith(
+                        "O recebimento provisório foi feito 22 dias depois")))
+                .andExpect(jsonPath("$.avisos[1]").value("O prazo para o recebimento definitivo venceu em 01/07/2026."));
+        painel = mvc.perform(get("/api/v1/obras/painel").with(consulta())).andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<List<List<String>>>read(painel, linha + ".alertas").getFirst())
+                .contains("Recebimento definitivo atrasado (prazo 01/07/2026).")
+                .doesNotContain("Prazo de execução vencido em 14/04/2026.");
+
+        mvc.perform(put(base + "/recebimento/definitivo").with(gestor()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"dataRecebimento\":\"2026-05-30\",\"responsaveis\":\"Comissão\"}"))
+                .andExpect(status().isUnprocessableContent());
+        mvc.perform(put(base + "/recebimento/definitivo").with(gestor()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"dataRecebimento\":\"2026-07-10\",\"responsaveis\":\"Comissão\",\"garantiaAnos\":3}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("no mínimo 5 anos")));
+        mvc.perform(put(base + "/recebimento/definitivo").with(administrador()).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"dataRecebimento":"2026-07-10","responsaveis":"João Lima - presidente; Rita Alves - membro",
+                                 "registrarEncerramento":true}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.definitivo.garantiaAnos").value(5))
+                .andExpect(jsonPath("$.definitivo.garantiaAte").value("2031-07-10"))
+                .andExpect(jsonPath("$.avisos").value(org.hamcrest.Matchers.hasItem(
+                        "O recebimento definitivo foi feito depois do prazo (01/07/2026).")));
+        mvc.perform(get(base + "/situacoes").with(consulta()))
+                .andExpect(jsonPath("$[0].codigo").value(90))
+                .andExpect(jsonPath("$[0].dataSituacao").value("2026-07-10"));
+        painel = mvc.perform(get("/api/v1/obras/painel").with(consulta())).andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<List<String>>read(painel, linha + ".grupo")).containsExactly("ENCERRADA");
+        assertThat(JsonPath.<List<String>>read(painel, linha + ".garantiaAte")).containsExactly("2031-07-10");
+
+        byte[] termo = mvc.perform(get(base + "/recebimento/definitivo/termo").with(consulta()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+        try (var doc = new org.apache.poi.xwpf.usermodel.XWPFDocument(new ByteArrayInputStream(termo))) {
+            assertThat(doc.getParagraphs().getFirst().getText()).isEqualTo("TERMO DE RECEBIMENTO DEFINITIVO DE OBRA");
+            assertThat(doc.getParagraphs().stream().map(p -> p.getText()).toList()).contains("João Lima - presidente",
+                    "Rita Alves - membro");
+        }
+
+        // Excluir: o provisório só depois do definitivo; só Gestor/Administrador
+        mvc.perform(delete(base + "/recebimento/provisorio").with(gestor())).andExpect(status().isUnprocessableContent());
+        mvc.perform(delete(base + "/recebimento/definitivo").with(operador())).andExpect(status().isForbidden());
+        mvc.perform(delete(base + "/recebimento/definitivo").with(gestor())).andExpect(status().isNoContent());
+        mvc.perform(get(base + "/recebimento").with(consulta())).andExpect(jsonPath("$.definitivo").doesNotExist());
+    }
 }

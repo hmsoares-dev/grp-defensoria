@@ -814,3 +814,112 @@ export function useExcluirRegistroDiario(obraId: MaybeRefOrGetter<number>) {
     onSuccess: () => invalidarObras(cliente),
   })
 }
+
+// ---------- Recebimento (Lei 14.133/2021, art. 140) ----------
+
+export type TipoRecebimento = 'PROVISORIO' | 'DEFINITIVO'
+
+export interface Recebimento {
+  tipo: TipoRecebimento
+  dataComunicacao: string | null
+  dataRecebimento: string
+  responsaveis: string
+  observacao: string | null
+  prazoDefinitivoDias: number | null
+  prazoDefinitivo: string | null
+  garantiaAnos: number | null
+  garantiaAte: string | null
+  criadoEm: string
+  criadoPor: string
+}
+
+export interface SituacaoRecebimento {
+  provisorio: Recebimento | null
+  definitivo: Recebimento | null
+  avisos: string[]
+}
+
+export interface DadosRecebimento {
+  dataComunicacao: string | null
+  dataRecebimento: string
+  responsaveis: string
+  observacao: string | null
+  prazoDefinitivoDias: number | null
+  garantiaAnos: number | null
+  registrarEncerramento: boolean
+}
+
+const caminhoTipo = (t: TipoRecebimento) => (t === 'PROVISORIO' ? 'provisorio' : 'definitivo')
+
+export function useRecebimento(obraId: MaybeRefOrGetter<number>) {
+  return useQuery({
+    queryKey: ['obras', 'recebimento', computed(() => toValue(obraId))],
+    queryFn: () => getJson<SituacaoRecebimento>(`/obras/${toValue(obraId)}/recebimento`),
+  })
+}
+
+export function useSalvarRecebimento(obraId: MaybeRefOrGetter<number>) {
+  const cliente = useQueryClient()
+  return useMutation({
+    mutationFn: ({ tipo, dados }: { tipo: TipoRecebimento; dados: DadosRecebimento }) =>
+      putJson<SituacaoRecebimento>(`/obras/${toValue(obraId)}/recebimento/${caminhoTipo(tipo)}`, dados),
+    onSuccess: () => invalidarObras(cliente),
+  })
+}
+
+export function useExcluirRecebimento(obraId: MaybeRefOrGetter<number>) {
+  const cliente = useQueryClient()
+  return useMutation({
+    mutationFn: (tipo: TipoRecebimento) => deleteJson(`/obras/${toValue(obraId)}/recebimento/${caminhoTipo(tipo)}`),
+    onSuccess: () => invalidarObras(cliente),
+  })
+}
+
+export function urlTermoRecebimento(obraId: number, tipo: TipoRecebimento): string {
+  return `/api/v1/obras/${obraId}/recebimento/${caminhoTipo(tipo)}/termo`
+}
+
+// ---------- Painel de obras ----------
+
+export interface LinhaPainel {
+  id: number
+  nome: string
+  contrato: string
+  unidadeGestoraCodigo: string
+  contratada: string | null
+  valorAtual: number
+  grupo: GrupoSituacao
+  situacao: string | null
+  dataPrevistaTermino: string | null
+  valorPlanilha: number
+  percentualPrevisto: number | null
+  percentualMedido: number | null
+  valorMedido: number
+  ultimaMedicao: string | null
+  medicoesRascunho: number
+  ultimoDiario: string | null
+  recebimentoProvisorio: string | null
+  recebimentoDefinitivo: string | null
+  garantiaAte: string | null
+  pendenciasTce: number
+  alertas: string[]
+}
+
+export function usePainelObras(unidadeGestoraId: MaybeRefOrGetter<number | null>) {
+  return useQuery({
+    queryKey: ['obras', 'painel', computed(() => toValue(unidadeGestoraId))],
+    queryFn: () => {
+      const ug = toValue(unidadeGestoraId)
+      return getJson<LinhaPainel[]>(`/obras/painel${ug ? `?unidadeGestoraId=${ug}` : ''}`)
+    },
+  })
+}
+
+/** Etapa da obra no painel: em andamento, aguardando o definitivo, recebida ou encerrada sem recebimento. */
+export function etapaPainel(l: LinhaPainel): string {
+  if (l.recebimentoDefinitivo) return 'Recebida'
+  if (l.recebimentoProvisorio) return 'Aguardando o definitivo'
+  if (l.grupo === 'ENCERRADA') return 'Encerrada'
+  if (l.grupo === 'PARALISADA') return 'Paralisada'
+  return 'Em andamento'
+}

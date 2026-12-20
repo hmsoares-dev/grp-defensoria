@@ -7,6 +7,8 @@ import AbaCronograma from './AbaCronograma.vue'
 import AbaDiario from './AbaDiario.vue'
 import AbaMedicoes from './AbaMedicoes.vue'
 import AbaPlanilha from './AbaPlanilha.vue'
+import AbaRecebimento from './AbaRecebimento.vue'
+import PainelObrasPage from './PainelObrasPage.vue'
 import AtualizacaoSemestralPage from './AtualizacaoSemestralPage.vue'
 import FormularioObra from './FormularioObra.vue'
 import ObrasPage from './ObrasPage.vue'
@@ -538,5 +540,82 @@ describe('Obras', () => {
       data: '2026-12-02', climaManha: 'BOM', climaTarde: 'BOM', trabalhadores: 8, atividades: 'Alvenaria do 2º pavimento',
       ocorrencias: null,
     })
+  })
+
+  it('recebimento: mostra o provisório e o gestor registra o definitivo com encerramento', async () => {
+    const chamadas: { url: string; metodo: string; corpo: unknown }[] = []
+    const provisorio = {
+      tipo: 'PROVISORIO', dataComunicacao: '2026-05-10', dataRecebimento: '2026-06-01',
+      responsaveis: 'Eng. Ana Souza - fiscal', observacao: 'Retoques na fachada', prazoDefinitivoDias: 30,
+      prazoDefinitivo: '2026-07-01', garantiaAnos: null, garantiaAte: null, criadoEm: '2026-06-01T10:00:00Z', criadoPor: 'ana',
+    }
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+      const u = String(url)
+      const metodo = init?.method ?? 'GET'
+      chamadas.push({ url: u, metodo, corpo: init?.body ? JSON.parse(String(init.body)) : null })
+      if (u.endsWith('/usuario-atual')) return usuario('GESTOR')
+      if (u === '/api/v1/obras/7/recebimento' && metodo === 'GET')
+        return new Response(JSON.stringify({ provisorio, definitivo: null, avisos: ['O prazo para o recebimento definitivo venceu em 01/07/2026.'] }))
+      if (u === '/api/v1/obras/7/recebimento/definitivo') return new Response(JSON.stringify({ provisorio, definitivo: null, avisos: [] }))
+      return new Response('[]')
+    })
+    await renderizar(AbaRecebimento, { props: { obra } })
+
+    expect(await screen.findByText(/venceu em 01\/07\/2026/)).toBeInTheDocument()
+    expect(screen.getByText('01/07/2026 (30 dias)')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Baixar termo/ })).toHaveAttribute('href', '/api/v1/obras/7/recebimento/provisorio/termo')
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Registrar recebimento definitivo' }))
+    const dialogo = await screen.findByRole('dialog')
+    await fireEvent.update(within(dialogo).getByLabelText('Data do recebimento *'), '2026-07-10')
+    await fireEvent.update(within(dialogo).getByLabelText(/Recebido por/), 'João Lima; Rita Alves')
+    await fireEvent.click(within(dialogo).getByRole('button', { name: 'Salvar' }))
+    await waitFor(() => expect(chamadas.some((c) => c.metodo === 'PUT')).toBe(true))
+    expect(chamadas.find((c) => c.metodo === 'PUT')!.corpo).toMatchObject({
+      dataRecebimento: '2026-07-10', responsaveis: 'João Lima; Rita Alves', garantiaAnos: 5, registrarEncerramento: true,
+    })
+  })
+
+  it('recebimento: operador só consulta', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      const u = String(url)
+      if (u.endsWith('/usuario-atual')) return usuario('OPERADOR')
+      if (u === '/api/v1/obras/7/recebimento') return new Response(JSON.stringify({ provisorio: null, definitivo: null, avisos: [] }))
+      return new Response('[]')
+    })
+    await renderizar(AbaRecebimento, { props: { obra } })
+    expect(await screen.findByText('Só Gestor ou Administrador registra o recebimento.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Registrar/ })).toBeNull()
+  })
+
+  it('painel de obras: resume, ordena pelas obras com alerta e filtra', async () => {
+    const linha = {
+      id: 1, nome: 'Reforma do anexo', contrato: '3505/2026', unidadeGestoraCodigo: '420101', contratada: 'Construtora',
+      valorAtual: 2000000, grupo: 'EM_EXECUCAO', situacao: 'Em execução', dataPrevistaTermino: '2026-04-14',
+      valorPlanilha: 2000000, percentualPrevisto: 100, percentualMedido: 25, valorMedido: 500000, ultimaMedicao: '2026-03-31',
+      medicoesRascunho: 0, ultimoDiario: null, recebimentoProvisorio: null, recebimentoDefinitivo: null, garantiaAte: null,
+      pendenciasTce: 0, alertas: ['Prazo de execução vencido em 14/04/2026.', 'Medido (25,0%) abaixo do previsto (100,0%).'],
+    }
+    const recebida = {
+      ...linha, id: 2, nome: 'Ampliação da sede', grupo: 'ENCERRADA', percentualMedido: 100, valorMedido: 1000000, valorAtual: 1000000,
+      recebimentoProvisorio: '2026-06-01', recebimentoDefinitivo: '2026-07-10', garantiaAte: '2031-07-10', alertas: [],
+    }
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      const u = String(url)
+      if (u.endsWith('/usuario-atual')) return usuario('CONSULTA')
+      if (u.startsWith('/api/v1/obras/painel')) return new Response(JSON.stringify([recebida, linha]))
+      return new Response('[]')
+    })
+    await renderizar(PainelObrasPage)
+
+    const linhas = await screen.findAllByRole('row')
+    expect(linhas[1]).toHaveTextContent('Reforma do anexo')
+    expect(linhas[1]).toHaveTextContent('Prazo de execução vencido em 14/04/2026.')
+    expect(linhas[2]).toHaveTextContent('Garantia até 10/07/2031')
+    expect(linhas[2]).toHaveTextContent('Em dia')
+    expect(screen.getByText(/1\.500\.000,00/)).toBeInTheDocument()
+
+    await fireEvent.click(screen.getByRole('switch', { name: 'Só obras com alerta' }))
+    await waitFor(() => expect(screen.queryByText('Ampliação da sede')).toBeNull())
   })
 })

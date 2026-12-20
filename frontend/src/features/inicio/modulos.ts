@@ -166,13 +166,14 @@ export const MODULOS: Record<ChaveModulo, Modulo> = {
   },
   obras: {
     nome: 'Obras',
-    descricao: 'Obras e serviços de engenharia: cadastro, situação e arquivos de envio ao TCE-SP (Audesp).',
+    descricao: 'Obras e serviços de engenharia: cadastro, execução, recebimento e arquivos de envio ao TCE-SP (Audesp).',
     icone: 'sym_r_construction',
     inicio: '/obras',
     secoes: [
       {
         titulo: 'Obras',
         itens: [
+          { id: 'obras.painel', para: '/obras/painel', rotulo: 'Painel de obras', icone: 'sym_r_dashboard' },
           { id: 'obras.pesquisa', para: '/obras', rotulo: 'Pesquisa de obras', icone: 'sym_r_search' },
           { id: 'obras.nova', para: '/obras/nova', rotulo: 'Nova obra', icone: 'sym_r_add_circle' },
         ],

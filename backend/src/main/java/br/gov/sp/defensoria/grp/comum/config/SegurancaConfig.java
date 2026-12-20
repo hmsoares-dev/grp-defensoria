@@ -70,6 +70,8 @@ class SegurancaConfig {
                         // Atas de Registro de Preço: excluir ARP, item ou pedido só Gestor/Administrador
                         .requestMatchers(HttpMethod.DELETE, "/api/v1/atas/*", "/api/v1/itens-ata/*", "/api/v1/pedidos-ata/*")
                                 .hasAnyRole("GESTOR", "ADMINISTRADOR")
+                        // Obras: recebimento provisório/definitivo só Gestor/Administrador
+                        .requestMatchers(HttpMethod.PUT, "/api/v1/obras/*/recebimento/*").hasAnyRole("GESTOR", "ADMINISTRADOR")
                         // Obras: aprovar medição Gestor/Administrador; reabrir medição aprovada só Administrador
                         .requestMatchers(HttpMethod.POST, "/api/v1/obras/*/medicoes/*/reabertura").hasRole("ADMINISTRADOR")
                         .requestMatchers(HttpMethod.POST, "/api/v1/obras/*/medicoes/*/aprovacao")
