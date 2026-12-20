@@ -6,7 +6,7 @@ import { ErroApi } from '../../api/cliente'
 import AbaAnexos from '../contratos/AbaAnexos.vue'
 import { FORMAS_CONTRATACAO } from '../contratos/contratos'
 import SeloVencimento from '../contratos/SeloVencimento.vue'
-import { useUsuarioAtual } from '../inicio/usuario'
+import { useAcesso } from '../inicio/usuario'
 import { formatarData, formatarMoeda } from '../receita/formato'
 import AbaContratos from './AbaContratos.vue'
 import AbaItens from './AbaItens.vue'
@@ -25,10 +25,7 @@ const ata = computed(() => consulta.data.value ?? null)
 const aba = ref<'ata' | 'itens' | 'consumo' | 'contratos' | 'anexos'>('ata')
 const aviso = ref<string | null>(null)
 const excluir = useExcluirAta()
-const usuario = useUsuarioAtual()
-const podeExcluir = computed(() =>
-  (usuario.data.value?.perfis ?? []).some((p) => p === 'GESTOR' || p === 'ADMINISTRADOR'),
-)
+const podeExcluir = useAcesso('atas').completo
 
 function salvo(a: Ata) {
   if (!props.id) {

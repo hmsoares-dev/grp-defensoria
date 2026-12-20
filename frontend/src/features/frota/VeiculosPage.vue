@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
-import { useUsuarioAtual } from '../inicio/usuario'
+import { useAcesso } from '../inicio/usuario'
 import { formatarMoeda } from '../receita/formato'
 import {
   COMBUSTIVEIS_VEICULO,
@@ -17,8 +17,8 @@ import {
 } from './frota'
 
 /** Frota › Veículos: veículos próprios e locados, a unidade onde estão e o cartão combustível. */
-const usuario = useUsuarioAtual()
-const podeEditar = computed(() => (usuario.data.value?.perfis ?? []).some((p) => p === 'GESTOR' || p === 'ADMINISTRADOR'))
+/** Cadastros do DIM: exigem acesso completo à Frota. */
+const podeEditar = useAcesso('frota').completo
 const lista = useVeiculos()
 const unidades = useUnidadesFrota()
 const empresas = useEmpresasFrota()

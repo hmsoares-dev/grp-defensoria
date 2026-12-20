@@ -36,7 +36,8 @@ class TelaInicialApiIT {
         mvc.perform(get("/api/v1/usuario-atual").with(usuario("gestor.inicio", "GESTOR")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.login").value("gestor.inicio"))
-                .andExpect(jsonPath("$.perfis", contains("GESTOR")))
+                .andExpect(jsonPath("$.perfis", contains("Gestor")))
+                .andExpect(jsonPath("$.acessos.contratos").value("COMPLETO"))
                 .andExpect(jsonPath("$.modulos[*].chave", contains("receita", "orcamento", "contratos", "atas", "despesas", "obras", "frota")))
                 .andExpect(jsonPath("$.telaInicial.personalizada").value(false))
                 .andExpect(jsonPath("$.telaInicial.cartoes", hasSize(0)));

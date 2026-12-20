@@ -2,7 +2,7 @@
 import { useQuasar } from 'quasar'
 import { computed, reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
-import { useUsuarioAtual } from '../inicio/usuario'
+import { useAcesso } from '../inicio/usuario'
 import { formatarData, hojeIso } from '../receita/formato'
 import {
   baixarArquivo,
@@ -27,10 +27,7 @@ import {
  */
 const props = defineProps<{ obra: Obra }>()
 const $q = useQuasar()
-const usuario = useUsuarioAtual()
-const perfis = computed(() => usuario.data.value?.perfis ?? [])
-const podeEditar = computed(() => perfis.value.some((p) => p !== 'CONSULTA'))
-const podeExcluir = computed(() => perfis.value.some((p) => p === 'GESTOR' || p === 'ADMINISTRADOR'))
+const { editar: podeEditar, completo: podeExcluir } = useAcesso('obras')
 
 const obraId = computed(() => props.obra.id)
 const conferencia = useConferenciaAudesp(obraId)

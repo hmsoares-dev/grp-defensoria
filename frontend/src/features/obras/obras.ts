@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, type MaybeRefOrGetter, toValue } from 'vue'
-import { deleteJson, ErroApi, getJson, postForm, postJson, putJson } from '../../api/cliente'
+import { cabecalhos, deleteJson, ErroApi, getJson, postForm, postJson, putJson } from '../../api/cliente'
 
 /**
  * Módulo de Obras: cadastro da obra (ligada a um contrato), situações e arquivos JSON do Audesp (TCE-SP):
@@ -419,7 +419,7 @@ export function urlArquivoAudesp(obraId: number, documento: DocumentoAudesp, ref
  * lança ErroApi com a mensagem para mostrar ao usuário, em vez de abrir uma página de erro.
  */
 export async function baixarArquivo(caminho: string, nomePadrao: string): Promise<void> {
-  const resposta = await fetch(`/api/v1${caminho}`)
+  const resposta = await fetch(`/api/v1${caminho}`, { headers: cabecalhos() })
   if (!resposta.ok) {
     let mensagem = `Não foi possível gerar o arquivo (erro ${resposta.status}).`
     try {

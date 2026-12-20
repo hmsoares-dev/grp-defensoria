@@ -2,7 +2,7 @@ import { TIPOS_APOIO } from '../contratos/contratos'
 import { TIPOS_DESPESA } from '../orcamento/orcamento'
 import { TIPOS_TABELA, type TipoTabela } from '../tabelas/tabelas'
 
-export type ChaveModulo = 'receita' | 'orcamento' | 'contratos' | 'atas' | 'despesas' | 'obras' | 'frota' | 'tabelas'
+export type ChaveModulo = 'receita' | 'orcamento' | 'contratos' | 'atas' | 'despesas' | 'obras' | 'frota' | 'tabelas' | 'perfis'
 
 export interface ItemMenu {
   /** Identificador do atalho na tela inicial: "<módulo>.<item>". */
@@ -285,6 +285,21 @@ export const MODULOS: Record<ChaveModulo, Modulo> = {
       },
     ],
   },
+  perfis: {
+    nome: 'Perfis',
+    descricao: 'Perfis com o nível de acesso em cada módulo e tarefa, e os usuários de cada perfil.',
+    icone: 'sym_r_admin_panel_settings',
+    inicio: '/perfis',
+    secoes: [
+      {
+        titulo: 'Perfis de acesso',
+        itens: [
+          { id: 'perfis.perfis', para: '/perfis', rotulo: 'Perfis', icone: 'sym_r_badge' },
+          { id: 'perfis.usuarios', para: '/perfis/usuarios', rotulo: 'Usuários', icone: 'sym_r_group' },
+        ],
+      },
+    ],
+  },
 }
 
 const PREFIXOS_RECEITA = ['/receita', '/receitas', '/previsoes', '/cadastros']
@@ -298,6 +313,7 @@ export function moduloDaRota(caminho: string): ChaveModulo | null {
   if (caminho === '/obras' || caminho.startsWith('/obras/')) return 'obras'
   if (caminho === '/frota' || caminho.startsWith('/frota/')) return 'frota'
   if (caminho === '/tabelas' || caminho.startsWith('/tabelas/')) return 'tabelas'
+  if (caminho === '/perfis' || caminho.startsWith('/perfis/')) return 'perfis'
   if (PREFIXOS_RECEITA.some((p) => caminho === p || caminho.startsWith(`${p}/`))) return 'receita'
   return null
 }

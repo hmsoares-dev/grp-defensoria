@@ -3,7 +3,7 @@ import { useQuasar } from 'quasar'
 import { computed, reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
-import { useUsuarioAtual } from '../inicio/usuario'
+import { moduloDaBase, useAcesso } from '../inicio/usuario'
 import { opcoes, useUnidadesGestoras } from '../receita/arrecadacao'
 import { formatarData, formatarMoeda, MESES } from '../receita/formato'
 import {
@@ -21,8 +21,7 @@ import {
 
 const props = defineProps<{ origem: OrigemExecucao; execucao: Execucao }>()
 const $q = useQuasar()
-const usuario = useUsuarioAtual()
-const podeExcluir = computed(() => (usuario.data.value?.perfis ?? []).some((p) => p === 'GESTOR' || p === 'ADMINISTRADOR'))
+const podeExcluir = useAcesso(() => moduloDaBase(props.origem.base)).completo
 const vigente = computed(() => props.origem.aberto)
 const unidades = useUnidadesGestoras('contratos')
 const salvar = useSalvarExecucao<DadosEmpenho>('empenho')

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { useQuasar } from 'quasar'
-import { computed, reactive, ref } from 'vue'
+import { reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
-import { useUsuarioAtual } from '../inicio/usuario'
+import { useAcesso } from '../inicio/usuario'
 import {
   type DadosUnidadeGestora,
   formatarCnpj,
@@ -16,9 +16,7 @@ import {
 const $q = useQuasar()
 const lista = useCadastroUnidadesGestoras()
 const salvar = useSalvarUnidadeGestora()
-const usuario = useUsuarioAtual()
-/** O módulo Tabelas é só do Administrador (a API também recusa os outros perfis). */
-const podeEditar = computed(() => (usuario.data.value?.perfis ?? []).includes('ADMINISTRADOR'))
+const podeEditar = useAcesso('tabelas').editar
 
 const aberto = ref(false)
 const editando = ref<UnidadeGestoraCadastro | null>(null)

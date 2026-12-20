@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
-import { useEhAdministrador } from '../inicio/usuario'
+import { useAcesso } from '../inicio/usuario'
 import DialogoEstorno from './DialogoEstorno.vue'
 import DialogoExclusao from './DialogoExclusao.vue'
 import {
@@ -39,7 +39,8 @@ const filtro = ref<Filtro>(filtroInicial())
 const estornando = ref<Arrecadacao | null>(null)
 const excluindo = ref<Arrecadacao | null>(null)
 const excluidaAgora = ref(false)
-const ehAdministrador = useEhAdministrador()
+/** Excluir lançamento é a tarefa "Exclusão de lançamentos" do perfil de acesso. */
+const podeExcluirLancamento = useAcesso('receita.exclusao').completo
 
 const unidades = useUnidadesGestoras()
 const naturezas = useNaturezas()
@@ -175,7 +176,7 @@ const colunas = [
                 @click="estornando = a"
               />
               <q-btn
-                v-if="ehAdministrador"
+                v-if="podeExcluirLancamento"
                 flat
                 dense
                 no-caps

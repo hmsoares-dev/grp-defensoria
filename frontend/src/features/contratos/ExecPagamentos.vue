@@ -3,11 +3,12 @@ import { useQuasar } from 'quasar'
 import { computed, reactive, ref, watch } from 'vue'
 import { ErroApi } from '../../api/cliente'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
-import { useUsuarioAtual } from '../inicio/usuario'
+import { moduloDaBase, useAcesso } from '../inicio/usuario'
 import { formatarData, formatarMoeda } from '../receita/formato'
 import {
   type DadosPagamento,
   type Execucao,
+  type OrigemExecucao,
   lerNumeroOuNulo,
   type Pagamento,
   textoValor,
@@ -17,10 +18,9 @@ import {
 } from './execucao'
 
 /** Pagamentos: documento (nota fiscal, fatura) pago por uma programação de desembolso. */
-const props = defineProps<{ execucao: Execucao }>()
+const props = defineProps<{ origem: OrigemExecucao; execucao: Execucao }>()
 const $q = useQuasar()
-const usuario = useUsuarioAtual()
-const podeExcluir = computed(() => (usuario.data.value?.perfis ?? []).some((p) => p === 'GESTOR' || p === 'ADMINISTRADOR'))
+const podeExcluir = useAcesso(() => moduloDaBase(props.origem.base)).completo
 const salvar = useSalvarExecucao<DadosPagamento>('pagamento')
 const excluir = useExcluirExecucao('pagamento')
 

@@ -3,7 +3,7 @@ import { useQuasar } from 'quasar'
 import { computed, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ErroApi } from '../../api/cliente'
-import { useEhAdministrador, useUsuarioAtual } from '../inicio/usuario'
+import { useAcesso } from '../inicio/usuario'
 import { formatarData, formatarMoeda, lerValor } from '../receita/formato'
 import DialogoItemAlteracao from './DialogoItemAlteracao.vue'
 import {
@@ -31,9 +31,8 @@ const $q = useQuasar()
 const router = useRouter()
 
 const alteracao = useAlteracao(() => props.id ?? null)
-const usuario = useUsuarioAtual()
-const ehAdministrador = useEhAdministrador()
-const podeEditar = computed(() => (usuario.data.value?.perfis ?? []).some((p) => p === 'GESTOR' || p === 'ADMINISTRADOR'))
+const podeEfetivar = useAcesso('orcamento.publicacao').editar
+const { editar: podeEditar, completo: podeExcluir } = useAcesso('orcamento')
 
 const a = computed(() => alteracao.data.value)
 const exercicio = computed(() => a.value?.exercicio ?? props.exercicioNovo ?? null)
@@ -223,9 +222,9 @@ function confirmarExclusaoItem(i: ItemAlteracao) {
         </h1>
       </div>
       <div v-if="a && rascunho" class="row q-gutter-sm">
-        <q-btn v-if="podeEditar" outline color="negative" icon="sym_r_delete" label="Excluir rascunho" @click="confirmarExclusao" />
+        <q-btn v-if="podeExcluir" outline color="negative" icon="sym_r_delete" label="Excluir rascunho" @click="confirmarExclusao" />
         <q-btn
-          v-if="ehAdministrador"
+          v-if="podeEfetivar"
           unelevated
           color="primary"
           icon="sym_r_verified"
@@ -248,7 +247,7 @@ function confirmarExclusaoItem(i: ItemAlteracao) {
         Efetivada por {{ a.efetivadaPor }} em {{ new Date(a.efetivadaEm!).toLocaleString('pt-BR') }}. Os valores já
         estão no saldo das dotações e não podem mais mudar.
       </p>
-      <p v-else-if="a && !ehAdministrador" class="texto-secundario q-mb-none">
+      <p v-else-if="a && !podeEfetivar" class="texto-secundario q-mb-none">
         Rascunho: ainda não muda o saldo das dotações. Quem efetiva é o Administrador.
       </p>
 

@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { renderizar } from '../../test/renderizar'
+import { renderizar, usuarioTeste } from '../../test/renderizar'
 import { MODULOS } from '../inicio/modulos'
 import TabelaSimplesPage from './TabelaSimplesPage.vue'
 
@@ -16,7 +16,7 @@ function simularApi(perfil: string, chamadas: { url: string; metodo: string; cor
     const metodo = init?.method ?? 'GET'
     chamadas.push({ url: u, metodo, corpo: init?.body ? JSON.parse(String(init.body)) : null })
     if (u.endsWith('/usuario-atual')) {
-      return new Response(JSON.stringify({ login: 'u', perfis: [perfil], modulos: [], telaInicial: {} }))
+      return new Response(JSON.stringify(usuarioTeste(perfil, 'u')))
     }
     if (u.includes('tipo=MODULO')) return new Response(JSON.stringify(modulos))
     if (u.includes('tipo=STATUS')) return new Response(JSON.stringify(status))

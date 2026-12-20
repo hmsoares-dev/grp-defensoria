@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor } from '@testing-library/vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { renderizar } from '../../test/renderizar'
+import { renderizar, usuarioTeste } from '../../test/renderizar'
 import { moduloDaRota } from '../inicio/modulos'
 import AtestadoPage from './AtestadoPage.vue'
 import { competencia, parametrosAtestado, rotuloCompetencia, totalGasto } from './frota'
@@ -12,7 +12,7 @@ vi.mock('vue-echarts', () => ({
 }))
 
 const usuario = (perfil: string) =>
-  new Response(JSON.stringify({ login: 'x', perfis: [perfil], modulos: [], telaInicial: {} }))
+  new Response(JSON.stringify(usuarioTeste(perfil, 'x')))
 
 afterEach(() => vi.restoreAllMocks())
 

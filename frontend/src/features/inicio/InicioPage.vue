@@ -4,14 +4,14 @@ import { CARTOES } from './cartoes'
 import DialogoPersonalizar from './DialogoPersonalizar.vue'
 import { MODULOS } from './modulos'
 import { atalhosDisponiveis, idsFixados, nomeModulo } from './personalizacao'
-import { NOMES_PERFIS, useSalvarTelaInicial, useUsuarioAtual } from './usuario'
+import { useSalvarTelaInicial, useUsuarioAtual } from './usuario'
 
 const { data: usuario, isLoading, isError } = useUsuarioAtual()
 const salvar = useSalvarTelaInicial()
 const personalizando = ref(false)
 
 const modulos = computed(() => (usuario.value?.modulos ?? []).map((m) => ({ chave: m.chave, ...MODULOS[m.chave] })))
-const perfis = computed(() => (usuario.value?.perfis ?? []).map((p) => NOMES_PERFIS[p] ?? p).join(', '))
+const perfis = computed(() => (usuario.value?.perfis ?? []).join(', ') || 'nenhum')
 
 const idsCartoes = computed(() => (usuario.value ? idsFixados(usuario.value, 'cartoes') : []))
 const idsAtalhos = computed(() => (usuario.value ? idsFixados(usuario.value, 'atalhos') : []))

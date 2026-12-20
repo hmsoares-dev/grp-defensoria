@@ -2,7 +2,7 @@
 import { useQuasar } from 'quasar'
 import { computed, ref, watch } from 'vue'
 import { ErroApi } from '../../api/cliente'
-import { useUsuarioAtual } from '../inicio/usuario'
+import { useAcesso } from '../inicio/usuario'
 import { formatarData, formatarMoeda, hojeIso } from '../receita/formato'
 import {
   type LinhaMedicao,
@@ -21,11 +21,9 @@ import {
  */
 const props = defineProps<{ obra: Obra }>()
 const $q = useQuasar()
-const usuario = useUsuarioAtual()
-const perfis = computed(() => usuario.data.value?.perfis ?? [])
-const podeEditar = computed(() => perfis.value.some((p) => p !== 'CONSULTA'))
-const podeAprovar = computed(() => perfis.value.some((p) => p === 'GESTOR' || p === 'ADMINISTRADOR'))
-const ehAdministrador = computed(() => perfis.value.includes('ADMINISTRADOR'))
+const { editar: podeEditar, completo: podeAprovar } = useAcesso('obras')
+/** Reabrir medição aprovada é uma tarefa à parte no perfil de acesso. */
+const podeReabrir = useAcesso('obras.reabertura-medicao').editar
 
 const obraId = computed(() => props.obra.id)
 const medicoes = useMedicoes(obraId)
@@ -294,7 +292,7 @@ function executar(tipo: 'aprovacao' | 'reabertura' | 'exclusao') {
           <q-btn v-if="editavel" unelevated color="primary" no-caps icon="sym_r_save" label="Salvar medição" :loading="salvar.isPending.value" @click="gravar" />
           <template v-if="medicaoAberta">
             <q-btn v-if="podeAprovar && medicaoAberta.situacao === 'RASCUNHO'" outline color="primary" no-caps icon="sym_r_verified" label="Aprovar" @click="executar('aprovacao')" />
-            <q-btn v-if="ehAdministrador && medicaoAberta.situacao === 'APROVADA'" outline color="primary" no-caps icon="sym_r_lock_open" label="Reabrir" @click="executar('reabertura')" />
+            <q-btn v-if="podeReabrir && medicaoAberta.situacao === 'APROVADA'" outline color="primary" no-caps icon="sym_r_lock_open" label="Reabrir" @click="executar('reabertura')" />
             <q-btn flat color="primary" no-caps icon="sym_r_download" label="Baixar boletim (Excel)" :href="urlBoletimMedicao(obra.id, medicaoAberta.id)" />
             <q-btn v-if="podeAprovar && medicaoAberta.situacao === 'RASCUNHO'" flat color="negative" no-caps icon="sym_r_delete" label="Excluir" @click="executar('exclusao')" />
           </template>

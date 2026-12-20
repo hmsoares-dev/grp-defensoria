@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
-import { useUsuarioAtual } from '../inicio/usuario'
+import { useAcesso } from '../inicio/usuario'
 import { formatarData } from '../receita/formato'
 import { type DadosEmpresa, type Empresa, type Servico, SERVICOS, useEmpresasFrota, useSalvarEmpresa } from './frota'
 
 /** Frota › Empresas contratadas: locadora, aplicativo, cartão combustível e oficinas. */
-const usuario = useUsuarioAtual()
-const podeEditar = computed(() => (usuario.data.value?.perfis ?? []).some((p) => p === 'GESTOR' || p === 'ADMINISTRADOR'))
+/** Cadastros do DIM: exigem acesso completo à Frota. */
+const podeEditar = useAcesso('frota').completo
 const lista = useEmpresasFrota()
 const salvar = useSalvarEmpresa()
 const opcoesServico = (Object.keys(SERVICOS) as Servico[]).map((s) => ({ value: s, label: SERVICOS[s].rotulo }))

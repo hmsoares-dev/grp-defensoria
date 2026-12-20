@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
-import { useUsuarioAtual } from '../inicio/usuario'
+import { useAcesso } from '../inicio/usuario'
 import { type DadosUnidade, SERVICOS, type Unidade, useSalvarUnidade, useUnidadesFrota } from './frota'
 
 /** Frota › Unidades e serviços: quais unidades dispõem de cada serviço de transporte (define quem deve atestar). */
-const usuario = useUsuarioAtual()
-const podeEditar = computed(() => (usuario.data.value?.perfis ?? []).some((p) => p === 'GESTOR' || p === 'ADMINISTRADOR'))
+/** Cadastros do DIM: exigem acesso completo à Frota. */
+const podeEditar = useAcesso('frota').completo
 const lista = useUnidadesFrota()
 const salvar = useSalvarUnidade()
 const filtro = ref('')

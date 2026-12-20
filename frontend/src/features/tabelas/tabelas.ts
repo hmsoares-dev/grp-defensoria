@@ -1,12 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
-import { computed, type MaybeRefOrGetter, toValue } from 'vue'
+import { type MaybeRefOrGetter, toValue } from 'vue'
 import { getJson, postJson, putJson } from '../../api/cliente'
-import { useUsuarioAtual } from '../inicio/usuario'
+import { useAcesso } from '../inicio/usuario'
 
-/** O módulo Tabelas é só do Administrador (a API também recusa os outros perfis). */
+/** Incluir e alterar nas tabelas exige "Consulta, inclusão e alteração" no módulo Tabelas (a API confere de novo). */
 export function usePodeAlterarTabelas() {
-  const usuario = useUsuarioAtual()
-  return computed(() => (usuario.data.value?.perfis ?? []).includes('ADMINISTRADOR'))
+  return useAcesso('tabelas').editar
 }
 
 // ---------- Tabelas simples (réplica do menu Cadastros do sistema atual) ----------

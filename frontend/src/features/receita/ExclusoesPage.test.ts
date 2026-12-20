@@ -1,6 +1,6 @@
 import { screen } from '@testing-library/vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { renderizar } from '../../test/renderizar'
+import { renderizar, usuarioTeste } from '../../test/renderizar'
 import ExclusoesPage from './ExclusoesPage.vue'
 
 const ref = (id: number, codigo: string) => ({ id, codigo, descricao: `DESC ${codigo}` })
@@ -37,7 +37,7 @@ describe('ExclusoesPage', () => {
   it('mostra os lançamentos excluídos com motivo e usuário', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
       const u = String(url)
-      if (u === '/api/v1/usuario-atual') return new Response(JSON.stringify({ login: 'adm', perfis: ['ADMINISTRADOR'] }))
+      if (u === '/api/v1/usuario-atual') return new Response(JSON.stringify(usuarioTeste('ADMINISTRADOR', 'adm')))
       if (u.startsWith('/api/v1/arrecadacoes/exclusoes')) {
         return new Response(JSON.stringify({ itens: [exclusao], total: 1, pagina: 0, tamanho: 20 }))
       }
@@ -55,7 +55,7 @@ describe('ExclusoesPage', () => {
   it('avisa quem não é administrador', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
       const u = String(url)
-      if (u === '/api/v1/usuario-atual') return new Response(JSON.stringify({ login: 'g', perfis: ['GESTOR'] }))
+      if (u === '/api/v1/usuario-atual') return new Response(JSON.stringify(usuarioTeste('GESTOR', 'g')))
       return new Response('{}', { status: 403 })
     })
     await renderizar(ExclusoesPage, { rota: '/receitas/exclusoes' })

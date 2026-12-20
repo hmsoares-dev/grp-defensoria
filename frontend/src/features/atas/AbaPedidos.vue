@@ -2,7 +2,7 @@
 import { useQuasar } from 'quasar'
 import { computed, reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
-import { useUsuarioAtual } from '../inicio/usuario'
+import { useAcesso } from '../inicio/usuario'
 import { formatarData, formatarMoeda, hojeIso } from '../receita/formato'
 import {
   type Ata,
@@ -23,10 +23,7 @@ const pedidos = usePedidosAta(() => props.ata.id)
 const itens = useItensAta(() => props.ata.id)
 const incluir = useIncluirPedido(() => props.ata.id)
 const excluir = useExcluirPedido()
-const usuario = useUsuarioAtual()
-const podeExcluir = computed(() =>
-  (usuario.data.value?.perfis ?? []).some((p) => p === 'GESTOR' || p === 'ADMINISTRADOR'),
-)
+const podeExcluir = useAcesso('atas').completo
 
 /** Por que não dá para fazer pedido agora (ou null se dá). */
 const bloqueio = computed(() => {

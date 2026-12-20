@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { renderizar } from '../../test/renderizar'
+import { renderizar, usuarioTeste } from '../../test/renderizar'
 import { moduloDaRota } from '../inicio/modulos'
 import AbaAudesp from './AbaAudesp.vue'
 import AbaCronograma from './AbaCronograma.vue'
@@ -132,7 +132,7 @@ const resumo = {
 }
 
 function usuario(perfil: string) {
-  return new Response(JSON.stringify({ login: 'x', perfis: [perfil], modulos: [], telaInicial: {} }))
+  return new Response(JSON.stringify(usuarioTeste(perfil, 'x')))
 }
 
 describe('Obras', () => {

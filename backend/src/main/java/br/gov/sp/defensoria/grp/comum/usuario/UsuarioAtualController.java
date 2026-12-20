@@ -1,16 +1,21 @@
 package br.gov.sp.defensoria.grp.comum.usuario;
 
+import br.gov.sp.defensoria.grp.comum.acesso.AcessoUsuario;
+import br.gov.sp.defensoria.grp.comum.acesso.Area;
+import br.gov.sp.defensoria.grp.comum.acesso.Nivel;
+import br.gov.sp.defensoria.grp.comum.acesso.ServicoAcesso;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
-import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.GrantedAuthority;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -19,20 +24,19 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Dados do usuário logado para a tela inicial: perfis, módulos a que tem acesso e
- * as informações e atalhos que ele fixou. Cada usuário só lê e altera a própria tela.
+ * Dados do usuário logado para a tela inicial e o menu: perfis, módulos que enxerga, nível em cada
+ * módulo/tarefa e as informações e atalhos que ele fixou. Cada usuário só lê e altera a própria tela.
  */
 @RestController
 @RequestMapping("/api/v1/usuario-atual")
 class UsuarioAtualController {
 
-    /** Sem login (perfil "local" de desenvolvimento) o usuário é tratado como Administrador. */
-    static final String LOGIN_LOCAL = "local";
-
     private final PreferenciaTelaInicialRepository repositorio;
+    private final ServicoAcesso servicoAcesso;
 
-    UsuarioAtualController(PreferenciaTelaInicialRepository repositorio) {
+    UsuarioAtualController(PreferenciaTelaInicialRepository repositorio, ServicoAcesso servicoAcesso) {
         this.repositorio = repositorio;
+        this.servicoAcesso = servicoAcesso;
     }
 
     record ModuloDto(String chave, String nome) {
@@ -41,7 +45,13 @@ class UsuarioAtualController {
     record TelaInicialDto(boolean personalizada, List<String> cartoes, List<String> atalhos) {
     }
 
-    record UsuarioDto(String login, Set<String> perfis, List<ModuloDto> modulos, TelaInicialDto telaInicial) {
+    /**
+     * @param acessos nível em cada módulo ou tarefa (chave da área); sem chave = sem acesso
+     * @param simulacao nome do perfil simulado no ambiente local, ou null
+     * @param simulacaoDisponivel se o Administrador pode simular perfis (só no computador local, sem login)
+     */
+    record UsuarioDto(String login, List<String> perfis, List<ModuloDto> modulos, Map<String, Nivel> acessos,
+            String simulacao, boolean simulacaoDisponivel, TelaInicialDto telaInicial) {
     }
 
     private static final String ITEM = "^[a-z]+\\.[a-z0-9-]{1,60}$";
@@ -58,69 +68,52 @@ class UsuarioAtualController {
 
     @GetMapping
     @Transactional(readOnly = true)
-    UsuarioDto consultar(Authentication autenticacao) {
-        return montar(autenticacao, repositorio.findById(login(autenticacao)).orElse(null));
+    UsuarioDto consultar(Authentication autenticacao, HttpServletRequest requisicao) {
+        AcessoUsuario acesso = servicoAcesso.acessoDe(autenticacao, requisicao);
+        return montar(acesso, repositorio.findById(acesso.login()).orElse(null), servicoAcesso.simulacaoDisponivel());
     }
 
     @PutMapping("/tela-inicial")
     @Transactional
-    UsuarioDto salvarTelaInicial(Authentication autenticacao, @Valid @RequestBody TelaInicialRequest r) {
-        Set<String> acessiveis = chavesAcessiveis(perfis(autenticacao));
-        String login = login(autenticacao);
+    UsuarioDto salvarTelaInicial(Authentication autenticacao, HttpServletRequest requisicao,
+            @Valid @RequestBody TelaInicialRequest r) {
+        AcessoUsuario acesso = servicoAcesso.acessoDe(autenticacao, requisicao);
+        Set<String> acessiveis = chavesAcessiveis(acesso);
+        String login = acesso.login();
         PreferenciaTelaInicial p = repositorio.findById(login).orElseGet(() -> new PreferenciaTelaInicial(login));
         p.definir(filtrar(r.cartoes(), acessiveis), filtrar(r.atalhos(), acessiveis));
-        return montar(autenticacao, repositorio.save(p));
+        return montar(acesso, repositorio.save(p), servicoAcesso.simulacaoDisponivel());
     }
 
-    private UsuarioDto montar(Authentication autenticacao, PreferenciaTelaInicial p) {
-        Set<String> perfis = perfis(autenticacao);
-        Set<String> acessiveis = chavesAcessiveis(perfis);
-        List<ModuloDto> modulos = Arrays.stream(Modulo.values())
-                .filter(m -> m.acessivelPor(perfis))
+    private static UsuarioDto montar(AcessoUsuario acesso, PreferenciaTelaInicial p, boolean simulacaoDisponivel) {
+        Set<String> acessiveis = chavesAcessiveis(acesso);
+        List<ModuloDto> modulos = Area.modulos().stream()
+                .filter(acesso::enxerga)
                 .map(m -> new ModuloDto(m.chave(), m.nome()))
                 .toList();
+        Map<String, Nivel> acessos = new TreeMap<>();
+        acesso.niveis().forEach((area, nivel) -> acessos.put(area.chave(), nivel));
         TelaInicialDto tela = p == null
                 ? new TelaInicialDto(false, List.of(), List.of())
                 : new TelaInicialDto(true, filtrar(p.cartoes(), acessiveis), filtrar(p.atalhos(), acessiveis));
-        return new UsuarioDto(login(autenticacao), perfis, modulos, tela);
+        return new UsuarioDto(acesso.login(), acesso.perfis(), modulos, acessos, acesso.simulacao(),
+                simulacaoDisponivel, tela);
     }
 
-    /** Mantém só itens de módulos que o perfil enxerga, sem repetição e na ordem recebida. */
+    /** Mantém só itens de módulos que o usuário enxerga, sem repetição e na ordem recebida. */
     private static List<String> filtrar(List<String> itens, Set<String> modulosAcessiveis) {
         return new LinkedHashSet<>(itens).stream()
                 .filter(i -> modulosAcessiveis.contains(i.substring(0, i.indexOf('.'))))
                 .toList();
     }
 
-    private static Set<String> chavesAcessiveis(Set<String> perfis) {
+    private static Set<String> chavesAcessiveis(AcessoUsuario acesso) {
         Set<String> chaves = new TreeSet<>();
-        for (Modulo m : Modulo.values()) {
-            if (m.acessivelPor(perfis)) {
+        for (Area m : Area.modulos()) {
+            if (acesso.enxerga(m)) {
                 chaves.add(m.chave());
             }
         }
         return chaves;
-    }
-
-    private static boolean semLogin(Authentication a) {
-        return a == null || a.getAuthorities().stream().noneMatch(g -> g.getAuthority().startsWith("ROLE_"));
-    }
-
-    private static String login(Authentication a) {
-        return semLogin(a) ? LOGIN_LOCAL : a.getName();
-    }
-
-    private static Set<String> perfis(Authentication a) {
-        if (semLogin(a)) {
-            // Só acontece no perfil "local": nos demais a SegurancaConfig exige um perfil do GRP.
-            return Set.of("ADMINISTRADOR");
-        }
-        Set<String> perfis = new TreeSet<>();
-        for (GrantedAuthority g : a.getAuthorities()) {
-            if (g.getAuthority().startsWith("ROLE_")) {
-                perfis.add(g.getAuthority().substring("ROLE_".length()));
-            }
-        }
-        return perfis;
     }
 }

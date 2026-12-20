@@ -2,7 +2,8 @@
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { MODULOS, moduloDaRota, type ChaveModulo } from './features/inicio/modulos'
-import { useUsuarioAtual } from './features/inicio/usuario'
+import { simularPerfil } from './api/cliente'
+import { temNivel, useUsuarioAtual } from './features/inicio/usuario'
 
 const route = useRoute()
 const usuario = useUsuarioAtual()
@@ -15,11 +16,11 @@ const semAcesso = computed(
   () => !!moduloAtual.value && !!usuario.data.value && !modulosAcessiveis.value.includes(moduloAtual.value),
 )
 
-/** Menu do módulo; no módulo Receita o Administrador também vê o Histórico de exclusões. */
-const ehAdministrador = computed(() => usuario.data.value?.perfis.includes('ADMINISTRADOR') ?? false)
+/** Menu do módulo; no módulo Receita, quem tem a tarefa "Exclusão de lançamentos" também vê o Histórico de exclusões. */
+const veExclusoes = computed(() => temNivel(usuario.data.value, 'receita.exclusao', 'CONSULTA'))
 const secoesMenu = computed(() => {
   if (!modulo.value) return []
-  if (moduloAtual.value !== 'receita' || !ehAdministrador.value) return modulo.value.secoes
+  if (moduloAtual.value !== 'receita' || !veExclusoes.value) return modulo.value.secoes
   return [
     ...modulo.value.secoes,
     {
@@ -30,6 +31,12 @@ const secoesMenu = computed(() => {
 })
 
 const menuAberto = ref(false)
+
+/** Sai da simulação de perfil (computador local) e volta a ver o GRP como Administrador. */
+function pararSimulacao() {
+  simularPerfil(null)
+  window.location.assign('/perfis')
+}
 </script>
 
 <template>
@@ -104,6 +111,11 @@ const menuAberto = ref(false)
 
     <q-page-container>
       <q-page padding class="pagina">
+        <div v-if="usuario.data.value?.simulacao" class="simulacao row items-center q-gutter-sm q-mb-md" role="status">
+          <q-icon name="sym_r_preview" size="sm" class="icone-interface" />
+          <span>Você está vendo o GRP como o perfil <strong>{{ usuario.data.value.simulacao }}</strong>.</span>
+          <q-btn outline dense no-caps color="primary" label="Voltar a ver como Administrador" @click="pararSimulacao" />
+        </div>
         <section v-if="semAcesso" class="q-gutter-y-md">
           <h1 class="titulo-pagina">Acesso não permitido</h1>
           <p class="aviso aviso--alerta" role="alert">
@@ -118,6 +130,7 @@ const menuAberto = ref(false)
 </template>
 
 <style scoped>
+.simulacao { border: 2px solid #5e9a33; background: #fafee6; border-radius: 8px; padding: 8px 12px; }
 .cabecalho {
   background: var(--grp-fundo);
   color: var(--grp-texto);

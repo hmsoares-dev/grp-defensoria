@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { useQuasar } from 'quasar'
-import { computed, ref } from 'vue'
+import { ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
-import { useUsuarioAtual } from '../inicio/usuario'
+import { useAcesso } from '../inicio/usuario'
 import { formatarTamanho } from '../contratos/contratos'
 import {
   type ArquivoLoa,
@@ -20,10 +20,7 @@ const $q = useQuasar()
 const lista = useArquivosLoa(() => props.exercicio)
 const guardar = useGuardarArquivoLoa()
 const excluir = useExcluirArquivoLoa()
-const usuario = useUsuarioAtual()
-const podeAlterar = computed(() =>
-  (usuario.data.value?.perfis ?? []).some((p) => p === 'GESTOR' || p === 'ADMINISTRADOR'),
-)
+const { editar: podeAlterar, completo: podeExcluir } = useAcesso('orcamento')
 
 const titulo = ref('')
 const arquivo = ref<File | null>(null)
@@ -157,7 +154,7 @@ const colunas = [
               :aria-label="`Abrir ${a.titulo}`"
             />
             <q-btn
-              v-if="podeAlterar && emElaboracao"
+              v-if="podeExcluir && emElaboracao"
               flat
               dense
               round

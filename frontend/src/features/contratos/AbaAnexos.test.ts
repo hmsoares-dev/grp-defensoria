@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor } from '@testing-library/vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { renderizar } from '../../test/renderizar'
+import { renderizar, usuarioTeste } from '../../test/renderizar'
 import AbaAnexos from './AbaAnexos.vue'
 
 const anexo = {
@@ -28,7 +28,7 @@ describe('AbaAnexos', () => {
         puts.push({ url: u, corpo: JSON.parse(String(init.body)) })
         return new Response(JSON.stringify({ ...anexo, titulo: 'Contrato 7/2026 assinado' }))
       }
-      if (u.startsWith('/api/v1/usuario')) return new Response(JSON.stringify({ login: 'op', nome: 'Op', perfis: ['OPERADOR'] }))
+      if (u.startsWith('/api/v1/usuario')) return new Response(JSON.stringify(usuarioTeste('OPERADOR', 'op')))
       if (u.endsWith('/anexos')) return new Response(JSON.stringify([anexo]))
       return new Response('[]')
     })

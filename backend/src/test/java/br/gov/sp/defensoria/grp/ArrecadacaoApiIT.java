@@ -156,7 +156,9 @@ class ArrecadacaoApiIT {
         mvc.perform(get("/api/v1/usuario-atual").with(administrador()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.login").value("admin.teste"))
-                .andExpect(jsonPath("$.perfis[0]").value("ADMINISTRADOR"));
+                .andExpect(jsonPath("$.perfis[0]").value("Administrador"))
+                .andExpect(jsonPath("$.acessos['receita.exclusao']").value("COMPLETO"))
+                .andExpect(jsonPath("$.acessos.perfis").value("COMPLETO"));
     }
 
     @Test

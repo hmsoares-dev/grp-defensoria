@@ -3,7 +3,7 @@ import { useQuasar } from 'quasar'
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ErroApi } from '../../api/cliente'
-import { useUsuarioAtual } from '../inicio/usuario'
+import { useAcesso } from '../inicio/usuario'
 import { formatarData, formatarMoeda } from '../receita/formato'
 import AbaAudesp from './AbaAudesp.vue'
 import AbaCronograma from './AbaCronograma.vue'
@@ -20,10 +20,7 @@ import SeloSituacao from './SeloSituacao.vue'
 const props = defineProps<{ id?: number | null }>()
 const router = useRouter()
 const $q = useQuasar()
-const usuario = useUsuarioAtual()
-const podeExcluir = computed(() =>
-  (usuario.data.value?.perfis ?? []).some((p) => p === 'GESTOR' || p === 'ADMINISTRADOR'),
-)
+const podeExcluir = useAcesso('obras').completo
 
 const obraId = computed(() => props.id ?? null)
 const consulta = useObra(obraId)

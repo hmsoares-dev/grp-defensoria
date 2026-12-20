@@ -2,7 +2,7 @@
 import { computed, reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
-import { useUsuarioAtual } from '../inicio/usuario'
+import { useAcesso } from '../inicio/usuario'
 import { opcoes, useUnidadesGestoras } from '../receita/arrecadacao'
 import { formatarData, hojeIso } from '../receita/formato'
 import {
@@ -18,8 +18,7 @@ import SeloSituacao from './SeloSituacao.vue'
  * Obras › Atualização semestral: no fim de junho e de dezembro, o TCE-SP pede a situação de cada obra em andamento.
  * A tela lista as obras do semestre, mostra o que falta, baixa um .zip com um arquivo JSON por obra e registra o envio.
  */
-const usuario = useUsuarioAtual()
-const podeEditar = computed(() => (usuario.data.value?.perfis ?? []).some((p) => p !== 'CONSULTA'))
+const podeEditar = useAcesso('obras').editar
 const unidades = useUnidadesGestoras()
 
 const hoje = new Date()
