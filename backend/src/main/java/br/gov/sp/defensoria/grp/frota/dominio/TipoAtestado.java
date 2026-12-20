@@ -1,0 +1,71 @@
+package br.gov.sp.defensoria.grp.frota.dominio;
+
+import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
+import java.time.LocalDate;
+import java.time.YearMonth;
+
+/**
+ * Atestados de utilização preenchidos pelas Unidades. Locação e aplicativo são mensais; o cartão combustível é
+ * quinzenal: 1ª quinzena (dias 1 a 15) com prazo no dia 20 do mesmo mês e 2ª quinzena (dia 16 ao fim do mês) com
+ * prazo no dia 5 do mês seguinte.
+ */
+public enum TipoAtestado {
+    LOCACAO("Atestado de locação de veículo", Servico.LOCACAO),
+    APLICATIVO("Atestado de serviço de transporte por aplicativo", Servico.APLICATIVO),
+    COMBUSTIVEL("Atestado de cartão combustível", Servico.COMBUSTIVEL);
+
+    /** Prazo dos atestados mensais: dia do mês seguinte (suposição, a confirmar com o DIM). */
+    public static final int PRAZO_MENSAL_DIA = 10;
+
+    private final String titulo;
+    private final Servico servico;
+
+    TipoAtestado(String titulo, Servico servico) {
+        this.titulo = titulo;
+        this.servico = servico;
+    }
+
+    public String titulo() {
+        return titulo;
+    }
+
+    public Servico servico() {
+        return servico;
+    }
+
+    public boolean quinzenal() {
+        return this == COMBUSTIVEL;
+    }
+
+    /** Período de referência e prazo de envio de um atestado. */
+    public record Competencia(int ano, int mes, int quinzena, LocalDate inicio, LocalDate fim, LocalDate prazo) {
+
+        public String descricao() {
+            String mesAno = NOMES_MES[mes - 1] + "/" + ano;
+            return quinzena == 0 ? mesAno : quinzena + "ª quinzena de " + mesAno;
+        }
+    }
+
+    static final String[] NOMES_MES = {"janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto",
+        "setembro", "outubro", "novembro", "dezembro"};
+
+    public Competencia competencia(int ano, int mes, Integer quinzena) {
+        if (ano < 2000 || ano > 2100 || mes < 1 || mes > 12) {
+            throw new RegraNegocioException("Informe o mês e o ano de referência.");
+        }
+        YearMonth ym = YearMonth.of(ano, mes);
+        if (!quinzenal()) {
+            if (quinzena != null && quinzena != 0) {
+                throw new RegraNegocioException("Este atestado é mensal: não informe quinzena.");
+            }
+            return new Competencia(ano, mes, 0, ym.atDay(1), ym.atEndOfMonth(),
+                    ym.plusMonths(1).atDay(PRAZO_MENSAL_DIA));
+        }
+        if (quinzena == null || (quinzena != 1 && quinzena != 2)) {
+            throw new RegraNegocioException("O atestado de cartão combustível é quinzenal: informe a 1ª ou a 2ª quinzena.");
+        }
+        return quinzena == 1
+                ? new Competencia(ano, mes, 1, ym.atDay(1), ym.atDay(15), ym.atDay(20))
+                : new Competencia(ano, mes, 2, ym.atDay(16), ym.atEndOfMonth(), ym.plusMonths(1).atDay(5));
+    }
+}

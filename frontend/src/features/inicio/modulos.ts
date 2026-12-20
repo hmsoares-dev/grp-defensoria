@@ -2,7 +2,7 @@ import { TIPOS_APOIO } from '../contratos/contratos'
 import { TIPOS_DESPESA } from '../orcamento/orcamento'
 import { TIPOS_TABELA, type TipoTabela } from '../tabelas/tabelas'
 
-export type ChaveModulo = 'receita' | 'orcamento' | 'contratos' | 'atas' | 'despesas' | 'obras' | 'tabelas'
+export type ChaveModulo = 'receita' | 'orcamento' | 'contratos' | 'atas' | 'despesas' | 'obras' | 'frota' | 'tabelas'
 
 export interface ItemMenu {
   /** Identificador do atalho na tela inicial: "<módulo>.<item>". */
@@ -191,6 +191,30 @@ export const MODULOS: Record<ChaveModulo, Modulo> = {
       },
     ],
   },
+  frota: {
+    nome: 'Frota',
+    descricao: 'Transporte: veículos próprios e locados, aplicativo, cartão combustível, atestados das Unidades e gastos.',
+    icone: 'sym_r_directions_car',
+    inicio: '/frota',
+    secoes: [
+      {
+        titulo: 'Acompanhamento',
+        itens: [
+          { id: 'frota.painel', para: '/frota', rotulo: 'Painel da frota', icone: 'sym_r_dashboard' },
+          { id: 'frota.atestados', para: '/frota/atestados', rotulo: 'Atestados', icone: 'sym_r_fact_check' },
+          { id: 'frota.manutencoes', para: '/frota/manutencoes', rotulo: 'Revisões e reparos', icone: 'sym_r_build' },
+        ],
+      },
+      {
+        titulo: 'Cadastros',
+        itens: [
+          { id: 'frota.unidades', para: '/frota/unidades', rotulo: 'Unidades e serviços', icone: 'sym_r_apartment' },
+          { id: 'frota.veiculos', para: '/frota/veiculos', rotulo: 'Veículos', icone: 'sym_r_directions_car' },
+          { id: 'frota.empresas', para: '/frota/empresas', rotulo: 'Empresas contratadas', icone: 'sym_r_handshake' },
+        ],
+      },
+    ],
+  },
   tabelas: {
     nome: 'Tabelas',
     descricao: 'Tabelas usadas pelos outros módulos: UGs, classificações, listas de contratos e outras.',
@@ -272,6 +296,7 @@ export function moduloDaRota(caminho: string): ChaveModulo | null {
   if (caminho === '/atas' || caminho.startsWith('/atas/')) return 'atas'
   if (caminho === '/despesas' || caminho.startsWith('/despesas/')) return 'despesas'
   if (caminho === '/obras' || caminho.startsWith('/obras/')) return 'obras'
+  if (caminho === '/frota' || caminho.startsWith('/frota/')) return 'frota'
   if (caminho === '/tabelas' || caminho.startsWith('/tabelas/')) return 'tabelas'
   if (PREFIXOS_RECEITA.some((p) => caminho === p || caminho.startsWith(`${p}/`))) return 'receita'
   return null

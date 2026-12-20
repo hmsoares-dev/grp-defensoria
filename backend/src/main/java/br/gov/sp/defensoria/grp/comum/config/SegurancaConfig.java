@@ -78,6 +78,15 @@ class SegurancaConfig {
                                 .hasAnyRole("GESTOR", "ADMINISTRADOR")
                         // Obras: excluir obra, situação, envio ao TCE-SP, medição ou registro do diário só Gestor/Administrador
                         .requestMatchers(HttpMethod.DELETE, "/api/v1/obras/**").hasAnyRole("GESTOR", "ADMINISTRADOR")
+                        // Frota: unidades e serviços, empresas e veículos só Gestor/Administrador (DIM); devolver
+                        // atestado enviado e excluir revisão/reparo também. Atestados e manutenções: Operador+.
+                        .requestMatchers(HttpMethod.POST, "/api/v1/frota/unidades", "/api/v1/frota/empresas",
+                                "/api/v1/frota/veiculos", "/api/v1/frota/atestados/*/devolucao")
+                                .hasAnyRole("GESTOR", "ADMINISTRADOR")
+                        .requestMatchers(HttpMethod.PUT, "/api/v1/frota/unidades/*", "/api/v1/frota/empresas/*",
+                                "/api/v1/frota/veiculos/*")
+                                .hasAnyRole("GESTOR", "ADMINISTRADOR")
+                        .requestMatchers(HttpMethod.DELETE, "/api/v1/frota/manutencoes/*").hasAnyRole("GESTOR", "ADMINISTRADOR")
                         .requestMatchers("/api/v1/anexos/*/desativacao")
                                 .hasAnyRole("GESTOR", "ADMINISTRADOR")
                         .requestMatchers(HttpMethod.POST, "/api/v1/previsoes-receita", "/api/v1/previsoes-receita/**")
