@@ -136,3 +136,114 @@ export function useGravarImportacao() {
     },
   })
 }
+
+// ---------- POS e PLOA: arquivos e importação (PDF; na POS também planilha Excel) ----------
+
+export type EtapaArquivo = 'pos' | 'ploa'
+
+export function urlArquivoProposta(id: number) {
+  return `/api/v1/arquivos-propostas/${id}/conteudo`
+}
+
+export const URL_MODELO_PLANILHA_POS = '/api/v1/importacao-propostas/modelo-planilha'
+
+export function useArquivosProposta(exercicio: MaybeRefOrGetter<number | null>, etapa: MaybeRefOrGetter<EtapaArquivo>) {
+  return useQuery({
+    queryKey: ['propostas-arquivos', exercicio, etapa],
+    queryFn: () => getJson<ArquivoLoa[]>(`/propostas-orcamentarias/${toValue(exercicio)}/${toValue(etapa)}/arquivos`),
+    enabled: () => !!toValue(exercicio),
+  })
+}
+
+export function useGuardarArquivoProposta() {
+  const cliente = useQueryClient()
+  return useMutation({
+    mutationFn: ({ exercicio, etapa, titulo, arquivo }: { exercicio: number; etapa: EtapaArquivo; titulo: string; arquivo: File }) => {
+      const corpo = new FormData()
+      corpo.append('titulo', titulo)
+      corpo.append('arquivo', arquivo)
+      return postForm<ArquivoLoa>(`/propostas-orcamentarias/${exercicio}/${etapa}/arquivos`, corpo)
+    },
+    onSuccess: () => cliente.invalidateQueries({ queryKey: ['propostas-arquivos'] }),
+  })
+}
+
+export function useExcluirArquivoProposta() {
+  const cliente = useQueryClient()
+  return useMutation({
+    mutationFn: (id: number) => deleteJson(`/arquivos-propostas/${id}`),
+    onSuccess: () => cliente.invalidateQueries({ queryKey: ['propostas-arquivos'] }),
+  })
+}
+
+export interface LinhaLidaProposta {
+  linhaPlanilha: number | null
+  ugCodigo: string | null
+  unidadeGestoraId: number | null
+  funcao: string
+  subfuncao: string
+  programa: string
+  acao: string
+  natureza: string
+  fonteCodigo: string
+  valor: number
+}
+
+export interface PreviaProposta {
+  etapa: 'POS' | 'PLOA'
+  origem: 'PDF' | 'PLANILHA'
+  exercicio: number | null
+  unidadeCodigo: string | null
+  unidadeNome: string | null
+  totalUnidade: number | null
+  totalLido: number
+  unidadeGestoraSugeridaId: number | null
+  classificacoes: ClassificacaoLida[]
+  fontes: FonteLida[]
+  linhas: LinhaLidaProposta[]
+  avisos: string[]
+}
+
+export interface ImportacaoProposta {
+  exercicio: number
+  unidadeGestoraId: number
+  substituir: boolean
+  classificacoes: { tipo: TipoClassificacaoDespesa; codigo: string; descricao: string }[]
+  fontes: { codigoLoa: string; fonteId: number | null; descricao: string | null }[]
+  linhas: Omit<LinhaLidaProposta, 'linhaPlanilha' | 'ugCodigo'>[]
+}
+
+export interface ResultadoImportacaoProposta {
+  exercicio: number
+  etapa: 'POS' | 'PLOA'
+  dotacoesGravadas: number
+  valoresApagados: number
+  classificacoesCriadas: number
+  classificacoesAtualizadas: number
+  fontesCriadas: number
+  total: number
+}
+
+export function useLerProposta() {
+  return useMutation({
+    mutationFn: ({ etapa, arquivo, unidadeOrcamentaria }: { etapa: EtapaArquivo; arquivo: File; unidadeOrcamentaria: string }) => {
+      const corpo = new FormData()
+      corpo.append('arquivo', arquivo)
+      corpo.append('unidadeOrcamentaria', unidadeOrcamentaria)
+      return postForm<PreviaProposta>(`/importacao-propostas/${etapa}/leitura`, corpo)
+    },
+  })
+}
+
+export function useGravarImportacaoProposta() {
+  const cliente = useQueryClient()
+  return useMutation({
+    mutationFn: ({ etapa, importacao }: { etapa: EtapaArquivo; importacao: ImportacaoProposta }) =>
+      postJson<ResultadoImportacaoProposta>(`/importacao-propostas/${etapa}`, importacao),
+    onSuccess: () => {
+      cliente.invalidateQueries({ queryKey: ['propostas-orcamentarias'] })
+      cliente.invalidateQueries({ queryKey: ['classificacoes-despesa'] })
+      cliente.invalidateQueries({ queryKey: ['/fontes-recurso'] })
+    },
+  })
+}
