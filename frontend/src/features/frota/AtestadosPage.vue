@@ -147,7 +147,7 @@ const abrir = (a: ResumoAtestado) => router.push(`/frota/atestados/${a.id}`)
             <td><q-icon :name="TIPOS_ATESTADO[a.tipo].icone" class="icone-interface" /> {{ TIPOS_ATESTADO[a.tipo].curto }}</td>
             <td>{{ a.referencia }}</td>
             <td>{{ formatarData(a.prazo) }}</td>
-            <td class="text-right codigo">{{ a.houveUtilizacao ? formatarMoeda(a.valor) : 'Sem uso' }}</td>
+            <td class="text-right codigo">{{ !a.houveUtilizacao ? 'Sem uso' : a.tipo === 'LOCACAO' ? '—' : formatarMoeda(a.valor) }}</td>
             <td>
               <q-badge v-if="a.situacao === 'ENVIADO'" :color="a.atrasado ? 'warning' : 'primary'" :label="a.atrasado ? 'Enviado com atraso' : 'Enviado'" />
               <q-badge v-else :color="a.atrasado ? 'negative' : 'info'" :label="a.atrasado ? 'Atrasado' : 'Em preenchimento'" />

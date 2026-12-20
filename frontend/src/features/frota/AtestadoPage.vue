@@ -285,7 +285,7 @@ async function baixarWord() {
         <q-btn outline color="primary" no-caps icon="sym_r_add" :label="tipo === 'LOCACAO' ? 'Incluir veículo' : tipo === 'APLICATIVO' ? 'Incluir corrida' : 'Incluir abastecimento'" @click="novaLinha" />
       </div>
       <p v-if="tipo === 'LOCACAO' || form.houveUtilizacao" class="q-my-none">
-        <template v-if="tipo === 'LOCACAO'">Km rodados: <strong>{{ totais.km.toLocaleString('pt-BR') }}</strong> · Valor da locação no mês: <strong>{{ formatarMoeda(totais.valor) }}</strong></template>
+        <template v-if="tipo === 'LOCACAO'">{{ form.veiculos.length }} veículo(s) · km rodados: <strong>{{ totais.km.toLocaleString('pt-BR') }}</strong></template>
         <template v-else-if="tipo === 'APLICATIVO'">{{ form.corridas.length }} corrida(s) · <strong>{{ totais.km.toLocaleString('pt-BR') }} km</strong> · <strong>{{ formatarMoeda(totais.valor) }}</strong></template>
         <template v-else>Total: <strong>{{ totais.litros.toLocaleString('pt-BR', { maximumFractionDigits: 3 }) }} litros</strong> · <strong>{{ formatarMoeda(totais.valor) }}</strong></template>
       </p>
