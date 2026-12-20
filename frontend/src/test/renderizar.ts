@@ -38,7 +38,7 @@ const TODAS_AREAS = [
 ]
 const nivelEm = (areas: string[], nivel: string) => Object.fromEntries(areas.map((a) => [a, nivel]))
 
-/** Acessos dos perfis padrão (migração V28), para simular o usuário logado nos testes. */
+/** Acessos dos perfis padrão (migração V29), para simular o usuário logado nos testes. */
 export const ACESSOS_PADRAO: Record<string, Record<string, string>> = {
   ADMINISTRADOR: nivelEm(TODAS_AREAS, 'COMPLETO'),
   GESTOR: nivelEm(MODULOS_NEGOCIO, 'COMPLETO'),
