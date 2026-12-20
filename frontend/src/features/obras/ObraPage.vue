@@ -10,6 +10,7 @@ import AbaCronograma from './AbaCronograma.vue'
 import AbaDiario from './AbaDiario.vue'
 import AbaMedicoes from './AbaMedicoes.vue'
 import AbaPlanilha from './AbaPlanilha.vue'
+import AbaRecebimento from './AbaRecebimento.vue'
 import AbaSituacoes from './AbaSituacoes.vue'
 import FormularioObra from './FormularioObra.vue'
 import { type Obra, useExcluirObra, useObra } from './obras'
@@ -29,7 +30,7 @@ const consulta = useObra(obraId)
 const obra = computed(() => consulta.data.value ?? null)
 const excluir = useExcluirObra()
 
-const ABAS = ['obra', 'situacoes', 'planilha', 'cronograma', 'medicoes', 'diario', 'audesp'] as const
+const ABAS = ['obra', 'situacoes', 'planilha', 'cronograma', 'medicoes', 'diario', 'recebimento', 'audesp'] as const
 type Aba = (typeof ABAS)[number]
 const abaInicial = router.currentRoute.value.query.aba
 const aba = ref<Aba>(ABAS.includes(abaInicial as Aba) ? (abaInicial as Aba) : 'obra')
@@ -54,7 +55,7 @@ function confirmarExclusao() {
   erro.value = null
   $q.dialog({
     title: 'Excluir esta obra?',
-    message: `“${o.nome}”, o histórico de situações, a planilha, o cronograma, as medições e o diário serão apagados. O contrato continua no módulo Contratos.`,
+    message: `“${o.nome}”, o histórico de situações, a planilha, o cronograma, as medições, o diário e o recebimento serão apagados. O contrato continua no módulo Contratos.`,
     cancel: { label: 'Cancelar', outline: true, color: 'primary' },
     ok: { label: 'Excluir', unelevated: true, color: 'negative' },
   }).onOk(async () => {
@@ -119,6 +120,7 @@ function confirmarExclusao() {
         <q-tab name="cronograma" icon="sym_r_calendar_month" label="Cronograma" :disable="!obra" />
         <q-tab name="medicoes" icon="sym_r_straighten" label="Medições" :disable="!obra" />
         <q-tab name="diario" icon="sym_r_menu_book" label="Diário de obra" :disable="!obra" />
+        <q-tab name="recebimento" icon="sym_r_handshake" label="Recebimento" :disable="!obra" />
         <q-tab name="audesp" icon="sym_r_cloud_upload" label="Envio ao TCE-SP" :disable="!obra" />
       </q-tabs>
       <p v-if="!obra" class="texto-secundario q-mt-sm">Salve a obra para registrar a situação e gerar os arquivos do TCE-SP.</p>
@@ -147,6 +149,9 @@ function confirmarExclusao() {
         </q-tab-panel>
         <q-tab-panel v-if="obra" name="diario" class="q-px-none q-pt-lg">
           <AbaDiario :obra="obra" />
+        </q-tab-panel>
+        <q-tab-panel v-if="obra" name="recebimento" class="q-px-none q-pt-lg">
+          <AbaRecebimento :obra="obra" />
         </q-tab-panel>
         <q-tab-panel v-if="obra" name="audesp" class="q-px-none q-pt-lg">
           <AbaAudesp :obra="obra" />

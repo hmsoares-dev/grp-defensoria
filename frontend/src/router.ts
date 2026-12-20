@@ -152,6 +152,7 @@ rotas.push(
 rotas.push(
   { path: '/obras', name: 'obras', component: () => import('./features/obras/ObrasPage.vue') },
   { path: '/obras/nova', name: 'nova-obra', component: () => import('./features/obras/ObraPage.vue') },
+  { path: '/obras/painel', name: 'painel-obras', component: () => import('./features/obras/PainelObrasPage.vue') },
   {
     path: '/obras/:id(\\d+)',
     name: 'obra',
