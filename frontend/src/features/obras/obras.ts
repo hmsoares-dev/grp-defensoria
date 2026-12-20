@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, type MaybeRefOrGetter, toValue } from 'vue'
-import { deleteJson, ErroApi, getJson, postJson, putJson } from '../../api/cliente'
+import { deleteJson, ErroApi, getJson, postForm, postJson, putJson } from '../../api/cliente'
 
 /**
  * Módulo de Obras: cadastro da obra (ligada a um contrato), situações e arquivos JSON do Audesp (TCE-SP):
@@ -33,7 +33,7 @@ export const GRUPOS_SITUACAO: Record<GrupoSituacao, { rotulo: string; cor: strin
   ENCERRADA: { rotulo: 'Encerrada', cor: 'grey-8', icone: 'sym_r_task_alt' },
 }
 
-export type DocumentoAudesp = 'AJUSTE' | 'DADOS_ADICIONAIS' | 'ATUALIZACAO_SEMESTRAL' | 'EMPENHO'
+export type DocumentoAudesp = 'AJUSTE' | 'DADOS_ADICIONAIS' | 'ATUALIZACAO_SEMESTRAL' | 'EMPENHO' | 'TERMO_ADITIVO' | 'FARO'
 
 export interface Pessoa {
   tipoPessoa: 'JURIDICA' | 'FISICA'
@@ -237,6 +237,8 @@ export interface DocumentoConferencia {
   referencia: string
   titulo: string
   pendencias: string[]
+  /** Avisos que não impedem gerar (prazo do FARO, contas da planilha etc.). */
+  avisos: string[]
   ultimoEnvio: Envio | null
 }
 
@@ -463,8 +465,126 @@ export const ROTULOS_DOCUMENTO: Record<DocumentoAudesp, string> = {
   DADOS_ADICIONAIS: 'Dados Adicionais de Obras',
   ATUALIZACAO_SEMESTRAL: 'Atualização Semestral de Obras',
   EMPENHO: 'Empenho',
+  TERMO_ADITIVO: 'Termo aditivo',
+  FARO: 'Planilha orçamentária (FARO)',
 }
 
 export function opcoesDominio(itens: ItemDominio[] | undefined, comCodigo = true) {
   return (itens ?? []).map((i) => ({ value: i.codigo, label: comCodigo ? `${i.codigo} - ${i.descricao}` : i.descricao }))
+}
+
+// ---------- Planilha orçamentária (FARO) ----------
+
+export interface ItemPlanilha {
+  fonte: string
+  dataBase: string
+  etapa: string
+  subetapa: string
+  codigo: string
+  descricao: string
+  unidade: string
+  quantidade: number
+  custoUnitario: number
+  custoTotal: number
+  bdi: number
+  precoUnitario: number
+  precoTotal: number
+}
+
+export interface Planilha {
+  itens: ItemPlanilha[]
+  custoTotal: number
+  precoTotal: number
+  avisos: string[]
+  /** Contrato acima de R$ 2 milhões: o TCE-SP exige a planilha no FARO. */
+  exigeFaro: boolean
+  arquivo: string | null
+  importadaEm: string | null
+  importadaPor: string | null
+}
+
+export function usePlanilha(obraId: MaybeRefOrGetter<number>) {
+  return useQuery({
+    queryKey: ['obras', 'planilha', computed(() => toValue(obraId))],
+    queryFn: () => getJson<Planilha>(`/obras/${toValue(obraId)}/planilha`),
+  })
+}
+
+export function useImportarPlanilha(obraId: MaybeRefOrGetter<number>) {
+  const cliente = useQueryClient()
+  return useMutation({
+    mutationFn: (arquivo: File) => {
+      const f = new FormData()
+      f.append('arquivo', arquivo)
+      return postForm<Planilha>(`/obras/${toValue(obraId)}/planilha`, f)
+    },
+    onSuccess: () => invalidarObras(cliente),
+  })
+}
+
+export function useExcluirPlanilha(obraId: MaybeRefOrGetter<number>) {
+  const cliente = useQueryClient()
+  return useMutation({
+    mutationFn: () => deleteJson(`/obras/${toValue(obraId)}/planilha`),
+    onSuccess: () => invalidarObras(cliente),
+  })
+}
+
+/** Itens agrupados por etapa, na ordem da planilha, com o subtotal de cada etapa. */
+export function agruparPorEtapa(itens: ItemPlanilha[]) {
+  const grupos: { etapa: string; itens: ItemPlanilha[]; custoTotal: number; precoTotal: number }[] = []
+  for (const i of itens) {
+    let g = grupos.find((x) => x.etapa === i.etapa)
+    if (!g) {
+      g = { etapa: i.etapa, itens: [], custoTotal: 0, precoTotal: 0 }
+      grupos.push(g)
+    }
+    g.itens.push(i)
+    g.custoTotal = Math.round((g.custoTotal + i.custoTotal) * 100) / 100
+    g.precoTotal = Math.round((g.precoTotal + i.precoTotal) * 100) / 100
+  }
+  return grupos
+}
+
+export const URL_MODELO_PLANILHA_FARO = '/api/v1/obras/planilha-modelo'
+
+// ---------- Termos aditivos ----------
+
+export interface Termo {
+  aditivoId: number
+  sequencia: number
+  nome: string
+  tipo: string | null
+  valor: number
+  dataAssinatura: string | null
+  dataFinal: string | null
+  codigoTermoAudesp: string | null
+  numeroTermo: string | null
+  alteraFornecedor: boolean
+  alteraValorUnitario: boolean
+  fundamentoLegal: string | null
+}
+
+export interface DadosTermo {
+  codigoTermoAudesp: string | null
+  numeroTermo: string | null
+  alteraFornecedor: boolean
+  alteraValorUnitario: boolean
+  fundamentoLegal: string | null
+}
+
+export function useTermos(obraId: MaybeRefOrGetter<number>) {
+  return useQuery({
+    queryKey: ['obras', 'termos', computed(() => toValue(obraId))],
+    queryFn: () => getJson<Termo[]>(`/obras/${toValue(obraId)}/termos`),
+  })
+}
+
+export function useSalvarTermo(obraId: MaybeRefOrGetter<number>) {
+  const cliente = useQueryClient()
+  return useMutation({
+    mutationFn: ({ aditivoId, dados }: { aditivoId: number; dados: DadosTermo }) =>
+      putJson<Termo>(`/obras/${toValue(obraId)}/termos/${aditivoId}`, dados),
+    onSuccess: () => invalidarObras(cliente),
+  })
 }

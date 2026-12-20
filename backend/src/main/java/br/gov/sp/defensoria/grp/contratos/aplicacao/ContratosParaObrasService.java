@@ -80,6 +80,20 @@ class ContratosParaObrasService implements ContratosParaObras {
                 rs.getString("nome"))));
     }
 
+    @Override
+    public List<Aditivo> aditivos(Long contratoId) {
+        return jdbc.query("""
+                SELECT a.id, a.nome, t.descricao AS tipo, a.valor, a.data_assinatura, a.data_inicio_vigencia,
+                       a.data_final, a.observacao
+                  FROM contratos.aditivo a
+                  LEFT JOIN contratos.item_apoio t ON t.id = a.tipo_aditivo_id
+                 WHERE a.contrato_id = :id AND a.especie = 'ADITIVO'
+                 ORDER BY a.data_assinatura NULLS LAST, a.id
+                """, new MapSqlParameterSource("id", contratoId), (rs, i) -> new Aditivo(rs.getLong("id"),
+                rs.getString("nome"), rs.getString("tipo"), rs.getBigDecimal("valor"), data(rs, "data_assinatura"),
+                data(rs, "data_inicio_vigencia"), data(rs, "data_final"), rs.getString("observacao")));
+    }
+
     private List<Contrato> montar(String sql, MapSqlParameterSource parametros) {
         List<ResultSetLinha> linhas = jdbc.query(sql, parametros, (rs, i) -> ResultSetLinha.de(rs));
         if (linhas.isEmpty()) {

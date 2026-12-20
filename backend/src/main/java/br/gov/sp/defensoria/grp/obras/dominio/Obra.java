@@ -10,6 +10,7 @@ import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -105,6 +106,17 @@ public class Obra extends EntidadeAuditavel {
 
     @Column(length = 2000)
     private String observacao;
+
+    // ---- Planilha orçamentária contratada (FARO) ----
+
+    @Column(name = "planilha_arquivo", length = 255)
+    private String planilhaArquivo;
+
+    @Column(name = "planilha_importada_em")
+    private Instant planilhaImportadaEm;
+
+    @Column(name = "planilha_importada_por", length = 100)
+    private String planilhaImportadaPor;
 
     @OneToMany(mappedBy = "obra", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("ordem")
@@ -380,5 +392,34 @@ public class Obra extends EntidadeAuditavel {
 
     public List<LicencaAmbiental> getLicencas() {
         return licencas;
+    }
+
+    /** Marca a importação da planilha orçamentária (os itens ficam em obras.planilha_item). */
+    public void registrarPlanilha(String arquivo, String usuario) {
+        this.planilhaArquivo = arquivo == null || arquivo.isBlank() ? "planilha" : limitarNome(arquivo.trim());
+        this.planilhaImportadaEm = Instant.now();
+        this.planilhaImportadaPor = usuario;
+    }
+
+    public void limparPlanilha() {
+        this.planilhaArquivo = null;
+        this.planilhaImportadaEm = null;
+        this.planilhaImportadaPor = null;
+    }
+
+    private static String limitarNome(String nome) {
+        return nome.length() <= 255 ? nome : nome.substring(nome.length() - 255);
+    }
+
+    public String getPlanilhaArquivo() {
+        return planilhaArquivo;
+    }
+
+    public Instant getPlanilhaImportadaEm() {
+        return planilhaImportadaEm;
+    }
+
+    public String getPlanilhaImportadaPor() {
+        return planilhaImportadaPor;
     }
 }

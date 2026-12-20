@@ -6,6 +6,7 @@ import { useUsuarioAtual } from '../inicio/usuario'
 import { formatarData, hojeIso } from '../receita/formato'
 import {
   baixarArquivo,
+  type DadosTermo,
   type DocumentoConferencia,
   type Envio,
   type Obra,
@@ -16,6 +17,8 @@ import {
   useEnvios,
   useExcluirEnvio,
   useRegistrarEnvio,
+  useSalvarTermo,
+  useTermos,
 } from './obras'
 
 /**
@@ -34,12 +37,52 @@ const conferencia = useConferenciaAudesp(obraId)
 const envios = useEnvios(obraId)
 const registrar = useRegistrarEnvio(obraId)
 const excluir = useExcluirEnvio(obraId)
+const termos = useTermos(obraId)
+const salvarTermo = useSalvarTermo(obraId)
 
 const erro = ref<string | null>(null)
 const baixando = ref<string | null>(null)
 
 const chave = (d: { documento: string; referencia: string }) => `${d.documento}|${d.referencia}`
 const prontos = computed(() => (conferencia.data.value ?? []).filter((d) => d.pendencias.length === 0).length)
+
+// ---------- Dados do termo aditivo (Audesp) ----------
+const termoAberto = ref(false)
+const termoId = ref<number | null>(null)
+const termoTitulo = ref('')
+const formTermo = reactive<DadosTermo>({
+  codigoTermoAudesp: null,
+  numeroTermo: null,
+  alteraFornecedor: false,
+  alteraValorUnitario: false,
+  fundamentoLegal: null,
+})
+const erroTermo = ref<string | null>(null)
+
+function abrirTermo(d: DocumentoConferencia) {
+  const t = (termos.data.value ?? []).find((x) => String(x.aditivoId) === d.referencia)
+  termoId.value = Number(d.referencia)
+  termoTitulo.value = d.titulo
+  Object.assign(formTermo, {
+    codigoTermoAudesp: t?.codigoTermoAudesp ?? null,
+    numeroTermo: t?.numeroTermo ?? (t ? String(t.sequencia) : null),
+    alteraFornecedor: t?.alteraFornecedor ?? false,
+    alteraValorUnitario: t?.alteraValorUnitario ?? false,
+    fundamentoLegal: t?.fundamentoLegal ?? null,
+  })
+  erroTermo.value = null
+  termoAberto.value = true
+}
+
+async function salvarDadosTermo() {
+  if (termoId.value == null) return
+  try {
+    await salvarTermo.mutateAsync({ aditivoId: termoId.value, dados: { ...formTermo } })
+    termoAberto.value = false
+  } catch (e) {
+    erroTermo.value = e instanceof ErroApi ? e.message : 'Não foi possível salvar.'
+  }
+}
 
 async function baixar(d: DocumentoConferencia) {
   erro.value = null
@@ -113,8 +156,8 @@ function confirmarExclusao(e: Envio) {
 <template>
   <section class="q-gutter-y-md">
     <p class="texto-secundario q-my-none">
-      O GRP gera os arquivos no formato JSON da Nova Fase IV do Audesp. Baixe o arquivo, envie pelo sistema do TCE-SP e
-      depois registre aqui a data e o protocolo. Se gerar de novo um documento já enviado, o arquivo sai como
+      O GRP gera os arquivos no formato JSON da Nova Fase IV do Audesp e a planilha do Excel do FARO. Baixe o arquivo,
+      envie pelo sistema do TCE-SP e depois registre aqui a data e o protocolo. Se gerar de novo um documento já enviado, o arquivo sai como
       retificação.
     </p>
     <p v-if="!obra.contrato.ugComCodigosAudesp" class="aviso aviso--alerta">
@@ -150,6 +193,9 @@ function confirmarExclusao(e: Envio) {
             <ul v-if="d.pendencias.length" class="pendencias texto-alerta">
               <li v-for="p in d.pendencias" :key="p">{{ p }}</li>
             </ul>
+            <ul v-if="d.avisos.length" class="pendencias avisos-doc">
+              <li v-for="a in d.avisos" :key="a">{{ a }}</li>
+            </ul>
             <q-item-label v-else-if="d.ultimoEnvio" caption class="texto-verde">
               Enviado em {{ formatarData(d.ultimoEnvio.dataEnvio) }}
               <template v-if="d.ultimoEnvio.protocolo"> · protocolo {{ d.ultimoEnvio.protocolo }}</template>
@@ -158,6 +204,25 @@ function confirmarExclusao(e: Envio) {
             <q-item-label v-else caption>Pronto para gerar. Ainda não enviado.</q-item-label>
           </q-item-section>
           <q-item-section side class="acoes">
+            <q-btn
+              v-if="d.documento === 'TERMO_ADITIVO' && podeEditar"
+              flat
+              color="primary"
+              no-caps
+              icon="sym_r_edit_note"
+              label="Dados do termo"
+              :aria-label="`Dados do termo: ${d.titulo}`"
+              @click="abrirTermo(d)"
+            />
+            <q-btn
+              v-if="d.documento === 'FARO' && d.pendencias.some((p) => p.startsWith('Importe'))"
+              flat
+              color="primary"
+              no-caps
+              icon="sym_r_table_view"
+              label="Ir para a planilha"
+              :to="`/obras/${obra.id}?aba=planilha`"
+            />
             <q-btn
               outline
               color="primary"
@@ -224,6 +289,50 @@ function confirmarExclusao(e: Envio) {
       </tbody>
     </q-markup-table>
 
+    <q-dialog v-model="termoAberto">
+      <q-card class="dialogo" role="dialog" aria-labelledby="titulo-termo">
+        <q-form novalidate @submit.prevent="salvarDadosTermo">
+          <q-card-section>
+            <h2 id="titulo-termo" class="titulo-dialogo">Dados do termo aditivo para o TCE-SP</h2>
+            <p class="texto-secundario q-mb-none">{{ termoTitulo }}</p>
+          </q-card-section>
+          <q-card-section class="row q-col-gutter-md">
+            <q-input
+              v-model="formTermo.codigoTermoAudesp"
+              class="col-12"
+              label="Código do termo no Audesp/PNCP *"
+              hint="Número de controle do termo aditivo no PNCP (até 30 caracteres)"
+              maxlength="30"
+              counter
+              outlined
+              dense
+            />
+            <q-input v-model="formTermo.numeroTermo" class="col-12 col-sm-5" label="Número do termo" maxlength="50" outlined dense />
+            <q-input
+              v-model="formTermo.fundamentoLegal"
+              class="col-12 col-sm-7"
+              label="Fundamento legal"
+              maxlength="500"
+              outlined
+              dense
+            />
+            <div class="col-12 column">
+              <q-checkbox v-model="formTermo.alteraFornecedor" label="O termo altera o fornecedor" />
+              <q-checkbox v-model="formTermo.alteraValorUnitario" label="O termo altera o valor unitário dos itens" />
+            </div>
+            <p class="col-12 texto-secundario q-my-none">
+              Valor, vigência e observação vêm do aditivo cadastrado no módulo Contratos.
+            </p>
+            <p v-if="erroTermo" role="alert" class="col-12 aviso aviso--alerta"><q-icon name="sym_r_error" />{{ erroTermo }}</p>
+          </q-card-section>
+          <q-card-actions align="right" class="q-pa-md">
+            <q-btn v-close-popup outline color="primary" label="Cancelar" />
+            <q-btn type="submit" unelevated color="primary" label="Salvar" :loading="salvarTermo.isPending.value" />
+          </q-card-actions>
+        </q-form>
+      </q-card>
+    </q-dialog>
+
     <q-dialog v-model="aberto">
       <q-card class="dialogo" role="dialog" aria-labelledby="titulo-envio">
         <q-form novalidate @submit.prevent="salvarEnvio">
@@ -261,7 +370,8 @@ function confirmarExclusao(e: Envio) {
 <style scoped>
 .documentos { border-radius: 8px; }
 .pendencias { margin: 0.25rem 0 0; padding-left: 1.2rem; font-size: 0.85rem; }
-.acoes { flex-direction: row; gap: 0.5rem; align-items: center; }
+.acoes { flex-direction: row; flex-wrap: wrap; gap: 0.5rem; align-items: center; justify-content: flex-end; }
+.avisos-doc { color: var(--grp-texto-secundario); }
 .dialogo { width: 100%; max-width: 560px; }
 .titulo-secao { font-size: 1.1rem; font-weight: 600; margin: 1.5rem 0 0.5rem; color: var(--grp-primario); }
 </style>

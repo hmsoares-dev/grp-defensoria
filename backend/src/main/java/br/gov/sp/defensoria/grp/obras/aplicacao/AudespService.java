@@ -3,6 +3,7 @@ package br.gov.sp.defensoria.grp.obras.aplicacao;
 import br.gov.sp.defensoria.grp.comum.RecursoNaoEncontradoException;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
 import br.gov.sp.defensoria.grp.contratos.ContratosParaObras;
+import br.gov.sp.defensoria.grp.contratos.ContratosParaObras.Aditivo;
 import br.gov.sp.defensoria.grp.contratos.ContratosParaObras.Contrato;
 import br.gov.sp.defensoria.grp.contratos.ContratosParaObras.Empenho;
 import br.gov.sp.defensoria.grp.contratos.ContratosParaObras.Pessoa;
@@ -12,8 +13,10 @@ import br.gov.sp.defensoria.grp.obras.dominio.EnderecoObra;
 import br.gov.sp.defensoria.grp.obras.dominio.EnvioAudesp;
 import br.gov.sp.defensoria.grp.obras.dominio.Obra;
 import br.gov.sp.defensoria.grp.obras.dominio.SituacaoObra;
+import br.gov.sp.defensoria.grp.obras.dominio.TermoAditivoAudesp;
 import br.gov.sp.defensoria.grp.obras.infra.EnvioAudespRepository;
 import br.gov.sp.defensoria.grp.obras.infra.SituacaoObraRepository;
+import br.gov.sp.defensoria.grp.obras.infra.TermoAditivoAudespRepository;
 import br.gov.sp.defensoria.grp.orcamento.OrcamentoParaContratos;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -22,6 +25,8 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.Base64;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -58,7 +63,11 @@ public class AudespService {
 
     /** Estado de um documento da obra: o que falta para gerar e o último envio registrado. */
     public record SituacaoDocumento(DocumentoAudesp documento, String referencia, String titulo,
-                                    List<String> pendencias, EnvioAudesp ultimoEnvio) {
+                                    List<String> pendencias, List<String> avisos, EnvioAudesp ultimoEnvio) {
+    }
+
+    /** Termo aditivo do contrato com os dados do Audesp guardados na obra (null se ainda não preenchidos). */
+    public record Termo(Aditivo aditivo, int sequencia, TermoAditivoAudesp dados) {
     }
 
     /** Obra na atualização semestral: situação que vai no arquivo, pendências e se já foi enviada. */
@@ -66,7 +75,12 @@ public class AudespService {
                                  List<String> pendencias, EnvioAudesp envio) {
     }
 
-    public record Arquivo(String nome, byte[] conteudo) {
+    /** Arquivo para baixar. tipo: o "Content-Type" (JSON, .zip ou planilha do Excel). */
+    public record Arquivo(String nome, byte[] conteudo, String tipo) {
+
+        public static final String JSON = "application/json";
+        public static final String ZIP = "application/zip";
+        public static final String XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
     }
 
     private final SituacaoObraRepository situacoes;
@@ -75,10 +89,14 @@ public class AudespService {
     private final OrcamentoParaContratos orcamento;
     private final ObrasService obrasService;
     private final JsonMapper json;
+    private final PlanilhaService planilhas;
+    private final TermoAditivoAudespRepository termos;
 
     AudespService(SituacaoObraRepository situacoes, EnvioAudespRepository envios,
                   ContratosParaObras contratos, OrcamentoParaContratos orcamento, ObrasService obrasService,
-                  JsonMapper json) {
+                  JsonMapper json, PlanilhaService planilhas, TermoAditivoAudespRepository termos) {
+        this.planilhas = planilhas;
+        this.termos = termos;
         this.situacoes = situacoes;
         this.envios = envios;
         this.contratos = contratos;
@@ -132,20 +150,42 @@ public class AudespService {
         List<EnvioAudesp> enviados = envios.daObra(obraId);
         List<SituacaoDocumento> lista = new ArrayList<>();
         lista.add(new SituacaoDocumento(DocumentoAudesp.AJUSTE, "", "Contrato (Ajuste)", pendenciasAjuste(o, c),
-                ultimo(enviados, DocumentoAudesp.AJUSTE, "")));
+                List.of(), ultimo(enviados, DocumentoAudesp.AJUSTE, "")));
         lista.add(new SituacaoDocumento(DocumentoAudesp.DADOS_ADICIONAIS, "", "Dados Adicionais de Obras",
-                pendenciasDadosAdicionais(o, c), ultimo(enviados, DocumentoAudesp.DADOS_ADICIONAIS, "")));
+                pendenciasDadosAdicionais(o, c), List.of(), ultimo(enviados, DocumentoAudesp.DADOS_ADICIONAIS, "")));
+        if (PlanilhaService.exigeFaro(c) || !planilhas.linhas(obraId).isEmpty()) {
+            PlanilhaService.Resumo r = planilhas.resumo(obraId);
+            EnvioAudesp ultimoFaro = ultimo(enviados, DocumentoAudesp.FARO, "");
+            List<String> avisos = new ArrayList<>(r.avisos());
+            EnvioAudesp ajuste = ultimo(enviados, DocumentoAudesp.AJUSTE, "");
+            if (ajuste != null && ultimoFaro == null) {
+                LocalDate prazo = ajuste.getDataEnvio().plusDays(10);
+                avisos.addFirst("Prazo do FARO: até " + prazo.format(BR) + " (10 dias corridos depois do envio do "
+                        + "Ajuste em " + ajuste.getDataEnvio().format(BR) + ").");
+            }
+            if (!PlanilhaService.exigeFaro(c)) {
+                avisos.addFirst("Contrato de até R$ 2 milhões: o FARO não é obrigatório.");
+            }
+            lista.add(new SituacaoDocumento(DocumentoAudesp.FARO, "", "Planilha orçamentária (FARO)",
+                    pendenciasFaro(c, r, ajuste), avisos, ultimoFaro));
+        }
         for (Empenho e : contratos.empenhos(c.id())) {
             String ref = String.valueOf(e.id());
             lista.add(new SituacaoDocumento(DocumentoAudesp.EMPENHO, ref, "Empenho " + e.numero() + "/" + e.ano(),
-                    pendenciasEmpenho(o, c, e), ultimo(enviados, DocumentoAudesp.EMPENHO, ref)));
+                    pendenciasEmpenho(o, c, e), List.of(), ultimo(enviados, DocumentoAudesp.EMPENHO, ref)));
+        }
+        for (Termo t : termos(o, c)) {
+            String ref = String.valueOf(t.aditivo().id());
+            lista.add(new SituacaoDocumento(DocumentoAudesp.TERMO_ADITIVO, ref, "Termo aditivo " + numeroTermo(t)
+                    + " (" + t.aditivo().nome() + ")", pendenciasTermo(o, c, t), avisosTermo(t),
+                    ultimo(enviados, DocumentoAudesp.TERMO_ADITIVO, ref)));
         }
         for (String ref : semestresDaObra(o, c)) {
             LinhaSemestral l = linhaSemestral(new ObrasService.ObraComContrato(o, c, null), ref);
             if (l != null) {
                 lista.add(new SituacaoDocumento(DocumentoAudesp.ATUALIZACAO_SEMESTRAL, ref,
                         "Atualização semestral " + (mesDe(ref) == 6 ? "1º" : "2º") + " semestre/" + anoDe(ref),
-                        l.pendencias(), l.envio()));
+                        l.pendencias(), List.of(), l.envio()));
             }
         }
         return lista;
@@ -229,6 +269,131 @@ public class AudespService {
         return p;
     }
 
+    private static List<String> pendenciasFaro(Contrato c, PlanilhaService.Resumo r, EnvioAudesp ajuste) {
+        List<String> p = new ArrayList<>();
+        if (r.itens().isEmpty()) {
+            p.add("Importe a planilha orçamentária contratada (aba Planilha orçamentária).");
+        }
+        if (ajuste == null) {
+            p.add("O FARO só recebe a planilha depois que o Ajuste (contrato) foi informado ao Audesp: registre antes "
+                    + "o envio do Ajuste.");
+        }
+        return p;
+    }
+
+    // ---------- Termos aditivos ----------
+
+    /** Termos aditivos do contrato da obra, com os dados do Audesp já preenchidos (se houver). */
+    @Transactional(readOnly = true)
+    public List<Termo> termos(Long obraId) {
+        Obra o = obrasService.obra(obraId);
+        return termos(o, obrasService.contrato(o));
+    }
+
+    private List<Termo> termos(Obra o, Contrato c) {
+        Map<Long, TermoAditivoAudesp> dados = new LinkedHashMap<>();
+        termos.findByObraId(o.getId()).forEach(t -> dados.put(t.getAditivoId(), t));
+        List<Termo> lista = new ArrayList<>();
+        int seq = 1;
+        for (Aditivo a : contratos.aditivos(c.id())) {
+            lista.add(new Termo(a, seq++, dados.get(a.id())));
+        }
+        return lista;
+    }
+
+    public TermoAditivoAudesp alterarTermo(Long obraId, Long aditivoId, String codigoTermo, String numeroTermo,
+                                           boolean alteraFornecedor, boolean alteraValorUnitario,
+                                           String fundamentoLegal) {
+        Obra o = obrasService.obra(obraId);
+        Contrato c = obrasService.contrato(o);
+        boolean doContrato = contratos.aditivos(c.id()).stream().anyMatch(a -> a.id().equals(aditivoId));
+        if (!doContrato) {
+            throw new RecursoNaoEncontradoException("Termo aditivo não encontrado no contrato desta obra.");
+        }
+        TermoAditivoAudesp t = termos.findByAditivoId(aditivoId)
+                .orElseGet(() -> new TermoAditivoAudesp(obraId, aditivoId));
+        t.alterar(codigoTermo, numeroTermo, alteraFornecedor, alteraValorUnitario, fundamentoLegal);
+        return termos.save(t);
+    }
+
+    private static String numeroTermo(Termo t) {
+        return t.dados() != null && t.dados().getNumeroTermo() != null ? t.dados().getNumeroTermo()
+                : String.valueOf(t.sequencia());
+    }
+
+    private List<String> pendenciasTermo(Obra o, Contrato c, Termo t) {
+        List<String> p = pendenciasCabecalho(o, c);
+        if (t.dados() == null || t.dados().getCodigoTermoAudesp() == null) {
+            p.add("Informe o código do termo aditivo no Audesp/PNCP (botão Dados do termo).");
+        }
+        if (t.aditivo().dataAssinatura() == null) {
+            p.add("Informe a data de assinatura do aditivo (módulo Contratos).");
+        } else if (!t.aditivo().dataAssinatura().isBefore(LocalDate.now().plusDays(1))) {
+            p.add("A data de assinatura do aditivo não pode ser futura.");
+        }
+        if (c.fornecedores().isEmpty()) {
+            p.add("O contrato não tem fornecedor (cadastre no módulo Contratos).");
+        }
+        if (c.dataInicioVigencia() == null) {
+            p.add("Informe o início da vigência do contrato (módulo Contratos).");
+        }
+        if (fimVigenciaAposTermo(c, t) == null) {
+            p.add("Informe a data final da vigência do contrato ou do aditivo (módulo Contratos).");
+        }
+        if (valorGlobalAposTermo(c, t).signum() <= 0) {
+            p.add("O valor global do contrato depois do termo precisa ser maior que zero.");
+        }
+        return p;
+    }
+
+    private static List<String> avisosTermo(Termo t) {
+        if (t.aditivo().dataFinal() == null) {
+            return List.of("O aditivo não prorroga a vigência: o campo \"prazo aditado\" vai sem valor. O TCE-SP "
+                    + "pede esse campo; se o Audesp recusar, consulte o TCE-SP sobre como informar.");
+        }
+        return List.of();
+    }
+
+    /** Data final da vigência depois do termo: a do próprio termo ou a última antes dele. */
+    private LocalDate fimVigenciaAposTermo(Contrato c, Termo t) {
+        LocalDate fim = c.dataFinal();
+        for (Aditivo a : contratos.aditivos(c.id())) {
+            if (a.dataFinal() != null) {
+                fim = a.dataFinal();
+            }
+            if (a.id().equals(t.aditivo().id())) {
+                break;
+            }
+        }
+        return fim;
+    }
+
+    /** Data final antes deste termo (para calcular os dias aditados). */
+    private LocalDate fimVigenciaAntesDoTermo(Contrato c, Termo t) {
+        LocalDate fim = c.dataFinal();
+        for (Aditivo a : contratos.aditivos(c.id())) {
+            if (a.id().equals(t.aditivo().id())) {
+                break;
+            }
+            if (a.dataFinal() != null) {
+                fim = a.dataFinal();
+            }
+        }
+        return fim;
+    }
+
+    /** Valor global do contrato depois do termo: valor inicial + aditivos até este (inclusive). */
+    private BigDecimal valorGlobalAposTermo(Contrato c, Termo t) {
+        BigDecimal v = c.valorOriginal() == null ? BigDecimal.ZERO : c.valorOriginal();
+        for (Aditivo a : contratos.aditivos(c.id())) {
+            v = v.add(a.valor() == null ? BigDecimal.ZERO : a.valor());
+            if (a.id().equals(t.aditivo().id())) {
+                break;
+            }
+        }
+        return v;
+    }
+
     // ---------- Atualização semestral ----------
 
     @Transactional(readOnly = true)
@@ -302,7 +467,7 @@ public class AudespService {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
-        return new Arquivo("audesp-atualizacao-semestral-" + referencia + ".zip", bytes.toByteArray());
+        return new Arquivo("audesp-atualizacao-semestral-" + referencia + ".zip", bytes.toByteArray(), Arquivo.ZIP);
     }
 
     // ---------- Gerar e registrar envio ----------
@@ -313,6 +478,12 @@ public class AudespService {
         Contrato c = obrasService.contrato(o);
         String ref = referencia == null ? "" : referencia.trim();
         boolean retificacao = envios.existsByObraIdAndDocumentoAndReferencia(obraId, documento, ref);
+        if (documento == DocumentoAudesp.FARO) {
+            PlanilhaService.Resumo r = planilhas.resumo(obraId);
+            exigirSemPendencias(pendenciasFaro(c, r, ultimo(envios.daObra(obraId), DocumentoAudesp.AJUSTE, "")));
+            return new Arquivo("faro-orcamento-contratado-contrato-" + c.numero() + "-" + c.ano()
+                    + (retificacao ? "-retificacao" : "") + ".xlsx", planilhas.arquivoFaro(obraId), Arquivo.XLSX);
+        }
         Map<String, Object> conteudo = switch (documento) {
             case AJUSTE -> {
                 exigirSemPendencias(pendenciasAjuste(o, c));
@@ -336,12 +507,23 @@ public class AudespService {
                 exigirSemPendencias(l.pendencias());
                 yield semestral(o, c, l, ref, retificacao);
             }
+            case TERMO_ADITIVO -> {
+                Termo t = termos(o, c).stream().filter(x -> String.valueOf(x.aditivo().id()).equals(ref)).findFirst()
+                        .orElseThrow(() -> new RecursoNaoEncontradoException("Termo aditivo não encontrado neste contrato."));
+                exigirSemPendencias(pendenciasTermo(o, c, t));
+                yield termoAditivo(o, c, t, retificacao);
+            }
+            case FARO -> throw new IllegalStateException("FARO é gerado acima");
         };
         String nome = "audesp-" + documento.arquivo() + "-contrato-" + c.numero() + "-" + c.ano()
-                + (ref.isEmpty() ? "" : "-" + (documento == DocumentoAudesp.EMPENHO ? "empenho-" + numeroArquivo(c, ref) : ref))
+                + (ref.isEmpty() ? "" : "-" + switch (documento) {
+                    case EMPENHO -> "empenho-" + numeroArquivo(c, ref);
+                    case TERMO_ADITIVO -> "aditivo-" + ref;
+                    default -> ref;
+                })
                 + (retificacao ? "-retificacao" : "") + ".json";
         byte[] bytes = json.writerWithDefaultPrettyPrinter().writeValueAsString(conteudo).getBytes(StandardCharsets.UTF_8);
-        return new Arquivo(nome, bytes);
+        return new Arquivo(nome, bytes, Arquivo.JSON);
     }
 
     private String numeroArquivo(Contrato c, String ref) {
@@ -376,8 +558,23 @@ public class AudespService {
         String ref = referencia == null ? "" : referencia.trim();
         boolean retificacao = envios.existsByObraIdAndDocumentoAndReferencia(obraId, documento, ref);
         Arquivo a = gerar(obraId, documento, ref);
-        return envios.save(new EnvioAudesp(obrasService.obra(obraId), documento, ref, retificacao,
-                new String(a.conteudo(), StandardCharsets.UTF_8), protocolo, data));
+        // A planilha do FARO é binária (Excel): guarda em Base64 no mesmo campo de texto.
+        String conteudo = documento == DocumentoAudesp.FARO ? Base64.getEncoder().encodeToString(a.conteudo())
+                : new String(a.conteudo(), StandardCharsets.UTF_8);
+        return envios.save(new EnvioAudesp(obrasService.obra(obraId), documento, ref, retificacao, conteudo,
+                protocolo, data));
+    }
+
+    /** Cópia do arquivo guardado no registro do envio, como foi enviado. */
+    @Transactional(readOnly = true)
+    public Arquivo arquivoEnviado(Long obraId, Long envioId) {
+        EnvioAudesp e = envio(obraId, envioId);
+        String base = (e.getDocumento() == DocumentoAudesp.FARO ? "faro" : "audesp-" + e.getDocumento().arquivo())
+                + "-enviado-" + e.getDataEnvio();
+        if (e.getDocumento() == DocumentoAudesp.FARO) {
+            return new Arquivo(base + ".xlsx", Base64.getDecoder().decode(e.getConteudo()), Arquivo.XLSX);
+        }
+        return new Arquivo(base + ".json", e.getConteudo().getBytes(StandardCharsets.UTF_8), Arquivo.JSON);
     }
 
     @Transactional(readOnly = true)
@@ -563,6 +760,60 @@ public class AudespService {
         if (o.getFonteRecursoAudesp() != null) {
             j.put("fonteRecurso", o.getFonteRecursoAudesp());
         }
+        return j;
+    }
+
+    /**
+     * Termo de Contrato (só termo aditivo, tipoTermoContratoId 2). O TCE-SP ainda não publicou o schema JSON:
+     * campos e "descritor" seguem a planilha "Novo Modelo da Fase IV" 2026_v05 e o padrão do Ajuste.
+     */
+    Map<String, Object> termoAditivo(Obra o, Contrato c, Termo t, boolean retificacao) {
+        Aditivo a = t.aditivo();
+        TermoAditivoAudesp dados = t.dados();
+        Map<String, Object> d = descritor(c);
+        d.put("codigoContrato", o.getCodigoContratoAudesp());
+        d.put("codigoTermoContrato", dados.getCodigoTermoAudesp());
+        d.put("retificacao", retificacao);
+
+        BigDecimal acrescimo = a.valor() == null ? BigDecimal.ZERO : a.valor();
+        String obs = a.observacao() == null || a.observacao().isBlank() ? null : a.observacao().trim();
+        Map<String, Object> j = new LinkedHashMap<>();
+        j.put("descritor", d);
+        j.put("tipoTermoContratoId", 2);
+        j.put("numeroTermoContrato", numeroTermo(t));
+        String objeto = a.nome() + (a.tipo() != null ? " - " + a.tipo() : "");
+        j.put("objetoTermoContrato", limitar(objeto, 5120));
+        j.put("dataAssinatura", a.dataAssinatura().toString());
+        j.put("qualificacaoAcrescimoSupressao", acrescimo.signum() != 0);
+        j.put("qualificacaoVigencia", a.dataFinal() != null);
+        j.put("qualificacaoFornecedor", dados.isAlteraFornecedor());
+        j.put("qualificacaoReajuste", dados.isAlteraValorUnitario());
+        j.put("qualificacaoInformativo", obs != null);
+        Pessoa f = c.fornecedores().getFirst();
+        j.put("niFornecedor", f.documento());
+        j.put("tipoPessoaFornecedor", tipoPessoa(f));
+        j.put("nomeRazaoSocialFornecedor", limitar(f.nome(), 100));
+        if (o.getSubcontratadaNome() != null) {
+            j.put("niFornecedorSubContratado", o.getSubcontratadaDocumento());
+            j.put("tipoPessoaFornecedorSubContratado", o.getSubcontratadaTipoPessoa());
+            j.put("nomeRazaoSocialFornecedorSubContratado", o.getSubcontratadaNome());
+        }
+        if (obs != null) {
+            j.put("informativoObservacao", limitar(obs, 5120));
+        }
+        if (dados.getFundamentoLegal() != null) {
+            j.put("fundamentoLegal", dados.getFundamentoLegal());
+        }
+        if (acrescimo.signum() != 0) {
+            j.put("valorAcrescido", valor(acrescimo));
+        }
+        j.put("valorGlobal", valor(valorGlobalAposTermo(c, t)));
+        LocalDate antes = fimVigenciaAntesDoTermo(c, t);
+        if (a.dataFinal() != null && antes != null) {
+            j.put("prazoAditadoDias", ChronoUnit.DAYS.between(antes, a.dataFinal()));
+        }
+        j.put("dataVigenciaInicio", c.dataInicioVigencia().toString());
+        j.put("dataVigenciaFim", fimVigenciaAposTermo(c, t).toString());
         return j;
     }
 }
