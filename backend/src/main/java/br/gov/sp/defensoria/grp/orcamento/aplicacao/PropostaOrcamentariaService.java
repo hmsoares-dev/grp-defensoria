@@ -188,6 +188,25 @@ public class PropostaOrcamentariaService {
                 classificacao(c.naturezaId()), fonte.id(), pos, ploa)));
     }
 
+    /** Etapa que se cadastra sozinha (telas POS e PLOA). */
+    public enum Etapa { POS, PLOA }
+
+    /** Grava só o valor de uma etapa, mantendo o da outra. Valor vazio apaga o valor dessa etapa. */
+    public Optional<PropostaOrcamentaria> salvarEtapa(int exercicio, Chave c, Etapa etapa, BigDecimal valor) {
+        var existente = propostas
+                .findByExercicioAndUnidadeGestoraIdAndFuncaoIdAndSubfuncaoIdAndProgramaIdAndAcaoIdAndNaturezaIdAndFonteId(
+                        (short) exercicio, c.unidadeGestoraId(), c.funcaoId(), c.subfuncaoId(), c.programaId(),
+                        c.acaoId(), c.naturezaId(), c.fonteId());
+        BigDecimal pos = existente.map(PropostaOrcamentaria::getValorPos).orElse(null);
+        BigDecimal ploa = existente.map(PropostaOrcamentaria::getValorPloa).orElse(null);
+        if (etapa == Etapa.POS) {
+            pos = valor;
+        } else {
+            ploa = valor;
+        }
+        return salvar(exercicio, c, pos, ploa);
+    }
+
     private ClassificacaoDespesa classificacao(Long id) {
         return classificacoes.findById(id)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Classificação da despesa não encontrada."));

@@ -67,6 +67,28 @@ export function useSalvarProposta() {
   })
 }
 
+/** Etapas que têm tela de cadastro própria (Lei Orçamentária > POS e > PLOA). */
+export type EtapaCadastro = 'pos' | 'ploa'
+
+export type ChaveDotacao = Omit<ValoresProposta, 'pos' | 'ploa'>
+
+/** Grava só o valor de uma etapa, sem mexer na outra; null apaga o valor dessa etapa. */
+export function useSalvarEtapa() {
+  const cliente = useQueryClient()
+  return useMutation({
+    mutationFn: ({ exercicio, etapa, chave, valor }: { exercicio: number; etapa: EtapaCadastro; chave: ChaveDotacao; valor: number | null }) =>
+      putJson<void>(`/propostas-orcamentarias/${exercicio}/${etapa}`, { ...chave, valor }),
+    onSuccess: () => cliente.invalidateQueries({ queryKey: ['propostas-orcamentarias'] }),
+  })
+}
+
+/** Exercícios para escolher: o ano que vem, o atual, os que têm LOA e o já escolhido, do mais novo ao mais antigo. */
+export function listaExercicios(comLoa: number[], escolhido: number | null): number[] {
+  const ano = new Date().getFullYear()
+  const anos = new Set<number>([ano + 1, ano, ...(escolhido ? [escolhido] : []), ...comLoa])
+  return [...anos].sort((a, b) => b - a)
+}
+
 // ---------- Agrupamento para a comparação ----------
 
 export type Agrupamento = 'UG' | 'GRUPO' | 'NATUREZA' | 'PROGRAMA' | 'ACAO' | 'FONTE' | 'DOTACAO'

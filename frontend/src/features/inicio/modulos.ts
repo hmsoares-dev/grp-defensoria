@@ -94,6 +94,8 @@ export const MODULOS: Record<ChaveModulo, Modulo> = {
         titulo: 'Lei Orçamentária',
         itens: [
           { id: 'orcamento.loa', para: '/orcamento/loa', rotulo: 'LOA', icone: 'sym_r_gavel' },
+          { id: 'orcamento.pos', para: '/orcamento/pos', rotulo: 'POS', icone: 'sym_r_request_quote' },
+          { id: 'orcamento.ploa', para: '/orcamento/ploa', rotulo: 'PLOA', icone: 'sym_r_assignment' },
           { id: 'orcamento.propostas', para: '/orcamento/propostas', rotulo: 'POS, PLOA e LOA', icone: 'sym_r_compare' },
         ],
       },

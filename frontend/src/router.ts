@@ -51,6 +51,16 @@ rotas.push(
     component: () => import('./features/orcamento/LoaPage.vue'),
     props: (r) => ({ exercicio: Number(r.params.exercicio) }),
   },
+  // Cadastro da POS (proposta da Defensoria) e da PLOA (projeto do Governo), cada uma na sua tela
+  ...(['pos', 'ploa'] as const).map((etapa) => ({
+    path: `/orcamento/${etapa}`,
+    name: etapa,
+    component: () => import('./features/orcamento/EtapaPage.vue'),
+    props: (r: { query: Record<string, unknown> }) => ({
+      etapa,
+      exercicioInicial: r.query.exercicio ? Number(r.query.exercicio) : undefined,
+    }),
+  })),
   // POS (proposta da Defensoria) e PLOA (projeto do Governo) comparadas com a LOA aprovada
   {
     path: '/orcamento/propostas',
