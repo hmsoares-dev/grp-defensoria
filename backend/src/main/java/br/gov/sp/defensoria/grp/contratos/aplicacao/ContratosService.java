@@ -104,6 +104,18 @@ public class ContratosService {
         return item;
     }
 
+    /** Exclui o item se nenhum registro o usa; em uso, só pode ser desativado. */
+    public void excluirItemApoio(Long id) {
+        ItemApoio item = itemApoio(id);
+        try {
+            apoio.delete(item);
+            apoio.flush();
+        } catch (org.springframework.dao.DataIntegrityViolationException e) {
+            throw new RegraNegocioException("Este item já é usado em registros do sistema e não pode ser excluído. "
+                    + "Desmarque \"Ativo\" para que ele não apareça mais nas escolhas.");
+        }
+    }
+
     private ItemApoio itemApoio(Long id) {
         return apoio.findById(id).orElseThrow(() -> new RecursoNaoEncontradoException("Item não encontrado."));
     }

@@ -78,6 +78,14 @@ export function useAlterarItemApoio() {
   })
 }
 
+export function useExcluirItemApoio() {
+  const cliente = useQueryClient()
+  return useMutation({
+    mutationFn: (id: number) => deleteJson(`/apoio-contratos/${id}`),
+    onSuccess: () => cliente.invalidateQueries({ queryKey: ['apoio-contratos'] }),
+  })
+}
+
 // ---------- Fornecedores ----------
 
 export type TipoPessoa = 'JURIDICA' | 'FISICA'
