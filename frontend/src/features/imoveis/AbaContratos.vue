@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ThOrdenavel from '../../componentes/ThOrdenavel.vue'
+import { chaveNumeroAno, useOrdenacao } from '../../componentes/ordenacao'
 import { useQuasar } from 'quasar'
 import { computed, reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
@@ -99,6 +101,15 @@ const reajusteProximo = (v: VinculoContrato) => {
   if (!v.proximoReajuste) return null
   return v.proximoReajuste <= hoje ? 'pendente' : 'previsto'
 }
+
+const { linhas: vinculos, ordenacao } = useOrdenacao(() => lista.data.value, {
+  contrato: (v) => chaveNumeroAno(v.contrato.numeroAno),
+  fornecedor: (v) => v.contrato.fornecedores.join(', '),
+  vigencia: (v) => v.contrato.dataFinal,
+  valor: (v) => v.contrato.valorAtual,
+  rateio: (v) => v.percentualRateio,
+  reajuste: (v) => v.proximoReajuste,
+})
 </script>
 
 <template>
@@ -115,17 +126,17 @@ const reajusteProximo = (v: VinculoContrato) => {
     <q-markup-table v-else flat bordered dense class="tabela-grp">
       <thead>
         <tr>
-          <th class="text-left">Contrato</th>
-          <th class="text-left">Fornecedor</th>
-          <th class="text-left">Vigência</th>
-          <th class="text-right">Valor atualizado</th>
-          <th class="text-right">Parte da Unidade</th>
-          <th class="text-left">Reajuste</th>
+          <ThOrdenavel :ordenacao="ordenacao" chave="contrato">Contrato</ThOrdenavel>
+          <ThOrdenavel :ordenacao="ordenacao" chave="fornecedor">Fornecedor</ThOrdenavel>
+          <ThOrdenavel :ordenacao="ordenacao" chave="vigencia">Vigência</ThOrdenavel>
+          <ThOrdenavel :ordenacao="ordenacao" chave="valor" alinhar="right">Valor atualizado</ThOrdenavel>
+          <ThOrdenavel :ordenacao="ordenacao" chave="rateio" alinhar="right">Parte da Unidade</ThOrdenavel>
+          <ThOrdenavel :ordenacao="ordenacao" chave="reajuste">Reajuste</ThOrdenavel>
           <th></th>
         </tr>
       </thead>
       <tbody>
-        <template v-for="v in lista.data.value" :key="v.id">
+        <template v-for="v in vinculos" :key="v.id">
           <tr>
             <td>
               <strong>{{ v.contrato.numeroAno }}</strong>
