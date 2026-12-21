@@ -3,6 +3,7 @@ import { TIPOS_APOIO, type TipoItemApoio } from './features/contratos/contratos'
 import { TIPOS_DESPESA, type TipoClassificacaoDespesa } from './features/orcamento/orcamento'
 import { TIPOS_APOIO as TIPOS_APOIO_IMOVEIS, type TipoApoio as TipoApoioImovel } from './features/imoveis/imoveis'
 import { TIPOS_TABELA, type TipoTabela } from './features/tabelas/tabelas'
+import { MODULOS, moduloDaRota } from './features/inicio/modulos'
 
 export const rotas: RouteRecordRaw[] = [
   { path: '/', name: 'inicio', component: () => import('./features/inicio/InicioPage.vue') },
@@ -158,7 +159,7 @@ rotas.push(
   },
 )
 
-// ---------- Módulo de Obras ----------
+// ---------- Módulo de Frota ----------
 rotas.push(
   { path: '/frota', name: 'painel-frota', component: () => import('./features/frota/PainelFrotaPage.vue') },
   { path: '/frota/atestados', name: 'atestados-frota', component: () => import('./features/frota/AtestadosPage.vue') },
@@ -172,6 +173,10 @@ rotas.push(
   { path: '/frota/manutencoes', name: 'manutencoes-frota', component: () => import('./features/frota/ManutencoesPage.vue') },
   { path: '/frota/unidades', name: 'unidades-frota', component: () => import('./features/frota/UnidadesPage.vue') },
   { path: '/frota/empresas', name: 'empresas-frota', component: () => import('./features/frota/EmpresasPage.vue') },
+)
+
+// ---------- Módulo de Obras ----------
+rotas.push(
   { path: '/obras', name: 'obras', component: () => import('./features/obras/ObrasPage.vue') },
   { path: '/obras/nova', name: 'nova-obra', component: () => import('./features/obras/ObraPage.vue') },
   { path: '/obras/painel', name: 'painel-obras', component: () => import('./features/obras/PainelObrasPage.vue') },
@@ -245,4 +250,30 @@ rotas.push(
   },
 )
 
+// ---------- Endereço que não existe (sempre a última rota) ----------
+rotas.push({
+  path: '/:pathMatch(.*)*',
+  name: 'nao-encontrada',
+  component: () => import('./paginas/NaoEncontradaPage.vue'),
+  meta: { titulo: 'Página não encontrada' },
+})
+
+declare module 'vue-router' {
+  interface RouteMeta {
+    /** Título da aba do navegador; sem ele, vale o nome do módulo da rota. */
+    titulo?: string
+  }
+}
+
+/** Título da aba: "<tela ou módulo> · GRP". */
+export function tituloDaRota(caminho: string, titulo?: string): string {
+  const modulo = moduloDaRota(caminho)
+  const nome = titulo ?? (modulo ? MODULOS[modulo].nome : caminho === '/' ? 'Início' : null)
+  return nome ? `${nome} · GRP` : 'GRP · Defensoria Pública de SP'
+}
+
 export const router = createRouter({ history: createWebHistory(), routes: rotas })
+
+router.afterEach((to) => {
+  document.title = tituloDaRota(to.path, to.meta.titulo)
+})

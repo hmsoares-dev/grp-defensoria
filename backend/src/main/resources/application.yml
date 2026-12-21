@@ -36,6 +36,11 @@ management:
       probes:
         enabled: true
 
+# Documentação da API (Swagger/OpenAPI): desligada por padrão. O perfil "local" liga;
+# em homologação, ligar com GRP_SWAGGER=true. Em produção, deixar desligada.
 springdoc:
+  api-docs:
+    enabled: ${GRP_SWAGGER:false}
   swagger-ui:
+    enabled: ${GRP_SWAGGER:false}
     path: /swagger-ui.html

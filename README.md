@@ -1,6 +1,6 @@
 # GRP · Defensoria Pública do Estado de São Paulo
 
-Sistema de Gestão de Recursos Públicos. Primeiro módulo: **Receita**.
+Sistema de Gestão de Recursos Públicos da Defensoria Pública do Estado de São Paulo.
 
 Documento de arquitetura e modelo de dados: https://claude.ai/artifact/1zdmK9ZfW7jWKVfwxKknzD
 
@@ -18,10 +18,10 @@ Documento de arquitetura e modelo de dados: https://claude.ai/artifact/1zdmK9ZfW
 ## Estrutura
 
 ```
-backend/    API Java (módulos: comum, receita)
-frontend/   Aplicação Vue 3 + Quasar
+backend/    API Java, um pacote por módulo (comum, receita, orcamento, contratos, obras, frota, imoveis, tabelas)
+frontend/   Aplicação Vue 3 + Quasar (telas em src/features/<módulo>)
 infra/      docker-compose de desenvolvimento (PostgreSQL + Keycloak)
-docs/       Decisões de arquitetura (ADRs)
+docs/       Decisões de arquitetura (ADRs) e regras do banco (docs/banco-de-dados.md)
 ```
 
 ## Como rodar localmente
@@ -40,6 +40,7 @@ docker compose -f infra/docker-compose.yml up -d
 cd backend
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=local
 # API em http://localhost:8080/api/v1 · documentação em http://localhost:8080/swagger-ui.html
+# (o Swagger só fica ligado no perfil local; em homologação, GRP_SWAGGER=true; em produção, desligado)
 
 # 3. Frontend
 cd frontend
@@ -55,12 +56,37 @@ cd backend && ./mvnw verify      # unidade + integração com PostgreSQL (Testco
 cd frontend && npm test          # componentes Vue (Vitest)
 ```
 
-## O que já existe
+## Módulos
 
-- Esquemas `comum` e `receita`, com carga inicial das 3 UGs do MVP (420101, 420030 e EDEPE 420031), 34 naturezas de receita e 18 fontes de recurso do sistema atual.
-- API `GET /api/v1/naturezas-receita` e `GET /api/v1/fontes-recurso`, protegida por perfis (CONSULTA, OPERADOR, GESTOR, ADMINISTRADOR).
-- Trilha de auditoria (criado/alterado por e em) e controle de concorrência em todas as tabelas.
-- Telas de consulta de naturezas e fontes no frontend.
+| Módulo | Endereço | O que faz |
+|---|---|---|
+| Receita | `/receita` | Receita arrecadada (inclusão, estorno, exclusão lógica pelo Administrador), previsão mensal (LOA + revisões), previsto × realizado, fechamento de meses |
+| Orçamento | `/orcamento` | LOA (despesa fixada e receita estimada), POS e PLOA com comparação, importação de PDF/Excel, créditos adicionais, remanejamentos e saldo das dotações |
+| Contratos | `/contratos` | Contratos, aditivos e reajustes, execução financeira (empenho, NL, PD, pagamento), gestores e fiscais, ocorrências, IMR/glosas, ateste e sanções |
+| Atas de Registro de Preço | `/atas` | Atas, itens, pedidos de consumo e contratos a partir da ata |
+| Despesa sem contrato | `/despesas` | Despesas sem contrato com a mesma execução financeira dos contratos |
+| Obras | `/obras` | Cadastro no padrão TCE-SP, FARO, termo aditivo, cronograma, medições, diário, recebimento e arquivos JSON do Audesp |
+| Frota | `/frota` | Atestados das Unidades, veículos, revisões e reparos, painel do DIM |
+| Imóveis e Unidades | `/imoveis` | Locações, contas, AVCB/alvarás, vistorias, gastos de adaptação e custo por Unidade |
+| Tabelas | `/tabelas` | Unidades Gestoras, naturezas, fontes, classificações do orçamento e listas de apoio |
+| Perfis | `/perfis` | Perfis de acesso e usuários |
+| Auditoria | `/auditoria` | Trilha de alterações, estornos, exclusões e mudanças de perfil de todos os módulos |
+
+## Perfis de acesso
+
+Desde a migração V29, o acesso é configurado na tela **Perfis**: cada perfil tem, por módulo ou por tarefa
+(fechamento de meses, exclusão de lançamentos, publicar LOA/efetivar créditos, importar LOA/POS/PLOA etc.),
+um destes níveis: **Apenas consulta**, **Consulta, inclusão e alteração** ou **Acesso completo** (excluir exige
+acesso completo). Perfis que já vêm prontos: Administrador, Gestor, Operador, Operador de Contratos e Consulta.
+Cada perfil tem um "grupo no login" para ligá-lo a um grupo do AD. As regras de cada endereço da API ficam em
+`comum/acesso/RegrasDeAcesso.java`; no frontend, o menu e as telas mostram só o que o perfil enxerga.
+
+## Importações e arquivos gerados
+
+- **LOA, POS e PLOA:** Orçamento → Lei Orçamentária → Importar (PDF no leiaute da LOA; POS também em Excel).
+  O sistema mostra a conferência antes de gravar e guarda o arquivo original. Só quem tem a tarefa de importar.
+- **Audesp (TCE-SP):** em Obras, cada obra gera os arquivos JSON do Audesp e a atualização semestral gera um `.zip`
+  com todas. Os códigos Audesp do município e da entidade ficam no cadastro da Unidade Gestora (Tabelas).
 
 ## Pendências
 
