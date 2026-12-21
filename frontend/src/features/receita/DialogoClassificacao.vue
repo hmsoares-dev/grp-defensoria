@@ -2,21 +2,32 @@
 import { useMutation, useQueryClient } from '@tanstack/vue-query'
 import { computed, reactive, ref } from 'vue'
 import { z } from 'zod'
-import { ErroApi, postJson } from '../../api/cliente'
+import { ErroApi, postJson, putJson } from '../../api/cliente'
 import { validar } from '../../componentes/validacao'
 import { hojeIso } from './formato'
 
 export type TipoClassificacao = 'natureza' | 'fonte'
 
+/** Natureza de receita (analítica e vigência) ou fonte de recurso (ativa), como vem da API. */
+export interface ItemClassificacao {
+  id: number
+  codigo: string
+  descricao: string
+  analitica?: boolean
+  vigenciaInicio?: string
+  vigenciaFim?: string | null
+  ativa?: boolean
+}
+
 const CONFIG = {
   natureza: {
-    titulo: 'Adicionar natureza de receita',
+    nome: 'natureza de receita',
     caminho: '/naturezas-receita',
     formato: /^\d{4}\.\d{2}\.\d{2}$/,
     exemplo: '0000.00.00',
   },
   fonte: {
-    titulo: 'Adicionar fonte de recurso',
+    nome: 'fonte de recurso',
     caminho: '/fontes-recurso',
     formato: /^\d{3}\.\d{3}\.\d{3}$/,
     exemplo: '000.000.000',
@@ -30,6 +41,7 @@ function esquemaPara(tipo: TipoClassificacao) {
       codigo: z.string().trim().min(1, 'Informe o código').regex(formato, `Use o formato ${exemplo}`),
       descricao: z.string().trim().min(1, 'Informe a descrição').max(300, 'No máximo 300 caracteres'),
       analitica: z.boolean(),
+      ativa: z.boolean(),
       vigenciaInicio: z.string(),
       vigenciaFim: z.string(),
     })
@@ -44,24 +56,33 @@ function esquemaPara(tipo: TipoClassificacao) {
     })
 }
 
-const props = defineProps<{ tipo: TipoClassificacao }>()
+/** Sem "item", inclui; com ele, altera. */
+const props = defineProps<{ tipo: TipoClassificacao; item?: ItemClassificacao | null }>()
 const aberto = defineModel<boolean>({ required: true })
 const emit = defineEmits<{ salvo: [codigo: string] }>()
 
 const config = computed(() => CONFIG[props.tipo])
 const cliente = useQueryClient()
-const incluir = useMutation({
-  mutationFn: (corpo: unknown) => postJson<{ codigo: string }>(config.value.caminho, corpo),
-  onSuccess: () => cliente.invalidateQueries({ queryKey: [config.value.caminho] }),
+const gravar = useMutation({
+  mutationFn: (corpo: unknown) =>
+    props.item
+      ? putJson<{ codigo: string }>(`${config.value.caminho}/${props.item.id}`, corpo)
+      : postJson<{ codigo: string }>(config.value.caminho, corpo),
+  // O código e a descrição aparecem em várias telas (receitas, filtros, orçamento): recarrega tudo
+  onSuccess: () => cliente.invalidateQueries(),
 })
 
-const vazio = () => ({ codigo: '', descricao: '', analitica: true, vigenciaInicio: hojeIso(), vigenciaFim: '' })
+const vazio = () => ({ codigo: '', descricao: '', analitica: true, ativa: true, vigenciaInicio: hojeIso(), vigenciaFim: '' })
 const form = reactive(vazio())
 const erros = ref<Record<string, string>>({})
 const erroGeral = ref<string | null>(null)
 
-function limpar() {
+function preparar() {
   Object.assign(form, vazio())
+  if (props.item) {
+    const { codigo, descricao, analitica = true, ativa = true, vigenciaInicio = '', vigenciaFim } = props.item
+    Object.assign(form, { codigo, descricao, analitica, ativa, vigenciaInicio, vigenciaFim: vigenciaFim ?? '' })
+  }
   erros.value = {}
   erroGeral.value = null
 }
@@ -79,10 +100,10 @@ async function salvar() {
           vigenciaInicio: form.vigenciaInicio,
           vigenciaFim: form.vigenciaFim || null,
         }
-      : { codigo: form.codigo.trim(), descricao: form.descricao.trim() }
+      : { codigo: form.codigo.trim(), descricao: form.descricao.trim(), ativa: form.ativa }
   try {
-    const criado = await incluir.mutateAsync(corpo)
-    emit('salvo', criado.codigo)
+    const salvo = await gravar.mutateAsync(corpo)
+    emit('salvo', salvo.codigo)
     aberto.value = false
   } catch (e) {
     if (e instanceof ErroApi) {
@@ -96,11 +117,11 @@ async function salvar() {
 </script>
 
 <template>
-  <q-dialog v-model="aberto" @before-show="limpar">
-    <q-card class="dialogo" role="dialog" aria-labelledby="titulo-inclusao">
+  <q-dialog v-model="aberto" @before-show="preparar">
+    <q-card class="dialogo" role="dialog" aria-labelledby="titulo-classificacao">
       <q-form novalidate @submit.prevent="salvar">
         <q-card-section>
-          <h2 id="titulo-inclusao" class="titulo-dialogo">{{ config.titulo }}</h2>
+          <h2 id="titulo-classificacao" class="titulo-dialogo">{{ item ? 'Alterar' : 'Adicionar' }} {{ config.nome }}</h2>
         </q-card-section>
 
         <q-card-section class="q-gutter-y-md">
@@ -152,6 +173,7 @@ async function salvar() {
             </div>
             <q-checkbox v-model="form.analitica" label="Analítica (pode receber lançamentos)" />
           </template>
+          <q-checkbox v-else-if="item" v-model="form.ativa" label="Ativa (aparece para escolher em registros novos)" />
 
           <p v-if="erroGeral" role="alert" class="aviso aviso--alerta">
             <q-icon name="sym_r_error" />{{ erroGeral }}
@@ -160,7 +182,7 @@ async function salvar() {
 
         <q-card-actions align="right" class="q-pa-md">
           <q-btn v-close-popup outline color="primary" label="Cancelar" />
-          <q-btn type="submit" unelevated color="primary" label="Salvar" :loading="incluir.isPending.value" />
+          <q-btn type="submit" unelevated color="primary" label="Salvar" :loading="gravar.isPending.value" />
         </q-card-actions>
       </q-form>
     </q-card>

@@ -116,7 +116,7 @@ public class RegrasDeAcesso implements AuthorizationManager<RequestAuthorization
                     "/api/v1/classificacoes-despesa/**", "/api/v1/apoio-contratos/**"),
             // Tabelas do módulo de Imóveis (regionais, características...): quem usa Imóveis consulta
             regra(QUALQUER, modulo(List.of(TABELAS), List.of(IMOVEIS)), "/api/v1/apoio-imoveis/**"),
-            regra(QUALQUER, modulo(TABELAS), "/api/v1/tabelas/**", "/api/v1/naturezas-receita", "/api/v1/fontes-recurso",
+            regra(QUALQUER, modulo(TABELAS), "/api/v1/tabelas/**", "/api/v1/naturezas-receita/**", "/api/v1/fontes-recurso/**",
                     "/api/v1/classificacoes-despesa/**", "/api/v1/apoio-contratos/**"),
 
             // Receita

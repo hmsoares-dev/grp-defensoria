@@ -42,6 +42,15 @@ public class NaturezaReceita extends EntidadeAuditavel {
         this.vigenciaFim = vigenciaFim;
     }
 
+    public void alterar(String codigo, String descricao, boolean analitica,
+                        LocalDate vigenciaInicio, LocalDate vigenciaFim) {
+        this.codigo = codigo;
+        this.descricao = descricao;
+        this.analitica = analitica;
+        this.vigenciaInicio = vigenciaInicio;
+        this.vigenciaFim = vigenciaFim;
+    }
+
     public boolean vigenteEm(LocalDate data) {
         return !data.isBefore(vigenciaInicio) && (vigenciaFim == null || !data.isAfter(vigenciaFim));
     }

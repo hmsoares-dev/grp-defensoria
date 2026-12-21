@@ -1,11 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { type MaybeRefOrGetter, toValue } from 'vue'
-import { getJson, postJson, putJson } from '../../api/cliente'
+import { deleteJson, getJson, postJson, putJson } from '../../api/cliente'
 import { useAcesso } from '../inicio/usuario'
 
 /** Incluir e alterar nas tabelas exige "Consulta, inclusão e alteração" no módulo Tabelas (a API confere de novo). */
 export function usePodeAlterarTabelas() {
   return useAcesso('tabelas').editar
+}
+
+/** Excluir registros das tabelas exige acesso completo ao módulo (perfil padrão: Administrador). */
+export function usePodeExcluirTabelas() {
+  return useAcesso('tabelas').completo
 }
 
 // ---------- Tabelas simples (réplica do menu Cadastros do sistema atual) ----------
@@ -235,6 +240,14 @@ export interface DadosFiltro {
 const filtros = cadastro<FiltroReceita, DadosFiltro>('filtros-receita')
 export const useFiltrosReceita = filtros.useLista
 export const useSalvarFiltro = filtros.useSalvar
+
+export function useExcluirFiltro() {
+  const cliente = useQueryClient()
+  return useMutation({
+    mutationFn: (id: number) => deleteJson(`/tabelas/filtros-receita/${id}`),
+    onSuccess: () => cliente.invalidateQueries({ queryKey: ['tabelas', 'filtros-receita'] }),
+  })
+}
 
 /** 2026-01-31 -> 31/01/2026 */
 export function data(iso: string | null): string {

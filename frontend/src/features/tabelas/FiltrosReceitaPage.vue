@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import ThOrdenavel from '../../componentes/ThOrdenavel.vue'
+import { useMostrarAviso } from '../../componentes/mostrarAviso'
 import { criarOrdenacao, ordenarLista } from '../../componentes/ordenacao'
 import { useQuasar } from 'quasar'
 import { computed, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
 import { useFontes, useNaturezas } from '../receita/arrecadacao'
-import { type FiltroReceita, useFiltrosReceita, usePodeAlterarTabelas, useSalvarFiltro } from './tabelas'
+import { type FiltroReceita, useExcluirFiltro, useFiltrosReceita, usePodeAlterarTabelas, usePodeExcluirTabelas, useSalvarFiltro } from './tabelas'
 
 /** Filtros de receita: agrupamentos nomeados de pares fonte de recurso + natureza (ex.: Arrecadação FAJ). */
 const $q = useQuasar()
@@ -14,7 +15,13 @@ const lista = useFiltrosReceita()
 const fontes = useFontes()
 const naturezas = useNaturezas()
 const salvar = useSalvarFiltro()
+const excluir = useExcluirFiltro()
 const podeEditar = usePodeAlterarTabelas()
+const podeExcluir = usePodeExcluirTabelas()
+const aviso = ref<string | null>(null)
+const erroExclusao = ref<string | null>(null)
+
+useMostrarAviso(aviso, erroExclusao)
 
 interface Par {
   fonteId: number
@@ -37,7 +44,30 @@ const opcoesNatureza = computed(() =>
 const fonte = (id: number) => fontes.data.value?.find((f) => f.id === id)
 const natureza = (id: number) => naturezas.data.value?.find((n) => n.id === id)
 
+function limparAvisos() {
+  aviso.value = null
+  erroExclusao.value = null
+}
+
+function confirmarExclusao(f: FiltroReceita) {
+  limparAvisos()
+  $q.dialog({
+    title: `Excluir o filtro “${f.nome}”?`,
+    message: 'Só o agrupamento é excluído. As fontes, as naturezas e os lançamentos de receita continuam como estão.',
+    cancel: { label: 'Cancelar', outline: true, color: 'primary' },
+    ok: { label: 'Excluir', unelevated: true, color: 'negative' },
+  }).onOk(async () => {
+    try {
+      await excluir.mutateAsync(f.id)
+      aviso.value = `Filtro ${f.nome} excluído.`
+    } catch (e) {
+      erroExclusao.value = e instanceof ErroApi ? e.message : 'Não foi possível excluir. Tente novamente.'
+    }
+  })
+}
+
 function abrir(f: FiltroReceita | null) {
+  limparAvisos()
   editando.value = f
   nome.value = f?.nome ?? ''
   ativo.value = f?.ativo ?? true
@@ -101,6 +131,11 @@ const paresOrdenados = (pares: FiltroReceita['pares']) =>
       (por exemplo, Arrecadação FAJ).
     </p>
 
+    <div v-if="aviso || erroExclusao" ref="areaAvisos">
+      <p v-if="aviso" role="status" class="aviso"><q-icon name="sym_r_check_circle" class="icone-interface" />{{ aviso }}</p>
+      <p v-if="erroExclusao" role="alert" class="aviso aviso--alerta"><q-icon name="sym_r_error" />{{ erroExclusao }}</p>
+    </div>
+
     <p v-if="lista.isPending.value" class="texto-secundario">Carregando…</p>
     <p v-else-if="lista.isError.value" role="alert" class="aviso aviso--alerta"><q-icon name="sym_r_error" />Não foi possível carregar os filtros.</p>
     <p v-else-if="lista.data.value?.length === 0" class="texto-secundario">Nenhum filtro cadastrado.</p>
@@ -108,7 +143,10 @@ const paresOrdenados = (pares: FiltroReceita['pares']) =>
       <q-card v-for="f in lista.data.value" :key="f.id" flat bordered :class="{ 'linha-estornada': !f.ativo }">
         <q-card-section class="row items-center justify-between q-pb-none">
           <h2 class="titulo-dialogo q-my-none">{{ f.nome }} <span v-if="!f.ativo" class="texto-secundario text-caption">(inativo)</span></h2>
-          <q-btn v-if="podeEditar" flat dense no-caps color="primary" icon="sym_r_edit" label="Alterar" :aria-label="`Alterar filtro ${f.nome}`" @click="abrir(f)" />
+          <div>
+            <q-btn v-if="podeEditar" flat dense no-caps color="primary" icon="sym_r_edit" label="Alterar" :aria-label="`Alterar filtro ${f.nome}`" @click="abrir(f)" />
+            <q-btn v-if="podeExcluir" flat dense no-caps color="negative" icon="sym_r_delete" label="Excluir" :aria-label="`Excluir filtro ${f.nome}`" @click="confirmarExclusao(f)" />
+          </div>
         </q-card-section>
         <q-card-section>
           <p v-if="!f.pares.length" class="texto-secundario q-mb-none">Nenhum par de fonte e natureza incluído ainda.</p>

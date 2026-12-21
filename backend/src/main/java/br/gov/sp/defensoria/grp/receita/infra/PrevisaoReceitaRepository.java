@@ -12,6 +12,10 @@ import org.springframework.data.repository.query.Param;
 
 public interface PrevisaoReceitaRepository extends JpaRepository<PrevisaoReceita, Long> {
 
+    boolean existsByNaturezaId(Long naturezaId);
+
+    boolean existsByFonteId(Long fonteId);
+
     boolean existsByUnidadeGestoraIdAndExercicioAndNaturezaIdAndFonteId(
             Long unidadeGestoraId, short exercicio, Long naturezaId, Long fonteId);
 

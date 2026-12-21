@@ -2,7 +2,7 @@
 import { computed, reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
-import { opcoes, useFontes, useUnidadesGestoras } from '../receita/arrecadacao'
+import { fontesAtivas, opcoes, useFontes, useUnidadesGestoras } from '../receita/arrecadacao'
 import { formatarMoeda, lerValor } from '../receita/formato'
 import { type Alteracao, descricaoDotacao, type OperacaoAlteracao, useIncluirItem, useSaldos } from './execucao'
 import { useClassificacoesDespesa } from './orcamento'
@@ -39,7 +39,7 @@ const acoes = useClassificacoesDespesa('ACAO')
 const naturezas = useClassificacoesDespesa('NATUREZA')
 const texto = (i: { descricao: string }) => i.descricao
 const opcoesUg = computed(() => opcoes(unidades.data.value, (u) => u.nome))
-const opcoesFonte = computed(() => opcoes(fontes.data.value, texto))
+const opcoesFonte = computed(() => opcoes(fontesAtivas(fontes.data.value), texto))
 const opcoesFuncao = computed(() => opcoes(funcoes.data.value, texto))
 const opcoesSubfuncao = computed(() => opcoes(subfuncoes.data.value, texto))
 const opcoesPrograma = computed(() => opcoes(programas.data.value, texto))

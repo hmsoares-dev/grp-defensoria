@@ -22,6 +22,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -86,6 +87,15 @@ class FiltroReceitaController {
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Filtro não encontrado."));
         preencher(f, r);
         return paraDto(List.of(f)).getFirst();
+    }
+
+    /** O filtro só agrupa fontes e naturezas para pesquisa: excluí-lo não mexe em lançamento nenhum. */
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Transactional
+    void excluir(@PathVariable Long id) {
+        filtros.delete(filtros.findById(id)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Filtro não encontrado.")));
     }
 
     private void preencher(FiltroReceita f, FiltroRequest r) {

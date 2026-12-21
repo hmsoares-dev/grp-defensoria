@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { ErroApi } from '../../api/cliente'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
 import { validar } from '../../componentes/validacao'
-import { opcoes, useFontes, useNaturezas, useUnidadesGestoras } from '../receita/arrecadacao'
+import { fontesAtivas, opcoes, useFontes, useNaturezas, useUnidadesGestoras } from '../receita/arrecadacao'
 import { lerValor } from '../receita/formato'
 import FechamentoMeses from './FechamentoMeses.vue'
 import GradeMeses from './GradeMeses.vue'
@@ -18,7 +18,7 @@ const incluir = useIncluirPrevisao()
 
 const opcoesUg = computed(() => opcoes(unidades.data.value, (u) => u.nome))
 const opcoesNatureza = computed(() => opcoes(naturezas.data.value, (n) => n.descricao))
-const opcoesFonte = computed(() => opcoes(fontes.data.value, (f) => f.descricao))
+const opcoesFonte = computed(() => opcoes(fontesAtivas(fontes.data.value), (f) => f.descricao))
 
 // 1. Identificação: qual previsão (exercício + UG + natureza + fonte)
 const chave = reactive({

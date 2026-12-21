@@ -118,8 +118,17 @@ export function useNaturezas() {
   return useQuery({ queryKey: ['/naturezas-receita'], queryFn: () => getJson<Ref[]>('/naturezas-receita') })
 }
 
+export interface Fonte extends Ref {
+  ativa?: boolean
+}
+
 export function useFontes() {
-  return useQuery({ queryKey: ['/fontes-recurso'], queryFn: () => getJson<Ref[]>('/fontes-recurso') })
+  return useQuery({ queryKey: ['/fontes-recurso'], queryFn: () => getJson<Fonte[]>('/fontes-recurso') })
+}
+
+/** Fontes para escolher em registros novos: as desativadas em Tabelas ficam de fora. */
+export function fontesAtivas(fontes: Fonte[] | undefined) {
+  return fontes?.filter((f) => f.ativa !== false)
 }
 
 export function parametrosPesquisa(filtro: Filtro): string {

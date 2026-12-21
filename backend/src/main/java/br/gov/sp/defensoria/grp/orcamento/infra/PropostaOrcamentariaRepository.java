@@ -8,6 +8,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface PropostaOrcamentariaRepository extends JpaRepository<PropostaOrcamentaria, Long> {
 
+    boolean existsByFonteId(Long fonteId);
+
     @EntityGraph(attributePaths = {"unidadeGestora", "funcao", "subfuncao", "programa", "acao", "natureza"})
     List<PropostaOrcamentaria> findAllByExercicio(short exercicio);
 

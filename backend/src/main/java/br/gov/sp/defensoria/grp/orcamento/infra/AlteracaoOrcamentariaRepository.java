@@ -16,6 +16,9 @@ public interface AlteracaoOrcamentariaRepository extends JpaRepository<Alteracao
     @Query("SELECT COALESCE(MAX(a.numero), 0) FROM AlteracaoOrcamentaria a WHERE a.loa.id = :loa")
     int ultimoNumero(@Param("loa") Long loaId);
 
+    @Query("SELECT COUNT(i) > 0 FROM ItemAlteracao i WHERE i.fonteId = :fonte")
+    boolean existeItemComFonte(@Param("fonte") Long fonteId);
+
     /** Soma dos itens efetivados por dotação e operação: [dotacaoId, operacao, soma]. */
     @Query("""
             SELECT i.dotacao.id, i.operacao, SUM(i.valor) FROM ItemAlteracao i

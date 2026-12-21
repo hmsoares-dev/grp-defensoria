@@ -9,6 +9,7 @@ import {
   opcoes,
   TIPOS_DOCUMENTO,
   type TipoDocumento,
+  fontesAtivas,
   useFontes,
   useNaturezas,
   useRegistrarArrecadacao,
@@ -66,7 +67,7 @@ const campoValor = ref<{ focus: () => void } | null>(null)
 
 const opcoesUg = computed(() => opcoes(unidades.data.value, (u) => u.nome))
 const opcoesNatureza = computed(() => opcoes(naturezas.data.value, (n) => n.descricao))
-const opcoesFonte = computed(() => opcoes(fontes.data.value, (f) => f.descricao))
+const opcoesFonte = computed(() => opcoes(fontesAtivas(fontes.data.value), (f) => f.descricao))
 const opcoesMes = MESES.map((label, i) => ({ value: i + 1, label }))
 const opcoesTipo = Object.entries(TIPOS_DOCUMENTO).map(([value, label]) => ({ value, label }))
 
