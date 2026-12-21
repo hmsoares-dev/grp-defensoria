@@ -1,0 +1,103 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { useAcesso } from '../inicio/usuario'
+import { formatarNumero, OCUPACOES, type Ocupacao, opcoesApoio, useApoioImoveis, useImoveis } from './imoveis'
+
+/** Imóveis › Pesquisa: todas as Unidades, com filtros por regional, ocupação e situação. */
+const podeIncluir = useAcesso('imoveis').editar
+const lista = useImoveis()
+const regionais = useApoioImoveis('REGIONAL')
+
+const texto = ref('')
+const regionalId = ref<number | null>(null)
+const ocupacao = ref<Ocupacao | null>(null)
+const situacao = ref<'ATIVOS' | 'INATIVOS' | 'TODOS'>('ATIVOS')
+const opcoesOcupacao = (Object.keys(OCUPACOES) as Ocupacao[]).map((o) => ({ value: o, label: OCUPACOES[o].rotulo }))
+
+const filtrados = computed(() => {
+  const t = texto.value.trim().toLowerCase()
+  return (lista.data.value ?? []).filter(
+    (i) =>
+      (!t || `${i.nome} ${i.sigla ?? ''} ${i.endereco}`.toLowerCase().includes(t)) &&
+      (regionalId.value == null || i.regionalId === regionalId.value) &&
+      (ocupacao.value == null || i.ocupacao === ocupacao.value) &&
+      (situacao.value === 'TODOS' || i.ativo === (situacao.value === 'ATIVOS')),
+  )
+})
+const area = computed(() => filtrados.value.reduce((s, i) => s + (i.areaConstruida ?? 0), 0))
+const contagem = computed(() =>
+  (Object.keys(OCUPACOES) as Ocupacao[]).map((o) => ({ o, n: filtrados.value.filter((i) => i.ocupacao === o).length })),
+)
+</script>
+
+<template>
+  <section class="q-gutter-y-md">
+    <header class="row items-end justify-between">
+      <div>
+        <p class="sobretitulo">Imóveis e Unidades</p>
+        <h1 class="titulo-pagina">Pesquisa de imóveis</h1>
+      </div>
+      <q-btn v-if="podeIncluir" unelevated color="primary" no-caps icon="sym_r_add" label="Novo imóvel" to="/imoveis/novo" />
+    </header>
+
+    <div class="row q-col-gutter-md">
+      <q-input v-model="texto" class="col-12 col-md-4" label="Nome, sigla ou endereço" outlined dense clearable clear-icon="sym_r_close">
+        <template #prepend><q-icon name="sym_r_search" /></template>
+      </q-input>
+      <q-select v-model="regionalId" class="col-6 col-md-3" :options="opcoesApoio(regionais.data.value)" emit-value map-options clearable clear-icon="sym_r_close" label="Regional" outlined dense />
+      <q-select v-model="ocupacao" class="col-6 col-md-2" :options="opcoesOcupacao" emit-value map-options clearable clear-icon="sym_r_close" label="Ocupação" outlined dense />
+      <q-select
+        v-model="situacao"
+        class="col-6 col-md-3"
+        :options="[
+          { value: 'ATIVOS', label: 'Em uso' },
+          { value: 'INATIVOS', label: 'Fora de uso' },
+          { value: 'TODOS', label: 'Todos' },
+        ]"
+        emit-value
+        map-options
+        label="Situação"
+        outlined
+        dense
+      />
+    </div>
+
+    <p class="texto-secundario q-my-none">
+      {{ filtrados.length }} {{ filtrados.length === 1 ? 'imóvel' : 'imóveis' }}
+      <template v-for="c in contagem" :key="c.o"> · {{ OCUPACOES[c.o].rotulo.toLowerCase() }}s {{ c.n }}</template>
+      · {{ formatarNumero(area, ' m²') }} construídos
+    </p>
+
+    <p v-if="lista.isPending.value" class="texto-secundario">Carregando…</p>
+    <p v-else-if="!filtrados.length" class="vazio">
+      {{ lista.data.value?.length ? 'Nenhum imóvel com esses filtros.' : 'Nenhum imóvel cadastrado. Use “Novo imóvel”.' }}
+    </p>
+    <q-markup-table v-else flat bordered dense class="tabela-grp">
+      <thead>
+        <tr>
+          <th class="text-left">Unidade</th>
+          <th class="text-left">Regional</th>
+          <th class="text-left">Ocupação</th>
+          <th class="text-left">Endereço</th>
+          <th class="text-right">Área construída</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="i in filtrados" :key="i.id" :class="{ 'linha-estornada': !i.ativo }">
+          <td>
+            <router-link :to="`/imoveis/${i.id}`"><strong>{{ i.nome }}</strong></router-link>
+            <span v-if="i.sigla" class="texto-secundario"> ({{ i.sigla }})</span>
+          </td>
+          <td>{{ i.regional ?? '—' }}</td>
+          <td><q-icon :name="OCUPACOES[i.ocupacao].icone" color="primary" class="q-mr-xs" />{{ OCUPACOES[i.ocupacao].rotulo }}</td>
+          <td>{{ i.endereco }}</td>
+          <td class="text-right">{{ formatarNumero(i.areaConstruida, ' m²') }}</td>
+        </tr>
+      </tbody>
+    </q-markup-table>
+  </section>
+</template>
+
+<style scoped>
+.vazio { border: 1px dashed var(--grp-interface); border-radius: 8px; padding: 2rem; text-align: center; color: var(--grp-texto-secundario); }
+</style>

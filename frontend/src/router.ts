@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { TIPOS_APOIO, type TipoItemApoio } from './features/contratos/contratos'
 import { TIPOS_DESPESA, type TipoClassificacaoDespesa } from './features/orcamento/orcamento'
+import { TIPOS_APOIO as TIPOS_APOIO_IMOVEIS, type TipoApoio as TipoApoioImovel } from './features/imoveis/imoveis'
 import { TIPOS_TABELA, type TipoTabela } from './features/tabelas/tabelas'
 
 export const rotas: RouteRecordRaw[] = [
@@ -178,6 +179,24 @@ rotas.push(
     name: 'atualizacao-semestral',
     component: () => import('./features/obras/AtualizacaoSemestralPage.vue'),
   },
+)
+
+// ---------- Módulo de Imóveis e Unidades ----------
+rotas.push(
+  { path: '/imoveis', name: 'painel-imoveis', component: () => import('./features/imoveis/PainelImoveisPage.vue') },
+  { path: '/imoveis/pesquisa', name: 'imoveis', component: () => import('./features/imoveis/ImoveisPage.vue') },
+  { path: '/imoveis/novo', name: 'novo-imovel', component: () => import('./features/imoveis/ImovelPage.vue') },
+  {
+    path: '/imoveis/:id(\\d+)',
+    name: 'imovel',
+    component: () => import('./features/imoveis/ImovelPage.vue'),
+    props: (r) => ({ id: Number(r.params.id) }),
+  },
+  ...(Object.entries(TIPOS_APOIO_IMOVEIS) as [TipoApoioImovel, (typeof TIPOS_APOIO_IMOVEIS)[TipoApoioImovel]][]).map(([tipo, c]) => ({
+    path: c.rota,
+    component: () => import('./features/imoveis/ApoioImoveisPage.vue'),
+    props: { tipo },
+  })),
 )
 
 // ---------- Módulo Tabelas (só Administrador) ----------
