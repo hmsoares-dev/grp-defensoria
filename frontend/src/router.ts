@@ -4,6 +4,7 @@ import { TIPOS_DESPESA, type TipoClassificacaoDespesa } from './features/orcamen
 import { TIPOS_APOIO as TIPOS_APOIO_IMOVEIS, type TipoApoio as TipoApoioImovel } from './features/imoveis/imoveis'
 import { TIPOS_TABELA, type TipoTabela } from './features/tabelas/tabelas'
 import { MODULOS, moduloDaRota } from './features/inicio/modulos'
+import type { Nivel } from './features/inicio/usuario'
 
 export const rotas: RouteRecordRaw[] = [
   { path: '/', name: 'inicio', component: () => import('./features/inicio/InicioPage.vue') },
@@ -27,6 +28,8 @@ export const rotas: RouteRecordRaw[] = [
     path: '/previsoes/cadastro',
     name: 'cadastro-previsao',
     component: () => import('./features/previsao/CadastroPrevisaoPage.vue'),
+    // a API só aceita previsão de quem tem acesso completo à Receita
+    meta: { nivel: 'COMPLETO' },
   },
   {
     path: '/cadastros/fechamento-meses',
@@ -38,7 +41,12 @@ export const rotas: RouteRecordRaw[] = [
     name: 'comparativo',
     component: () => import('./features/previsao/ComparativoPage.vue'),
   },
-  { path: '/receitas/nova', name: 'nova-receita', component: () => import('./features/receita/NovaReceitaPage.vue') },
+  {
+    path: '/receitas/nova',
+    name: 'nova-receita',
+    component: () => import('./features/receita/NovaReceitaPage.vue'),
+    meta: { nivel: 'EDICAO' },
+  },
 ]
 
 // ---------- Módulo de Orçamento ----------
@@ -91,6 +99,8 @@ rotas.push(
     name: 'nova-alteracao',
     component: () => import('./features/orcamento/AlteracaoPage.vue'),
     props: (r) => ({ exercicioNovo: r.query.exercicio ? Number(r.query.exercicio) : undefined }),
+
+    meta: { nivel: 'EDICAO' },
   },
   {
     path: '/orcamento/alteracoes/:id(\\d+)',
@@ -110,7 +120,7 @@ rotas.push(
 // ---------- Módulo de Contratos ----------
 rotas.push(
   { path: '/contratos', name: 'contratos', component: () => import('./features/contratos/ContratosPage.vue') },
-  { path: '/contratos/novo', name: 'novo-contrato', component: () => import('./features/contratos/ContratoPage.vue') },
+  { path: '/contratos/novo', name: 'novo-contrato', component: () => import('./features/contratos/ContratoPage.vue'), meta: { nivel: 'EDICAO' } },
   {
     path: '/contratos/:id(\\d+)',
     name: 'contrato',
@@ -138,7 +148,7 @@ rotas.push(
 // ---------- Módulo de Atas de Registro de Preço ----------
 rotas.push(
   { path: '/atas', name: 'atas', component: () => import('./features/atas/AtasPage.vue') },
-  { path: '/atas/nova', name: 'nova-ata', component: () => import('./features/atas/AtaPage.vue') },
+  { path: '/atas/nova', name: 'nova-ata', component: () => import('./features/atas/AtaPage.vue'), meta: { nivel: 'EDICAO' } },
   {
     path: '/atas/:id(\\d+)',
     name: 'ata',
@@ -150,7 +160,7 @@ rotas.push(
 // ---------- Módulo Despesa sem contrato ----------
 rotas.push(
   { path: '/despesas', name: 'despesas', component: () => import('./features/despesas/DespesasPage.vue') },
-  { path: '/despesas/nova', name: 'nova-despesa', component: () => import('./features/despesas/DespesaPage.vue') },
+  { path: '/despesas/nova', name: 'nova-despesa', component: () => import('./features/despesas/DespesaPage.vue'), meta: { nivel: 'EDICAO' } },
   {
     path: '/despesas/:id(\\d+)',
     name: 'despesa',
@@ -178,7 +188,7 @@ rotas.push(
 // ---------- Módulo de Obras ----------
 rotas.push(
   { path: '/obras', name: 'obras', component: () => import('./features/obras/ObrasPage.vue') },
-  { path: '/obras/nova', name: 'nova-obra', component: () => import('./features/obras/ObraPage.vue') },
+  { path: '/obras/nova', name: 'nova-obra', component: () => import('./features/obras/ObraPage.vue'), meta: { nivel: 'EDICAO' } },
   { path: '/obras/painel', name: 'painel-obras', component: () => import('./features/obras/PainelObrasPage.vue') },
   {
     path: '/obras/:id(\\d+)',
@@ -197,7 +207,7 @@ rotas.push(
 rotas.push(
   { path: '/imoveis', name: 'painel-imoveis', component: () => import('./features/imoveis/PainelImoveisPage.vue') },
   { path: '/imoveis/pesquisa', name: 'imoveis', component: () => import('./features/imoveis/ImoveisPage.vue') },
-  { path: '/imoveis/novo', name: 'novo-imovel', component: () => import('./features/imoveis/ImovelPage.vue') },
+  { path: '/imoveis/novo', name: 'novo-imovel', component: () => import('./features/imoveis/ImovelPage.vue'), meta: { nivel: 'EDICAO' } },
   {
     path: '/imoveis/:id(\\d+)',
     name: 'imovel',
@@ -262,6 +272,11 @@ declare module 'vue-router' {
   interface RouteMeta {
     /** Título da aba do navegador; sem ele, vale o nome do módulo da rota. */
     titulo?: string
+    /**
+     * Nível mínimo no módulo da rota para abrir a tela (telas de inclusão). Sem ele, basta ver o módulo.
+     * Quem não tem o nível vê "Acesso não permitido" (App.vue); a API confere de novo.
+     */
+    nivel?: Nivel
   }
 }
 

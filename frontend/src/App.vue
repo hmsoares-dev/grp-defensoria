@@ -15,6 +15,11 @@ const modulo = computed(() => (moduloAtual.value ? MODULOS[moduloAtual.value] : 
 const semAcesso = computed(
   () => !!moduloAtual.value && !!usuario.data.value && !modulosAcessiveis.value.includes(moduloAtual.value),
 )
+/** Tela de inclusão que pede um nível que o perfil não tem no módulo (ex.: "Nova receita" para quem só consulta). */
+const semNivel = computed(() => {
+  const exigido = route.meta.nivel
+  return !!exigido && !!moduloAtual.value && !!usuario.data.value && !temNivel(usuario.data.value, moduloAtual.value, exigido)
+})
 
 /** Menu do módulo; no módulo Receita, quem tem a tarefa "Exclusão de lançamentos" também vê o Histórico de exclusões. */
 const veExclusoes = computed(() => temNivel(usuario.data.value, 'receita.exclusao', 'CONSULTA'))
@@ -116,12 +121,17 @@ function pararSimulacao() {
           <span>Você está vendo o GRP como o perfil <strong>{{ usuario.data.value.simulacao }}</strong>.</span>
           <q-btn outline dense no-caps color="primary" label="Voltar a ver como Administrador" @click="pararSimulacao" />
         </div>
-        <section v-if="semAcesso" class="q-gutter-y-md">
+        <section v-if="semAcesso || semNivel" class="q-gutter-y-md">
           <h1 class="titulo-pagina">Acesso não permitido</h1>
-          <p class="aviso aviso--alerta" role="alert">
+          <p v-if="semAcesso" class="aviso aviso--alerta" role="alert">
             Seu perfil não tem acesso ao módulo {{ MODULOS[moduloAtual!].nome }}.
           </p>
-          <q-btn to="/" unelevated no-caps color="primary" icon="sym_r_home" label="Voltar para o início" />
+          <p v-else class="aviso aviso--alerta" role="alert">
+            Seu perfil não permite incluir nesta tela do módulo {{ MODULOS[moduloAtual!].nome }}. Peça ao Administrador
+            o nível necessário, se precisar.
+          </p>
+          <q-btn v-if="semAcesso" to="/" unelevated no-caps color="primary" icon="sym_r_home" label="Voltar para o início" />
+          <q-btn v-else :to="MODULOS[moduloAtual!].inicio" unelevated no-caps color="primary" icon="sym_r_arrow_back" :label="`Voltar para ${MODULOS[moduloAtual!].nome}`" />
         </section>
         <router-view v-else />
       </q-page>
