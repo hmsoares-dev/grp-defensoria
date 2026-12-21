@@ -15,7 +15,7 @@
     <artifactId>grp</artifactId>
     <version>0.1.0-SNAPSHOT</version>
     <name>grp</name>
-    <description>GRP - Gestão de Recursos Públicos da Defensoria Pública do Estado de São Paulo</description>
+    <description>GRP - Defensoria Pública do Estado de São Paulo</description>
 
     <properties>
         <java.version>25</java.version>
