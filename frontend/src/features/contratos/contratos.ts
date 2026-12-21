@@ -585,15 +585,31 @@ export function diaSeguinte(iso: string): string {
 
 // ---------- Gestores e fiscais ----------
 
-export type PapelResponsavel = 'GESTOR' | 'FISCAL'
+export type PapelResponsavel = 'GESTOR' | 'FISCAL_TECNICO' | 'FISCAL_ADMINISTRATIVO' | 'FISCAL_SETORIAL'
 
-export const PAPEIS: Record<PapelResponsavel, string> = { GESTOR: 'Gestor', FISCAL: 'Fiscal' }
+export const PAPEIS: Record<PapelResponsavel, string> = {
+  GESTOR: 'Gestor',
+  FISCAL_TECNICO: 'Fiscal técnico',
+  FISCAL_ADMINISTRATIVO: 'Fiscal administrativo',
+  FISCAL_SETORIAL: 'Fiscal setorial',
+}
+
+/** O que cada papel faz (Lei 14.133/2021, art. 117; Decreto 11.246/2022), para ajudar quem cadastra. */
+export const PAPEIS_AJUDA: Record<PapelResponsavel, string> = {
+  GESTOR: 'Coordena a fiscalização, os aditivos, as sanções e o recebimento.',
+  FISCAL_TECNICO: 'Acompanha se o objeto é executado como contratado (qualidade, prazos, IMR).',
+  FISCAL_ADMINISTRATIVO: 'Confere obrigações trabalhistas, previdenciárias e fiscais da contratada.',
+  FISCAL_SETORIAL: 'Acompanha a execução numa Unidade ou local específico (pode haver vários).',
+}
 
 export interface DadosResponsavel {
   papel: PapelResponsavel
+  substituto: boolean
   nome: string
   identificacao: string | null
   centroCustoId: number | null
+  atoDesignacao: string | null
+  dataInicio: string | null
   dataPublicacao: string | null
   dataFim: string | null
 }
@@ -601,11 +617,16 @@ export interface DadosResponsavel {
 export interface Responsavel {
   id: number
   papel: PapelResponsavel
+  descricaoPapel: string
+  substituto: boolean
   nome: string
   identificacao: string | null
   centroCusto: RefApoio | null
+  atoDesignacao: string | null
+  dataInicio: string | null
   dataPublicacao: string | null
   dataFim: string | null
+  vigente: boolean
   alteradoEm: string
   alteradoPor: string
 }
@@ -624,7 +645,7 @@ export function useSalvarResponsavel(contratoId: MaybeRefOrGetter<number>) {
       id
         ? putJson<Responsavel>(`/responsaveis/${id}`, dados)
         : postJson<Responsavel>(`/contratos/${toValue(contratoId)}/responsaveis`, dados),
-    onSuccess: () => cliente.invalidateQueries({ queryKey: ['contratos', toValue(contratoId), 'responsaveis'] }),
+    onSuccess: () => cliente.invalidateQueries({ queryKey: ['contratos', toValue(contratoId)] }),
   })
 }
 
@@ -632,7 +653,7 @@ export function useExcluirResponsavel(contratoId: MaybeRefOrGetter<number>) {
   const cliente = useQueryClient()
   return useMutation({
     mutationFn: (id: number) => deleteJson(`/responsaveis/${id}`),
-    onSuccess: () => cliente.invalidateQueries({ queryKey: ['contratos', toValue(contratoId), 'responsaveis'] }),
+    onSuccess: () => cliente.invalidateQueries({ queryKey: ['contratos', toValue(contratoId)] }),
   })
 }
 

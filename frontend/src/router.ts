@@ -117,6 +117,12 @@ rotas.push(
     props: (r) => ({ id: Number(r.params.id) }),
   },
   {
+    path: '/contratos/:id(\\d+)/atestes/:atesteId(\\d+)/historico',
+    name: 'historico-ateste',
+    component: () => import('./features/contratos/HistoricoAtestePage.vue'),
+    props: (r) => ({ id: Number(r.params.id), atesteId: Number(r.params.atesteId) }),
+  },
+  {
     path: '/contratos/fornecedores',
     name: 'fornecedores',
     component: () => import('./features/contratos/FornecedoresPage.vue'),

@@ -5,7 +5,12 @@ import { formatarData, formatarMoeda } from '../receita/formato'
 import AbaAditivos from './AbaAditivos.vue'
 import AbaAnexos from './AbaAnexos.vue'
 import AbaExecucao from './AbaExecucao.vue'
+import AbaAtestes from './AbaAtestes.vue'
+import AbaImr from './AbaImr.vue'
+import AbaOcorrencias from './AbaOcorrencias.vue'
 import AbaResponsaveis from './AbaResponsaveis.vue'
+import AbaSancoes from './AbaSancoes.vue'
+import { useResumoFiscalizacao } from './fiscalizacao'
 import { useAta, useVincularContrato } from '../atas/atas'
 import { type Contrato, type DadosContrato, SITUACOES_CONTRATO, useContrato } from './contratos'
 import FormularioContrato from './FormularioContrato.vue'
@@ -18,7 +23,12 @@ const router = useRouter()
 const contratoId = computed(() => props.id ?? null)
 const consulta = useContrato(contratoId)
 const contrato = computed(() => consulta.data.value ?? null)
-const aba = ref<'contrato' | 'aditivos' | 'execucao' | 'responsaveis' | 'anexos'>('contrato')
+type Aba = 'contrato' | 'aditivos' | 'execucao' | 'responsaveis' | 'ocorrencias' | 'imr' | 'atestes' | 'sancoes' | 'anexos'
+const ABAS: Aba[] = ['contrato', 'aditivos', 'execucao', 'responsaveis', 'ocorrencias', 'imr', 'atestes', 'sancoes', 'anexos']
+const abaInicial = router.currentRoute.value.query.aba as Aba | undefined
+const aba = ref<Aba>(abaInicial && ABAS.includes(abaInicial) ? abaInicial : 'contrato')
+const resumo = useResumoFiscalizacao(() => props.id ?? 0)
+const fiscalizacao = computed(() => (props.id ? (resumo.data.value ?? null) : null))
 const aviso = ref<string | null>(null)
 
 /** Novo contrato aberto a partir de uma Ata de Registro de Preço (?ata=id): já vem preenchido e fica vinculado. */
@@ -87,6 +97,25 @@ if (router.currentRoute.value.query.salvo === '1') {
           <span class="texto-secundario">Valor atualizado</span> <strong>{{ formatarMoeda(contrato.valorAtual) }}</strong>
         </div>
         <div class="col-12 objeto"><span class="texto-secundario">Objeto</span> {{ contrato.objeto }}</div>
+        <div v-if="fiscalizacao" class="objeto indicadores-fiscalizacao" aria-label="Fiscalização">
+          <span v-if="fiscalizacao.semGestorVigente || fiscalizacao.semFiscalVigente" class="texto-alerta">
+            <q-icon name="sym_r_warning" /> Sem {{ fiscalizacao.semGestorVigente ? 'gestor' : '' }}{{
+              fiscalizacao.semGestorVigente && fiscalizacao.semFiscalVigente ? ' nem ' : '' }}{{
+              fiscalizacao.semFiscalVigente ? 'fiscal' : '' }} designado
+          </span>
+          <span v-if="fiscalizacao.ocorrenciasAbertas">
+            <q-icon name="sym_r_report" class="icone-interface" /> {{ fiscalizacao.ocorrenciasAbertas }}
+            {{ fiscalizacao.ocorrenciasAbertas === 1 ? 'ocorrência aberta' : 'ocorrências abertas' }}
+            <span v-if="fiscalizacao.ocorrenciasComPrazoVencido" class="texto-alerta">({{ fiscalizacao.ocorrenciasComPrazoVencido }} com prazo vencido)</span>
+          </span>
+          <span v-if="fiscalizacao.processosEmAndamento">
+            <q-icon name="sym_r_gavel" class="icone-interface" /> {{ fiscalizacao.processosEmAndamento }}
+            {{ fiscalizacao.processosEmAndamento === 1 ? 'processo sancionatório em andamento' : 'processos sancionatórios em andamento' }}
+          </span>
+          <span v-if="fiscalizacao.multasADescontar" class="texto-alerta">
+            <q-icon name="sym_r_money_off" /> Multa a descontar: {{ formatarMoeda(fiscalizacao.multasADescontar) }}
+          </span>
+        </div>
       </div>
 
       <p v-if="aviso" role="status" class="aviso"><q-icon name="sym_r_check_circle" />{{ aviso }}</p>
@@ -96,6 +125,10 @@ if (router.currentRoute.value.query.salvo === '1') {
         <q-tab name="aditivos" icon="sym_r_post_add" label="Aditivos e reajustes" :disable="!contrato" />
         <q-tab name="execucao" icon="sym_r_payments" label="Execução financeira" :disable="!contrato" />
         <q-tab name="responsaveis" icon="sym_r_badge" label="Gestores e fiscais" :disable="!contrato" />
+        <q-tab name="ocorrencias" icon="sym_r_report" label="Ocorrências" :disable="!contrato" />
+        <q-tab name="imr" icon="sym_r_speed" label="IMR / ANS" :disable="!contrato" />
+        <q-tab name="atestes" icon="sym_r_task_alt" label="Ateste de faturas" :disable="!contrato" />
+        <q-tab name="sancoes" icon="sym_r_gavel" label="Sanções" :disable="!contrato" />
         <q-tab name="anexos" icon="sym_r_attach_file" label="Anexos" :disable="!contrato" />
       </q-tabs>
       <p v-if="!contrato" class="texto-secundario q-mt-sm">
@@ -132,6 +165,18 @@ if (router.currentRoute.value.query.salvo === '1') {
         <q-tab-panel v-if="contrato" name="responsaveis" class="q-px-none q-pt-lg">
           <AbaResponsaveis :contrato-id="contrato.id" />
         </q-tab-panel>
+        <q-tab-panel v-if="contrato" name="ocorrencias" class="q-px-none q-pt-lg">
+          <AbaOcorrencias :contrato-id="contrato.id" />
+        </q-tab-panel>
+        <q-tab-panel v-if="contrato" name="imr" class="q-px-none q-pt-lg">
+          <AbaImr :contrato-id="contrato.id" />
+        </q-tab-panel>
+        <q-tab-panel v-if="contrato" name="atestes" class="q-px-none q-pt-lg">
+          <AbaAtestes :contrato-id="contrato.id" />
+        </q-tab-panel>
+        <q-tab-panel v-if="contrato" name="sancoes" class="q-px-none q-pt-lg">
+          <AbaSancoes :contrato="contrato" />
+        </q-tab-panel>
         <q-tab-panel v-if="contrato" name="anexos" class="q-px-none q-pt-lg">
           <AbaAnexos :contrato-id="contrato.id" />
         </q-tab-panel>
@@ -151,4 +196,5 @@ if (router.currentRoute.value.query.salvo === '1') {
 }
 .objeto { flex-basis: 100%; }
 .abas { border-bottom: 1px solid var(--grp-interface); }
+.indicadores-fiscalizacao { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; font-size: 0.9rem; }
 </style>

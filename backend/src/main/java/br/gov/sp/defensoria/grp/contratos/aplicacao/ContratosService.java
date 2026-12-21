@@ -317,7 +317,8 @@ public class ContratosService {
 
     // ---------- Gestores e fiscais ----------
 
-    public record DadosResponsavel(PapelResponsavel papel, String nome, String identificacao, Long centroCustoId,
+    public record DadosResponsavel(PapelResponsavel papel, boolean substituto, String nome, String identificacao,
+                                   Long centroCustoId, String atoDesignacao, LocalDate dataInicio,
                                    LocalDate dataPublicacao, LocalDate dataFim) {
     }
 
@@ -328,17 +329,50 @@ public class ContratosService {
     }
 
     public Responsavel incluirResponsavel(Long contratoId, DadosResponsavel d) {
-        return responsaveis.save(new Responsavel(contrato(contratoId), dadosResponsavel(d)));
+        Responsavel r = new Responsavel(contrato(contratoId), dadosResponsavel(d));
+        exigirSemTitularNoPeriodo(r);
+        return responsaveis.save(r);
     }
 
     public Responsavel alterarResponsavel(Long id, DadosResponsavel d) {
         Responsavel r = responsavel(id);
         r.alterar(dadosResponsavel(d));
+        exigirSemTitularNoPeriodo(r);
         return r;
     }
 
+    /**
+     * Gestor, fiscal técnico e fiscal administrativo: um titular (e um substituto) por vez. Para trocar, informe
+     * o fim da designação anterior e inclua o novo a partir do dia seguinte; o anterior fica no histórico.
+     */
+    private void exigirSemTitularNoPeriodo(Responsavel r) {
+        if (!r.getPapel().titularUnico()) {
+            return;
+        }
+        for (Responsavel outro : responsaveis.findAllByContratoIdOrderByPapelAscNomeAsc(r.getContrato().getId())) {
+            if (outro != r && !outro.getId().equals(r.getId()) && outro.getPapel() == r.getPapel()
+                    && outro.isSubstituto() == r.isSubstituto() && outro.cruzaCom(r)) {
+                throw new RegraNegocioException("Já há " + outro.descricaoPapel().toLowerCase() + " designado nesse período ("
+                        + outro.getNome() + periodo(outro) + "). Informe o fim da designação anterior antes de incluir outra.");
+            }
+        }
+    }
+
+    private static String periodo(Responsavel r) {
+        java.time.format.DateTimeFormatter f = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
+        String de = r.getDataInicio() == null ? "" : " desde " + r.getDataInicio().format(f);
+        String ate = r.getDataFim() == null ? ", sem data final" : " até " + r.getDataFim().format(f);
+        return de + ate;
+    }
+
     public void excluirResponsavel(Long id) {
-        responsaveis.delete(responsavel(id));
+        try {
+            responsaveis.delete(responsavel(id));
+            responsaveis.flush();
+        } catch (org.springframework.dao.DataIntegrityViolationException e) {
+            throw new RegraNegocioException("Este servidor já registrou ocorrências ou atestes neste contrato e não pode "
+                    + "ser retirado. Informe a data final da designação: ele continua no histórico.");
+        }
     }
 
     private Responsavel responsavel(Long id) {
@@ -347,8 +381,8 @@ public class ContratosService {
     }
 
     private Responsavel.Dados dadosResponsavel(DadosResponsavel d) {
-        return new Responsavel.Dados(d.papel(), d.nome(), d.identificacao(), itemOuNulo(d.centroCustoId()),
-                d.dataPublicacao(), d.dataFim());
+        return new Responsavel.Dados(d.papel(), d.substituto(), d.nome(), d.identificacao(),
+                itemOuNulo(d.centroCustoId()), d.atoDesignacao(), d.dataInicio(), d.dataPublicacao(), d.dataFim());
     }
 
     // ---------- Anexos ----------
