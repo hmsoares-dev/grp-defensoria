@@ -128,10 +128,11 @@ class ArrecadacaoApiIT {
         mvc.perform(get("/api/v1/arrecadacoes/" + id).with(consulta()))
                 .andExpect(status().isNotFound());
 
-        // fica no histórico, com os dados originais e quem excluiu
+        // fica no histórico, com os dados originais e quem excluiu (o mais recente primeiro; o banco é
+        // compartilhado com outros testes, como o da auditoria, que também excluem lançamentos)
         mvc.perform(get("/api/v1/arrecadacoes/exclusoes").with(administrador()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.total").value(org.hamcrest.Matchers.greaterThanOrEqualTo(1)))
                 .andExpect(jsonPath("$.itens[0].lancamento.id").value(id))
                 .andExpect(jsonPath("$.itens[0].lancamento.valor").value(321.00))
                 .andExpect(jsonPath("$.itens[0].lancamento.numeroDocumento").value("DOC-EX"))

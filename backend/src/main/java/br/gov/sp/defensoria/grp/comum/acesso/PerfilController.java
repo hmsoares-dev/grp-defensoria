@@ -2,11 +2,15 @@ package br.gov.sp.defensoria.grp.comum.acesso;
 
 import br.gov.sp.defensoria.grp.comum.RecursoNaoEncontradoException;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
+import br.gov.sp.defensoria.grp.comum.auditoria.EventoAuditoria.Alteracao;
+import br.gov.sp.defensoria.grp.comum.auditoria.RegistroAuditoria;
+import br.gov.sp.defensoria.grp.comum.auditoria.TipoEvento;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.EnumMap;
@@ -14,6 +18,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -31,10 +36,12 @@ class PerfilController {
 
     private final PerfilRepository perfis;
     private final UsuarioRepository usuarios;
+    private final RegistroAuditoria auditoria;
 
-    PerfilController(PerfilRepository perfis, UsuarioRepository usuarios) {
+    PerfilController(PerfilRepository perfis, UsuarioRepository usuarios, RegistroAuditoria auditoria) {
         this.perfis = perfis;
         this.usuarios = usuarios;
+        this.auditoria = auditoria;
     }
 
     // ---------- catálogo de módulos, tarefas e níveis ----------
@@ -93,7 +100,9 @@ class PerfilController {
     @Transactional
     PerfilDto incluirPerfil(@Valid @RequestBody PerfilRequest r) {
         conferirNomeECodigo(r, null);
-        return dto(perfis.save(new Perfil(r.nome(), r.descricao(), r.codigo(), acessos(r.acessos()))));
+        Perfil p = perfis.saveAndFlush(new Perfil(r.nome(), r.descricao(), r.codigo(), acessos(r.acessos())));
+        auditarPerfil(p, "criado", null, FotoPerfil.de(p));
+        return dto(p);
     }
 
     @PutMapping("/api/v1/perfis/{id}")
@@ -101,8 +110,11 @@ class PerfilController {
     PerfilDto alterarPerfil(@PathVariable Long id, @Valid @RequestBody PerfilRequest r) {
         Perfil p = perfil(id);
         conferirNomeECodigo(r, id);
+        FotoPerfil antes = FotoPerfil.de(p);
         p.definir(r.nome(), r.descricao(), r.codigo(), acessos(r.acessos()));
-        return dto(perfis.saveAndFlush(p));
+        Perfil salvo = perfis.saveAndFlush(p);
+        auditarPerfil(salvo, "alterado", antes, FotoPerfil.de(salvo));
+        return dto(salvo);
     }
 
     @DeleteMapping("/api/v1/perfis/{id}")
@@ -118,6 +130,7 @@ class PerfilController {
             throw new RegraNegocioException("Este perfil está com " + emUso + (emUso == 1 ? " usuário" : " usuários")
                     + ". Tire o perfil dos usuários antes de excluir.");
         }
+        auditarPerfil(p, "excluído", FotoPerfil.de(p), null);
         perfis.delete(p);
     }
 
@@ -203,22 +216,93 @@ class PerfilController {
         });
         Usuario u = new Usuario(r.login());
         u.definir(r.nome(), r.ativo() == null || r.ativo(), perfisPorId(r.perfis()));
-        return dto(usuarios.save(u));
+        Usuario salvo = usuarios.saveAndFlush(u);
+        auditarUsuario(salvo, "cadastrado", null, FotoUsuario.de(salvo));
+        return dto(salvo);
     }
 
     @PutMapping("/api/v1/usuarios/{id}")
     @Transactional
     UsuarioDto alterarUsuario(@PathVariable Long id, @Valid @RequestBody AlterarUsuarioRequest r) {
         Usuario u = usuarios.findById(id).orElseThrow(() -> new RecursoNaoEncontradoException("Usuário não encontrado"));
+        FotoUsuario antes = FotoUsuario.de(u);
         u.definir(r.nome(), r.ativo() == null || r.ativo(), perfisPorId(r.perfis()));
-        return dto(usuarios.saveAndFlush(u));
+        Usuario salvo = usuarios.saveAndFlush(u);
+        auditarUsuario(salvo, "alterado", antes, FotoUsuario.de(salvo));
+        return dto(salvo);
     }
 
     @DeleteMapping("/api/v1/usuarios/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Transactional
     void excluirUsuario(@PathVariable Long id) {
-        usuarios.delete(usuarios.findById(id).orElseThrow(() -> new RecursoNaoEncontradoException("Usuário não encontrado")));
+        Usuario u = usuarios.findById(id).orElseThrow(() -> new RecursoNaoEncontradoException("Usuário não encontrado"));
+        auditarUsuario(u, "excluído", FotoUsuario.de(u), null);
+        usuarios.delete(u);
+    }
+
+    // ---------- trilha de auditoria (mudanças de perfil e de acesso) ----------
+
+    /** Estado de um perfil para comparar antes e depois. */
+    private record FotoPerfil(String nome, String descricao, String codigo, Map<Area, Nivel> niveis) {
+        static FotoPerfil de(Perfil p) {
+            Map<Area, Nivel> niveis = new EnumMap<>(Area.class);
+            niveis.putAll(p.niveis());
+            return new FotoPerfil(p.getNome(), p.getDescricao(), p.getCodigo(), niveis);
+        }
+    }
+
+    private record FotoUsuario(String nome, boolean ativo, String perfis) {
+        static FotoUsuario de(Usuario u) {
+            return new FotoUsuario(u.getNome(), u.isAtivo(), u.getPerfis().stream().map(Perfil::getNome)
+                    .sorted(String.CASE_INSENSITIVE_ORDER).collect(Collectors.joining(", ")));
+        }
+    }
+
+    private void auditarPerfil(Perfil p, String acao, FotoPerfil antes, FotoPerfil depois) {
+        List<Alteracao> mudou = new ArrayList<>();
+        comparar(mudou, "Nome", antes == null ? null : antes.nome(), depois == null ? null : depois.nome());
+        comparar(mudou, "Descrição", antes == null ? null : antes.descricao(), depois == null ? null : depois.descricao());
+        comparar(mudou, "Código (grupo no login)", antes == null ? null : antes.codigo(),
+                depois == null ? null : depois.codigo());
+        for (Area area : Area.values()) {
+            Nivel n1 = antes == null ? null : antes.niveis().get(area);
+            Nivel n2 = depois == null ? null : depois.niveis().get(area);
+            comparar(mudou, "Acesso: " + nomeDaArea(area), n1 == null ? null : n1.nome(), n2 == null ? null : n2.nome());
+        }
+        if (mudou.isEmpty()) {
+            return;
+        }
+        auditoria.registrar(Area.PERFIS, TipoEvento.ACESSO, "Perfil", "comum.perfil_acesso", p.getId(),
+                "Perfil " + p.getNome() + " " + acao, null, mudou);
+    }
+
+    private void auditarUsuario(Usuario u, String acao, FotoUsuario antes, FotoUsuario depois) {
+        List<Alteracao> mudou = new ArrayList<>();
+        comparar(mudou, "Nome", antes == null ? null : antes.nome(), depois == null ? null : depois.nome());
+        comparar(mudou, "Ativo", antes == null ? null : simNao(antes.ativo()), depois == null ? null : simNao(depois.ativo()));
+        comparar(mudou, "Perfis", antes == null ? null : antes.perfis(), depois == null ? null : depois.perfis());
+        if (mudou.isEmpty()) {
+            return;
+        }
+        auditoria.registrar(Area.PERFIS, TipoEvento.ACESSO, "Usuário", "comum.usuario_perfil", u.getId(),
+                "Usuário " + u.getLogin() + " (" + u.getNome() + ") " + acao, null, mudou);
+    }
+
+    private static void comparar(List<Alteracao> lista, String campo, String antes, String depois) {
+        String a = antes == null || antes.isEmpty() ? null : antes;
+        String d = depois == null || depois.isEmpty() ? null : depois;
+        if (!Objects.equals(a, d)) {
+            lista.add(new Alteracao(campo, a, d));
+        }
+    }
+
+    private static String simNao(boolean valor) {
+        return valor ? "Sim" : "Não";
+    }
+
+    private static String nomeDaArea(Area a) {
+        return a.ehModulo() ? a.nome() : a.modulo().nome() + " › " + a.nome();
     }
 
     private List<Perfil> perfisPorId(List<Long> ids) {

@@ -1,6 +1,7 @@
 package br.gov.sp.defensoria.grp.comum.acesso;
 
 import static br.gov.sp.defensoria.grp.comum.acesso.Area.ATAS;
+import static br.gov.sp.defensoria.grp.comum.acesso.Area.AUDITORIA;
 import static br.gov.sp.defensoria.grp.comum.acesso.Area.CONTRATOS;
 import static br.gov.sp.defensoria.grp.comum.acesso.Area.DESPESAS;
 import static br.gov.sp.defensoria.grp.comum.acesso.Area.FROTA;
@@ -102,6 +103,8 @@ public class RegrasDeAcesso implements AuthorizationManager<RequestAuthorization
             regra(QUALQUER, new Logado(), "/api/v1/usuario-atual", "/api/v1/usuario-atual/**"),
             // Perfis de acesso e usuários
             regra(QUALQUER, modulo(PERFIS), "/api/v1/perfis/**", "/api/v1/usuarios/**", "/api/v1/acesso/**"),
+            // Painel de Auditoria Unificada: só consulta (a trilha nunca é alterada pela API)
+            regra(GET, fixo(CONSULTA, AUDITORIA), "/api/v1/auditoria/**"),
             // Listas para escolher nas telas: todos consultam; incluir/alterar é do módulo Tabelas
             regra(GET, new Catalogo(), "/api/v1/unidades-gestoras", "/api/v1/naturezas-receita", "/api/v1/fontes-recurso",
                     "/api/v1/classificacoes-despesa/**", "/api/v1/apoio-contratos/**"),

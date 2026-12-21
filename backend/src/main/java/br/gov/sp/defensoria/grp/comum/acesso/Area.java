@@ -34,7 +34,9 @@ public enum Area {
             "Imóveis próprios, cedidos e alugados, contratos e obras de cada Unidade, vistorias, AVCB, contas e custos."),
     TABELAS("tabelas", "Tabelas", null,
             "Unidades Gestoras, naturezas, fontes, classificações e demais tabelas do sistema."),
-    PERFIS("perfis", "Perfis de acesso", null, "Criar perfis e dar acesso aos usuários.");
+    PERFIS("perfis", "Perfis de acesso", null, "Criar perfis e dar acesso aos usuários."),
+    AUDITORIA("auditoria", "Auditoria", null,
+            "Painel de Auditoria Unificada: alterações, estornos, exclusões e mudanças de perfil de todos os módulos.");
 
     private final String chave;
     private final String nome;
