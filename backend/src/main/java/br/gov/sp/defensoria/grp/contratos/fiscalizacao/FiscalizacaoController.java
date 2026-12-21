@@ -1,5 +1,9 @@
 package br.gov.sp.defensoria.grp.contratos.fiscalizacao;
 
+import br.gov.sp.defensoria.grp.comum.acesso.Area;
+import br.gov.sp.defensoria.grp.comum.acesso.AcessoUsuario;
+import br.gov.sp.defensoria.grp.comum.acesso.Nivel;
+import br.gov.sp.defensoria.grp.comum.acesso.ServicoAcesso;
 import br.gov.sp.defensoria.grp.contratos.dominio.Contrato;
 import br.gov.sp.defensoria.grp.contratos.dominio.Fornecedor;
 import br.gov.sp.defensoria.grp.contratos.dominio.PapelResponsavel;
@@ -8,7 +12,10 @@ import br.gov.sp.defensoria.grp.contratos.dominio.TipoDocumentoPagamento;
 import br.gov.sp.defensoria.grp.contratos.fiscalizacao.FiscalizacaoService.DadosAteste;
 import br.gov.sp.defensoria.grp.contratos.fiscalizacao.FiscalizacaoService.DadosOcorrencia;
 import br.gov.sp.defensoria.grp.contratos.fiscalizacao.FiscalizacaoService.DadosProcesso;
+import br.gov.sp.defensoria.grp.contratos.fiscalizacao.FiscalizacaoService.DescontoInformado;
+import br.gov.sp.defensoria.grp.contratos.fiscalizacao.FiscalizacaoService.Direcao;
 import br.gov.sp.defensoria.grp.contratos.fiscalizacao.FiscalizacaoService.ResultadoInformado;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
@@ -23,6 +30,7 @@ import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -40,9 +48,20 @@ import org.springframework.web.bind.annotation.RestController;
 class FiscalizacaoController {
 
     private final FiscalizacaoService servico;
+    private final ServicoAcesso acessos;
 
-    FiscalizacaoController(FiscalizacaoService servico) {
+    FiscalizacaoController(FiscalizacaoService servico, ServicoAcesso acessos) {
         this.servico = servico;
+        this.acessos = acessos;
+    }
+
+    /** Registro "pela direção" (sem designação): leva o login e se o usuário tem a permissão. */
+    private Direcao direcao(Boolean pedido, Authentication autenticacao, HttpServletRequest requisicao) {
+        if (!Boolean.TRUE.equals(pedido)) {
+            return null;
+        }
+        AcessoUsuario a = acessos.acessoDe(autenticacao, requisicao);
+        return new Direcao(a.login(), a.pode(Area.CONTRATOS_DIRECAO, Nivel.EDICAO));
     }
 
     record ResponsavelRef(Long id, PapelResponsavel papel, String descricaoPapel, String nome, String identificacao) {
@@ -85,8 +104,7 @@ class FiscalizacaoController {
                 ocorrencias.stream().filter(o -> o.prazoVencido(hoje)).count(),
                 processos.stream().filter(p -> emAndamento(p.fase(hoje))).count(),
                 processos.stream().filter(p -> p.sancaoEmVigor() && emVigor(p, hoje)).count(),
-                processos.stream().filter(ProcessoSancionatorio::multaADescontar).map(ProcessoSancionatorio::getValorMulta)
-                        .reduce(BigDecimal.ZERO, BigDecimal::add),
+                processos.stream().map(servico::saldoMulta).reduce(BigDecimal.ZERO, BigDecimal::add),
                 servico.atestes(id).stream().filter(a -> a.getSituacao() == Ateste.Situacao.RASCUNHO).count(),
                 designados.stream().noneMatch(r -> r.getPapel() == PapelResponsavel.GESTOR),
                 designados.stream().noneMatch(r -> r.getPapel() != PapelResponsavel.GESTOR));
@@ -108,14 +126,15 @@ class FiscalizacaoController {
 
     record OcorrenciaDto(Long id, int numero, String numeroFormatado, Ocorrencia.Tipo tipo,
                          Ocorrencia.Gravidade gravidade, LocalDate dataOcorrencia, String assunto, String descricao,
-                         ResponsavelRef responsavel, LocalDate prazoRegularizacao, boolean prazoVencido,
+                         ResponsavelRef responsavel, String registradoPorDirecao, LocalDate prazoRegularizacao,
+                         boolean prazoVencido,
                          LocalDate dataCiencia, String resposta, LocalDate dataResposta, Ocorrencia.Situacao situacao,
                          LocalDate dataEncerramento, Long processoSancionatorioId, Instant alteradoEm,
                          String alteradoPor) {
         static OcorrenciaDto de(Ocorrencia o, LocalDate hoje) {
             return new OcorrenciaDto(o.getId(), o.getNumero(), o.numeroFormatado(), o.getTipo(), o.getGravidade(),
                     o.getDataOcorrencia(), o.getAssunto(), o.getDescricao(), ResponsavelRef.de(o.getResponsavel()),
-                    o.getPrazoRegularizacao(), o.prazoVencido(hoje), o.getDataCiencia(), o.getResposta(),
+                    o.getRegistradoPorDirecao(), o.getPrazoRegularizacao(), o.prazoVencido(hoje), o.getDataCiencia(), o.getResposta(),
                     o.getDataResposta(), o.getSituacao(), o.getDataEncerramento(),
                     o.getProcessoSancionatorio() == null ? null : o.getProcessoSancionatorio().getId(),
                     FiscalizacaoController.alteradoEm(o), FiscalizacaoController.alteradoPor(o));
@@ -128,7 +147,8 @@ class FiscalizacaoController {
             @NotNull(message = "Informe a data") LocalDate dataOcorrencia,
             @NotBlank(message = "Informe o assunto") @Size(max = 200, message = "No máximo 200 caracteres") String assunto,
             @NotBlank(message = "Descreva a ocorrência") @Size(max = 4000, message = "No máximo 4000 caracteres") String descricao,
-            @NotNull(message = "Informe quem registra") Long responsavelId,
+            Long responsavelId,
+            Boolean pelaDirecao,
             LocalDate prazoRegularizacao,
             LocalDate dataCiencia,
             @Size(max = 4000, message = "No máximo 4000 caracteres") String resposta,
@@ -136,8 +156,8 @@ class FiscalizacaoController {
             Ocorrencia.Situacao situacao,
             LocalDate dataEncerramento) {
 
-        DadosOcorrencia dados() {
-            return new DadosOcorrencia(tipo, gravidade, dataOcorrencia, assunto, descricao, responsavelId,
+        DadosOcorrencia dados(Direcao direcao) {
+            return new DadosOcorrencia(tipo, gravidade, dataOcorrencia, assunto, descricao, responsavelId, direcao,
                     prazoRegularizacao, dataCiencia, resposta, dataResposta, situacao, dataEncerramento);
         }
     }
@@ -152,14 +172,18 @@ class FiscalizacaoController {
     @PostMapping("/contratos/{id}/ocorrencias")
     @ResponseStatus(HttpStatus.CREATED)
     @Transactional
-    OcorrenciaDto incluirOcorrencia(@PathVariable Long id, @Valid @RequestBody OcorrenciaRequest r) {
-        return OcorrenciaDto.de(servico.incluirOcorrencia(id, r.dados()), servico.hoje());
+    OcorrenciaDto incluirOcorrencia(@PathVariable Long id, @Valid @RequestBody OcorrenciaRequest r,
+                                    Authentication autenticacao, HttpServletRequest requisicao) {
+        return OcorrenciaDto.de(servico.incluirOcorrencia(id, r.dados(direcao(r.pelaDirecao(), autenticacao, requisicao))),
+                servico.hoje());
     }
 
     @PutMapping("/ocorrencias/{id}")
     @Transactional
-    OcorrenciaDto alterarOcorrencia(@PathVariable Long id, @Valid @RequestBody OcorrenciaRequest r) {
-        return OcorrenciaDto.de(servico.alterarOcorrencia(id, r.dados()), servico.hoje());
+    OcorrenciaDto alterarOcorrencia(@PathVariable Long id, @Valid @RequestBody OcorrenciaRequest r,
+                                    Authentication autenticacao, HttpServletRequest requisicao) {
+        return OcorrenciaDto.de(servico.alterarOcorrencia(id, r.dados(direcao(r.pelaDirecao(), autenticacao, requisicao))),
+                servico.hoje());
     }
 
     @DeleteMapping("/ocorrencias/{id}")
@@ -190,7 +214,7 @@ class FiscalizacaoController {
         }
     }
 
-    record ImrDto(BigDecimal glosaMaximaPercentual, List<IndicadorDto> indicadores) {
+    record ImrDto(BigDecimal glosaMaximaPercentual, boolean descontoMultaFaturamento, List<IndicadorDto> indicadores) {
     }
 
     record IndicadorRequest(
@@ -212,7 +236,7 @@ class FiscalizacaoController {
     @Transactional(readOnly = true)
     ImrDto imr(@PathVariable Long id) {
         Contrato c = servico.contrato(id);
-        return new ImrDto(c.getGlosaMaximaPercentual(), servico.indicadores(id).stream().map(IndicadorDto::de).toList());
+        return new ImrDto(c.getGlosaMaximaPercentual(), c.isDescontoMultaFaturamento(), servico.indicadores(id).stream().map(IndicadorDto::de).toList());
     }
 
     record GlosaMaximaRequest(@DecimalMin(value = "0.0001", message = "Percentual inválido")
@@ -225,6 +249,17 @@ class FiscalizacaoController {
     @Transactional
     ImrDto definirGlosaMaxima(@PathVariable Long id, @Valid @RequestBody GlosaMaximaRequest r) {
         servico.definirGlosaMaxima(id, r.glosaMaximaPercentual());
+        return imr(id);
+    }
+
+    record DescontoMultaRequest(@NotNull(message = "Informe se o contrato prevê o desconto") Boolean previsto) {
+    }
+
+    /** Previsão contratual de desconto da multa no faturamento (vale para todo o contrato). */
+    @PutMapping("/contratos/{id}/desconto-multa")
+    @Transactional
+    ImrDto definirDescontoMulta(@PathVariable Long id, @Valid @RequestBody DescontoMultaRequest r) {
+        servico.definirDescontoMultaFaturamento(id, r.previsto());
         return imr(id);
     }
 
@@ -257,21 +292,36 @@ class FiscalizacaoController {
     record AtesteDto(Long id, LocalDate competencia, TipoDocumentoPagamento tipoDocumento, String numeroDocumento,
                      LocalDate dataEmissao, BigDecimal valorDocumento, BigDecimal percentualGlosaImr,
                      BigDecimal valorGlosaImr, BigDecimal glosaAdicional, String motivoGlosaAdicional,
-                     BigDecimal glosaTotal, BigDecimal valorAtestado, ResponsavelRef responsavel, LocalDate dataAteste,
-                     Ateste.Situacao situacao, String observacao, List<ResultadoDto> resultados, Instant alteradoEm,
-                     String alteradoPor) {
+                     BigDecimal glosaTotal, BigDecimal valorAtestado, BigDecimal valorMultasDescontadas,
+                     BigDecimal valorAPagar, ResponsavelRef responsavel, String atestadoPorDirecao, LocalDate dataAteste,
+                     Ateste.Situacao situacao, String observacao, List<ResultadoDto> resultados,
+                     List<DescontoDto> descontosMulta, Instant alteradoEm, String alteradoPor) {
         static AtesteDto de(Ateste a) {
             return new AtesteDto(a.getId(), a.getCompetencia(), a.getTipoDocumento(), a.getNumeroDocumento(),
                     a.getDataEmissao(), a.getValorDocumento(), a.getPercentualGlosaImr(), a.getValorGlosaImr(),
                     a.getGlosaAdicional(), a.getMotivoGlosaAdicional(), a.glosaTotal(), a.getValorAtestado(),
-                    ResponsavelRef.de(a.getResponsavel()), a.getDataAteste(), a.getSituacao(), a.getObservacao(),
+                    a.getValorMultasDescontadas(), a.getValorAPagar(), ResponsavelRef.de(a.getResponsavel()),
+                    a.getAtestadoPorDirecao(), a.getDataAteste(), a.getSituacao(), a.getObservacao(),
                     a.getResultados().stream()
                             .map(r -> new ResultadoDto(r.getIndicador().getId(), r.getIndicador().getNome(),
                                     r.getIndicador().getMeta(), r.getIndicador().getUnidadeMedida(), r.getResultado(),
                                     r.getPercentualGlosa(), r.getJustificativa()))
                             .sorted(Comparator.comparing(ResultadoDto::indicadorId)).toList(),
+                    a.getDescontosMulta().stream()
+                            .map(d -> new DescontoDto(d.getProcesso().getId(), d.getProcesso().getProcessoAdministrativo(),
+                                    d.getProcesso().getValorMulta(), d.getValor()))
+                            .sorted(Comparator.comparing(DescontoDto::processoId)).toList(),
                     FiscalizacaoController.alteradoEm(a), FiscalizacaoController.alteradoPor(a));
         }
+    }
+
+    record DescontoDto(Long processoId, String processoAdministrativo, BigDecimal valorMulta, BigDecimal valor) {
+    }
+
+    record DescontoRequest(@NotNull(message = "Informe o processo sancionatório") Long processoId,
+                           @DecimalMin(value = "0", message = "O desconto não pode ser negativo")
+                           @Digits(integer = 13, fraction = 2, message = "Valor com no máximo 2 casas decimais")
+                           BigDecimal valor) {
     }
 
     record ResultadoRequest(@NotNull(message = "Informe o indicador") Long indicadorId,
@@ -291,15 +341,19 @@ class FiscalizacaoController {
             @Digits(integer = 13, fraction = 2, message = "Valor com no máximo 2 casas decimais") BigDecimal glosaAdicional,
             @Size(max = 1000, message = "No máximo 1000 caracteres") String motivoGlosaAdicional,
             Long responsavelId,
+            Boolean pelaDirecao,
             LocalDate dataAteste,
             @Size(max = 2000, message = "No máximo 2000 caracteres") String observacao,
-            List<@Valid ResultadoRequest> resultados) {
+            List<@Valid ResultadoRequest> resultados,
+            List<@Valid DescontoRequest> descontosMulta) {
 
-        DadosAteste dados() {
+        DadosAteste dados(Direcao direcao) {
             return new DadosAteste(competencia, tipoDocumento, numeroDocumento, dataEmissao, valorDocumento,
-                    glosaAdicional, motivoGlosaAdicional, responsavelId, dataAteste, observacao,
+                    glosaAdicional, motivoGlosaAdicional, responsavelId, direcao, dataAteste, observacao,
                     resultados == null ? List.of() : resultados.stream()
-                            .map(r -> new ResultadoInformado(r.indicadorId(), r.resultado(), r.justificativa())).toList());
+                            .map(r -> new ResultadoInformado(r.indicadorId(), r.resultado(), r.justificativa())).toList(),
+                    descontosMulta == null ? List.of() : descontosMulta.stream()
+                            .map(d -> new DescontoInformado(d.processoId(), d.valor())).toList());
         }
     }
 
@@ -318,14 +372,16 @@ class FiscalizacaoController {
     @PostMapping("/contratos/{id}/atestes")
     @ResponseStatus(HttpStatus.CREATED)
     @Transactional
-    AtesteDto incluirAteste(@PathVariable Long id, @Valid @RequestBody AtesteRequest r) {
-        return AtesteDto.de(servico.incluirAteste(id, r.dados()));
+    AtesteDto incluirAteste(@PathVariable Long id, @Valid @RequestBody AtesteRequest r,
+                            Authentication autenticacao, HttpServletRequest requisicao) {
+        return AtesteDto.de(servico.incluirAteste(id, r.dados(direcao(r.pelaDirecao(), autenticacao, requisicao))));
     }
 
     @PutMapping("/atestes/{id}")
     @Transactional
-    AtesteDto alterarAteste(@PathVariable Long id, @Valid @RequestBody AtesteRequest r) {
-        return AtesteDto.de(servico.alterarAteste(id, r.dados()));
+    AtesteDto alterarAteste(@PathVariable Long id, @Valid @RequestBody AtesteRequest r,
+                            Authentication autenticacao, HttpServletRequest requisicao) {
+        return AtesteDto.de(servico.alterarAteste(id, r.dados(direcao(r.pelaDirecao(), autenticacao, requisicao))));
     }
 
     @PostMapping("/atestes/{id}/atestado")
@@ -359,7 +415,8 @@ class FiscalizacaoController {
                        LocalDate dataIntimacaoDecisao, LocalDate prazoRecurso, LocalDate dataRecurso,
                        ProcessoSancionatorio.ResultadoRecurso resultadoRecurso, LocalDate dataJulgamentoRecurso,
                        ProcessoSancionatorio.FormaCobranca formaCobrancaMulta,
-                       ProcessoSancionatorio.SituacaoMulta situacaoMulta, LocalDate dataRegistroCadastro,
+                       ProcessoSancionatorio.SituacaoMulta situacaoMulta, BigDecimal valorDescontado,
+                       BigDecimal saldoMulta, boolean multaForaDaFaixaLegal, LocalDate dataRegistroCadastro,
                        LocalDate prazoRegistroCadastro, String observacao, ProcessoSancionatorio.Fase fase,
                        String descricaoFase, List<String> pendencias, List<OcorrenciaDto> ocorrencias,
                        Instant alteradoEm, String alteradoPor) {
@@ -370,6 +427,7 @@ class FiscalizacaoController {
                 : p.getValorMulta().multiply(BigDecimal.valueOf(100))
                         .divide(p.getContrato().getValorOriginal(), 2, java.math.RoundingMode.HALF_UP);
         ProcessoSancionatorio.Fase fase = p.fase(hoje);
+        BigDecimal saldo = servico.saldoMulta(p);
         return new ProcessoDto(p.getId(), FornecedorRef.de(p.getFornecedor()), p.getProcessoAdministrativo(),
                 p.getDataAbertura(), p.getInfracao(), p.getInfracao().descricao(), p.getSancaoProposta(),
                 p.getDescricaoFatos(), p.getDataNotificacao(), p.prazoDefesa(), p.getDataDefesa(), p.getDecisao(),
@@ -377,8 +435,10 @@ class FiscalizacaoController {
                 p.getPrazoMeses(), p.getDataInicioEfeitos(), p.getDataFimEfeitos(), p.getDataPublicacao(),
                 p.getDataIntimacaoDecisao(), p.prazoRecurso(), p.getDataRecurso(), p.getResultadoRecurso(),
                 p.getDataJulgamentoRecurso(), p.getFormaCobrancaMulta(), p.getSituacaoMulta(),
+                p.getFormaCobrancaMulta() == ProcessoSancionatorio.FormaCobranca.DESCONTO_PAGAMENTO ? servico.descontado(p) : null,
+                saldo, p.multaForaDaFaixaLegal(),
                 p.getDataRegistroCadastro(), p.prazoRegistroCadastro(), p.getObservacao(), fase, fase.nome(),
-                p.pendencias(hoje),
+                p.pendencias(hoje, saldo),
                 servico.ocorrenciasDoProcesso(p.getId()).stream().map(o -> OcorrenciaDto.de(o, hoje)).toList(),
                 FiscalizacaoController.alteradoEm(p), FiscalizacaoController.alteradoPor(p));
     }
@@ -459,7 +519,8 @@ class FiscalizacaoController {
     }
 
     record AtesteAnteriorDto(Long id, LocalDate competencia, String documento, BigDecimal valorDocumento,
-                             BigDecimal glosaTotal, BigDecimal valorAtestado, Ateste.Situacao situacao) {
+                             BigDecimal glosaTotal, BigDecimal valorAtestado, BigDecimal valorMultasDescontadas,
+                             BigDecimal valorAPagar, Ateste.Situacao situacao) {
     }
 
     record HistoricoDto(ContratoResumo contrato, AtesteDto ateste, LocalDate inicioCompetencia,
@@ -503,13 +564,13 @@ class FiscalizacaoController {
                 .filter(p -> !p.getDataAbertura().isAfter(fim) && (emAndamento(p.fase(hoje)) || p.multaADescontar()
                         || p.getDataDecisao() != null && !p.getDataDecisao().isBefore(inicio)))
                 .toList();
-        BigDecimal multas = processos.stream().filter(ProcessoSancionatorio::multaADescontar)
-                .map(ProcessoSancionatorio::getValorMulta).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal multas = processos.stream().map(servico::saldoMulta).reduce(BigDecimal.ZERO, BigDecimal::add);
         List<AtesteAnteriorDto> anteriores = servico.atestes(c.getId()).stream()
                 .filter(x -> !x.getId().equals(a.getId()) && x.getCompetencia().isBefore(inicio))
                 .limit(6)
                 .map(x -> new AtesteAnteriorDto(x.getId(), x.getCompetencia(), x.getNumeroDocumento(), x.getValorDocumento(),
-                        x.glosaTotal(), x.getValorAtestado(), x.getSituacao()))
+                        x.glosaTotal(), x.getValorAtestado(), x.getValorMultasDescontadas(), x.getValorAPagar(),
+                        x.getSituacao()))
                 .toList();
         return new HistoricoDto(contrato, AtesteDto.de(a), inicio, fim, designados, ocorrencias,
                 processos.stream().map(p -> dto(p, hoje)).toList(), multas, anteriores, Instant.now());

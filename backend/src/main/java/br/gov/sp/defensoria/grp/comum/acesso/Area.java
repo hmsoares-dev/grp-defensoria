@@ -24,6 +24,8 @@ public enum Area {
             "Importar o PDF da LOA, POS e PLOA e a planilha da POS."),
     CONTRATOS("contratos", "Contratos", null,
             "Contratos, fornecedores, aditivos, gestores e fiscais, anexos e execução financeira."),
+    CONTRATOS_DIRECAO("contratos.direcao-fiscalizacao", "Registrar ocorrências e atestar sem designação", CONTRATOS,
+            "Direção do Departamento de Contratos: registrar ocorrências e atestar faturas de qualquer contrato, sem estar designado."),
     ATAS("atas", "Atas de Registro de Preço", null, "Atas, itens e pedidos."),
     DESPESAS("despesas", "Despesa sem contrato", null, "Despesas sem contrato e sua execução financeira."),
     OBRAS("obras", "Obras", null, "Obras, medições, diário, recebimento e envio ao TCE-SP (Audesp)."),

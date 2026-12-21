@@ -58,9 +58,13 @@ public class Ocorrencia extends EntidadeAuditavel {
     @Column(nullable = false, length = 4000)
     private String descricao;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "responsavel_id")
     private Responsavel responsavel;
+
+    /** Login de quem registrou sem estar designado (Administrador ou Direção do Departamento de Contratos). */
+    @Column(name = "registrado_por_direcao", length = 100)
+    private String registradoPorDirecao;
 
     @Column(name = "prazo_regularizacao")
     private LocalDate prazoRegularizacao;
@@ -86,7 +90,7 @@ public class Ocorrencia extends EntidadeAuditavel {
     private ProcessoSancionatorio processoSancionatorio;
 
     public record Dados(Tipo tipo, Gravidade gravidade, LocalDate dataOcorrencia, String assunto, String descricao,
-                        Responsavel responsavel, LocalDate prazoRegularizacao, LocalDate dataCiencia, String resposta,
+                        Responsavel responsavel, String registradoPorDirecao, LocalDate prazoRegularizacao, LocalDate dataCiencia, String resposta,
                         LocalDate dataResposta, Situacao situacao, LocalDate dataEncerramento) {
     }
 
@@ -107,12 +111,17 @@ public class Ocorrencia extends EntidadeAuditavel {
         if (d.dataOcorrencia().isAfter(hoje)) {
             throw new RegraNegocioException("A data da ocorrência não pode ser futura.");
         }
-        if (!d.responsavel().getContrato().getId().equals(contrato.getId())) {
-            throw new RegraNegocioException("Quem registra precisa ser gestor ou fiscal deste contrato.");
+        if (d.responsavel() == null && d.registradoPorDirecao() == null) {
+            throw new RegraNegocioException("Informe o gestor ou fiscal designado que registra a ocorrência.");
         }
-        if (!d.responsavel().vigenteEm(d.dataOcorrencia())) {
-            throw new RegraNegocioException(d.responsavel().getNome() + " não estava designado(a) para o contrato em "
-                    + Formatos.data(d.dataOcorrencia()) + ".");
+        if (d.responsavel() != null) {
+            if (!d.responsavel().getContrato().getId().equals(contrato.getId())) {
+                throw new RegraNegocioException("Quem registra precisa ser gestor ou fiscal deste contrato.");
+            }
+            if (!d.responsavel().vigenteEm(d.dataOcorrencia())) {
+                throw new RegraNegocioException(d.responsavel().getNome() + " não estava designado(a) para o contrato em "
+                        + Formatos.data(d.dataOcorrencia()) + ".");
+            }
         }
         if (d.prazoRegularizacao() != null && d.prazoRegularizacao().isBefore(d.dataOcorrencia())) {
             throw new RegraNegocioException("O prazo para regularizar não pode ser anterior à ocorrência.");
@@ -138,6 +147,7 @@ public class Ocorrencia extends EntidadeAuditavel {
         this.assunto = d.assunto().trim();
         this.descricao = d.descricao().trim();
         this.responsavel = d.responsavel();
+        this.registradoPorDirecao = d.responsavel() == null ? d.registradoPorDirecao() : null;
         this.prazoRegularizacao = d.prazoRegularizacao();
         this.dataCiencia = d.dataCiencia();
         this.resposta = d.resposta() == null || d.resposta().isBlank() ? null : d.resposta().trim();
@@ -175,6 +185,7 @@ public class Ocorrencia extends EntidadeAuditavel {
     public String getAssunto() { return assunto; }
     public String getDescricao() { return descricao; }
     public Responsavel getResponsavel() { return responsavel; }
+    public String getRegistradoPorDirecao() { return registradoPorDirecao; }
     public LocalDate getPrazoRegularizacao() { return prazoRegularizacao; }
     public LocalDate getDataCiencia() { return dataCiencia; }
     public String getResposta() { return resposta; }

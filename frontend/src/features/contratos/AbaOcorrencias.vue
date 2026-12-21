@@ -7,7 +7,9 @@ import { formatarData, hojeIso } from '../receita/formato'
 import { useResponsaveis } from './contratos'
 import {
   type DadosOcorrencia,
+  descreverAutor,
   GRAVIDADES,
+  PELA_DIRECAO,
   type Ocorrencia,
   SITUACOES_OCORRENCIA,
   type SituacaoOcorrencia,
@@ -20,6 +22,8 @@ import {
 const props = defineProps<{ contratoId: number }>()
 const $q = useQuasar()
 const { editar: podeEditar, completo: podeExcluir } = useAcesso('contratos')
+/** Administrador e Direção do Departamento de Contratos registram sem estar designados. */
+const { editar: podeSemDesignacao } = useAcesso('contratos.direcao-fiscalizacao')
 
 const lista = useOcorrencias(() => props.contratoId)
 const responsaveis = useResponsaveis(() => props.contratoId)
@@ -40,7 +44,7 @@ const erroGeral = ref<string | null>(null)
 function vazio(): DadosOcorrencia {
   return {
     tipo: 'OCORRENCIA', gravidade: 'LEVE', dataOcorrencia: hojeIso(), assunto: '', descricao: '', responsavelId: null,
-    prazoRegularizacao: null, dataCiencia: null, resposta: null, dataResposta: null, situacao: 'ABERTA',
+    pelaDirecao: false, prazoRegularizacao: null, dataCiencia: null, resposta: null, dataResposta: null, situacao: 'ABERTA',
     dataEncerramento: null,
   }
 }
@@ -54,9 +58,21 @@ const designadosNaData = computed(() =>
   ),
 )
 
+/** Designados na data e, para quem pode, a opção de registrar sem designação. */
+const opcoesQuem = computed(() => {
+  const opcoes: { value: number; label: string }[] = designadosNaData.value.map((r) => ({
+    value: r.id,
+    label: `${r.nome} (${r.descricaoPapel.toLowerCase()})`,
+  }))
+  const anterior = editando.value?.registradoPorDirecao
+  if (anterior) opcoes.push({ value: PELA_DIRECAO, label: `${anterior} (direção, sem designação)` })
+  else if (podeSemDesignacao.value) opcoes.push({ value: PELA_DIRECAO, label: 'Eu, pela Direção/Administração (sem designação)' })
+  return opcoes
+})
+
 function abrir(o: Ocorrencia | null) {
   editando.value = o
-  Object.assign(form, o ? { ...o, responsavelId: o.responsavel.id } : vazio())
+  Object.assign(form, o ? { ...o, responsavelId: o.responsavel?.id ?? PELA_DIRECAO, pelaDirecao: !o.responsavel } : vazio())
   if (!o && designadosNaData.value.length === 1) form.responsavelId = designadosNaData.value[0]!.id
   erros.value = {}
   erroGeral.value = null
@@ -75,7 +91,11 @@ async function enviar() {
   erros.value = e
   if (Object.keys(e).length) return
   try {
-    await salvar.mutateAsync({ id: editando.value?.id ?? null, dados: { ...form } })
+    const pelaDirecao = form.responsavelId === PELA_DIRECAO
+    await salvar.mutateAsync({
+      id: editando.value?.id ?? null,
+      dados: { ...form, pelaDirecao, responsavelId: pelaDirecao ? null : form.responsavelId },
+    })
     aberto.value = false
   } catch (err) {
     erroGeral.value = err instanceof ErroApi ? err.message : 'Não foi possível salvar. Tente novamente.'
@@ -166,7 +186,7 @@ const colunas = [
           <q-td>
             <span class="situacao" :class="{ 'situacao--grave': o.gravidade === 'GRAVE' }">{{ GRAVIDADES[o.gravidade] }}</span>
           </q-td>
-          <q-td>{{ o.responsavel.nome }} <span class="texto-secundario">({{ o.responsavel.descricaoPapel.toLowerCase() }})</span></q-td>
+          <q-td>{{ descreverAutor(o.responsavel, o.registradoPorDirecao) }}</q-td>
           <q-td>
             <template v-if="o.prazoRegularizacao">
               {{ formatarData(o.prazoRegularizacao) }}
@@ -244,7 +264,7 @@ const colunas = [
               dense
               emit-value
               map-options
-              :options="designadosNaData.map((r) => ({ value: r.id, label: `${r.nome} (${r.descricaoPapel.toLowerCase()})` }))"
+              :options="opcoesQuem"
               :hint="designadosNaData.length ? undefined : 'Ninguém designado nesta data (aba Gestores e fiscais)'"
               :error="!!erros.responsavelId"
               :error-message="erros.responsavelId"

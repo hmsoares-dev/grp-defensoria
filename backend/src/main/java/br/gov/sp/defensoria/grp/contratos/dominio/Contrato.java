@@ -113,6 +113,10 @@ public class Contrato extends EntidadeAuditavel implements ProcessoFinanceiro {
     @Column(name = "glosa_maxima_percentual", precision = 7, scale = 4)
     private BigDecimal glosaMaximaPercentual;
 
+    /** O contrato prevê desconto de multa no faturamento. */
+    @Column(name = "desconto_multa_faturamento", nullable = false)
+    private boolean descontoMultaFaturamento;
+
     /** Valor original mais acréscimos, menos supressões, mais reajustes. */
     @Column(name = "valor_atual", nullable = false, precision = 15, scale = 2)
     private BigDecimal valorAtual;
@@ -320,6 +324,11 @@ public class Contrato extends EntidadeAuditavel implements ProcessoFinanceiro {
     public ItemApoio getDispositivoLegal() { return dispositivoLegal; }
     public BigDecimal getValorOriginal() { return valorOriginal; }
     public BigDecimal getGlosaMaximaPercentual() { return glosaMaximaPercentual; }
+    public boolean isDescontoMultaFaturamento() { return descontoMultaFaturamento; }
+
+    public void definirDescontoMultaFaturamento(boolean previsto) {
+        this.descontoMultaFaturamento = previsto;
+    }
 
     public void definirGlosaMaxima(BigDecimal percentual) {
         if (percentual != null && (percentual.signum() <= 0 || percentual.compareTo(BigDecimal.valueOf(100)) > 0)) {

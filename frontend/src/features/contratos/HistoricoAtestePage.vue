@@ -4,6 +4,7 @@ import { formatarData, formatarMoeda } from '../receita/formato'
 import { formatarDocumento } from './contratos'
 import { TIPOS_DOCUMENTO_PAGAMENTO } from './execucao'
 import {
+  descreverAutor,
   FASES,
   formatarCompetencia,
   formatarPercentual,
@@ -69,9 +70,16 @@ function imprimir() {
             <span v-if="h.contrato.glosaMaximaPercentual" class="texto-secundario">(limite do contrato: {{ formatarPercentual(h.contrato.glosaMaximaPercentual) }})</span></td></tr>
           <tr v-if="h.ateste.glosaAdicional"><th>Glosa adicional</th><td><span class="codigo">{{ formatarMoeda(h.ateste.glosaAdicional) }}</span> · {{ h.ateste.motivoGlosaAdicional }}</td></tr>
           <tr><th>Valor atestado</th><td class="codigo"><strong>{{ formatarMoeda(h.ateste.valorAtestado) }}</strong></td></tr>
+          <template v-if="h.ateste.descontosMulta.length">
+            <tr v-for="d in h.ateste.descontosMulta" :key="d.processoId">
+              <th>Desconto de multa</th>
+              <td><span class="codigo">{{ formatarMoeda(d.valor) }}</span> · processo {{ d.processoAdministrativo ?? 'sem número' }} (multa de {{ formatarMoeda(d.valorMulta) }})</td>
+            </tr>
+            <tr><th>Valor a pagar</th><td class="codigo"><strong>{{ formatarMoeda(h.ateste.valorAPagar) }}</strong></td></tr>
+          </template>
           <tr><th>Situação</th><td>
             <template v-if="h.ateste.situacao === 'ATESTADO'">
-              Atestado por {{ h.ateste.responsavel?.nome }} ({{ h.ateste.responsavel?.descricaoPapel.toLowerCase() }})
+              Atestado por {{ descreverAutor(h.ateste.responsavel, h.ateste.atestadoPorDirecao) }}
               em {{ h.ateste.dataAteste ? formatarData(h.ateste.dataAteste) : '' }}
             </template>
             <template v-else>Rascunho, ainda não atestado</template>
@@ -148,13 +156,13 @@ function imprimir() {
         </tbody>
       </table>
       <p v-if="h.multasADescontar" class="aviso aviso--alerta">
-        <q-icon name="sym_r_warning" />Multas a descontar deste pagamento: {{ formatarMoeda(h.multasADescontar) }}.
+        <q-icon name="sym_r_warning" />Multas ainda a lançar em ateste (saldo após os atestes fechados): {{ formatarMoeda(h.multasADescontar) }}.
       </p>
 
       <template v-if="h.atestesAnteriores.length">
         <h2 class="secao">{{ h.ateste.resultados.length ? 6 : 5 }}. Atestes anteriores</h2>
         <table class="tabela">
-          <thead><tr><th>Mês</th><th>Documento</th><th>Valor</th><th>Glosas</th><th>Atestado</th></tr></thead>
+          <thead><tr><th>Mês</th><th>Documento</th><th>Valor</th><th>Glosas</th><th>Atestado</th><th>A pagar</th></tr></thead>
           <tbody>
             <tr v-for="a in h.atestesAnteriores" :key="a.id">
               <td>{{ formatarCompetencia(a.competencia) }}</td>
@@ -162,6 +170,7 @@ function imprimir() {
               <td class="codigo">{{ formatarMoeda(a.valorDocumento) }}</td>
               <td class="codigo">{{ formatarMoeda(a.glosaTotal) }}</td>
               <td class="codigo">{{ formatarMoeda(a.valorAtestado) }}{{ a.situacao === 'RASCUNHO' ? ' (rascunho)' : '' }}</td>
+              <td class="codigo">{{ formatarMoeda(a.valorAPagar) }}</td>
             </tr>
           </tbody>
         </table>

@@ -16,8 +16,10 @@ import {
   type Sancao,
   SITUACOES_MULTA,
   useExcluirProcesso,
+  useImr,
   useOcorrencias,
   useProcessos,
+  useSalvarDescontoMulta,
   useSalvarProcesso,
 } from './fiscalizacao'
 
@@ -29,6 +31,20 @@ const lista = useProcessos(() => props.contrato.id)
 const ocorrencias = useOcorrencias(() => props.contrato.id)
 const salvar = useSalvarProcesso(() => props.contrato.id)
 const excluir = useExcluirProcesso(() => props.contrato.id)
+const imr = useImr(() => props.contrato.id)
+const salvarDesconto = useSalvarDescontoMulta(() => props.contrato.id)
+
+/** Previsão contratual de desconto da multa no faturamento (cláusula do contrato). */
+const descontoPrevisto = computed(() => imr.data.value?.descontoMultaFaturamento ?? false)
+function alterarPrevisao(previsto: boolean) {
+  salvarDesconto.mutate(previsto, {
+    onError: (err) => $q.notify({ type: 'negative', message: err instanceof ErroApi ? err.message : 'Não foi possível salvar.' }),
+  })
+}
+const formasCobranca = computed(() =>
+  opcoes(FORMAS_COBRANCA).filter((o) => o.value !== 'DESCONTO_PAGAMENTO' || descontoPrevisto.value
+    || form.formaCobrancaMulta === 'DESCONTO_PAGAMENTO'),
+)
 
 const opcoes = <T extends string>(r: Record<T, string>) => (Object.keys(r) as T[]).map((value) => ({ value, label: r[value] }))
 const opcoesInfracao = (Object.keys(INFRACOES) as (keyof typeof INFRACOES)[]).map((k) => ({
@@ -102,8 +118,6 @@ async function enviar() {
     if (!form.sancaoAplicada) e.sancaoAplicada = 'Escolha a sanção'
     if (multa !== null && Number.isNaN(multa)) e.valorMulta = 'Valor inválido'
     else if (form.sancaoAplicada === 'MULTA' && multa === null) e.valorMulta = 'Informe o valor'
-    else if (multa !== null && (multa < minimoMulta.value || multa > maximoMulta.value))
-      e.valorMulta = `Entre ${formatarMoeda(minimoMulta.value)} e ${formatarMoeda(maximoMulta.value)} (0,5% a 30%)`
     if (multa !== null && !form.formaCobrancaMulta) e.formaCobrancaMulta = 'Informe como será cobrada'
     if (comPrazo.value && !form.prazoMeses) e.prazoMeses = 'Informe o prazo'
   } else if (form.decisao === 'ARQUIVADA' && !form.dataDecisao) e.dataDecisao = 'Informe a data'
@@ -159,11 +173,22 @@ function etapas(p: Processo) {
   <div class="q-gutter-y-md">
     <div class="row justify-between items-center q-col-gutter-sm">
       <p class="texto-secundario q-mb-none col">
-        Processos de responsabilização da contratada (Lei 14.133/2021, arts. 155 a 163): advertência, multa (0,5% a 30% do
-        valor do contrato), impedimento (até 3 anos) e inidoneidade (3 a 6 anos), com defesa e recurso em 15 dias úteis.
+        Processos de responsabilização da contratada (Lei 14.133/2021, arts. 155 a 163): advertência, multa (valor
+        conforme o contrato e a decisão), impedimento (até 3 anos) e inidoneidade (3 a 6 anos), com defesa e recurso em
+        15 dias úteis.
       </p>
       <q-btn v-if="podeEditar" unelevated color="primary" icon="sym_r_gavel" label="Abrir processo" @click="abrir(null)" />
     </div>
+
+    <q-checkbox
+      :model-value="descontoPrevisto"
+      :disable="!podeEditar || imr.isPending.value || salvarDesconto.isPending.value"
+      label="O contrato prevê desconto da multa no faturamento"
+      @update:model-value="alterarPrevisao"
+    />
+    <p class="texto-secundario q-mt-none">
+      Com a previsão marcada, a multa pode ser cobrada por desconto e é lançada no ateste das faturas (aba Atestes).
+    </p>
 
     <p v-if="lista.isPending.value" class="texto-secundario">Carregando…</p>
     <p v-else-if="lista.data.value?.length === 0" class="texto-secundario">Nenhum processo sancionatório.</p>
@@ -188,6 +213,10 @@ function etapas(p: Processo) {
               <template v-if="p.valorMulta">
                 · <span class="texto-secundario">Multa:</span> {{ formatarMoeda(p.valorMulta) }} ({{ p.percentualMulta?.toLocaleString('pt-BR') }}%)
                 · {{ p.situacaoMulta ? SITUACOES_MULTA[p.situacaoMulta] : '' }}
+                <template v-if="p.valorDescontado !== null">
+                  · <span class="texto-secundario">Descontado:</span> {{ formatarMoeda(p.valorDescontado) }}
+                  <template v-if="p.saldoMulta"> (falta {{ formatarMoeda(p.saldoMulta) }})</template>
+                </template>
               </template>
             </p>
           </div>
@@ -398,7 +427,7 @@ function etapas(p: Processo) {
                   v-model="multaTexto"
                   class="col-12 col-sm-4"
                   :label="form.sancaoAplicada === 'MULTA' ? 'Valor da multa (R$) *' : 'Multa junto (R$, opcional)'"
-                  :hint="`De ${formatarMoeda(minimoMulta)} a ${formatarMoeda(maximoMulta)}`"
+                  :hint="`Pela lei, de ${formatarMoeda(minimoMulta)} a ${formatarMoeda(maximoMulta)} (0,5% a 30%); vale o contrato e a decisão`"
                   outlined
                   dense
                   inputmode="decimal"
@@ -414,7 +443,8 @@ function etapas(p: Processo) {
                     dense
                     emit-value
                     map-options
-                    :options="opcoes(FORMAS_COBRANCA)"
+                    :options="formasCobranca"
+                    :hint="descontoPrevisto ? undefined : 'Desconto nos pagamentos só com previsão no contrato'"
                     :error="!!erros.formaCobrancaMulta"
                     :error-message="erros.formaCobrancaMulta"
                   />

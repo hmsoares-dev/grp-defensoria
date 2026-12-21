@@ -121,7 +121,7 @@ final class Descricoes {
             Map.entry("area", "área"), Map.entry("arrecadacao", "arrecadação"), Map.entry("ate", "até"),
             Map.entry("codigo", "código"), Map.entry("competencia", "competência"), Map.entry("conteudo", "conteúdo"),
             Map.entry("credito", "crédito"), Map.entry("ciencia", "ciência"), Map.entry("decisao", "decisão"),
-            Map.entry("designacao", "designação"), Map.entry("afericao", "aferição"), Map.entry("infracao", "infração"),
+            Map.entry("designacao", "designação"), Map.entry("direcao", "direção"), Map.entry("afericao", "aferição"), Map.entry("infracao", "infração"),
             Map.entry("intimacao", "intimação"), Map.entry("notificacao", "notificação"), Map.entry("sancao", "sanção"),
             Map.entry("regularizacao", "regularização"), Map.entry("encerramento", "encerramento"), Map.entry("descricao", "descrição"), Map.entry("desativacao", "desativação"),
             Map.entry("devolucao", "devolução"), Map.entry("dotacao", "dotação"), Map.entry("emissao", "emissão"),

@@ -28,6 +28,17 @@ interface AtesteRepository extends JpaRepository<Ateste, Long> {
 
     @Query("select count(a) > 0 from Ateste a join a.resultados r where r.indicador.id = :indicadorId")
     boolean existsResultadoDoIndicador(Long indicadorId);
+
+    @Query("select coalesce(sum(d.valor), 0) from Ateste a join a.descontosMulta d where d.processo.id = :processoId "
+            + "and a.situacao = br.gov.sp.defensoria.grp.contratos.fiscalizacao.Ateste.Situacao.ATESTADO")
+    java.math.BigDecimal somaDescontosAtestados(Long processoId);
+
+    @Query("select coalesce(sum(d.valor), 0) from Ateste a join a.descontosMulta d where d.processo.id = :processoId "
+            + "and a.id <> :atesteId")
+    java.math.BigDecimal somaDescontosOutrosAtestes(Long processoId, Long atesteId);
+
+    @Query("select count(a) > 0 from Ateste a join a.descontosMulta d where d.processo.id = :processoId")
+    boolean existsDescontoDoProcesso(Long processoId);
 }
 
 interface ProcessoSancionatorioRepository extends JpaRepository<ProcessoSancionatorio, Long> {

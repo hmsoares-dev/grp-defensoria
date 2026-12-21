@@ -301,7 +301,10 @@ public class ProcessoSancionatorio extends EntidadeAuditavel {
         ordem(d.dataJulgamentoRecurso(), d.dataRecurso(), "O julgamento não pode ser anterior ao recurso.");
     }
 
-    /** Multa: de 0,5% a 30% do valor do contrato (art. 156, §3º); pode acompanhar as demais sanções (art. 156, §7º). */
+    /**
+     * Multa: o valor sai do contrato e da decisão do processo (pode acompanhar as demais sanções, art. 156, §7º).
+     * Fora de 0,5% a 30% do valor do contrato (art. 156, §3º) só gera aviso.
+     */
     private void validarMulta(Dados d) {
         if (d.sancaoAplicada() == Sancao.MULTA && d.valorMulta() == null) {
             throw new RegraNegocioException("Informe o valor da multa.");
@@ -309,15 +312,12 @@ public class ProcessoSancionatorio extends EntidadeAuditavel {
         if (d.valorMulta() == null) {
             return;
         }
-        BigDecimal base = contrato.getValorOriginal();
-        BigDecimal minimo = base.multiply(new BigDecimal("0.005")).setScale(2, RoundingMode.HALF_UP);
-        BigDecimal maximo = base.multiply(new BigDecimal("0.30")).setScale(2, RoundingMode.HALF_UP);
-        if (d.valorMulta().compareTo(minimo) < 0 || d.valorMulta().compareTo(maximo) > 0) {
-            throw new RegraNegocioException("A multa deve ficar entre 0,5% e 30% do valor do contrato ("
-                    + Formatos.moeda(minimo) + " a " + Formatos.moeda(maximo) + "), conforme o art. 156, §3º.");
-        }
         if (d.formaCobrancaMulta() == null) {
             throw new RegraNegocioException("Informe como a multa será cobrada.");
+        }
+        if (d.formaCobrancaMulta() == FormaCobranca.DESCONTO_PAGAMENTO && !contrato.isDescontoMultaFaturamento()) {
+            throw new RegraNegocioException("O contrato não prevê desconto da multa no faturamento. Marque a previsão "
+                    + "contratual na aba Sanções ou escolha outra forma de cobrança.");
         }
     }
 
@@ -384,6 +384,27 @@ public class ProcessoSancionatorio extends EntidadeAuditavel {
         return decisao == Decisao.APLICADA && resultadoRecurso != ResultadoRecurso.PROVIDO;
     }
 
+    /** Multa fora de 0,5% a 30% do valor original do contrato (art. 156, §3º): só aviso. */
+    public boolean multaForaDaFaixaLegal() {
+        if (valorMulta == null) {
+            return false;
+        }
+        BigDecimal base = contrato.getValorOriginal();
+        BigDecimal minimo = base.multiply(new BigDecimal("0.005")).setScale(2, RoundingMode.HALF_UP);
+        BigDecimal maximo = base.multiply(new BigDecimal("0.30")).setScale(2, RoundingMode.HALF_UP);
+        return valorMulta.compareTo(minimo) < 0 || valorMulta.compareTo(maximo) > 0;
+    }
+
+    /** Situação da multa pelo que já foi lançado nos atestes: quitada ao descontar tudo, a recolher enquanto houver saldo. */
+    void atualizarDescontado(BigDecimal descontado) {
+        if (formaCobrancaMulta != FormaCobranca.DESCONTO_PAGAMENTO || valorMulta == null) {
+            return;
+        }
+        if (situacaoMulta == SituacaoMulta.A_RECOLHER || situacaoMulta == SituacaoMulta.DESCONTADA) {
+            situacaoMulta = descontado.compareTo(valorMulta) >= 0 ? SituacaoMulta.DESCONTADA : SituacaoMulta.A_RECOLHER;
+        }
+    }
+
     /** Multa aplicada que ainda deve ser descontada dos próximos pagamentos. */
     public boolean multaADescontar() {
         return sancaoEmVigor() && valorMulta != null && situacaoMulta == SituacaoMulta.A_RECOLHER
@@ -391,8 +412,11 @@ public class ProcessoSancionatorio extends EntidadeAuditavel {
     }
 
     /** Avisos de prazo para a tela (defesa vencida sem decisão, recurso, registro no CEIS/CNEP). */
-    public List<String> pendencias(LocalDate hoje) {
+    public List<String> pendencias(LocalDate hoje, BigDecimal saldoMulta) {
         List<String> p = new ArrayList<>();
+        if (multaForaDaFaixaLegal()) {
+            p.add("Atenção: a multa está fora de 0,5% a 30% do valor do contrato (art. 156, §3º). Confira a previsão contratual.");
+        }
         if (dataNotificacao == null && decisao == null) {
             p.add("Notificar a contratada para apresentar defesa em " + DIAS_UTEIS_PRAZO + " dias úteis.");
         }
@@ -412,8 +436,9 @@ public class ProcessoSancionatorio extends EntidadeAuditavel {
             p.add("Registrar a sanção no CEIS/CNEP até " + Formatos.data(prazo) + " (art. 161)"
                     + (prazo.isBefore(hoje) ? " — prazo vencido." : "."));
         }
-        if (multaADescontar()) {
-            p.add("Descontar a multa de " + Formatos.moeda(valorMulta) + " dos próximos pagamentos.");
+        if (multaADescontar() && saldoMulta.signum() > 0) {
+            p.add("Lançar o desconto da multa no ateste da próxima fatura: faltam " + Formatos.moeda(saldoMulta)
+                    + (saldoMulta.compareTo(valorMulta) < 0 ? " de " + Formatos.moeda(valorMulta) : "") + ".");
         }
         return p;
     }

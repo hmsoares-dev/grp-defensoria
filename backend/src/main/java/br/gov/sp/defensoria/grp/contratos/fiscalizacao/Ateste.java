@@ -68,6 +68,29 @@ public class Ateste extends EntidadeAuditavel {
         public String getJustificativa() { return justificativa; }
     }
 
+    /** Lançamento do desconto de uma multa (processo sancionatório) nesta fatura. */
+    @Embeddable
+    public static class DescontoMulta {
+
+        @ManyToOne(fetch = FetchType.LAZY, optional = false)
+        @JoinColumn(name = "processo_sancionatorio_id")
+        private ProcessoSancionatorio processo;
+
+        @Column(nullable = false, precision = 15, scale = 2)
+        private BigDecimal valor;
+
+        protected DescontoMulta() {
+        }
+
+        DescontoMulta(ProcessoSancionatorio processo, BigDecimal valor) {
+            this.processo = processo;
+            this.valor = valor;
+        }
+
+        public ProcessoSancionatorio getProcesso() { return processo; }
+        public BigDecimal getValor() { return valor; }
+    }
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "contrato_id", updatable = false)
     private Contrato contrato;
@@ -108,8 +131,23 @@ public class Ateste extends EntidadeAuditavel {
     @JoinColumn(name = "responsavel_id")
     private Responsavel responsavel;
 
+    /** Login de quem atestou sem estar designado (Administrador ou Direção do Departamento de Contratos). */
+    @Column(name = "atestado_por_direcao", length = 100)
+    private String atestadoPorDirecao;
+
     @Column(name = "data_ateste")
     private LocalDate dataAteste;
+
+    @Column(name = "valor_multas_descontadas", nullable = false, precision = 15, scale = 2)
+    private BigDecimal valorMultasDescontadas = BigDecimal.ZERO;
+
+    /** Valor atestado menos as multas descontadas. */
+    @Column(name = "valor_a_pagar", nullable = false, precision = 15, scale = 2)
+    private BigDecimal valorAPagar = BigDecimal.ZERO;
+
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(schema = "contratos", name = "desconto_multa", joinColumns = @JoinColumn(name = "ateste_id"))
+    private List<DescontoMulta> descontosMulta = new ArrayList<>();
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 10)
@@ -124,8 +162,9 @@ public class Ateste extends EntidadeAuditavel {
 
     public record Dados(LocalDate competencia, TipoDocumentoPagamento tipoDocumento, String numeroDocumento,
                         LocalDate dataEmissao, BigDecimal valorDocumento, BigDecimal glosaAdicional,
-                        String motivoGlosaAdicional, Responsavel responsavel, LocalDate dataAteste, String observacao,
-                        List<Resultado> resultados) {
+                        String motivoGlosaAdicional, Responsavel responsavel, String atestadoPorDirecao,
+                        LocalDate dataAteste, String observacao, List<Resultado> resultados,
+                        List<DescontoMulta> descontosMulta) {
     }
 
     protected Ateste() {
@@ -166,10 +205,13 @@ public class Ateste extends EntidadeAuditavel {
         this.glosaAdicional = adicional;
         this.motivoGlosaAdicional = adicional.signum() > 0 ? d.motivoGlosaAdicional().trim() : null;
         this.responsavel = d.responsavel();
+        this.atestadoPorDirecao = d.responsavel() == null ? d.atestadoPorDirecao() : null;
         this.dataAteste = d.dataAteste();
         this.observacao = d.observacao() == null || d.observacao().isBlank() ? null : d.observacao().trim();
         this.resultados.clear();
         this.resultados.addAll(d.resultados());
+        this.descontosMulta.clear();
+        this.descontosMulta.addAll(d.descontosMulta());
         calcular();
     }
 
@@ -184,15 +226,21 @@ public class Ateste extends EntidadeAuditavel {
             throw new RegraNegocioException("As glosas (" + Formatos.moeda(valorGlosaImr.add(glosaAdicional))
                     + ") passam do valor do documento (" + Formatos.moeda(valorDocumento) + ").");
         }
+        this.valorMultasDescontadas = descontosMulta.stream().map(DescontoMulta::getValor).reduce(BigDecimal.ZERO, BigDecimal::add);
+        this.valorAPagar = valorAtestado.subtract(valorMultasDescontadas);
+        if (valorAPagar.signum() < 0) {
+            throw new RegraNegocioException("As multas descontadas (" + Formatos.moeda(valorMultasDescontadas)
+                    + ") passam do valor atestado (" + Formatos.moeda(valorAtestado) + ").");
+        }
     }
 
     /** Fecha o ateste: exige quem atesta (designado na data), a data e o resultado de todos os indicadores ativos. */
     void atestar(List<IndicadorImr> indicadoresAtivos) {
         exigirRascunho();
-        if (responsavel == null || dataAteste == null) {
+        if (responsavel == null && atestadoPorDirecao == null || dataAteste == null) {
             throw new RegraNegocioException("Informe quem atesta e a data do ateste.");
         }
-        if (!responsavel.vigenteEm(dataAteste)) {
+        if (responsavel != null && !responsavel.vigenteEm(dataAteste)) {
             throw new RegraNegocioException(responsavel.getNome() + " não estava designado(a) para o contrato em "
                     + Formatos.data(dataAteste) + ". Escolha o gestor ou fiscal designado na data do ateste.");
         }
@@ -233,6 +281,10 @@ public class Ateste extends EntidadeAuditavel {
     public String getMotivoGlosaAdicional() { return motivoGlosaAdicional; }
     public BigDecimal getValorAtestado() { return valorAtestado; }
     public Responsavel getResponsavel() { return responsavel; }
+    public String getAtestadoPorDirecao() { return atestadoPorDirecao; }
+    public BigDecimal getValorMultasDescontadas() { return valorMultasDescontadas; }
+    public BigDecimal getValorAPagar() { return valorAPagar; }
+    public List<DescontoMulta> getDescontosMulta() { return List.copyOf(descontosMulta); }
     public LocalDate getDataAteste() { return dataAteste; }
     public Situacao getSituacao() { return situacao; }
     public String getObservacao() { return observacao; }

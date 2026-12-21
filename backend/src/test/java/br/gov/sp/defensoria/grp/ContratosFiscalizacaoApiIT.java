@@ -40,6 +40,11 @@ class ContratosFiscalizacaoApiIT {
         return jwt().jwt(j -> j.subject("admin.fiscalizacao")).authorities(new SimpleGrantedAuthority("ROLE_ADMINISTRADOR"));
     }
 
+    static RequestPostProcessor diretor() {
+        return jwt().jwt(j -> j.subject("diretora.contratos"))
+                .authorities(new SimpleGrantedAuthority("ROLE_DIRETOR_CONTRATOS"));
+    }
+
     static RequestPostProcessor consulta() {
         return jwt().authorities(new SimpleGrantedAuthority("ROLE_CONSULTA"));
     }
@@ -134,6 +139,21 @@ class ContratosFiscalizacaoApiIT {
                 .replace("}", ",\"situacao\":\"REGULARIZADA\",\"dataEncerramento\":\"2026-11-08\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.situacao").value("REGULARIZADA"));
 
+        // Sem designação: só o Administrador e a Direção do Departamento de Contratos
+        String pelaDirecao = """
+                {"tipo":"OCORRENCIA","gravidade":"LEVE","dataOcorrencia":"2026-11-20","assunto":"Vistoria da direção",
+                 "descricao":"Uniformes incompletos.","pelaDirecao":true}""";
+        recusa(post(base + "/ocorrencias"), pelaDirecao, "Só o gestor ou fiscal designado");
+        recusa(post(base + "/ocorrencias"), pelaDirecao.replace(",\"pelaDirecao\":true", ""), "Informe o gestor ou fiscal");
+        enviar(post(base + "/ocorrencias"), diretor(), pelaDirecao).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.responsavel").isEmpty())
+                .andExpect(jsonPath("$.registradoPorDirecao").value("diretora.contratos"));
+        long oc3 = criar(base + "/ocorrencias", administrador(), pelaDirecao);
+        // Outra pessoa altera e o autor continua o mesmo
+        enviar(put("/api/v1/ocorrencias/" + oc3), operador(), pelaDirecao.replace("}",
+                ",\"situacao\":\"REGULARIZADA\",\"dataEncerramento\":\"2026-11-21\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.registradoPorDirecao").value("admin.fiscalizacao"));
+
         // ---- IMR ----
         String faixas = """
                 [{"de":95,"percentualGlosa":0},{"de":90,"ate":94.9999,"percentualGlosa":2},{"ate":89.9999,"percentualGlosa":5}]""";
@@ -198,12 +218,22 @@ class ContratosFiscalizacaoApiIT {
                 + "\"dataInicioEfeitos\":\"2026-12-15\",\"formaCobrancaMulta\":\"DESCONTO_PAGAMENTO\","
                 + "\"dataIntimacaoDecisao\":\"2026-12-11\"";
         recusa(put("/api/v1/processos-sancionatorios/" + ps), processo.formatted(f, oc1,
-                decisao.formatted("MULTA", "500.00", "null")), "entre 0,5% e 30%");
+                decisao.formatted("MULTA", "1200.00", "null")), "não prevê desconto da multa no faturamento");
+        enviar(put(base + "/desconto-multa"), operador(), "{\"previsto\":true}")
+                .andExpect(jsonPath("$.descontoMultaFaturamento").value(true));
+        // Fora de 0,5% a 30% do valor do contrato: só aviso (o valor depende do contrato e da decisão)
+        enviar(put("/api/v1/processos-sancionatorios/" + ps), operador(), processo.formatted(f, oc1,
+                decisao.formatted("MULTA", "500.00", "null")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.multaForaDaFaixaLegal").value(true))
+                .andExpect(jsonPath("$.pendencias[0]", containsString("fora de 0,5% a 30%")));
         recusa(put("/api/v1/processos-sancionatorios/" + ps), processo.formatted(f, oc1,
                 decisao.formatted("IMPEDIMENTO", "null", "48")), "no máximo 3 anos");
         enviar(put("/api/v1/processos-sancionatorios/" + ps), operador(), processo.formatted(f, oc1,
                 decisao.formatted("MULTA", "1200.00", "null")))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.multaForaDaFaixaLegal").value(false))
+                .andExpect(jsonPath("$.saldoMulta").value(1200.00))
                 .andExpect(jsonPath("$.percentualMulta").value(1.0))
                 .andExpect(jsonPath("$.situacaoMulta").value("A_RECOLHER"))
                 .andExpect(jsonPath("$.fase").value("PRAZO_RECURSO"))
@@ -213,7 +243,7 @@ class ContratosFiscalizacaoApiIT {
 
         // ---- Resumo e histórico para o ateste ----
         mvc.perform(get(base + "/fiscalizacao").with(consulta()))
-                .andExpect(jsonPath("$.ocorrenciasAbertas").value(0))
+                .andExpect(jsonPath("$.ocorrenciasAbertas").value(1))
                 .andExpect(jsonPath("$.processosEmAndamento").value(1))
                 .andExpect(jsonPath("$.multasADescontar").value(1200.00))
                 .andExpect(jsonPath("$.semGestorVigente").value(false));
@@ -221,10 +251,36 @@ class ContratosFiscalizacaoApiIT {
                 .andExpect(jsonPath("$.designados[*].nome").value(org.hamcrest.Matchers.containsInAnyOrder(
                         "Bruno Gestor", "Carla Substituta", "Diego Técnico", "Eva Administrativa", "Fábio Setorial",
                         "Gabi Setorial")))
-                .andExpect(jsonPath("$.ocorrencias", hasSize(2)))
+                .andExpect(jsonPath("$.ocorrencias", hasSize(4)))
                 .andExpect(jsonPath("$.processos", hasSize(1)))
                 .andExpect(jsonPath("$.multasADescontar").value(1200.00))
                 .andExpect(jsonPath("$.ateste.valorAtestado").value(9400.00));
+
+        // ---- Lançamento do desconto da multa no ateste da fatura seguinte (pela direção) ----
+        String ateste2 = """
+                {"competencia":"2026-12-01","tipoDocumento":"NOTA_FISCAL","numeroDocumento":"NF 950",
+                 "valorDocumento":10000.00,"pelaDirecao":true,"dataAteste":"2026-12-16",
+                 "resultados":[{"indicadorId":%d,"resultado":99},{"indicadorId":%d,"resultado":99}],
+                 "descontosMulta":[{"processoId":%d,"valor":%s}]}""";
+        enviar(post(base + "/atestes"), diretor(), ateste2.formatted(ind1, ind2, ps, "2000.00"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.detail", containsString("tem saldo de R$")));
+        recusa(post(base + "/atestes"), ateste2.formatted(ind1, ind2, ps, "700.00"), "Só o gestor ou fiscal designado");
+        long at2 = ((Integer) JsonPath.read(enviar(post(base + "/atestes"), diretor(),
+                ateste2.formatted(ind1, ind2, ps, "700.00")).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.atestadoPorDirecao").value("diretora.contratos"))
+                .andExpect(jsonPath("$.valorMultasDescontadas").value(700.00))
+                .andExpect(jsonPath("$.valorAPagar").value(9300.00))
+                .andReturn().getResponse().getContentAsString(), "$.id")).longValue();
+        enviar(post("/api/v1/atestes/" + at2 + "/atestado"), diretor(), "").andExpect(status().isOk());
+        mvc.perform(get(base + "/processos-sancionatorios").with(consulta()))
+                .andExpect(jsonPath("$[0].valorDescontado").value(700.00))
+                .andExpect(jsonPath("$[0].saldoMulta").value(500.00))
+                .andExpect(jsonPath("$[0].situacaoMulta").value("A_RECOLHER"));
+        mvc.perform(get(base + "/fiscalizacao").with(consulta()))
+                .andExpect(jsonPath("$.multasADescontar").value(500.00));
+        // Contrato com multa cobrada por desconto não perde a previsão
+        recusa(put(base + "/desconto-multa"), "{\"previsto\":false}", "Altere a forma de cobrança");
 
         // Servidor com registros não pode ser retirado (fica no histórico com data final)
         mvc.perform(delete("/api/v1/responsaveis/" + fiscalTec).with(administrador()))

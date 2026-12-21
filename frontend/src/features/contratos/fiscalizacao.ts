@@ -86,6 +86,8 @@ export interface DadosOcorrencia {
   assunto: string
   descricao: string
   responsavelId: number | null
+  /** Registrado sem designação, pelo Administrador ou pela Direção do Departamento de Contratos. */
+  pelaDirecao: boolean
   prazoRegularizacao: string | null
   dataCiencia: string | null
   resposta: string | null
@@ -94,12 +96,13 @@ export interface DadosOcorrencia {
   dataEncerramento: string | null
 }
 
-export interface Ocorrencia extends Omit<DadosOcorrencia, 'responsavelId'> {
+export interface Ocorrencia extends Omit<DadosOcorrencia, 'responsavelId' | 'pelaDirecao'> {
   id: number
   numero: number
   numeroFormatado: string
   dataOcorrencia: string
-  responsavel: ResponsavelRef
+  responsavel: ResponsavelRef | null
+  registradoPorDirecao: string | null
   prazoVencido: boolean
   processoSancionatorioId: number | null
   alteradoEm: string
@@ -156,6 +159,8 @@ export interface Indicador extends DadosIndicador {
 
 export interface Imr {
   glosaMaximaPercentual: number | null
+  /** O contrato prevê desconto da multa no faturamento. */
+  descontoMultaFaturamento: boolean
   indicadores: Indicador[]
 }
 
@@ -206,6 +211,24 @@ export function useSalvarGlosaMaxima(contratoId: MaybeRefOrGetter<number>) {
   })
 }
 
+export function useSalvarDescontoMulta(contratoId: MaybeRefOrGetter<number>) {
+  const cliente = useQueryClient()
+  return useMutation({
+    mutationFn: (previsto: boolean) => putJson<Imr>(`/contratos/${toValue(contratoId)}/desconto-multa`, { previsto }),
+    onSuccess: () => invalidar(cliente, contratoId),
+  })
+}
+
+/** Valor da opção "sem designação" na lista de quem registra ou atesta. */
+export const PELA_DIRECAO = -1
+
+/** Quem registra ou atesta: o designado ou, sem designação, o Administrador ou a Direção do Departamento de Contratos. */
+export function descreverAutor(responsavel: ResponsavelRef | null, direcao: string | null): string {
+  if (responsavel) return `${responsavel.nome} (${responsavel.descricaoPapel})`
+  if (direcao) return `${direcao} (Direção/Administrador, sem designação)`
+  return '—'
+}
+
 // ---------- Atestes ----------
 
 export type SituacaoAteste = 'RASCUNHO' | 'ATESTADO'
@@ -229,9 +252,19 @@ export interface DadosAteste {
   glosaAdicional: number | null
   motivoGlosaAdicional: string | null
   responsavelId: number | null
+  pelaDirecao: boolean
   dataAteste: string | null
   observacao: string | null
   resultados: { indicadorId: number; resultado: number | null; justificativa: string | null }[]
+  descontosMulta: { processoId: number; valor: number | null }[]
+}
+
+/** Desconto de multa lançado na fatura. */
+export interface DescontoMulta {
+  processoId: number
+  processoAdministrativo: string | null
+  valorMulta: number
+  valor: number
 }
 
 export interface Ateste {
@@ -247,11 +280,15 @@ export interface Ateste {
   motivoGlosaAdicional: string | null
   glosaTotal: number
   valorAtestado: number
+  valorMultasDescontadas: number
+  valorAPagar: number
   responsavel: ResponsavelRef | null
+  atestadoPorDirecao: string | null
   dataAteste: string | null
   situacao: SituacaoAteste
   observacao: string | null
   resultados: ResultadoIndicador[]
+  descontosMulta: DescontoMulta[]
   alteradoEm: string
   alteradoPor: string
 }
@@ -392,6 +429,11 @@ export interface Processo extends Omit<DadosProcesso, 'fornecedorId' | 'ocorrenc
   dataFimEfeitos: string | null
   prazoRecurso: string | null
   prazoRegistroCadastro: string | null
+  /** Já descontado em atestes fechados (só para multa cobrada por desconto). */
+  valorDescontado: number | null
+  /** Quanto falta lançar em ateste. */
+  saldoMulta: number
+  multaForaDaFaixaLegal: boolean
   fase: Fase
   descricaoFase: string
   pendencias: string[]
@@ -463,6 +505,8 @@ export interface HistoricoAteste {
     valorDocumento: number
     glosaTotal: number
     valorAtestado: number
+    valorMultasDescontadas: number
+    valorAPagar: number
     situacao: SituacaoAteste
   }[]
   geradoEm: string

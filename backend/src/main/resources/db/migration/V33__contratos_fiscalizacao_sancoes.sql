@@ -25,7 +25,9 @@ CREATE TABLE contratos.ocorrencia (
     data_ocorrencia            DATE          NOT NULL,
     assunto                    VARCHAR(200)  NOT NULL,
     descricao                  VARCHAR(4000) NOT NULL,
-    responsavel_id             BIGINT        NOT NULL REFERENCES contratos.responsavel (id),
+    responsavel_id             BIGINT        REFERENCES contratos.responsavel (id),
+    -- Sem servidor designado: registrado pelo Administrador ou pela Direção do Departamento de Contratos (login)
+    registrado_por_direcao     VARCHAR(100),
     prazo_regularizacao        DATE,
     data_ciencia               DATE,
     resposta                   VARCHAR(4000),
@@ -39,7 +41,8 @@ CREATE TABLE contratos.ocorrencia (
     alterado_em                TIMESTAMPTZ,
     alterado_por               VARCHAR(100),
     versao                     BIGINT        NOT NULL DEFAULT 0,
-    CONSTRAINT uq_ocorrencia_numero UNIQUE (contrato_id, numero)
+    CONSTRAINT uq_ocorrencia_numero UNIQUE (contrato_id, numero),
+    CONSTRAINT ck_ocorrencia_quem CHECK (responsavel_id IS NOT NULL OR registrado_por_direcao IS NOT NULL)
 );
 CREATE INDEX ix_ocorrencia_contrato ON contratos.ocorrencia (contrato_id, data_ocorrencia);
 
@@ -90,6 +93,7 @@ CREATE TABLE contratos.ateste (
     motivo_glosa_adicional   VARCHAR(1000),
     valor_atestado           NUMERIC(15,2) NOT NULL CHECK (valor_atestado >= 0),
     responsavel_id           BIGINT        REFERENCES contratos.responsavel (id),
+    atestado_por_direcao     VARCHAR(100),
     data_ateste              DATE,
     situacao                 VARCHAR(10)   NOT NULL CHECK (situacao IN ('RASCUNHO', 'ATESTADO')),
     observacao               VARCHAR(2000),
@@ -110,6 +114,10 @@ CREATE TABLE contratos.resultado_ateste (
     justificativa     VARCHAR(1000),
     PRIMARY KEY (ateste_id, indicador_id)
 );
+
+-- Previsão contratual de desconto da multa no faturamento
+ALTER TABLE contratos.contrato ADD COLUMN desconto_multa_faturamento BOOLEAN NOT NULL DEFAULT FALSE;
+COMMENT ON COLUMN contratos.contrato.desconto_multa_faturamento IS 'O contrato prevê desconto de multa no faturamento';
 
 -- 5) Processos sancionatórios (arts. 155 a 163 e 166)
 CREATE TABLE contratos.processo_sancionatorio (
@@ -157,3 +165,23 @@ COMMENT ON COLUMN contratos.processo_sancionatorio.data_registro_cadastro IS 'Re
 
 ALTER TABLE contratos.ocorrencia ADD CONSTRAINT fk_ocorrencia_processo
     FOREIGN KEY (processo_sancionatorio_id) REFERENCES contratos.processo_sancionatorio (id);
+
+-- Lançamento do desconto da multa no ateste da fatura
+CREATE TABLE contratos.desconto_multa (
+    ateste_id                  BIGINT        NOT NULL REFERENCES contratos.ateste (id) ON DELETE CASCADE,
+    processo_sancionatorio_id  BIGINT        NOT NULL REFERENCES contratos.processo_sancionatorio (id),
+    valor                      NUMERIC(15,2) NOT NULL CHECK (valor > 0),
+    PRIMARY KEY (ateste_id, processo_sancionatorio_id)
+);
+ALTER TABLE contratos.ateste ADD COLUMN valor_multas_descontadas NUMERIC(15,2) NOT NULL DEFAULT 0;
+ALTER TABLE contratos.ateste ADD COLUMN valor_a_pagar NUMERIC(15,2) NOT NULL DEFAULT 0 CHECK (valor_a_pagar >= 0);
+
+-- Perfil padrão pedido por Henrique: Diretor do Departamento de Contratos
+INSERT INTO comum.perfil (nome, descricao, codigo, acesso_total) VALUES
+    ('Diretor do Departamento de Contratos',
+     'Acesso completo a Contratos e às Atas; registra ocorrências e atesta faturas de qualquer contrato, sem estar designado.',
+     'DIRETOR_CONTRATOS', FALSE);
+INSERT INTO comum.perfil_acesso (perfil_id, area, nivel)
+SELECT p.id, a.area, 'COMPLETO'
+  FROM comum.perfil p, (VALUES ('CONTRATOS'), ('CONTRATOS_DIRECAO'), ('ATAS')) AS a (area)
+ WHERE p.codigo = 'DIRETOR_CONTRATOS';
