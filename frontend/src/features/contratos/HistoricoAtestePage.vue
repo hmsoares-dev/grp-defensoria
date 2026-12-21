@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ThOrdenavel from '../../componentes/ThOrdenavel.vue'
+import { chaveNumeroAno, useOrdenacao } from '../../componentes/ordenacao'
 import { computed } from 'vue'
 import { formatarData, formatarMoeda } from '../receita/formato'
 import { formatarDocumento } from './contratos'
@@ -23,6 +25,42 @@ const h = computed(() => consulta.data.value ?? null)
 function imprimir() {
   window.print()
 }
+
+const { linhas: resultados, ordenacao: ordenacaoResultados } = useOrdenacao(() => h.value?.ateste.resultados, {
+  indicador: (r) => r.indicador,
+  meta: (r) => r.meta,
+  resultado: (r) => r.resultado,
+  glosa: (r) => r.percentualGlosa,
+  justificativa: (r) => r.justificativa,
+})
+const { linhas: designados, ordenacao: ordenacaoDesignados } = useOrdenacao(() => h.value?.designados, {
+  funcao: (d) => d.descricaoPapel,
+  servidor: (d) => d.nome,
+  ato: (d) => d.atoDesignacao,
+  periodo: (d) => d.dataInicio,
+})
+const { linhas: ocorrencias, ordenacao: ordenacaoOcorrencias } = useOrdenacao(() => h.value?.ocorrencias, {
+  numero: (o) => chaveNumeroAno(o.numeroFormatado),
+  data: (o) => o.dataOcorrencia,
+  tipo: (o) => TIPOS_OCORRENCIA[o.tipo],
+  assunto: (o) => o.assunto,
+  gravidade: (o) => GRAVIDADES[o.gravidade],
+  situacao: (o) => o.situacao,
+})
+const { linhas: processos, ordenacao: ordenacaoProcessos } = useOrdenacao(() => h.value?.processos, {
+  processo: (p) => p.dataAbertura,
+  infracao: (p) => p.infracao,
+  fase: (p) => FASES[p.fase],
+  sancao: (p) => SANCOES[p.sancaoAplicada ?? p.sancaoProposta],
+})
+const { linhas: atestesAnteriores, ordenacao: ordenacaoAtestes } = useOrdenacao(() => h.value?.atestesAnteriores, {
+  mes: (a) => a.competencia,
+  documento: (a) => a.documento,
+  valor: (a) => a.valorDocumento,
+  glosas: (a) => a.glosaTotal,
+  atestado: (a) => a.valorAtestado,
+  pagar: (a) => a.valorAPagar,
+})
 </script>
 
 <template>
@@ -91,9 +129,9 @@ function imprimir() {
       <template v-if="h.ateste.resultados.length">
         <h2 class="secao">2. Avaliação do IMR no mês</h2>
         <table class="tabela">
-          <thead><tr><th>Indicador</th><th>Meta</th><th>Resultado</th><th>Glosa</th><th>Justificativa</th></tr></thead>
+          <thead><tr><ThOrdenavel :ordenacao="ordenacaoResultados" chave="indicador">Indicador</ThOrdenavel><ThOrdenavel :ordenacao="ordenacaoResultados" chave="meta">Meta</ThOrdenavel><ThOrdenavel :ordenacao="ordenacaoResultados" chave="resultado">Resultado</ThOrdenavel><ThOrdenavel :ordenacao="ordenacaoResultados" chave="glosa">Glosa</ThOrdenavel><ThOrdenavel :ordenacao="ordenacaoResultados" chave="justificativa">Justificativa</ThOrdenavel></tr></thead>
           <tbody>
-            <tr v-for="r in h.ateste.resultados" :key="r.indicadorId">
+            <tr v-for="r in resultados" :key="r.indicadorId">
               <td>{{ r.indicador }}</td>
               <td>{{ r.meta }}</td>
               <td class="codigo">{{ r.resultado.toLocaleString('pt-BR') }} {{ r.unidadeMedida ?? '' }}</td>
@@ -107,9 +145,9 @@ function imprimir() {
       <h2 class="secao">{{ h.ateste.resultados.length ? 3 : 2 }}. Gestor e fiscais designados no mês</h2>
       <p v-if="!h.designados.length" class="texto-alerta">Nenhum servidor designado no período.</p>
       <table v-else class="tabela">
-        <thead><tr><th>Função</th><th>Servidor</th><th>Ato de designação</th><th>Período</th></tr></thead>
+        <thead><tr><ThOrdenavel :ordenacao="ordenacaoDesignados" chave="funcao">Função</ThOrdenavel><ThOrdenavel :ordenacao="ordenacaoDesignados" chave="servidor">Servidor</ThOrdenavel><ThOrdenavel :ordenacao="ordenacaoDesignados" chave="ato">Ato de designação</ThOrdenavel><ThOrdenavel :ordenacao="ordenacaoDesignados" chave="periodo">Período</ThOrdenavel></tr></thead>
         <tbody>
-          <tr v-for="d in h.designados" :key="d.id">
+          <tr v-for="d in designados" :key="d.id">
             <td>{{ d.descricaoPapel }}</td>
             <td>{{ d.nome }} <span v-if="d.identificacao" class="texto-secundario">{{ d.identificacao }}</span></td>
             <td>{{ d.atoDesignacao ?? '—' }}</td>
@@ -121,9 +159,9 @@ function imprimir() {
       <h2 class="secao">{{ h.ateste.resultados.length ? 4 : 3 }}. Ocorrências do mês e pendentes</h2>
       <p v-if="!h.ocorrencias.length" class="texto-secundario">Nenhuma ocorrência no mês nem pendente.</p>
       <table v-else class="tabela">
-        <thead><tr><th>Nº</th><th>Data</th><th>Tipo</th><th>Assunto</th><th>Gravidade</th><th>Situação</th></tr></thead>
+        <thead><tr><ThOrdenavel :ordenacao="ordenacaoOcorrencias" chave="numero">Nº</ThOrdenavel><ThOrdenavel :ordenacao="ordenacaoOcorrencias" chave="data">Data</ThOrdenavel><ThOrdenavel :ordenacao="ordenacaoOcorrencias" chave="tipo">Tipo</ThOrdenavel><ThOrdenavel :ordenacao="ordenacaoOcorrencias" chave="assunto">Assunto</ThOrdenavel><ThOrdenavel :ordenacao="ordenacaoOcorrencias" chave="gravidade">Gravidade</ThOrdenavel><ThOrdenavel :ordenacao="ordenacaoOcorrencias" chave="situacao">Situação</ThOrdenavel></tr></thead>
         <tbody>
-          <tr v-for="o in h.ocorrencias" :key="o.id">
+          <tr v-for="o in ocorrencias" :key="o.id">
             <td class="codigo">{{ o.numeroFormatado }}</td>
             <td>{{ formatarData(o.dataOcorrencia) }}</td>
             <td>{{ TIPOS_OCORRENCIA[o.tipo] }}</td>
@@ -141,9 +179,9 @@ function imprimir() {
       <h2 class="secao">{{ h.ateste.resultados.length ? 5 : 4 }}. Processos sancionatórios</h2>
       <p v-if="!h.processos.length" class="texto-secundario">Nenhum processo em andamento ou decidido no mês.</p>
       <table v-else class="tabela">
-        <thead><tr><th>Processo</th><th>Infração</th><th>Fase</th><th>Sanção</th></tr></thead>
+        <thead><tr><ThOrdenavel :ordenacao="ordenacaoProcessos" chave="processo">Processo</ThOrdenavel><ThOrdenavel :ordenacao="ordenacaoProcessos" chave="infracao">Infração</ThOrdenavel><ThOrdenavel :ordenacao="ordenacaoProcessos" chave="fase">Fase</ThOrdenavel><ThOrdenavel :ordenacao="ordenacaoProcessos" chave="sancao">Sanção</ThOrdenavel></tr></thead>
         <tbody>
-          <tr v-for="p in h.processos" :key="p.id">
+          <tr v-for="p in processos" :key="p.id">
             <td class="codigo">{{ p.processoAdministrativo ?? '—' }}<div class="texto-secundario">aberto em {{ formatarData(p.dataAbertura) }}</div></td>
             <td>Art. 155, {{ p.infracao }}: {{ p.descricaoInfracao }}</td>
             <td>{{ FASES[p.fase] }}</td>
@@ -162,9 +200,9 @@ function imprimir() {
       <template v-if="h.atestesAnteriores.length">
         <h2 class="secao">{{ h.ateste.resultados.length ? 6 : 5 }}. Atestes anteriores</h2>
         <table class="tabela">
-          <thead><tr><th>Mês</th><th>Documento</th><th>Valor</th><th>Glosas</th><th>Atestado</th><th>A pagar</th></tr></thead>
+          <thead><tr><ThOrdenavel :ordenacao="ordenacaoAtestes" chave="mes">Mês</ThOrdenavel><ThOrdenavel :ordenacao="ordenacaoAtestes" chave="documento">Documento</ThOrdenavel><ThOrdenavel :ordenacao="ordenacaoAtestes" chave="valor">Valor</ThOrdenavel><ThOrdenavel :ordenacao="ordenacaoAtestes" chave="glosas">Glosas</ThOrdenavel><ThOrdenavel :ordenacao="ordenacaoAtestes" chave="atestado">Atestado</ThOrdenavel><ThOrdenavel :ordenacao="ordenacaoAtestes" chave="pagar">A pagar</ThOrdenavel></tr></thead>
           <tbody>
-            <tr v-for="a in h.atestesAnteriores" :key="a.id">
+            <tr v-for="a in atestesAnteriores" :key="a.id">
               <td>{{ formatarCompetencia(a.competencia) }}</td>
               <td>{{ a.documento }}</td>
               <td class="codigo">{{ formatarMoeda(a.valorDocumento) }}</td>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { colunasOrdenaveis } from '../../componentes/ordenacao'
 import { useQuasar } from 'quasar'
 import { computed, reactive, ref, watch } from 'vue'
 import { ErroApi } from '../../api/cliente'
@@ -104,14 +105,14 @@ function confirmarExclusao(g: Pagamento) {
   }).onOk(() => excluir.mutate(g.id, { onError: (err) => $q.notify({ type: 'negative', message: err.message }) }))
 }
 
-const colunas = [
+const colunas = colunasOrdenaveis([
   { name: 'documento', label: 'Documento', field: 'numeroDocumento', align: 'left' as const },
   { name: 'pd', label: 'Programação / empenho', field: 'programacaoDesembolso', align: 'left' as const },
   { name: 'data', label: 'Pagamento', field: 'dataPagamento', align: 'left' as const },
   { name: 'valor', label: 'Valor pago', field: 'valorPago', align: 'right' as const },
   { name: 'ob', label: 'Ordem bancária', field: 'ordemBancaria', align: 'left' as const },
   { name: 'acoes', label: 'Ações', field: 'id', align: 'right' as const, headerClasses: 'sr-only' },
-]
+])
 </script>
 
 <template>

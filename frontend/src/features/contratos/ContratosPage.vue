@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { colunasOrdenaveis, compararNumeroAno } from '../../componentes/ordenacao'
 import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
@@ -57,15 +58,15 @@ function abrir(c: ContratoResumo) {
 
 const legenda = Object.entries(ALERTAS) as [AlertaVencimento, string][]
 
-const colunas = [
-  { name: 'numero', label: 'Número/Ano e processo', field: 'numeroFormatado', align: 'left' as const },
-  { name: 'fornecedores', label: 'Fornecedores', field: 'id', align: 'left' as const },
-  { name: 'classificacao', label: 'Classificação', field: 'id', align: 'left' as const },
-  { name: 'situacao', label: 'Status', field: 'situacao', align: 'left' as const },
+const colunas = colunasOrdenaveis([
+  { name: 'numero', label: 'Número/Ano e processo', field: 'numeroFormatado', align: 'left' as const, sort: compararNumeroAno },
+  { name: 'fornecedores', label: 'Fornecedores', field: (c: ContratoResumo) => c.fornecedores[0]?.nome, align: 'left' as const },
+  { name: 'classificacao', label: 'Classificação', field: (c: ContratoResumo) => c.classificacao?.descricao, align: 'left' as const },
+  { name: 'situacao', label: 'Status', field: (c: ContratoResumo) => SITUACOES_CONTRATO[c.situacao], align: 'left' as const },
   { name: 'vigencia', label: 'Vigência', field: 'dataFinalAtual', align: 'left' as const },
   { name: 'valor', label: 'Valor atualizado', field: 'valorAtual', align: 'right' as const },
-  { name: 'centros', label: 'Centros de custo', field: 'id', align: 'left' as const },
-]
+  { name: 'centros', label: 'Centros de custo', field: (c: ContratoResumo) => c.centrosCusto.map((x) => x.descricao).join(', '), align: 'left' as const },
+])
 </script>
 
 <template>

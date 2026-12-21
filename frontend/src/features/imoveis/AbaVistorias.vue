@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ThOrdenavel from '../../componentes/ThOrdenavel.vue'
+import { useOrdenacao } from '../../componentes/ordenacao'
 import { useQuasar } from 'quasar'
 import { reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
@@ -53,6 +55,14 @@ function confirmarExclusao(v: Vistoria) {
     }
   })
 }
+
+const { linhas: vistorias, ordenacao } = useOrdenacao(() => lista.data.value, {
+  data: (v) => v.dataVistoria,
+  tipo: (v) => rotuloTipo(v.tipo),
+  responsavel: (v) => v.responsavel,
+  resultado: (v) => v.resultado,
+  proxima: (v) => v.proximaVistoria,
+})
 </script>
 
 <template>
@@ -67,16 +77,16 @@ function confirmarExclusao(v: Vistoria) {
     <q-markup-table v-else flat bordered dense class="tabela-grp">
       <thead>
         <tr>
-          <th class="text-left">Data</th>
-          <th class="text-left">Tipo</th>
-          <th class="text-left">Responsável</th>
-          <th class="text-left">Resultado</th>
-          <th class="text-left">Próxima</th>
+          <ThOrdenavel :ordenacao="ordenacao" chave="data">Data</ThOrdenavel>
+          <ThOrdenavel :ordenacao="ordenacao" chave="tipo">Tipo</ThOrdenavel>
+          <ThOrdenavel :ordenacao="ordenacao" chave="responsavel">Responsável</ThOrdenavel>
+          <ThOrdenavel :ordenacao="ordenacao" chave="resultado">Resultado</ThOrdenavel>
+          <ThOrdenavel :ordenacao="ordenacao" chave="proxima">Próxima</ThOrdenavel>
           <th></th>
         </tr>
       </thead>
       <tbody>
-        <tr v-for="(v, i) in lista.data.value" :key="v.id">
+        <tr v-for="v in vistorias" :key="v.id">
           <td>{{ formatarData(v.dataVistoria!) }}</td>
           <td>{{ rotuloTipo(v.tipo) }}</td>
           <td>{{ v.responsavel }}</td>
@@ -87,7 +97,7 @@ function confirmarExclusao(v: Vistoria) {
             <div v-if="v.descricao" class="texto-secundario">{{ v.descricao }}</div>
           </td>
           <td>
-            <span v-if="v.proximaVistoria" :class="{ 'texto-alerta': i === 0 && v.proximaVistoria < hoje }">{{ formatarData(v.proximaVistoria) }}</span>
+            <span v-if="v.proximaVistoria" :class="{ 'texto-alerta': v.id === lista.data.value?.[0]?.id && v.proximaVistoria < hoje }">{{ formatarData(v.proximaVistoria) }}</span>
             <span v-else class="texto-secundario">—</span>
           </td>
           <td class="text-right acoes">

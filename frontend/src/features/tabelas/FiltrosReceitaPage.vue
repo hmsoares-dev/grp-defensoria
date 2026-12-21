@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ThOrdenavel from '../../componentes/ThOrdenavel.vue'
+import { criarOrdenacao, ordenarLista } from '../../componentes/ordenacao'
 import { useQuasar } from 'quasar'
 import { computed, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
@@ -75,6 +77,14 @@ async function enviar() {
     erro.value = e instanceof ErroApi ? e.message : 'Não foi possível salvar.'
   }
 }
+
+// Ordenação pelo cabeçalho dos pares fonte × natureza (vale para todos os filtros)
+const ordenacao = criarOrdenacao()
+const paresOrdenados = (pares: FiltroReceita['pares']) =>
+  ordenarLista(pares, ordenacao, {
+    fonte: (p) => p.fonteCodigo,
+    natureza: (p) => p.naturezaCodigo,
+  })
 </script>
 
 <template>
@@ -104,10 +114,13 @@ async function enviar() {
           <p v-if="!f.pares.length" class="texto-secundario q-mb-none">Nenhum par de fonte e natureza incluído ainda.</p>
           <q-markup-table v-else flat dense class="tabela-grp" separator="horizontal">
             <thead>
-              <tr><th class="text-left">Fonte de recurso</th><th class="text-left">Natureza de receita</th></tr>
+              <tr>
+                <ThOrdenavel :ordenacao="ordenacao" chave="fonte">Fonte de recurso</ThOrdenavel>
+                <ThOrdenavel :ordenacao="ordenacao" chave="natureza">Natureza de receita</ThOrdenavel>
+              </tr>
             </thead>
             <tbody>
-              <tr v-for="p in f.pares" :key="`${p.fonteId}-${p.naturezaId}`">
+              <tr v-for="p in paresOrdenados(f.pares)" :key="`${p.fonteId}-${p.naturezaId}`">
                 <td><span class="codigo">{{ p.fonteCodigo }}</span> {{ p.fonteDescricao }}</td>
                 <td><span class="codigo">{{ p.naturezaCodigo }}</span> {{ p.naturezaDescricao }}</td>
               </tr>

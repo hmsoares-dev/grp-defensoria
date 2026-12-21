@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ThOrdenavel from '../../componentes/ThOrdenavel.vue'
+import { useOrdenacao } from '../../componentes/ordenacao'
 import { useQuasar } from 'quasar'
 import { computed, reactive, ref, watch } from 'vue'
 import { ErroApi } from '../../api/cliente'
@@ -86,6 +88,14 @@ function confirmarExclusao(s: Situacao) {
     }
   })
 }
+
+const { linhas: situacoes, ordenacao } = useOrdenacao(() => historico.data.value, {
+  data: (s) => s.dataSituacao,
+  situacao: (s) => s.codigo,
+  paralisada: (s) => s.dataParalisacao,
+  motivo: (s) => s.motivo,
+  registrada: (s) => s.criadoPor,
+})
 </script>
 
 <template>
@@ -116,16 +126,16 @@ function confirmarExclusao(s: Situacao) {
     <q-markup-table v-else flat bordered dense class="tabela-grp">
       <thead>
         <tr>
-          <th class="text-left">Data</th>
-          <th class="text-left">Situação</th>
-          <th class="text-left">Paralisada desde</th>
-          <th class="text-left">Motivo</th>
-          <th class="text-left">Registrada por</th>
+          <ThOrdenavel :ordenacao="ordenacao" chave="data">Data</ThOrdenavel>
+          <ThOrdenavel :ordenacao="ordenacao" chave="situacao">Situação</ThOrdenavel>
+          <ThOrdenavel :ordenacao="ordenacao" chave="paralisada">Paralisada desde</ThOrdenavel>
+          <ThOrdenavel :ordenacao="ordenacao" chave="motivo">Motivo</ThOrdenavel>
+          <ThOrdenavel :ordenacao="ordenacao" chave="registrada">Registrada por</ThOrdenavel>
           <th aria-label="Ações"></th>
         </tr>
       </thead>
       <tbody>
-        <tr v-for="(s, i) in historico.data.value" :key="s.id" :class="{ 'text-weight-bold': i === 0 }">
+        <tr v-for="s in situacoes" :key="s.id" :class="{ 'text-weight-bold': s.id === historico.data.value?.[0]?.id }">
           <td class="codigo">{{ formatarData(s.dataSituacao) }}</td>
           <td class="quebra">
             <SeloSituacao :grupo="s.grupo" class="q-mr-sm" />

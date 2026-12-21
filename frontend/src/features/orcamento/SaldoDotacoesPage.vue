@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { colunasOrdenaveis } from '../../componentes/ordenacao'
 import { computed, reactive, ref } from 'vue'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
 import { opcoes, useFontes, useUnidadesGestoras } from '../receita/arrecadacao'
@@ -43,17 +44,17 @@ const totais = computed(() => saldos.data.value?.totais)
 const percentual = (parte: number, todo: number) =>
   todo > 0 ? `${((parte / todo) * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%` : '—'
 
-const colunas = [
-  { name: 'pt', label: 'Programa de trabalho · UG · fonte', field: 'dotacao', align: 'left' as const },
-  { name: 'natureza', label: 'Natureza', field: 'dotacao', align: 'left' as const },
-  { name: 'inicial', label: 'Inicial (LOA)', field: 'valores', align: 'right' as const },
-  { name: 'alteracoes', label: 'Créditos − reduções', field: 'valores', align: 'right' as const },
-  { name: 'atualizada', label: 'Dotação atualizada', field: 'valores', align: 'right' as const },
-  { name: 'empenhado', label: 'Empenhado', field: 'valores', align: 'right' as const },
-  { name: 'liquidado', label: 'Liquidado', field: 'valores', align: 'right' as const },
-  { name: 'pago', label: 'Pago', field: 'valores', align: 'right' as const },
-  { name: 'disponivel', label: 'Saldo disponível', field: 'valores', align: 'right' as const },
-]
+const colunas = colunasOrdenaveis([
+  { name: 'pt', label: 'Programa de trabalho · UG · fonte', field: (s: SaldoDotacao) => s.dotacao.programaTrabalho, align: 'left' as const },
+  { name: 'natureza', label: 'Natureza', field: (s: SaldoDotacao) => s.dotacao.natureza.codigo, align: 'left' as const },
+  { name: 'inicial', label: 'Inicial (LOA)', field: (s: SaldoDotacao) => s.valores.inicial, align: 'right' as const },
+  { name: 'alteracoes', label: 'Créditos − reduções', field: (s: SaldoDotacao) => s.valores.suplementado - s.valores.reduzido, align: 'right' as const },
+  { name: 'atualizada', label: 'Dotação atualizada', field: (s: SaldoDotacao) => s.valores.atualizada, align: 'right' as const },
+  { name: 'empenhado', label: 'Empenhado', field: (s: SaldoDotacao) => s.valores.empenhado, align: 'right' as const },
+  { name: 'liquidado', label: 'Liquidado', field: (s: SaldoDotacao) => s.valores.liquidado, align: 'right' as const },
+  { name: 'pago', label: 'Pago', field: (s: SaldoDotacao) => s.valores.pago, align: 'right' as const },
+  { name: 'disponivel', label: 'Saldo disponível', field: (s: SaldoDotacao) => s.valores.disponivel, align: 'right' as const },
+])
 </script>
 
 <template>

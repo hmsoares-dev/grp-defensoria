@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ThOrdenavel from '../../componentes/ThOrdenavel.vue'
+import { useOrdenacao } from '../../componentes/ordenacao'
 import { useQuasar } from 'quasar'
 import { computed, reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
@@ -85,6 +87,14 @@ function confirmarExclusao(i: ItemApoio) {
 }
 
 const respostaRotulo = (t: string | null) => TIPOS_RESPOSTA.find((r) => r.value === t)?.label ?? ''
+
+const { linhas: itensOrdenados, ordenacao } = useOrdenacao(() => itens.value, {
+  descricao: (i) => i.descricao,
+  resposta: (i) => respostaRotulo(i.tipoResposta),
+  unidade: (i) => i.unidadeMedida,
+  natureza: (i) => (i.natureza ? OCUPACOES[i.natureza].rotulo : null),
+  situacao: (i) => (i.ativo ? 'Ativo' : 'Inativo'),
+})
 </script>
 
 <template>
@@ -108,16 +118,16 @@ const respostaRotulo = (t: string | null) => TIPOS_RESPOSTA.find((r) => r.value 
     <q-markup-table v-else flat bordered dense class="tabela-grp">
       <thead>
         <tr>
-          <th class="text-left">Descrição</th>
-          <th v-if="comResposta" class="text-left">Resposta</th>
-          <th v-if="comUnidade" class="text-left">Unidade</th>
-          <th v-if="comNatureza" class="text-left">Funciona como</th>
-          <th class="text-left">Situação</th>
+          <ThOrdenavel :ordenacao="ordenacao" chave="descricao">Descrição</ThOrdenavel>
+          <ThOrdenavel v-if="comResposta" :ordenacao="ordenacao" chave="resposta">Resposta</ThOrdenavel>
+          <ThOrdenavel v-if="comUnidade" :ordenacao="ordenacao" chave="unidade">Unidade</ThOrdenavel>
+          <ThOrdenavel v-if="comNatureza" :ordenacao="ordenacao" chave="natureza">Funciona como</ThOrdenavel>
+          <ThOrdenavel :ordenacao="ordenacao" chave="situacao">Situação</ThOrdenavel>
           <th></th>
         </tr>
       </thead>
       <tbody>
-        <tr v-for="i in itens" :key="i.id" :class="{ 'linha-estornada': !i.ativo }">
+        <tr v-for="i in itensOrdenados" :key="i.id" :class="{ 'linha-estornada': !i.ativo }">
           <td>
             {{ i.descricao }}
             <q-badge v-if="i.codigo" outline color="primary" class="q-ml-xs" label="usado pelo sistema" />

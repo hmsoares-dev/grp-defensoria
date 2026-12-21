@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ThOrdenavel from '../../componentes/ThOrdenavel.vue'
+import { chaveNumeroAno, useOrdenacao } from '../../componentes/ordenacao'
 import { useQuasar } from 'quasar'
 import { computed, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
@@ -54,6 +56,15 @@ function desligar(o: ObraDoImovel) {
     }
   })
 }
+
+const { linhas: obras, ordenacao } = useOrdenacao(() => lista.data.value, {
+  obra: (o) => o.nome,
+  contrato: (o) => chaveNumeroAno(o.contrato?.numeroAno),
+  situacao: (o) => o.situacaoDescricao,
+  inicio: (o) => o.dataInicio,
+  recebimento: (o) => o.recebimentoDefinitivo,
+  valor: (o) => o.contrato?.valorAtual,
+})
 </script>
 
 <template>
@@ -70,17 +81,17 @@ function desligar(o: ObraDoImovel) {
     <q-markup-table v-else flat bordered dense class="tabela-grp">
       <thead>
         <tr>
-          <th class="text-left">Obra</th>
-          <th class="text-left">Contrato</th>
-          <th class="text-left">Situação</th>
-          <th class="text-left">Início</th>
-          <th class="text-left">Recebimento definitivo</th>
-          <th class="text-right">Valor atualizado</th>
+          <ThOrdenavel :ordenacao="ordenacao" chave="obra">Obra</ThOrdenavel>
+          <ThOrdenavel :ordenacao="ordenacao" chave="contrato">Contrato</ThOrdenavel>
+          <ThOrdenavel :ordenacao="ordenacao" chave="situacao">Situação</ThOrdenavel>
+          <ThOrdenavel :ordenacao="ordenacao" chave="inicio">Início</ThOrdenavel>
+          <ThOrdenavel :ordenacao="ordenacao" chave="recebimento">Recebimento definitivo</ThOrdenavel>
+          <ThOrdenavel :ordenacao="ordenacao" chave="valor" alinhar="right">Valor atualizado</ThOrdenavel>
           <th></th>
         </tr>
       </thead>
       <tbody>
-        <tr v-for="o in lista.data.value" :key="o.vinculoId">
+        <tr v-for="o in obras" :key="o.vinculoId">
           <td><strong>{{ o.nome }}</strong><div v-if="o.observacao" class="texto-secundario">{{ o.observacao }}</div></td>
           <td>{{ o.contrato?.numeroAno ?? '—' }}</td>
           <td>{{ o.situacaoDescricao ?? 'Sem situação registrada' }}</td>

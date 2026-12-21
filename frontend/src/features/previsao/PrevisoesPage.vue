@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { colunasOrdenaveis } from '../../componentes/ordenacao'
 import { computed, reactive, ref } from 'vue'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
 import { opcoes, useUnidadesGestoras } from '../receita/arrecadacao'
@@ -21,7 +22,7 @@ function pesquisar() {
   filtro.value = { ...rascunho }
 }
 
-const colunas = [
+const colunas = colunasOrdenaveis([
   { name: 'ug', label: 'UG', field: (p: Previsao) => p.unidadeGestora.codigo, align: 'left' as const },
   { name: 'natureza', label: 'Natureza', field: (p: Previsao) => p.natureza.codigo, align: 'left' as const },
   { name: 'descricao', label: 'Descrição', field: (p: Previsao) => p.natureza.descricao, align: 'left' as const },
@@ -30,7 +31,7 @@ const colunas = [
   { name: 'atual', label: 'Previsão atualizada', field: 'valorAtual', align: 'right' as const },
   { name: 'revisoes', label: 'Revisões', field: 'quantidadeRevisoes', align: 'center' as const },
   { name: 'acoes', label: 'Ações', field: 'id', align: 'right' as const, headerClasses: 'sr-only' },
-]
+])
 </script>
 
 <template>

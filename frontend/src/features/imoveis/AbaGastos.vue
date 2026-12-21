@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ThOrdenavel from '../../componentes/ThOrdenavel.vue'
+import { useOrdenacao } from '../../componentes/ordenacao'
 import { useQuasar } from 'quasar'
 import { computed, reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
@@ -84,6 +86,15 @@ function confirmarExclusao(g: GastoImovel) {
     }
   })
 }
+
+const { linhas: gastos, ordenacao } = useOrdenacao(() => lista.data.value, {
+  data: (g) => g.dataGasto,
+  categoria: (g) => g.categoria,
+  descricao: (g) => g.descricao,
+  fornecedor: (g) => g.fornecedor,
+  documento: (g) => [g.documento, g.processo].filter(Boolean).join(' · '),
+  valor: (g) => g.valor,
+})
 </script>
 
 <template>
@@ -106,17 +117,17 @@ function confirmarExclusao(g: GastoImovel) {
       <q-markup-table flat bordered dense class="tabela-grp">
         <thead>
           <tr>
-            <th class="text-left">Data</th>
-            <th class="text-left">Categoria</th>
-            <th class="text-left">Descrição</th>
-            <th class="text-left">Fornecedor</th>
-            <th class="text-left">Documento / processo</th>
-            <th class="text-right">Valor</th>
+            <ThOrdenavel :ordenacao="ordenacao" chave="data">Data</ThOrdenavel>
+            <ThOrdenavel :ordenacao="ordenacao" chave="categoria">Categoria</ThOrdenavel>
+            <ThOrdenavel :ordenacao="ordenacao" chave="descricao">Descrição</ThOrdenavel>
+            <ThOrdenavel :ordenacao="ordenacao" chave="fornecedor">Fornecedor</ThOrdenavel>
+            <ThOrdenavel :ordenacao="ordenacao" chave="documento">Documento / processo</ThOrdenavel>
+            <ThOrdenavel :ordenacao="ordenacao" chave="valor" alinhar="right">Valor</ThOrdenavel>
             <th></th>
           </tr>
         </thead>
         <tbody>
-          <tr v-for="g in lista.data.value" :key="g.id">
+          <tr v-for="g in gastos" :key="g.id">
             <td>{{ formatarData(g.dataGasto!) }}</td>
             <td>{{ g.categoria }}</td>
             <td class="descricao">{{ g.descricao }}<div v-if="g.contrato" class="texto-secundario">Contrato {{ g.contrato }}</div></td>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { colunasOrdenaveis } from '../../componentes/ordenacao'
 import { useQuasar } from 'quasar'
 import { computed, reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
@@ -121,17 +122,17 @@ const situacoesEscolhiveis = computed(() =>
     .map((s) => ({ value: s, label: SITUACOES_OCORRENCIA[s] })),
 )
 
-const colunas = [
+const colunas = colunasOrdenaveis([
   { name: 'numero', label: 'Nº', field: 'numero', align: 'left' as const },
   { name: 'data', label: 'Data', field: 'dataOcorrencia', align: 'left' as const },
-  { name: 'tipo', label: 'Tipo', field: 'tipo', align: 'left' as const },
+  { name: 'tipo', label: 'Tipo', field: (o: Ocorrencia) => TIPOS_OCORRENCIA[o.tipo], align: 'left' as const },
   { name: 'assunto', label: 'Assunto', field: 'assunto', align: 'left' as const },
   { name: 'gravidade', label: 'Gravidade', field: 'gravidade', align: 'left' as const },
-  { name: 'responsavel', label: 'Registrada por', field: 'id', align: 'left' as const },
+  { name: 'responsavel', label: 'Registrada por', field: (o: Ocorrencia) => descreverAutor(o.responsavel, o.registradoPorDirecao), align: 'left' as const },
   { name: 'prazo', label: 'Prazo para regularizar', field: 'prazoRegularizacao', align: 'left' as const },
-  { name: 'situacao', label: 'Situação', field: 'situacao', align: 'left' as const },
+  { name: 'situacao', label: 'Situação', field: (o: Ocorrencia) => SITUACOES_OCORRENCIA[o.situacao], align: 'left' as const },
   { name: 'acoes', label: 'Ações', field: 'id', align: 'right' as const, headerClasses: 'sr-only' },
-]
+])
 </script>
 
 <template>

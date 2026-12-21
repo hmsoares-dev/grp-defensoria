@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import ThOrdenavel from '../../componentes/ThOrdenavel.vue'
+import { useOrdenacao } from '../../componentes/ordenacao'
+import { colunasOrdenaveis } from '../../componentes/ordenacao'
 import { useQuasar } from 'quasar'
 import { computed, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
@@ -110,22 +113,30 @@ function confirmarExclusao(d: Dotacao) {
   })
 }
 
-const colunasDespesa = [
-  { name: 'ug', label: 'UG', field: 'id', align: 'left' as const },
+const colunasDespesa = colunasOrdenaveis([
+  { name: 'ug', label: 'UG', field: (d: Dotacao) => d.unidadeGestora.codigo, align: 'left' as const },
   { name: 'pt', label: 'Programa de trabalho', field: 'programaTrabalho', align: 'left' as const },
-  { name: 'natureza', label: 'Natureza', field: 'id', align: 'left' as const },
-  { name: 'fonte', label: 'Fonte', field: 'id', align: 'left' as const },
+  { name: 'natureza', label: 'Natureza', field: (d: Dotacao) => d.natureza.codigo, align: 'left' as const },
+  { name: 'fonte', label: 'Fonte', field: (d: Dotacao) => d.fonte.codigo, align: 'left' as const },
   { name: 'valor', label: 'Valor fixado', field: 'valor', align: 'right' as const },
   { name: 'acoes', label: 'Ações', field: 'id', align: 'right' as const, headerClasses: 'sr-only' },
-]
+])
 
-const colunasResumo = (titulo: string) => [
+const colunasResumo = (titulo: string) => colunasOrdenaveis([
   { name: 'codigo', label: titulo, field: 'codigo', align: 'left' as const, classes: 'codigo' },
   { name: 'descricao', label: 'Descrição', field: 'descricao', align: 'left' as const, style: 'white-space: normal; min-width: 220px' },
   { name: 'receita', label: 'Receita estimada', field: 'receitaEstimada', align: 'right' as const, format: formatarMoeda, classes: 'codigo' },
   { name: 'despesa', label: 'Despesa fixada', field: 'despesaFixada', align: 'right' as const, format: formatarMoeda, classes: 'codigo' },
   { name: 'diferenca', label: 'Diferença', field: 'diferenca', align: 'right' as const, format: formatarMoeda, classes: 'codigo' },
-]
+])
+
+const { linhas: receitasEstimadas, ordenacao: ordenacaoReceitas } = useOrdenacao(() => resumo.data.value?.receitas, {
+  ug: (r) => r.unidadeGestora.codigo,
+  natureza: (r) => r.naturezaCodigo,
+  descricao: (r) => r.naturezaDescricao,
+  fonte: (r) => r.fonte.codigo,
+  valor: (r) => r.valor,
+})
 </script>
 
 <template>
@@ -316,15 +327,15 @@ const colunasResumo = (titulo: string) => [
             <q-markup-table v-else flat bordered dense class="tabela-grp">
               <thead>
                 <tr>
-                  <th class="text-left">UG</th>
-                  <th class="text-left">Natureza</th>
-                  <th class="text-left">Descrição</th>
-                  <th class="text-left">Fonte</th>
-                  <th class="text-right">Valor estimado</th>
+                  <ThOrdenavel :ordenacao="ordenacaoReceitas" chave="ug">UG</ThOrdenavel>
+                  <ThOrdenavel :ordenacao="ordenacaoReceitas" chave="natureza">Natureza</ThOrdenavel>
+                  <ThOrdenavel :ordenacao="ordenacaoReceitas" chave="descricao">Descrição</ThOrdenavel>
+                  <ThOrdenavel :ordenacao="ordenacaoReceitas" chave="fonte">Fonte</ThOrdenavel>
+                  <ThOrdenavel :ordenacao="ordenacaoReceitas" chave="valor" alinhar="right">Valor estimado</ThOrdenavel>
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="(r, i) in resumo.data.value.receitas" :key="i">
+                <tr v-for="(r, i) in receitasEstimadas" :key="i">
                   <td class="codigo" :title="r.unidadeGestora.nome">{{ r.unidadeGestora.codigo }}</td>
                   <td class="codigo">{{ r.naturezaCodigo }}</td>
                   <td class="descricao">{{ r.naturezaDescricao }}</td>

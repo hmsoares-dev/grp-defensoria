@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { colunasOrdenaveis } from '../../componentes/ordenacao'
 import { computed, reactive, ref } from 'vue'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
 import { useAcesso } from '../inicio/usuario'
@@ -70,7 +71,7 @@ function limpar() {
   filtro.value = filtroInicial()
 }
 
-const colunas = [
+const colunas = colunasOrdenaveis([
   { name: 'credito', label: 'Crédito', field: 'dataCredito', align: 'left' as const },
   { name: 'competencia', label: 'Comp.', field: 'competencia', align: 'left' as const },
   { name: 'ug', label: 'UG', field: (a: Arrecadacao) => a.unidadeGestora.codigo, align: 'left' as const },
@@ -78,9 +79,9 @@ const colunas = [
   { name: 'fonte', label: 'Fonte', field: (a: Arrecadacao) => a.fonte.codigo, align: 'left' as const },
   { name: 'documento', label: 'Documento', field: 'numeroDocumento', align: 'left' as const },
   { name: 'valor', label: 'Valor', field: 'valor', align: 'right' as const },
-  { name: 'situacao', label: 'Situação', field: 'situacao', align: 'left' as const },
+  { name: 'situacao', label: 'Situação', field: (a: Arrecadacao) => SITUACOES[a.situacao], align: 'left' as const },
   { name: 'acoes', label: 'Ações', field: 'id', align: 'right' as const, headerClasses: 'sr-only' },
-]
+])
 </script>
 
 <template>

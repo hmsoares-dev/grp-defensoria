@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { colunasOrdenaveis } from '../../componentes/ordenacao'
 import { useQuasar } from 'quasar'
 import { computed, reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
@@ -122,15 +123,15 @@ function confirmarExclusao(r: Responsavel) {
   )
 }
 
-const colunas = [
-  { name: 'papel', label: 'Função', field: 'papel', align: 'left' as const },
+const colunas = colunasOrdenaveis([
+  { name: 'papel', label: 'Função', field: 'descricaoPapel', align: 'left' as const },
   { name: 'nome', label: 'Servidor', field: 'nome', align: 'left' as const },
   { name: 'ato', label: 'Ato de designação', field: 'atoDesignacao', align: 'left' as const },
   { name: 'periodo', label: 'Período da designação', field: 'dataInicio', align: 'left' as const },
-  { name: 'centro', label: 'Centro de custo', field: 'id', align: 'left' as const },
+  { name: 'centro', label: 'Centro de custo', field: (r: Responsavel) => r.centroCusto?.descricao, align: 'left' as const },
   { name: 'alterado', label: 'Alterado por/data', field: 'alteradoEm', align: 'left' as const },
   { name: 'acoes', label: 'Ações', field: 'id', align: 'right' as const, headerClasses: 'sr-only' },
-]
+])
 
 function periodo(r: Responsavel) {
   const de = r.dataInicio ? formatarData(r.dataInicio) : 'sem início'

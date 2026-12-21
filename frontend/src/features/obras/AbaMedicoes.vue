@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ThOrdenavel from '../../componentes/ThOrdenavel.vue'
+import { useOrdenacao } from '../../componentes/ordenacao'
 import { useQuasar } from 'quasar'
 import { computed, ref, watch } from 'vue'
 import { ErroApi } from '../../api/cliente'
@@ -163,6 +165,15 @@ function executar(tipo: 'aprovacao' | 'reabertura' | 'exclusao') {
     }
   })
 }
+
+const { linhas: medicoesOrdenadas, ordenacao } = useOrdenacao(() => medicoes.data.value, {
+  numero: (m) => m.numero,
+  periodo: (m) => m.periodoInicio,
+  valor: (m) => m.valor,
+  acumulado: (m) => m.valorAcumulado,
+  percentual: (m) => m.percentualAcumulado,
+  situacao: (m) => m.situacao,
+})
 </script>
 
 <template>
@@ -189,17 +200,17 @@ function executar(tipo: 'aprovacao' | 'reabertura' | 'exclusao') {
       <q-markup-table v-else-if="medicoes.data.value" flat bordered dense class="tabela-grp">
         <thead>
           <tr>
-            <th class="text-left">Nº</th>
-            <th class="text-left">Período</th>
-            <th class="text-right">Valor no período</th>
-            <th class="text-right">Acumulado</th>
-            <th class="text-right">% da planilha</th>
-            <th class="text-left">Situação</th>
+            <ThOrdenavel :ordenacao="ordenacao" chave="numero">Nº</ThOrdenavel>
+            <ThOrdenavel :ordenacao="ordenacao" chave="periodo">Período</ThOrdenavel>
+            <ThOrdenavel :ordenacao="ordenacao" chave="valor" alinhar="right">Valor no período</ThOrdenavel>
+            <ThOrdenavel :ordenacao="ordenacao" chave="acumulado" alinhar="right">Acumulado</ThOrdenavel>
+            <ThOrdenavel :ordenacao="ordenacao" chave="percentual" alinhar="right">% da planilha</ThOrdenavel>
+            <ThOrdenavel :ordenacao="ordenacao" chave="situacao">Situação</ThOrdenavel>
             <th></th>
           </tr>
         </thead>
         <tbody>
-          <tr v-for="m in medicoes.data.value" :key="m.id" :class="{ selecionada: aberta === m.id }">
+          <tr v-for="m in medicoesOrdenadas" :key="m.id" :class="{ selecionada: aberta === m.id }">
             <td>{{ m.numero }}</td>
             <td>{{ formatarData(m.periodoInicio) }} a {{ formatarData(m.periodoFim) }}</td>
             <td class="text-right codigo">{{ numero(m.valor) }}</td>

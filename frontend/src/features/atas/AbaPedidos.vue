@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ThOrdenavel from '../../componentes/ThOrdenavel.vue'
+import { criarOrdenacao, ordenarLista, useOrdenacao } from '../../componentes/ordenacao'
 import { useQuasar } from 'quasar'
 import { computed, reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
@@ -105,6 +107,28 @@ function confirmarExclusao(p: PedidoAta) {
     ok: { label: 'Excluir', unelevated: true, color: 'negative' },
   }).onOk(() => excluir.mutate(p.id))
 }
+
+const { linhas: itensParaPedido, ordenacao: ordenacaoItens } = useOrdenacao(() => itensDoFornecedor.value, {
+  codigo: (i) => i.codigoSiafisico,
+  descricao: (i) => i.descricao,
+  unidade: (i) => i.unidadeFornecimento.descricao,
+  unitario: (i) => i.valorUnitario,
+  saldo: (i) => i.saldo,
+})
+
+// Ordenação pelo cabeçalho dos itens de cada pedido (vale para todos os pedidos)
+const ordenacaoPedido = criarOrdenacao()
+type LinhaPedido = NonNullable<typeof pedidos.data.value>[number]['itens'][number]
+const itensDoPedido = (itens: LinhaPedido[]) =>
+  ordenarLista(itens, ordenacaoPedido, {
+    codigo: (l) => l.codigoSiafisico,
+    descricao: (l) => l.descricao,
+    marca: (l) => l.marca,
+    unidade: (l) => l.unidade,
+    quantidade: (l) => l.quantidade,
+    unitario: (l) => l.valorUnitario,
+    total: (l) => l.valorTotal,
+  })
 </script>
 
 <template>
@@ -136,10 +160,18 @@ function confirmarExclusao(p: PedidoAta) {
         <div class="q-pa-md">
           <table class="tabela-simples">
             <thead>
-              <tr><th>Cód.</th><th>Descrição</th><th>Marca</th><th>Unid.</th><th class="text-right">Quantidade</th><th class="text-right">Unitário</th><th class="text-right">Total</th></tr>
+              <tr>
+                <ThOrdenavel :ordenacao="ordenacaoPedido" chave="codigo">Cód.</ThOrdenavel>
+                <ThOrdenavel :ordenacao="ordenacaoPedido" chave="descricao">Descrição</ThOrdenavel>
+                <ThOrdenavel :ordenacao="ordenacaoPedido" chave="marca">Marca</ThOrdenavel>
+                <ThOrdenavel :ordenacao="ordenacaoPedido" chave="unidade">Unid.</ThOrdenavel>
+                <ThOrdenavel :ordenacao="ordenacaoPedido" chave="quantidade" alinhar="right">Quantidade</ThOrdenavel>
+                <ThOrdenavel :ordenacao="ordenacaoPedido" chave="unitario" alinhar="right">Unitário</ThOrdenavel>
+                <ThOrdenavel :ordenacao="ordenacaoPedido" chave="total" alinhar="right">Total</ThOrdenavel>
+              </tr>
             </thead>
             <tbody>
-              <tr v-for="l in p.itens" :key="l.itemId">
+              <tr v-for="l in itensDoPedido(p.itens)" :key="l.itemId">
                 <td class="codigo">{{ l.codigoSiafisico }}</td>
                 <td>{{ l.descricao }}</td>
                 <td>{{ l.marca ?? '—' }}</td>
@@ -182,10 +214,10 @@ function confirmarExclusao(p: PedidoAta) {
               <p v-if="!form.fornecedorId" class="texto-secundario">Escolha o fornecedor para ver os itens dele.</p>
               <table v-else class="tabela-simples">
                 <thead>
-                  <tr><th>Cód.</th><th>Descrição / marca</th><th>Unid.</th><th class="text-right">Unitário</th><th class="text-right">Saldo</th><th>Quantidade</th></tr>
+                  <tr><ThOrdenavel :ordenacao="ordenacaoItens" chave="codigo">Cód.</ThOrdenavel><ThOrdenavel :ordenacao="ordenacaoItens" chave="descricao">Descrição / marca</ThOrdenavel><ThOrdenavel :ordenacao="ordenacaoItens" chave="unidade">Unid.</ThOrdenavel><ThOrdenavel :ordenacao="ordenacaoItens" chave="unitario" alinhar="right">Unitário</ThOrdenavel><ThOrdenavel :ordenacao="ordenacaoItens" chave="saldo" alinhar="right">Saldo</ThOrdenavel><th>Quantidade</th></tr>
                 </thead>
                 <tbody>
-                  <tr v-for="i in itensDoFornecedor" :key="i.id">
+                  <tr v-for="i in itensParaPedido" :key="i.id">
                     <td class="codigo">{{ i.codigoSiafisico }}</td>
                     <td>{{ i.descricao }}<span v-if="i.marca" class="texto-secundario"> · {{ i.marca }}</span></td>
                     <td>{{ i.unidadeFornecimento.descricao }}</td>

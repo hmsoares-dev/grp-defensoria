@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { colunasOrdenaveis } from '../../componentes/ordenacao'
 import { useQuasar } from 'quasar'
 import { computed, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
@@ -73,12 +74,12 @@ function selecionou(f: File | null) {
   if (f && !titulo.value.trim()) titulo.value = f.name.replace(/\.[^.]+$/, '')
 }
 
-const colunas = [
+const colunas = colunasOrdenaveis([
   { name: 'titulo', label: 'Título', field: 'titulo', align: 'left' as const },
   { name: 'arquivo', label: 'Arquivo', field: 'nomeArquivo', align: 'left' as const },
   { name: 'enviado', label: 'Enviado por', field: 'criadoEm', align: 'left' as const },
   { name: 'acoes', label: 'Ações', field: 'id', align: 'right' as const, headerClasses: 'sr-only' },
-]
+])
 </script>
 
 <template>

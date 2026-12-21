@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { colunasOrdenaveis } from '../../componentes/ordenacao'
 import { computed, ref } from 'vue'
 import { useAcesso, useUsuarioAtual } from '../inicio/usuario'
 import { type Exclusao, SITUACOES, TIPOS_DOCUMENTO, useExclusoes } from './arrecadacao'
@@ -20,7 +21,7 @@ function formatarDataHora(iso: string) {
   return new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
 }
 
-const colunas = [
+const colunas = colunasOrdenaveis([
   { name: 'excluidoEm', label: 'Excluído em', field: 'excluidoEm', align: 'left' as const },
   { name: 'excluidoPor', label: 'Por', field: 'excluidoPor', align: 'left' as const },
   { name: 'motivo', label: 'Motivo', field: 'motivo', align: 'left' as const },
@@ -30,8 +31,8 @@ const colunas = [
   { name: 'fonte', label: 'Fonte', field: (e: Exclusao) => e.lancamento.fonte.codigo, align: 'left' as const },
   { name: 'documento', label: 'Documento', field: (e: Exclusao) => e.lancamento.numeroDocumento, align: 'left' as const },
   { name: 'valor', label: 'Valor', field: (e: Exclusao) => e.lancamento.valor, align: 'right' as const },
-  { name: 'situacao', label: 'Situação antes', field: 'situacaoAnterior', align: 'left' as const },
-]
+  { name: 'situacao', label: 'Situação antes', field: (e: Exclusao) => SITUACOES[e.situacaoAnterior], align: 'left' as const },
+])
 </script>
 
 <template>

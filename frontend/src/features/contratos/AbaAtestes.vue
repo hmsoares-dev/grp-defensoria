@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { colunasOrdenaveis } from '../../componentes/ordenacao'
 import { useQuasar } from 'quasar'
 import { computed, reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
@@ -248,17 +249,17 @@ function confirmarExclusao(a: Ateste) {
   }).onOk(() => excluir.mutate(a.id))
 }
 
-const colunas = [
+const colunas = colunasOrdenaveis([
   { name: 'competencia', label: 'Mês', field: 'competencia', align: 'left' as const },
   { name: 'documento', label: 'Documento', field: 'numeroDocumento', align: 'left' as const },
   { name: 'valor', label: 'Valor', field: 'valorDocumento', align: 'right' as const },
   { name: 'glosa', label: 'Glosas', field: 'glosaTotal', align: 'right' as const },
   { name: 'atestado', label: 'Valor atestado', field: 'valorAtestado', align: 'right' as const },
   { name: 'pagar', label: 'Valor a pagar', field: 'valorAPagar', align: 'right' as const },
-  { name: 'quem', label: 'Atestado por', field: 'id', align: 'left' as const },
+  { name: 'quem', label: 'Atestado por', field: (a: Ateste) => a.dataAteste, align: 'left' as const },
   { name: 'situacao', label: 'Situação', field: 'situacao', align: 'left' as const },
   { name: 'acoes', label: 'Ações', field: 'id', align: 'right' as const, headerClasses: 'sr-only' },
-]
+])
 </script>
 
 <template>

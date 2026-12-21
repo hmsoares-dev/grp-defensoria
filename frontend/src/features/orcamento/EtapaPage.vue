@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { colunasOrdenaveis } from '../../componentes/ordenacao'
 import { computed, ref, watch } from 'vue'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
 import { useAcesso } from '../inicio/usuario'
@@ -65,14 +66,14 @@ const totalReferencia = computed(() => {
 const numero = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const valor = (v: number | null) => (v === null ? '—' : numero.format(v))
 
-const colunas = computed(() => [
+const colunas = computed(() => colunasOrdenaveis([
   { name: 'ug', label: 'UG', field: (l: LinhaProposta) => l.unidadeGestora.codigo, align: 'left' as const },
   { name: 'pt', label: 'Programa de trabalho', field: 'programaTrabalho', align: 'left' as const },
   { name: 'natureza', label: 'Natureza', field: (l: LinhaProposta) => l.natureza.codigo, align: 'left' as const },
   { name: 'fonte', label: 'Fonte', field: (l: LinhaProposta) => l.fonte.codigo, align: 'left' as const },
   ...(texto.value.referencia ? [{ name: 'referencia', label: 'POS', field: 'pos', align: 'right' as const }] : []),
   { name: 'valor', label: sigla.value, field: props.etapa, align: 'right' as const },
-])
+]))
 
 const dialogo = ref(false)
 const linhaEditada = ref<LinhaProposta | null>(null)

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { colunasOrdenaveis } from '../../componentes/ordenacao'
 import { useQuasar } from 'quasar'
 import { computed, reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
@@ -81,7 +82,7 @@ async function enviar() {
   }
 }
 
-const colunas = [
+const colunas = colunasOrdenaveis([
   { name: 'codigo', label: 'Código', field: 'codigo', align: 'left' as const },
   { name: 'descricao', label: 'Descrição', field: 'descricao', align: 'left' as const },
   { name: 'tipo', label: 'Tipo', field: 'tipoConta', align: 'left' as const },
@@ -90,7 +91,7 @@ const colunas = [
   { name: 'inicio', label: 'Início', field: 'inicio', align: 'left' as const },
   { name: 'situacao', label: 'Situação', field: 'ativa', align: 'left' as const },
   { name: 'acoes', label: 'Ações', field: 'id', align: 'right' as const, headerClasses: 'sr-only' },
-]
+])
 </script>
 
 <template>

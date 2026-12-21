@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { colunasOrdenaveis, compararNumeroAno } from '../../componentes/ordenacao'
 import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
@@ -53,15 +54,15 @@ function abrir(a: AtaResumo) {
 
 const legenda = Object.entries(ALERTAS) as [AlertaVencimento, string][]
 
-const colunas = [
-  { name: 'numero', label: 'Número/Ano e processo', field: 'numeroFormatado', align: 'left' as const },
-  { name: 'fornecedores', label: 'Fornecedores', field: 'id', align: 'left' as const },
-  { name: 'tipo', label: 'Tipo', field: 'tipo', align: 'left' as const },
-  { name: 'situacao', label: 'Status', field: 'situacao', align: 'left' as const },
+const colunas = colunasOrdenaveis([
+  { name: 'numero', label: 'Número/Ano e processo', field: 'numeroFormatado', align: 'left' as const, sort: compararNumeroAno },
+  { name: 'fornecedores', label: 'Fornecedores', field: (a: AtaResumo) => a.fornecedores[0]?.nome, align: 'left' as const },
+  { name: 'tipo', label: 'Tipo', field: (a: AtaResumo) => TIPOS_ATA[a.tipo], align: 'left' as const },
+  { name: 'situacao', label: 'Status', field: (a: AtaResumo) => SITUACOES_ATA[a.situacao], align: 'left' as const },
   { name: 'itens', label: 'Itens', field: 'quantidadeItens', align: 'right' as const },
   { name: 'valor', label: 'Registrado / pedido', field: 'valorRegistrado', align: 'right' as const },
   { name: 'vigencia', label: 'Vigência', field: 'dataFinal', align: 'left' as const },
-]
+])
 </script>
 
 <template>

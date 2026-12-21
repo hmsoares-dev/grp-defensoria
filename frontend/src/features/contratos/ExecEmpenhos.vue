@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { colunasOrdenaveis, compararNumeroAno } from '../../componentes/ordenacao'
 import { useQuasar } from 'quasar'
 import { computed, reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
@@ -144,14 +145,14 @@ function confirmarExclusao(e: Empenho) {
   }).onOk(() => excluir.mutate(e.id, { onError: (err) => $q.notify({ type: 'negative', message: err.message }) }))
 }
 
-const colunas = [
-  { name: 'numero', label: 'Empenho', field: 'numeroFormatado', align: 'left' as const },
-  { name: 'dotacao', label: 'Dotação', field: 'id', align: 'left' as const },
+const colunas = colunasOrdenaveis([
+  { name: 'numero', label: 'Empenho', field: 'numeroFormatado', align: 'left' as const, sort: compararNumeroAno },
+  { name: 'dotacao', label: 'Dotação', field: (e: Empenho) => e.dotacao?.programaTrabalho, align: 'left' as const },
   { name: 'valor', label: 'Empenhado', field: 'valor', align: 'right' as const },
   { name: 'liquidado', label: 'Liquidado', field: 'liquidado', align: 'right' as const },
   { name: 'pago', label: 'Pago', field: 'pago', align: 'right' as const },
   { name: 'acoes', label: 'Ações', field: 'id', align: 'right' as const, headerClasses: 'sr-only' },
-]
+])
 </script>
 
 <template>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { colunasOrdenaveis } from '../../componentes/ordenacao'
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { formatarData, formatarMoeda } from '../receita/formato'
@@ -18,15 +19,15 @@ function abrir(a: Alteracao) {
   router.push(`/orcamento/alteracoes/${a.id}`)
 }
 
-const colunas = [
-  { name: 'numero', label: 'Nº', field: 'numero', align: 'left' as const },
-  { name: 'tipo', label: 'Tipo', field: 'tipo', align: 'left' as const },
+const colunas = colunasOrdenaveis([
+  { name: 'numero', label: 'Nº', field: (a: Alteracao) => a.exercicio * 100000 + a.numero, align: 'left' as const },
+  { name: 'tipo', label: 'Tipo', field: (a: Alteracao) => TIPOS_ALTERACAO[a.tipo].nome, align: 'left' as const },
   { name: 'ato', label: 'Ato', field: 'numeroAto', align: 'left' as const },
   { name: 'acrescimos', label: 'Acréscimos', field: 'totalAcrescimos', align: 'right' as const },
   { name: 'reducoes', label: 'Reduções', field: 'totalReducoes', align: 'right' as const },
-  { name: 'situacao', label: 'Situação', field: 'situacao', align: 'left' as const },
+  { name: 'situacao', label: 'Situação', field: (a: Alteracao) => SITUACOES_ALTERACAO[a.situacao], align: 'left' as const },
   { name: 'acoes', label: 'Ações', field: 'id', align: 'right' as const, headerClasses: 'sr-only' },
-]
+])
 </script>
 
 <template>

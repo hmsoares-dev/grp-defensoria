@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { colunasOrdenaveis } from '../../componentes/ordenacao'
 import { ref } from 'vue'
 import { formatarData } from '../receita/formato'
 import { type Fornecedor, formatarDocumento, useFornecedores } from './contratos'
@@ -20,14 +21,14 @@ function editar(f: Fornecedor) {
   aberto.value = true
 }
 
-const colunas = [
+const colunas = colunasOrdenaveis([
   { name: 'documento', label: 'CNPJ / CPF', field: 'documento', align: 'left' as const },
   { name: 'nome', label: 'Nome / razão social', field: 'nome', align: 'left' as const },
   { name: 'municipio', label: 'Município/UF', field: 'municipio', align: 'left' as const },
   { name: 'situacao', label: 'Situação', field: 'ativo', align: 'left' as const },
   { name: 'alterado', label: 'Alterado por/data', field: 'alteradoEm', align: 'left' as const },
   { name: 'acoes', label: 'Ações', field: 'id', align: 'right' as const, headerClasses: 'sr-only' },
-]
+])
 </script>
 
 <template>

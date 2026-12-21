@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ThOrdenavel from '../../componentes/ThOrdenavel.vue'
+import { useOrdenacao } from '../../componentes/ordenacao'
 import { computed, ref } from 'vue'
 import { useAcesso } from '../inicio/usuario'
 import { formatarNumero, OCUPACOES, opcoesApoio, useApoioImoveis, useImoveis } from './imoveis'
@@ -31,6 +33,14 @@ const contagem = computed(() => {
   const m = new Map<string, number>()
   for (const i of filtrados.value) m.set(i.tipoImovel, (m.get(i.tipoImovel) ?? 0) + 1)
   return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([tipo, n]) => ({ tipo, n }))
+})
+
+const { linhas: imoveisOrdenados, ordenacao } = useOrdenacao(() => filtrados.value, {
+  unidade: (i) => i.nome,
+  regional: (i) => i.regional,
+  tipo: (i) => i.tipoImovel,
+  endereco: (i) => i.endereco,
+  area: (i) => i.areaConstruida,
 })
 </script>
 
@@ -79,15 +89,15 @@ const contagem = computed(() => {
     <q-markup-table v-else flat bordered dense class="tabela-grp">
       <thead>
         <tr>
-          <th class="text-left">Unidade</th>
-          <th class="text-left">Regional</th>
-          <th class="text-left">Tipo</th>
-          <th class="text-left">Endereço</th>
-          <th class="text-right">Área construída</th>
+          <ThOrdenavel :ordenacao="ordenacao" chave="unidade">Unidade</ThOrdenavel>
+          <ThOrdenavel :ordenacao="ordenacao" chave="regional">Regional</ThOrdenavel>
+          <ThOrdenavel :ordenacao="ordenacao" chave="tipo">Tipo</ThOrdenavel>
+          <ThOrdenavel :ordenacao="ordenacao" chave="endereco">Endereço</ThOrdenavel>
+          <ThOrdenavel :ordenacao="ordenacao" chave="area" alinhar="right">Área construída</ThOrdenavel>
         </tr>
       </thead>
       <tbody>
-        <tr v-for="i in filtrados" :key="i.id" :class="{ 'linha-estornada': !i.ativo }">
+        <tr v-for="i in imoveisOrdenados" :key="i.id" :class="{ 'linha-estornada': !i.ativo }">
           <td>
             <router-link :to="`/imoveis/${i.id}`"><strong>{{ i.nome }}</strong></router-link>
             <span v-if="i.sigla" class="texto-secundario"> ({{ i.sigla }})</span>

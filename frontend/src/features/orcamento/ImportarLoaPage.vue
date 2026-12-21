@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ThOrdenavel from '../../componentes/ThOrdenavel.vue'
+import { useOrdenacao } from '../../componentes/ordenacao'
 import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ErroApi } from '../../api/cliente'
@@ -204,6 +206,22 @@ const nomeTipo = (t: TipoClassificacaoDespesa) => {
   const s = TIPOS_DESPESA[t].singular
   return s.charAt(0).toUpperCase() + s.slice(1)
 }
+
+const { linhas: classificacoesConferencia, ordenacao: ordenacaoClassificacoes } = useOrdenacao(() => classificacoesOrdenadas.value, {
+  tipo: (c) => nomeTipo(c.tipo),
+  codigo: (c) => c.codigo,
+  descricao: (c) => c.descricaoAtual ?? c.descricaoLei,
+  situacao: (c) => (c.existente ? 'Já cadastrada' : 'Nova'),
+})
+const { linhas: fontesConferencia, ordenacao: ordenacaoFontes } = useOrdenacao(() => previa.value?.fontes, {
+  fonte: (f) => f.codigoLoa,
+})
+const { linhas: linhasConferencia, ordenacao: ordenacaoLinhas } = useOrdenacao(() => linhas.value, {
+  pt: (l) => `${l.funcao}.${l.subfuncao}.${l.programa}.${l.acao}`,
+  natureza: (l) => l.natureza,
+  fonte: (l) => l.fonteCodigoLoa,
+  valor: (l) => lerValor(l.valorTexto),
+})
 </script>
 
 <template>
@@ -334,14 +352,14 @@ const nomeTipo = (t: TipoClassificacaoDespesa) => {
         <q-markup-table flat bordered dense class="tabela-grp">
           <thead>
             <tr>
-              <th class="text-left">Tipo</th>
-              <th class="text-left">Código</th>
-              <th class="text-left" style="width: 60%">Descrição</th>
-              <th class="text-left">Situação</th>
+              <ThOrdenavel :ordenacao="ordenacaoClassificacoes" chave="tipo">Tipo</ThOrdenavel>
+              <ThOrdenavel :ordenacao="ordenacaoClassificacoes" chave="codigo">Código</ThOrdenavel>
+              <ThOrdenavel style="width: 60%" :ordenacao="ordenacaoClassificacoes" chave="descricao">Descrição</ThOrdenavel>
+              <ThOrdenavel :ordenacao="ordenacaoClassificacoes" chave="situacao">Situação</ThOrdenavel>
             </tr>
           </thead>
           <tbody>
-            <tr v-for="c in classificacoesOrdenadas" :key="chaveDe(c.tipo, c.codigo)">
+            <tr v-for="c in classificacoesConferencia" :key="chaveDe(c.tipo, c.codigo)">
               <td>{{ nomeTipo(c.tipo) }}</td>
               <td class="codigo">{{ c.codigo }}</td>
               <td>
@@ -375,12 +393,12 @@ const nomeTipo = (t: TipoClassificacaoDespesa) => {
         <q-markup-table flat bordered dense class="tabela-grp">
           <thead>
             <tr>
-              <th class="text-left">Fonte na LOA</th>
+              <ThOrdenavel :ordenacao="ordenacaoFontes" chave="fonte">Fonte na LOA</ThOrdenavel>
               <th class="text-left" style="width: 55%">Fonte no GRP</th>
             </tr>
           </thead>
           <tbody>
-            <tr v-for="f in previa.fontes" :key="f.codigoLoa">
+            <tr v-for="f in fontesConferencia" :key="f.codigoLoa">
               <td>
                 <span class="codigo">{{ f.codigoLoa }}</span>
                 <div class="detalhe">{{ f.descricaoLoa }}</div>
@@ -412,15 +430,15 @@ const nomeTipo = (t: TipoClassificacaoDespesa) => {
         <q-markup-table flat bordered dense class="tabela-grp">
           <thead>
             <tr>
-              <th class="text-left">Programa de trabalho</th>
-              <th class="text-left">Natureza</th>
-              <th class="text-left">Fonte</th>
-              <th class="text-right" style="width: 200px">Valor (R$)</th>
+              <ThOrdenavel :ordenacao="ordenacaoLinhas" chave="pt">Programa de trabalho</ThOrdenavel>
+              <ThOrdenavel :ordenacao="ordenacaoLinhas" chave="natureza">Natureza</ThOrdenavel>
+              <ThOrdenavel :ordenacao="ordenacaoLinhas" chave="fonte">Fonte</ThOrdenavel>
+              <ThOrdenavel style="width: 200px" :ordenacao="ordenacaoLinhas" chave="valor" alinhar="right">Valor (R$)</ThOrdenavel>
               <th><span class="sr-only">Ações</span></th>
             </tr>
           </thead>
           <tbody>
-            <tr v-for="l in linhas" :key="l.chave">
+            <tr v-for="l in linhasConferencia" :key="l.chave">
               <td>
                 <span class="codigo">{{ l.funcao }}.{{ l.subfuncao }}.{{ l.programa }}.{{ l.acao }}</span>
                 <div class="detalhe">{{ descricaoDe('ACAO', l.acao) }}</div>

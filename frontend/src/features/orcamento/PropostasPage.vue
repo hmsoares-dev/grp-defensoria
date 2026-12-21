@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { colunasOrdenaveis } from '../../componentes/ordenacao'
 import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
 import { useAcesso } from '../inicio/usuario'
@@ -69,17 +70,17 @@ const diferenca = (de: number, para: number) => {
 }
 const classeDiferenca = (de: number, para: number) => ({ 'texto-alerta': para < de, 'texto-verde': para > de })
 
-const colunasComparacao = [
+const colunasComparacao = colunasOrdenaveis([
   { name: 'item', label: 'Item', field: 'codigo', align: 'left' as const },
   { name: 'pos', label: 'POS', field: 'pos', align: 'right' as const },
   { name: 'ploa', label: 'PLOA', field: 'ploa', align: 'right' as const },
   { name: 'loa', label: 'LOA', field: 'loa', align: 'right' as const },
-  { name: 'governo', label: 'Governo (PLOA − POS)', field: 'ploa', align: 'right' as const },
-  { name: 'alesp', label: 'ALESP (LOA − PLOA)', field: 'loa', align: 'right' as const },
-  { name: 'final', label: 'LOA x POS', field: 'loa', align: 'right' as const },
-]
+  { name: 'governo', label: 'Governo (PLOA − POS)', field: (l: LinhaComparada) => l.ploa - l.pos, align: 'right' as const },
+  { name: 'alesp', label: 'ALESP (LOA − PLOA)', field: (l: LinhaComparada) => l.loa - l.ploa, align: 'right' as const },
+  { name: 'final', label: 'LOA x POS', field: (l: LinhaComparada) => variacao(l.pos, l.loa), align: 'right' as const },
+])
 
-const colunasValores = [
+const colunasValores = colunasOrdenaveis([
   { name: 'ug', label: 'UG', field: (l: LinhaProposta) => l.unidadeGestora.codigo, align: 'left' as const },
   { name: 'pt', label: 'Programa de trabalho', field: 'programaTrabalho', align: 'left' as const },
   { name: 'natureza', label: 'Natureza', field: (l: LinhaProposta) => l.natureza.codigo, align: 'left' as const },
@@ -87,7 +88,7 @@ const colunasValores = [
   { name: 'pos', label: 'POS', field: 'pos', align: 'right' as const },
   { name: 'ploa', label: 'PLOA', field: 'ploa', align: 'right' as const },
   { name: 'loa', label: 'LOA', field: 'loa', align: 'right' as const },
-]
+])
 
 // ---------- Diálogo ----------
 const dialogo = ref(false)

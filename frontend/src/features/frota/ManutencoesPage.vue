@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ThOrdenavel from '../../componentes/ThOrdenavel.vue'
+import { useOrdenacao } from '../../componentes/ordenacao'
 import { useQuasar } from 'quasar'
 import { computed, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
@@ -104,6 +106,16 @@ function excluir(m: Manutencao) {
     }
   })
 }
+
+const { linhas: manutencoesOrdenadas, ordenacao } = useOrdenacao(() => manutencoes.value, {
+  veiculo: (m) => m.veiculo,
+  tipo: (m) => (m.tipo === 'REVISAO' ? 'Revisão' : 'Reparo'),
+  situacao: (m) => situacao(m.situacao).label,
+  entrada: (m) => m.dataEntrada,
+  servico: (m) => m.descricao,
+  valor: (m) => m.valor,
+  proxima: (m) => m.proximaRevisaoData ?? m.proximaRevisaoKm,
+})
 </script>
 
 <template>
@@ -128,18 +140,18 @@ function excluir(m: Manutencao) {
     <q-markup-table v-else flat bordered dense class="tabela-grp">
       <thead>
         <tr>
-          <th class="text-left">Veículo</th>
-          <th class="text-left">Tipo</th>
-          <th class="text-left">Situação</th>
-          <th class="text-left">Entrada / saída</th>
-          <th class="text-left">Serviço</th>
-          <th class="text-right">Valor</th>
-          <th class="text-left">Próxima revisão</th>
+          <ThOrdenavel :ordenacao="ordenacao" chave="veiculo">Veículo</ThOrdenavel>
+          <ThOrdenavel :ordenacao="ordenacao" chave="tipo">Tipo</ThOrdenavel>
+          <ThOrdenavel :ordenacao="ordenacao" chave="situacao">Situação</ThOrdenavel>
+          <ThOrdenavel :ordenacao="ordenacao" chave="entrada">Entrada / saída</ThOrdenavel>
+          <ThOrdenavel :ordenacao="ordenacao" chave="servico">Serviço</ThOrdenavel>
+          <ThOrdenavel :ordenacao="ordenacao" chave="valor" alinhar="right">Valor</ThOrdenavel>
+          <ThOrdenavel :ordenacao="ordenacao" chave="proxima">Próxima revisão</ThOrdenavel>
           <th></th>
         </tr>
       </thead>
       <tbody>
-        <tr v-for="m in manutencoes" :key="m.id">
+        <tr v-for="m in manutencoesOrdenadas" :key="m.id">
           <td>{{ m.veiculo }}<div class="texto-secundario pequeno">{{ m.unidade }}</div></td>
           <td>{{ m.tipo === 'REVISAO' ? 'Revisão' : 'Reparo' }}</td>
           <td><q-badge :color="situacao(m.situacao).cor" :label="situacao(m.situacao).label" /></td>

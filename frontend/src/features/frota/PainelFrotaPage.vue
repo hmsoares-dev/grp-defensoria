@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ThOrdenavel from '../../componentes/ThOrdenavel.vue'
+import { useOrdenacao } from '../../componentes/ordenacao'
 import { computed, ref } from 'vue'
 import { formatarData, formatarMoeda, MESES } from '../receita/formato'
 import {
@@ -36,6 +38,22 @@ const entregas = computed(() =>
     .sort((a, b) => ordem.indexOf(a.situacao) - ordem.indexOf(b.situacao) || a.unidade.localeCompare(b.unidade)),
 )
 const kmOuNada = (v: number) => (v ? `${v.toLocaleString('pt-BR')} km` : '—')
+
+const { linhas: entregasOrdenadas, ordenacao: ordenacaoEntregas } = useOrdenacao(() => entregas.value, {
+  unidade: (e) => e.unidade,
+  atestado: (e) => TIPOS_ATESTADO[e.tipo].curto,
+  referencia: (e) => e.referencia,
+  prazo: (e) => e.prazo,
+  situacao: (e) => SITUACOES_ENTREGA[e.situacao].rotulo,
+})
+const { linhas: gastosPorUnidade, ordenacao: ordenacaoGastos } = useOrdenacao(() => p.value?.unidades, {
+  unidade: (u) => u.unidade,
+  locacao: (u) => u.gasto.locacao,
+  aplicativo: (u) => u.gasto.aplicativo,
+  combustivel: (u) => u.gasto.combustivel,
+  manutencao: (u) => u.gasto.manutencao,
+  total: (u) => totalGasto(u.gasto),
+})
 </script>
 
 <template>
@@ -88,15 +106,15 @@ const kmOuNada = (v: number) => (v ? `${v.toLocaleString('pt-BR')} km` : '—')
         <q-markup-table flat bordered dense class="tabela-grp">
           <thead>
             <tr>
-              <th class="text-left">Unidade</th>
-              <th class="text-left">Atestado</th>
-              <th class="text-left">Referência</th>
-              <th class="text-left">Prazo</th>
-              <th class="text-left">Situação</th>
+              <ThOrdenavel :ordenacao="ordenacaoEntregas" chave="unidade">Unidade</ThOrdenavel>
+              <ThOrdenavel :ordenacao="ordenacaoEntregas" chave="atestado">Atestado</ThOrdenavel>
+              <ThOrdenavel :ordenacao="ordenacaoEntregas" chave="referencia">Referência</ThOrdenavel>
+              <ThOrdenavel :ordenacao="ordenacaoEntregas" chave="prazo">Prazo</ThOrdenavel>
+              <ThOrdenavel :ordenacao="ordenacaoEntregas" chave="situacao">Situação</ThOrdenavel>
             </tr>
           </thead>
           <tbody>
-            <tr v-for="e in entregas" :key="`${e.unidadeId}-${e.tipo}-${e.quinzena}`">
+            <tr v-for="e in entregasOrdenadas" :key="`${e.unidadeId}-${e.tipo}-${e.quinzena}`">
               <td>{{ e.unidade }}</td>
               <td><q-icon :name="TIPOS_ATESTADO[e.tipo].icone" class="icone-interface" /> {{ TIPOS_ATESTADO[e.tipo].curto }}</td>
               <td>{{ e.referencia }}</td>
@@ -122,16 +140,16 @@ const kmOuNada = (v: number) => (v ? `${v.toLocaleString('pt-BR')} km` : '—')
           <q-markup-table v-else flat bordered dense class="tabela-grp">
             <thead>
               <tr>
-                <th class="text-left">Unidade</th>
-                <th class="text-right">Locação</th>
-                <th class="text-right">Aplicativo</th>
-                <th class="text-right">Combustível</th>
-                <th class="text-right">Manutenção</th>
-                <th class="text-right">Total</th>
+                <ThOrdenavel :ordenacao="ordenacaoGastos" chave="unidade">Unidade</ThOrdenavel>
+                <ThOrdenavel :ordenacao="ordenacaoGastos" chave="locacao" alinhar="right">Locação</ThOrdenavel>
+                <ThOrdenavel :ordenacao="ordenacaoGastos" chave="aplicativo" alinhar="right">Aplicativo</ThOrdenavel>
+                <ThOrdenavel :ordenacao="ordenacaoGastos" chave="combustivel" alinhar="right">Combustível</ThOrdenavel>
+                <ThOrdenavel :ordenacao="ordenacaoGastos" chave="manutencao" alinhar="right">Manutenção</ThOrdenavel>
+                <ThOrdenavel :ordenacao="ordenacaoGastos" chave="total" alinhar="right">Total</ThOrdenavel>
               </tr>
             </thead>
             <tbody>
-              <tr v-for="u in p.unidades" :key="u.unidadeId">
+              <tr v-for="u in gastosPorUnidade" :key="u.unidadeId">
                 <td>{{ u.unidade }}</td>
                 <td class="text-right codigo">{{ formatarMoeda(u.gasto.locacao) }}</td>
                 <td class="text-right codigo">{{ formatarMoeda(u.gasto.aplicativo) }}</td>

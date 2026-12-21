@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { colunasOrdenaveis } from '../../componentes/ordenacao'
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { formatarData, formatarMoeda } from '../receita/formato'
@@ -15,15 +16,15 @@ function abrir(loa: Loa) {
   router.push(`/orcamento/loa/${loa.exercicio}`)
 }
 
-const colunas = [
+const colunas = colunasOrdenaveis([
   { name: 'exercicio', label: 'Exercício', field: 'exercicio', align: 'left' as const },
   { name: 'lei', label: 'Lei', field: 'numeroLei', align: 'left' as const },
   { name: 'publicacao', label: 'Publicação no DOE', field: 'dataPublicacao', align: 'left' as const },
   { name: 'dotacoes', label: 'Dotações', field: 'quantidadeDotacoes', align: 'center' as const },
   { name: 'despesa', label: 'Despesa fixada', field: 'despesaFixada', align: 'right' as const },
-  { name: 'situacao', label: 'Situação', field: 'situacao', align: 'left' as const },
+  { name: 'situacao', label: 'Situação', field: (l: Loa) => SITUACOES_LOA[l.situacao], align: 'left' as const },
   { name: 'acoes', label: 'Ações', field: 'id', align: 'right' as const, headerClasses: 'sr-only' },
-]
+])
 </script>
 
 <template>

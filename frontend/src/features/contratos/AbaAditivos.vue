@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { colunasOrdenaveis } from '../../componentes/ordenacao'
 import { useQuasar } from 'quasar'
 import { computed, reactive, ref, watch } from 'vue'
 import { ErroApi } from '../../api/cliente'
@@ -226,14 +227,14 @@ function confirmarExclusao(a: Aditivo) {
 const sinal = (v: number) => (v > 0 ? '+ ' : v < 0 ? '− ' : '')
 const pct = (v: number | null) => (v == null ? '' : `${v.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%`)
 
-const colunas = [
+const colunas = colunasOrdenaveis([
   { name: 'nome', label: 'Aditivo / reajuste', field: 'nome', align: 'left' as const },
   { name: 'valor', label: 'Valor', field: 'valor', align: 'right' as const },
   { name: 'vigencia', label: 'Vigência', field: 'dataFinal', align: 'left' as const },
   { name: 'garantia', label: 'Garantia', field: 'comGarantia', align: 'left' as const },
   { name: 'alterado', label: 'Alterado por/data', field: 'alteradoEm', align: 'left' as const },
   { name: 'acoes', label: 'Ações', field: 'id', align: 'right' as const, headerClasses: 'sr-only' },
-]
+])
 </script>
 
 <template>

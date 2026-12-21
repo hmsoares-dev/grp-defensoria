@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ThOrdenavel from '../../componentes/ThOrdenavel.vue'
+import { useOrdenacao } from '../../componentes/ordenacao'
 import { computed, ref } from 'vue'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
 import { opcoes, useUnidadesGestoras } from '../receita/arrecadacao'
@@ -30,6 +32,15 @@ const resumo = computed(() => ({
 const pct = (v: number | null) => (v == null ? '—' : `${v.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`)
 const atrasada = (l: LinhaPainel) =>
   l.percentualPrevisto != null && l.percentualMedido != null && l.percentualPrevisto - l.percentualMedido > 10
+
+const { linhas: linhasOrdenadas, ordenacao } = useOrdenacao(() => linhas.value, {
+  obra: (l) => l.nome,
+  situacao: (l) => l.situacao,
+  termino: (l) => l.dataPrevistaTermino,
+  andamento: (l) => l.percentualMedido,
+  recebimento: (l) => l.recebimentoDefinitivo ?? l.recebimentoProvisorio,
+  alertas: (l) => l.alertas.length,
+})
 </script>
 
 <template>
@@ -62,16 +73,16 @@ const atrasada = (l: LinhaPainel) =>
         <q-markup-table flat bordered dense class="tabela-grp">
           <thead>
             <tr>
-              <th class="text-left">Obra</th>
-              <th class="text-left">Situação</th>
-              <th class="text-left">Término previsto</th>
-              <th class="text-left andamento">Previsto × medido</th>
-              <th class="text-left">Recebimento</th>
-              <th class="text-left">Alertas</th>
+              <ThOrdenavel :ordenacao="ordenacao" chave="obra">Obra</ThOrdenavel>
+              <ThOrdenavel :ordenacao="ordenacao" chave="situacao">Situação</ThOrdenavel>
+              <ThOrdenavel :ordenacao="ordenacao" chave="termino">Término previsto</ThOrdenavel>
+              <ThOrdenavel class=" andamento" :ordenacao="ordenacao" chave="andamento">Previsto × medido</ThOrdenavel>
+              <ThOrdenavel :ordenacao="ordenacao" chave="recebimento">Recebimento</ThOrdenavel>
+              <ThOrdenavel :ordenacao="ordenacao" chave="alertas">Alertas</ThOrdenavel>
             </tr>
           </thead>
           <tbody>
-            <tr v-for="l in linhas" :key="l.id">
+            <tr v-for="l in linhasOrdenadas" :key="l.id">
               <td class="quebra">
                 <router-link :to="`/obras/${l.id}`" class="link">{{ l.nome }}</router-link>
                 <div class="texto-secundario pequeno">

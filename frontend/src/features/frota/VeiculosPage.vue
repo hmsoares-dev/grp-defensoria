@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ThOrdenavel from '../../componentes/ThOrdenavel.vue'
+import { useOrdenacao } from '../../componentes/ordenacao'
 import { computed, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
@@ -79,6 +81,16 @@ async function gravar() {
     erro.value = e instanceof ErroApi ? e.message : 'Não foi possível salvar.'
   }
 }
+
+const { linhas: veiculosOrdenados, ordenacao } = useOrdenacao(() => veiculos.value, {
+  placa: (v) => v.placa,
+  veiculo: (v) => v.marcaModelo,
+  tipo: (v) => (v.propriedade === 'PROPRIO' ? 'Próprio' : `Locado (${v.locadora ?? ''})`),
+  unidade: (v) => v.unidade,
+  cartao: (v) => v.cartaoCombustivel,
+  km: (v) => v.kmAtual,
+  valor: (v) => v.valorMensal,
+})
 </script>
 
 <template>
@@ -114,18 +126,18 @@ async function gravar() {
     <q-markup-table v-else flat bordered dense class="tabela-grp">
       <thead>
         <tr>
-          <th class="text-left">Placa</th>
-          <th class="text-left">Veículo</th>
-          <th class="text-left">Tipo</th>
-          <th class="text-left">Unidade</th>
-          <th class="text-left">Cartão combustível</th>
-          <th class="text-right">Km</th>
-          <th class="text-right">Valor mensal</th>
+          <ThOrdenavel :ordenacao="ordenacao" chave="placa">Placa</ThOrdenavel>
+          <ThOrdenavel :ordenacao="ordenacao" chave="veiculo">Veículo</ThOrdenavel>
+          <ThOrdenavel :ordenacao="ordenacao" chave="tipo">Tipo</ThOrdenavel>
+          <ThOrdenavel :ordenacao="ordenacao" chave="unidade">Unidade</ThOrdenavel>
+          <ThOrdenavel :ordenacao="ordenacao" chave="cartao">Cartão combustível</ThOrdenavel>
+          <ThOrdenavel :ordenacao="ordenacao" chave="km" alinhar="right">Km</ThOrdenavel>
+          <ThOrdenavel :ordenacao="ordenacao" chave="valor" alinhar="right">Valor mensal</ThOrdenavel>
           <th></th>
         </tr>
       </thead>
       <tbody>
-        <tr v-for="v in veiculos" :key="v.id" :class="{ inativo: !v.ativo }">
+        <tr v-for="v in veiculosOrdenados" :key="v.id" :class="{ inativo: !v.ativo }">
           <td class="codigo"><strong>{{ v.placa }}</strong><div v-if="v.prefixo" class="texto-secundario pequeno">{{ v.prefixo }}</div></td>
           <td>
             {{ v.marcaModelo }}<span v-if="v.anoModelo" class="texto-secundario"> {{ v.anoFabricacao }}/{{ v.anoModelo }}</span>
