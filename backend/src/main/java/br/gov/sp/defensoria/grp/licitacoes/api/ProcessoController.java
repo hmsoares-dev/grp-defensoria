@@ -39,6 +39,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -404,8 +405,16 @@ class ProcessoController {
     }
 
     @PostMapping("/{id}/pncp")
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     PncpService.Resultado enviar(@PathVariable Long id) {
         return pncp.enviarContratacao(id);
+    }
+
+    /** Resultado da conferência no portal de um envio que ficou sem confirmação. */
+    @PostMapping("/{id}/pncp/envios/{envioId}/conferencia")
+    PncpController.EnvioDto conferirEnvio(@PathVariable Long id, @PathVariable Long envioId,
+                                          @RequestBody PncpController.ConferenciaRequest r) {
+        return PncpController.EnvioDto.de(pncp.conferirEnvio(null, id, envioId, r.exigirRecebido(), r.ano(), r.numero()));
     }
 
     @GetMapping("/{id}/pncp/envios")

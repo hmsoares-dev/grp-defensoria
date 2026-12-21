@@ -140,7 +140,8 @@ public class RegrasDeAcesso implements AuthorizationManager<RequestAuthorization
             // reabrir o PCA já publicado só com a tarefa própria (Administrador e Master)
             regra(POST, fixo(EDICAO, PCA_REABERTURA), "/api/v1/pca/planos/*/reabertura-publicado"),
             regra(POST, fixo(EDICAO, PCA_APROVACAO), "/api/v1/pca/demandas/*/analise", "/api/v1/pca/planos/*/aprovacao",
-                    "/api/v1/pca/planos/*/reabertura", "/api/v1/pca/planos/*/pncp"),
+                    "/api/v1/pca/planos/*/reabertura", "/api/v1/pca/planos/*/pncp",
+                    "/api/v1/pca/planos/*/pncp/envios/*/conferencia"),
             regra(QUALQUER, modulo(List.of(PCA, PCA_DEMANDAS), List.of()), "/api/v1/pca/demandas", "/api/v1/pca/demandas/**"),
             regra(QUALQUER, modulo(List.of(PCA), List.of(LICITACOES)), "/api/v1/pca/**"),
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { moduloDaRota, MODULOS } from '../inicio/modulos'
-import { mascaraProcesso, modalidadesDaForma, opcoesPncp, percentualEconomia, totalItens, type Dominios } from './licitacoes'
+import { mascaraProcesso, modalidadesDaForma, opcoesPncp, percentualEconomia, textoEnvio, totalItens, type Dominios } from './licitacoes'
 
 describe('licitacoes', () => {
   it('é um módulo próprio, com menu e rotas', () => {
@@ -11,6 +11,14 @@ describe('licitacoes', () => {
     expect(moduloDaRota('/pca/planos/2')).toBe('pca')
     expect(moduloDaRota('/pca/demandas/nova')).toBe('pca')
     expect(MODULOS.licitacoes.secoes.flatMap((s) => s.itens).some((i) => i.para.startsWith('/pca'))).toBe(false)
+  })
+
+  it('diz o que aconteceu com cada envio ao PNCP', () => {
+    expect(textoEnvio({ situacao: 'CONCLUIDO', aConferir: false, statusHttp: 201 })).toBe('ok (HTTP 201)')
+    expect(textoEnvio({ situacao: 'CONCLUIDO', aConferir: false, statusHttp: null })).toBe('ok, conferido no portal')
+    expect(textoEnvio({ situacao: 'RECUSADO', aConferir: false, statusHttp: 422 })).toBe('falhou (HTTP 422)')
+    expect(textoEnvio({ situacao: 'INCERTO', aConferir: true, statusHttp: null })).toContain('confira no portal')
+    expect(textoEnvio({ situacao: 'ENVIANDO', aConferir: true, statusHttp: null })).toContain('confira no portal')
   })
 
   it('soma os itens da demanda como o servidor', () => {

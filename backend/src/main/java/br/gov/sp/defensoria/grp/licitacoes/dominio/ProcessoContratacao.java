@@ -347,6 +347,11 @@ public class ProcessoContratacao extends EntidadeAuditavel {
         this.pncpPendente = false;
     }
 
+    /** O processo mudou enquanto era enviado: os dados novos ainda precisam ir. */
+    public void alteradoDuranteEnvio() {
+        this.pncpPendente = true;
+    }
+
     public void sincronizadoNoPncp() {
         this.pncpEnviadoEm = Instant.now();
         this.pncpPendente = false;
