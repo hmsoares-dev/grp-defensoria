@@ -7,7 +7,8 @@ public enum TipoApoio {
     CATEGORIA_GASTO("Categorias de gasto"),
     TIPO_DOCUMENTO("Tipos de documento (AVCB, alvarás)"),
     TIPO_SERVICO("Tipos de conta de consumo"),
-    TIPO_CONTRATO("Tipos de contrato do imóvel");
+    TIPO_CONTRATO("Tipos de contrato do imóvel"),
+    TIPO_IMOVEL("Tipos de imóvel");
 
     private final String titulo;
 

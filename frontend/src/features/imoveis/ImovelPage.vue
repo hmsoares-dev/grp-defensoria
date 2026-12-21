@@ -85,7 +85,7 @@ function confirmarExclusao() {
       <div v-if="imovel" class="cabecalho bg-creme">
         <div>
           <q-icon :name="OCUPACOES[imovel.ocupacao].icone" color="primary" class="q-mr-xs" />
-          <strong>{{ OCUPACOES[imovel.ocupacao].rotulo }}</strong>
+          <strong>{{ imovel.tipoImovel }}</strong>
           <q-badge v-if="!imovel.ativo" color="grey-7" label="Fora de uso" class="q-ml-xs" />
         </div>
         <div><q-icon name="sym_r_map" color="primary" class="q-mr-xs" />{{ imovel.regional ?? 'Sem regional' }}</div>

@@ -93,7 +93,9 @@ public class ImoveisService {
     public Imovel salvar(Long id, Imovel.Dados d, Map<Long, String> caracteristicas) {
         Imovel i = id == null ? new Imovel() : imovel(id);
         apoio.exigir(d.regionalId(), TipoApoio.REGIONAL, i.getRegionalId());
-        i.alterar(d);
+        ItemApoioImovel tipo = apoio.exigir(Textos.exigir(d.tipoImovelId(), "O tipo do imóvel"),
+                TipoApoio.TIPO_IMOVEL, i.getTipoImovelId());
+        i.alterar(d, tipo.getNatureza());
         imoveis.findByNomeIgnoreCase(i.getNome()).filter(o -> !o.getId().equals(i.getId())).ifPresent(o -> {
             throw new RegraNegocioException("Já existe o imóvel “" + o.getNome() + "”.");
         });

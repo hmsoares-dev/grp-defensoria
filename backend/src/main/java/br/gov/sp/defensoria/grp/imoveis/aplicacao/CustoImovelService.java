@@ -92,7 +92,8 @@ public class CustoImovelService {
                         String periodo12Meses) {
     }
 
-    public record LinhaPainel(Long imovelId, String nome, String sigla, Long regionalId, Ocupacao ocupacao,
+    public record LinhaPainel(Long imovelId, String nome, String sigla, Long regionalId, Long tipoImovelId,
+                              Ocupacao ocupacao,
                               String municipio, BigDecimal areaConstruida, BigDecimal custeio, BigDecimal investimento,
                               BigDecimal total, BigDecimal custoM2, BigDecimal investimentoAcumulado,
                               Map<Grupo, BigDecimal> porGrupo, long avisos, long vencidos) {
@@ -265,7 +266,8 @@ public class CustoImovelService {
             BigDecimal area = i.getAreaConstruida();
             BigDecimal m2 = area == null || area.signum() == 0 ? null : a.custeio().divide(area, 2, RoundingMode.HALF_EVEN);
             List<Alerta> al = avisos.getOrDefault(i.getId(), List.of());
-            return new LinhaPainel(i.getId(), i.getNome(), i.getSigla(), i.getRegionalId(), i.getOcupacao(),
+            return new LinhaPainel(i.getId(), i.getNome(), i.getSigla(), i.getRegionalId(), i.getTipoImovelId(),
+                    i.getOcupacao(),
                     i.getMunicipio(), area, a.custeio(), a.investimento(), a.total(), m2,
                     soma(todos.stream().filter(x -> !x.grupo().custeio()).toList()), a.porGrupo(), al.size(),
                     al.stream().filter(x -> x.gravidade() == Gravidade.VENCIDO).count());

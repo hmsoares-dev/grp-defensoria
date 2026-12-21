@@ -7,8 +7,6 @@ import {
   type DadosImovel,
   type Imovel,
   imovelVazio,
-  OCUPACOES,
-  type Ocupacao,
   opcoesApoio,
   useApoioImoveis,
   useSalvarImovel,
@@ -20,6 +18,7 @@ const emit = defineEmits<{ salvo: [imovel: Imovel]; cancelar: [] }>()
 
 const podeEditar = useAcesso('imoveis').editar
 const regionais = useApoioImoveis('REGIONAL')
+const tipos = useApoioImoveis('TIPO_IMOVEL')
 const caracteristicas = useApoioImoveis('CARACTERISTICA')
 const salvar = useSalvarImovel()
 
@@ -31,7 +30,9 @@ const opcoesRegional = computed(() => opcoesApoio(regionais.data.value, props.im
 const listaCaracteristicas = computed(() =>
   (caracteristicas.data.value ?? []).filter((c) => c.ativo || form.caracteristicas[c.id] != null),
 )
-const opcoesOcupacao = (Object.keys(OCUPACOES) as Ocupacao[]).map((o) => ({ value: o, label: OCUPACOES[o].rotulo }))
+const opcoesTipo = computed(() => opcoesApoio(tipos.data.value, props.imovel?.tipoImovelId))
+/** Como o tipo escolhido funciona (próprio, cedido ou alugado): decide os campos de posse. */
+const ocupacao = computed(() => tipos.data.value?.find((t) => t.id === form.tipoImovelId)?.natureza ?? null)
 const opcoesSimNao = [
   { value: 'SIM', label: 'Sim' },
   { value: 'NAO', label: 'Não' },
@@ -91,14 +92,15 @@ async function gravar() {
             :hint="opcoesRegional.length ? undefined : 'Cadastre as regionais em Tabelas › Imóveis'"
           />
           <q-select
-            v-model="form.ocupacao"
+            v-model="form.tipoImovelId"
             class="col-12 col-md-4"
-            :options="opcoesOcupacao"
+            :options="opcoesTipo"
             emit-value
             map-options
-            label="O imóvel é *"
+            label="Tipo do imóvel *"
             outlined
             dense
+            hint="Os tipos são cadastrados em Tabelas › Imóveis › Tipos de imóvel"
           />
           <q-input v-model="form.dataOcupacao" class="col-6 col-md-3" type="date" stack-label label="Ocupado desde" outlined dense />
           <q-input v-model="form.dataDesocupacao" class="col-6 col-md-3" type="date" stack-label label="Desocupado em" outlined dense />
@@ -125,20 +127,20 @@ async function gravar() {
         <h2 class="titulo-secao">Posse e registro</h2>
         <div class="row q-col-gutter-md">
           <q-input
-            v-if="form.ocupacao !== 'PROPRIO'"
+            v-if="ocupacao === 'CEDIDO' || ocupacao === 'ALUGADO'"
             v-model="form.proprietario"
             class="col-12 col-md-6"
-            :label="form.ocupacao === 'ALUGADO' ? 'Locador (proprietário)' : 'Órgão cedente'"
+            :label="ocupacao === 'ALUGADO' ? 'Locador (proprietário)' : 'Órgão cedente'"
             maxlength="200"
             outlined
             dense
           />
-          <template v-if="form.ocupacao === 'CEDIDO'">
+          <template v-if="ocupacao === 'CEDIDO'">
             <q-input v-model="form.instrumentoCessao" class="col-6 col-md-3" label="Termo de cessão" maxlength="100" outlined dense />
             <q-input v-model="form.cessaoFim" class="col-6 col-md-3" type="date" stack-label label="Cessão vale até" outlined dense />
           </template>
           <q-input
-            v-if="form.ocupacao === 'PROPRIO'"
+            v-if="ocupacao === 'PROPRIO'"
             v-model.number="form.valorImovel"
             class="col-12 col-md-4"
             type="number"
@@ -152,7 +154,7 @@ async function gravar() {
           <q-input v-model="form.cartorio" class="col-6 col-md-5" label="Cartório de registro" maxlength="150" outlined dense />
           <q-input v-model="form.inscricaoIptu" class="col-12 col-md-4" label="Inscrição do IPTU" maxlength="50" outlined dense />
         </div>
-        <p v-if="form.ocupacao === 'ALUGADO'" class="texto-secundario q-mt-sm q-mb-none">
+        <p v-if="ocupacao === 'ALUGADO'" class="texto-secundario q-mt-sm q-mb-none">
           Ligue o contrato de locação na aba Contratos: o valor e os reajustes vêm do módulo de Contratos.
         </p>
       </section>

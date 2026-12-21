@@ -6,6 +6,8 @@ import { usePodeAlterarTabelas } from '../tabelas/tabelas'
 import {
   type DadosItemApoio,
   type ItemApoio,
+  type Ocupacao,
+  OCUPACOES,
   TIPOS_APOIO,
   TIPOS_RESPOSTA,
   type TipoApoio,
@@ -14,7 +16,7 @@ import {
   useSalvarApoio,
 } from './imoveis'
 
-/** Tabelas › Imóveis: regionais, características, categorias de gasto, tipos de documento, conta e contrato. */
+/** Tabelas › Imóveis: regionais, tipos de imóvel, características, categorias de gasto, tipos de documento, conta e contrato. */
 const props = defineProps<{ tipo: TipoApoio }>()
 const $q = useQuasar()
 const config = computed(() => TIPOS_APOIO[props.tipo])
@@ -24,6 +26,12 @@ const excluir = useExcluirApoio()
 const podeEditar = usePodeAlterarTabelas()
 const comResposta = computed(() => props.tipo === 'CARACTERISTICA')
 const comUnidade = computed(() => props.tipo === 'CARACTERISTICA' || props.tipo === 'TIPO_SERVICO')
+const comNatureza = computed(() => props.tipo === 'TIPO_IMOVEL')
+const opcoesNatureza = (Object.keys(OCUPACOES) as Ocupacao[]).map((o) => ({
+  value: o,
+  label: `Como ${OCUPACOES[o].rotulo.toLowerCase()}`,
+  caption: OCUPACOES[o].explicacao,
+}))
 
 const filtro = ref('')
 const itens = computed(() => {
@@ -33,7 +41,7 @@ const itens = computed(() => {
 
 const aberto = ref(false)
 const editando = ref<ItemApoio | null>(null)
-const form = reactive<DadosItemApoio>({ descricao: '', tipoResposta: null, unidadeMedida: null, ativo: true })
+const form = reactive<DadosItemApoio>({ descricao: '', tipoResposta: null, unidadeMedida: null, natureza: null, ativo: true })
 const erro = ref<string | null>(null)
 
 function abrir(i: ItemApoio | null) {
@@ -42,6 +50,7 @@ function abrir(i: ItemApoio | null) {
     descricao: i?.descricao ?? '',
     tipoResposta: i?.tipoResposta ?? (comResposta.value ? 'SIM_NAO' : null),
     unidadeMedida: i?.unidadeMedida ?? null,
+    natureza: i?.natureza ?? null,
     ativo: i?.ativo ?? true,
   })
   erro.value = null
@@ -102,6 +111,7 @@ const respostaRotulo = (t: string | null) => TIPOS_RESPOSTA.find((r) => r.value 
           <th class="text-left">Descrição</th>
           <th v-if="comResposta" class="text-left">Resposta</th>
           <th v-if="comUnidade" class="text-left">Unidade</th>
+          <th v-if="comNatureza" class="text-left">Funciona como</th>
           <th class="text-left">Situação</th>
           <th></th>
         </tr>
@@ -114,6 +124,9 @@ const respostaRotulo = (t: string | null) => TIPOS_RESPOSTA.find((r) => r.value 
           </td>
           <td v-if="comResposta">{{ respostaRotulo(i.tipoResposta) }}</td>
           <td v-if="comUnidade">{{ i.unidadeMedida ?? '—' }}</td>
+          <td v-if="comNatureza">
+            <template v-if="i.natureza"><q-icon :name="OCUPACOES[i.natureza].icone" color="primary" class="q-mr-xs" />{{ OCUPACOES[i.natureza].rotulo }}</template>
+          </td>
           <td>{{ i.ativo ? 'Ativo' : 'Inativo' }}</td>
           <td class="text-right">
             <template v-if="podeEditar">
@@ -142,6 +155,27 @@ const respostaRotulo = (t: string | null) => TIPOS_RESPOSTA.find((r) => r.value 
             outlined
             dense
           />
+          <q-select
+            v-if="comNatureza"
+            v-model="form.natureza"
+            :options="opcoesNatureza"
+            emit-value
+            map-options
+            label="Funciona como *"
+            hint="Decide os campos do cadastro e os avisos"
+            :disable="!!editando?.codigo"
+            outlined
+            dense
+          >
+            <template #option="scope">
+              <q-item v-bind="scope.itemProps">
+                <q-item-section>
+                  <q-item-label>{{ scope.opt.label }}</q-item-label>
+                  <q-item-label caption>{{ scope.opt.caption }}</q-item-label>
+                </q-item-section>
+              </q-item>
+            </template>
+          </q-select>
           <q-input
             v-if="comUnidade"
             v-model="form.unidadeMedida"

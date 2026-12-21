@@ -1,18 +1,19 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useAcesso } from '../inicio/usuario'
-import { formatarNumero, OCUPACOES, type Ocupacao, opcoesApoio, useApoioImoveis, useImoveis } from './imoveis'
+import { formatarNumero, OCUPACOES, opcoesApoio, useApoioImoveis, useImoveis } from './imoveis'
 
-/** Imóveis › Pesquisa: todas as Unidades, com filtros por regional, ocupação e situação. */
+/** Imóveis › Pesquisa: todas as Unidades, com filtros por regional, tipo do imóvel e situação. */
 const podeIncluir = useAcesso('imoveis').editar
 const lista = useImoveis()
 const regionais = useApoioImoveis('REGIONAL')
+const tipos = useApoioImoveis('TIPO_IMOVEL')
 
 const texto = ref('')
 const regionalId = ref<number | null>(null)
-const ocupacao = ref<Ocupacao | null>(null)
+const tipoImovelId = ref<number | null>(null)
 const situacao = ref<'ATIVOS' | 'INATIVOS' | 'TODOS'>('ATIVOS')
-const opcoesOcupacao = (Object.keys(OCUPACOES) as Ocupacao[]).map((o) => ({ value: o, label: OCUPACOES[o].rotulo }))
+const opcoesTipo = computed(() => opcoesApoio(tipos.data.value))
 
 const filtrados = computed(() => {
   const t = texto.value.trim().toLowerCase()
@@ -20,14 +21,17 @@ const filtrados = computed(() => {
     (i) =>
       (!t || `${i.nome} ${i.sigla ?? ''} ${i.endereco}`.toLowerCase().includes(t)) &&
       (regionalId.value == null || i.regionalId === regionalId.value) &&
-      (ocupacao.value == null || i.ocupacao === ocupacao.value) &&
+      (tipoImovelId.value == null || i.tipoImovelId === tipoImovelId.value) &&
       (situacao.value === 'TODOS' || i.ativo === (situacao.value === 'ATIVOS')),
   )
 })
 const area = computed(() => filtrados.value.reduce((s, i) => s + (i.areaConstruida ?? 0), 0))
-const contagem = computed(() =>
-  (Object.keys(OCUPACOES) as Ocupacao[]).map((o) => ({ o, n: filtrados.value.filter((i) => i.ocupacao === o).length })),
-)
+/** Quantos imóveis de cada tipo (só os tipos que aparecem). */
+const contagem = computed(() => {
+  const m = new Map<string, number>()
+  for (const i of filtrados.value) m.set(i.tipoImovel, (m.get(i.tipoImovel) ?? 0) + 1)
+  return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([tipo, n]) => ({ tipo, n }))
+})
 </script>
 
 <template>
@@ -45,7 +49,7 @@ const contagem = computed(() =>
         <template #prepend><q-icon name="sym_r_search" /></template>
       </q-input>
       <q-select v-model="regionalId" class="col-6 col-md-3" :options="opcoesApoio(regionais.data.value)" emit-value map-options clearable clear-icon="sym_r_close" label="Regional" outlined dense />
-      <q-select v-model="ocupacao" class="col-6 col-md-2" :options="opcoesOcupacao" emit-value map-options clearable clear-icon="sym_r_close" label="Ocupação" outlined dense />
+      <q-select v-model="tipoImovelId" class="col-6 col-md-2" :options="opcoesTipo" emit-value map-options clearable clear-icon="sym_r_close" label="Tipo do imóvel" outlined dense />
       <q-select
         v-model="situacao"
         class="col-6 col-md-3"
@@ -64,7 +68,7 @@ const contagem = computed(() =>
 
     <p class="texto-secundario q-my-none">
       {{ filtrados.length }} {{ filtrados.length === 1 ? 'imóvel' : 'imóveis' }}
-      <template v-for="c in contagem" :key="c.o"> · {{ OCUPACOES[c.o].rotulo.toLowerCase() }}s {{ c.n }}</template>
+      <template v-for="c in contagem" :key="c.tipo"> · {{ c.tipo }}: {{ c.n }}</template>
       · {{ formatarNumero(area, ' m²') }} construídos
     </p>
 
@@ -77,7 +81,7 @@ const contagem = computed(() =>
         <tr>
           <th class="text-left">Unidade</th>
           <th class="text-left">Regional</th>
-          <th class="text-left">Ocupação</th>
+          <th class="text-left">Tipo</th>
           <th class="text-left">Endereço</th>
           <th class="text-right">Área construída</th>
         </tr>
@@ -89,7 +93,7 @@ const contagem = computed(() =>
             <span v-if="i.sigla" class="texto-secundario"> ({{ i.sigla }})</span>
           </td>
           <td>{{ i.regional ?? '—' }}</td>
-          <td><q-icon :name="OCUPACOES[i.ocupacao].icone" color="primary" class="q-mr-xs" />{{ OCUPACOES[i.ocupacao].rotulo }}</td>
+          <td><q-icon :name="OCUPACOES[i.ocupacao].icone" color="primary" class="q-mr-xs" />{{ i.tipoImovel }}</td>
           <td>{{ i.endereco }}</td>
           <td class="text-right">{{ formatarNumero(i.areaConstruida, ' m²') }}</td>
         </tr>

@@ -17,13 +17,13 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.regex.Pattern;
 
-/** Imóvel ocupado por uma Unidade da Defensoria (próprio, cedido ou alugado). */
+/** Imóvel ocupado por uma Unidade da Defensoria; o tipo vem da tabela de apoio e funciona como próprio, cedido ou alugado. */
 @Entity
 @Table(schema = "imoveis", name = "imovel")
 public class Imovel extends EntidadeAuditavel {
 
     /** O que se digita no cadastro do imóvel (as características ficam à parte). */
-    public record Dados(String nome, String sigla, Long regionalId, Ocupacao ocupacao, Boolean ativo, String cep,
+    public record Dados(String nome, String sigla, Long regionalId, Long tipoImovelId, Boolean ativo, String cep,
                         String logradouro, String numero, String complemento, String bairro, String municipio,
                         String uf, String matricula, String cartorio, String inscricaoIptu, String proprietario,
                         String instrumentoCessao, LocalDate cessaoFim, LocalDate dataOcupacao,
@@ -44,6 +44,10 @@ public class Imovel extends EntidadeAuditavel {
     @Column(name = "regional_id")
     private Long regionalId;
 
+    @Column(name = "tipo_imovel_id", nullable = false)
+    private Long tipoImovelId;
+
+    /** Natureza do tipo do imóvel (próprio, cedido ou alugado), copiada do tipo ao salvar. */
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 10)
     private Ocupacao ocupacao;
@@ -130,11 +134,13 @@ public class Imovel extends EntidadeAuditavel {
     @Column(name = "valor", nullable = false, length = 200)
     private Map<Long, String> caracteristicas = new HashMap<>();
 
-    public void alterar(Dados d) {
+    /** @param natureza como funciona o tipo escolhido (vem da tabela de tipos de imóvel) */
+    public void alterar(Dados d, Ocupacao natureza) {
         this.nome = Textos.obrigatorio(d.nome(), 150, "O nome da Unidade");
         this.sigla = Textos.opcional(d.sigla(), 20, "A sigla");
         this.regionalId = d.regionalId();
-        this.ocupacao = Textos.exigir(d.ocupacao(), "Se o imóvel é próprio, cedido ou alugado");
+        this.tipoImovelId = Textos.exigir(d.tipoImovelId(), "O tipo do imóvel");
+        this.ocupacao = Textos.exigir(natureza, "O tipo do imóvel");
         this.ativo = d.ativo() == null || d.ativo();
         String c = Textos.opcional(d.cep(), 9, "O CEP");
         if (c != null && !CEP.matcher(c).matches()) {
@@ -196,6 +202,10 @@ public class Imovel extends EntidadeAuditavel {
 
     public Long getRegionalId() {
         return regionalId;
+    }
+
+    public Long getTipoImovelId() {
+        return tipoImovelId;
     }
 
     public Ocupacao getOcupacao() {

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { formatarMoeda } from '../receita/formato'
-import { formatarNumero, type LinhaPainel, OCUPACOES, type Ocupacao, opcoesApoio, useApoioImoveis, usePainelImoveis } from './imoveis'
+import { formatarNumero, type LinhaPainel, OCUPACOES, opcoesApoio, useApoioImoveis, usePainelImoveis } from './imoveis'
 
 /** Painel de imóveis: quanto custa cada Unidade no ano, agrupado por regional, e os avisos de todas. */
 const anoAtual = new Date().getFullYear()
@@ -38,9 +38,16 @@ function somar(l: LinhaPainel[]) {
   }
 }
 const totais = computed(() => somar(unidades.value))
-const porOcupacao = computed(() =>
-  (Object.keys(OCUPACOES) as Ocupacao[]).map((o) => ({ o, n: unidades.value.filter((u) => u.ocupacao === o).length })),
-)
+const tipos = useApoioImoveis('TIPO_IMOVEL')
+function nomeTipo(id: number) {
+  return tipos.data.value?.find((t) => t.id === id)?.descricao ?? ''
+}
+/** Quantas Unidades de cada tipo do imóvel (só os tipos que aparecem). */
+const porTipo = computed(() => {
+  const m = new Map<number, number>()
+  for (const u of unidades.value) m.set(u.tipoImovelId, (m.get(u.tipoImovelId) ?? 0) + 1)
+  return [...m.entries()].map(([id, n]) => ({ id, n, tipo: nomeTipo(id) })).sort((a, b) => a.tipo.localeCompare(b.tipo))
+})
 const avisos = computed(() => painel.data.value?.avisos ?? [])
 const avisosExibidos = computed(() => (verTodosAvisos.value ? avisos.value : avisos.value.slice(0, 8)))
 const vencidos = computed(() => avisos.value.filter((a) => a.gravidade === 'VENCIDO').length)
@@ -77,7 +84,7 @@ const vencidos = computed(() => avisos.value.filter((a) => a.gravidade === 'VENC
             <p class="rotulo">Unidades em uso</p>
             <p class="valor">{{ unidades.length }}</p>
             <p class="texto-secundario q-my-none">
-              <template v-for="(c, i) in porOcupacao" :key="c.o">{{ i ? ' · ' : '' }}{{ c.n }} {{ OCUPACOES[c.o].rotulo.toLowerCase() }}{{ c.n === 1 ? '' : 's' }}</template>
+              <template v-for="(c, i) in porTipo" :key="c.id">{{ i ? ' · ' : '' }}{{ c.tipo }}: {{ c.n }}</template>
             </p>
           </div>
         </div>
@@ -130,7 +137,7 @@ const vencidos = computed(() => avisos.value.filter((a) => a.gravidade === 'VENC
         <thead>
           <tr>
             <th class="text-left">Unidade</th>
-            <th class="text-left">Ocupação</th>
+            <th class="text-left">Tipo</th>
             <th class="text-right">Área construída</th>
             <th class="text-right">Manutenção {{ ano }}</th>
             <th class="text-right">Manutenção por m²</th>
@@ -155,7 +162,7 @@ const vencidos = computed(() => avisos.value.filter((a) => a.gravidade === 'VENC
                 <router-link :to="`/imoveis/${u.imovelId}?aba=custo`">{{ u.nome }}</router-link>
                 <span class="texto-secundario"> · {{ u.municipio }}</span>
               </td>
-              <td>{{ OCUPACOES[u.ocupacao].rotulo }}</td>
+              <td><q-icon :name="OCUPACOES[u.ocupacao].icone" color="primary" class="q-mr-xs" />{{ nomeTipo(u.tipoImovelId) }}</td>
               <td class="text-right">{{ formatarNumero(u.areaConstruida, ' m²') }}</td>
               <td class="text-right codigo">{{ formatarMoeda(u.custeio) }}</td>
               <td class="text-right codigo">{{ u.custoM2 != null ? formatarMoeda(u.custoM2) : '—' }}</td>

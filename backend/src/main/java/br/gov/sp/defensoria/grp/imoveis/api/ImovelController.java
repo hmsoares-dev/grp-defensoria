@@ -43,7 +43,7 @@ import org.springframework.web.bind.annotation.RestController;
 class ImovelController {
 
     /** Cadastro do imóvel com as características respondidas (id da característica → resposta). */
-    record DadosImovel(String nome, String sigla, Long regionalId, Ocupacao ocupacao, Boolean ativo, String cep,
+    record DadosImovel(String nome, String sigla, Long regionalId, Long tipoImovelId, Boolean ativo, String cep,
                        String logradouro, String numero, String complemento, String bairro, String municipio,
                        String uf, String matricula, String cartorio, String inscricaoIptu, String proprietario,
                        String instrumentoCessao, LocalDate cessaoFim, LocalDate dataOcupacao,
@@ -52,18 +52,20 @@ class ImovelController {
                        Integer vagasVisitantes, Integer vagasPcd, Integer acessosEntrada, String observacao,
                        Map<Long, String> caracteristicas) {
         Imovel.Dados dados() {
-            return new Imovel.Dados(nome, sigla, regionalId, ocupacao, ativo, cep, logradouro, numero, complemento,
+            return new Imovel.Dados(nome, sigla, regionalId, tipoImovelId, ativo, cep, logradouro, numero, complemento,
                     bairro, municipio, uf, matricula, cartorio, inscricaoIptu, proprietario, instrumentoCessao,
                     cessaoFim, dataOcupacao, dataDesocupacao, valorImovel, areaTerreno, areaConstruida, pisos,
                     elevadores, vagasServidores, vagasVisitantes, vagasPcd, acessosEntrada, observacao);
         }
     }
 
-    record ResumoDto(Long id, String nome, String sigla, Long regionalId, String regional, Ocupacao ocupacao,
+    record ResumoDto(Long id, String nome, String sigla, Long regionalId, String regional, Long tipoImovelId,
+                     String tipoImovel, Ocupacao ocupacao,
                      String endereco, String municipio, BigDecimal areaConstruida, boolean ativo) {
     }
 
-    record ImovelDto(Long id, String nome, String sigla, Long regionalId, String regional, Ocupacao ocupacao,
+    record ImovelDto(Long id, String nome, String sigla, Long regionalId, String regional, Long tipoImovelId,
+                     String tipoImovel, Ocupacao ocupacao,
                      boolean ativo, String cep, String logradouro, String numero, String complemento, String bairro,
                      String municipio, String uf, String matricula, String cartorio, String inscricaoIptu,
                      String proprietario, String instrumentoCessao, LocalDate cessaoFim, LocalDate dataOcupacao,
@@ -121,7 +123,7 @@ class ImovelController {
     private ImovelDto dto(Imovel i) {
         Map<Long, ItemApoioImovel> a = apoio();
         return new ImovelDto(i.getId(), i.getNome(), i.getSigla(), i.getRegionalId(), descricao(a, i.getRegionalId()),
-                i.getOcupacao(), i.isAtivo(), i.getCep(), i.getLogradouro(), i.getNumero(), i.getComplemento(),
+                i.getTipoImovelId(), descricao(a, i.getTipoImovelId()), i.getOcupacao(), i.isAtivo(), i.getCep(), i.getLogradouro(), i.getNumero(), i.getComplemento(),
                 i.getBairro(), i.getMunicipio(), i.getUf(), i.getMatricula(), i.getCartorio(), i.getInscricaoIptu(),
                 i.getProprietario(), i.getInstrumentoCessao(), i.getCessaoFim(), i.getDataOcupacao(),
                 i.getDataDesocupacao(), i.getValorImovel(), i.getAreaTerreno(), i.getAreaConstruida(), i.getPisos(),
@@ -135,7 +137,8 @@ class ImovelController {
     List<ResumoDto> listar() {
         Map<Long, ItemApoioImovel> a = apoio();
         return servico.imoveis().stream().map(i -> new ResumoDto(i.getId(), i.getNome(), i.getSigla(),
-                i.getRegionalId(), descricao(a, i.getRegionalId()), i.getOcupacao(), i.enderecoResumido(),
+                i.getRegionalId(), descricao(a, i.getRegionalId()), i.getTipoImovelId(), descricao(a, i.getTipoImovelId()),
+                i.getOcupacao(), i.enderecoResumido(),
                 i.getMunicipio(), i.getAreaConstruida(), i.isAtivo())).toList();
     }
 
