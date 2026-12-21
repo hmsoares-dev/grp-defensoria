@@ -3,3 +3,10 @@ spring:
   autoconfigure:
     exclude:
       - org.springframework.boot.security.oauth2.server.resource.autoconfigure.servlet.OAuth2ResourceServerAutoConfiguration
+
+# Documentação da API em http://localhost:8080/swagger-ui.html só no computador local
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
