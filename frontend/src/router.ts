@@ -117,6 +117,45 @@ rotas.push(
   ),
 )
 
+// ---------- Módulo Plano de Contratações Anual ----------
+rotas.push(
+  { path: '/pca/demandas', name: 'demandas', component: () => import('./features/pca/DemandasPage.vue') },
+  // Sem meta.nivel: quem só registra demandas (perfil Requisitante) também usa esta tela.
+  { path: '/pca/demandas/nova', name: 'nova-demanda', component: () => import('./features/pca/DemandaPage.vue') },
+  {
+    path: '/pca/demandas/:id(\\d+)',
+    name: 'demanda',
+    component: () => import('./features/pca/DemandaPage.vue'),
+    props: (r) => ({ id: Number(r.params.id) }),
+  },
+  { path: '/pca', name: 'pcas', component: () => import('./features/pca/PcasPage.vue') },
+  {
+    path: '/pca/planos/:id(\\d+)',
+    name: 'pca',
+    component: () => import('./features/pca/PcaPage.vue'),
+    props: (r) => ({ id: Number(r.params.id) }),
+  },
+)
+
+// ---------- Módulo Licitações ----------
+rotas.push(
+  { path: '/licitacoes', name: 'licitacoes', component: () => import('./features/licitacoes/PainelLicitacoesPage.vue') },
+  { path: '/licitacoes/processos', name: 'processos', component: () => import('./features/licitacoes/ProcessosPage.vue') },
+  {
+    path: '/licitacoes/processos/novo',
+    name: 'novo-processo',
+    component: () => import('./features/licitacoes/ProcessoPage.vue'),
+    meta: { nivel: 'EDICAO' },
+  },
+  {
+    path: '/licitacoes/processos/:id(\\d+)',
+    name: 'processo',
+    component: () => import('./features/licitacoes/ProcessoPage.vue'),
+    props: (r) => ({ id: Number(r.params.id) }),
+  },
+  { path: '/licitacoes/pncp', name: 'pncp', component: () => import('./features/licitacoes/PncpPage.vue') },
+)
+
 // ---------- Módulo de Contratos ----------
 rotas.push(
   { path: '/contratos', name: 'contratos', component: () => import('./features/contratos/ContratosPage.vue') },

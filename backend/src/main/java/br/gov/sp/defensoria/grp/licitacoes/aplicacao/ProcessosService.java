@@ -1,0 +1,448 @@
+package br.gov.sp.defensoria.grp.licitacoes.aplicacao;
+
+import br.gov.sp.defensoria.grp.comum.RecursoNaoEncontradoException;
+import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
+import br.gov.sp.defensoria.grp.comum.UnidadeGestora;
+import br.gov.sp.defensoria.grp.contratos.ContratosParaLicitacoes;
+import br.gov.sp.defensoria.grp.licitacoes.aplicacao.DominioPncpService.Tabela;
+import br.gov.sp.defensoria.grp.licitacoes.dominio.ArquivoProcesso;
+import br.gov.sp.defensoria.grp.licitacoes.dominio.Cotacao;
+import br.gov.sp.defensoria.grp.licitacoes.dominio.DocumentoPlanejamento;
+import br.gov.sp.defensoria.grp.licitacoes.dominio.Enums.ConclusaoParecer;
+import br.gov.sp.defensoria.grp.licitacoes.dominio.Enums.MetodoCalculo;
+import br.gov.sp.defensoria.grp.licitacoes.dominio.Enums.SituacaoItem;
+import br.gov.sp.defensoria.grp.licitacoes.dominio.Enums.SituacaoProcesso;
+import br.gov.sp.defensoria.grp.licitacoes.dominio.Enums.TipoDocumento;
+import br.gov.sp.defensoria.grp.licitacoes.dominio.Fase;
+import br.gov.sp.defensoria.grp.licitacoes.dominio.FaseProcesso;
+import br.gov.sp.defensoria.grp.licitacoes.dominio.ItemPca;
+import br.gov.sp.defensoria.grp.licitacoes.dominio.ItemProcesso;
+import br.gov.sp.defensoria.grp.licitacoes.dominio.ProcessoContratacao;
+import br.gov.sp.defensoria.grp.licitacoes.dominio.SecaoDocumento;
+import br.gov.sp.defensoria.grp.licitacoes.dominio.Textos;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Processo de contratação: itens (do PCA), pesquisa de preços, ETP e TR, dados da fase preparatória,
+ * andamento das fases, resultado por item e arquivos.
+ */
+@Service
+@Transactional
+public class ProcessosService {
+
+    /** Pendência que impede sair da fase preparatória (ou só um aviso, se bloqueia = false). */
+    public record Pendencia(String mensagem, String aba, boolean bloqueia) {
+    }
+
+    private final ProcessoRepository processos;
+    private final ItemProcessoRepository itens;
+    private final FaseProcessoRepository fases;
+    private final DocumentoPlanejamentoRepository documentos;
+    private final ArquivoProcessoRepository arquivos;
+    private final PlanejamentoService planejamento;
+    private final DominioPncpService dominio;
+    private final ContratosParaLicitacoes contratos;
+
+    ProcessosService(ProcessoRepository processos, ItemProcessoRepository itens, FaseProcessoRepository fases,
+                     DocumentoPlanejamentoRepository documentos, ArquivoProcessoRepository arquivos,
+                     PlanejamentoService planejamento, DominioPncpService dominio, ContratosParaLicitacoes contratos) {
+        this.processos = processos;
+        this.itens = itens;
+        this.fases = fases;
+        this.documentos = documentos;
+        this.arquivos = arquivos;
+        this.planejamento = planejamento;
+        this.dominio = dominio;
+        this.contratos = contratos;
+    }
+
+    // ---------- Processo ----------
+
+    @Transactional(readOnly = true)
+    public List<ProcessoContratacao> processos() {
+        return processos.listar();
+    }
+
+    @Transactional(readOnly = true)
+    public ProcessoContratacao processo(Long id) {
+        return processos.findById(id).orElseThrow(() -> new RecursoNaoEncontradoException("Processo não encontrado."));
+    }
+
+    private void validarCodigos(ProcessoContratacao.Dados d, ProcessoContratacao atual) {
+        boolean novo = atual == null;
+        dominio.exigir(Tabela.MODALIDADE, d.modalidade(), novo ? null : atual.getModalidade());
+        dominio.exigir(Tabela.INSTRUMENTO_CONVOCATORIO, d.instrumentoConvocatorio(), novo ? null : atual.getInstrumentoConvocatorio());
+        dominio.exigir(Tabela.MODO_DISPUTA, d.modoDisputa(), novo ? null : atual.getModoDisputa());
+        dominio.exigir(Tabela.CRITERIO_JULGAMENTO, d.criterioJulgamento(), novo ? null : atual.getCriterioJulgamento());
+        dominio.exigir(Tabela.AMPARO_LEGAL, d.amparoLegal(), novo ? null : atual.getAmparoLegal());
+    }
+
+    public ProcessoContratacao criar(ProcessoContratacao.Dados d) {
+        UnidadeGestora ug = planejamento.unidade(d.unidadeGestoraId(), null);
+        int ano = LocalDate.now().getYear();
+        ProcessoContratacao p = new ProcessoContratacao(ug, ano, processos.ultimoNumero(ug.getId(), (short) ano) + 1);
+        validarCodigos(d, null);
+        p.alterar(d);
+        processos.save(p);
+        fases.save(new FaseProcesso(p.getId(), Fase.PREPARATORIA, LocalDate.now(), null));
+        return p;
+    }
+
+    public ProcessoContratacao alterar(Long id, ProcessoContratacao.Dados d) {
+        ProcessoContratacao p = processo(id);
+        if (d.unidadeGestoraId() != null && !d.unidadeGestoraId().equals(p.getUnidadeGestora().getId())) {
+            throw new RegraNegocioException("A Unidade Gestora do processo não muda.");
+        }
+        validarCodigos(d, p);
+        p.alterar(d);
+        return p;
+    }
+
+    public void excluir(Long id) {
+        ProcessoContratacao p = processo(id);
+        if (p.getFase() != Fase.PREPARATORIA || p.publicado()) {
+            throw new RegraNegocioException("Só um processo na fase preparatória, ainda não publicado, pode ser excluído. Depois disso, revogue ou anule.");
+        }
+        processos.delete(p);
+    }
+
+    public ProcessoContratacao alterarPreparatoria(Long id, ProcessoContratacao.DadosPreparatoria d) {
+        ProcessoContratacao p = processo(id);
+        p.alterarPreparatoria(d, LocalDate.now());
+        return p;
+    }
+
+    // ---------- Itens ----------
+
+    @Transactional(readOnly = true)
+    public List<ItemProcesso> itens(Long processoId) {
+        return itens.findAllByProcessoIdOrderByNumeroItem(processoId);
+    }
+
+    @Transactional(readOnly = true)
+    public ItemProcesso item(Long processoId, Long itemId) {
+        ItemProcesso i = itens.findById(itemId).orElseThrow(() -> new RecursoNaoEncontradoException("Item não encontrado."));
+        if (!i.getProcesso().getId().equals(processoId)) {
+            throw new RecursoNaoEncontradoException("Item não encontrado.");
+        }
+        return i;
+    }
+
+    /** Traz itens do PCA para o processo (mesma UG; o item não pode estar em outro processo em andamento). */
+    public List<ItemProcesso> incluirDoPca(Long processoId, List<Long> itensPca) {
+        ProcessoContratacao p = processo(processoId);
+        p.exigirPreparatoria();
+        if (itensPca == null || itensPca.isEmpty()) {
+            throw new RegraNegocioException("Escolha os itens do PCA.");
+        }
+        int numero = itens.ultimoNumero(processoId);
+        List<ItemProcesso> novos = new ArrayList<>();
+        List<ItemProcesso> emUso = itens.doPca(itensPca);
+        for (Long id : itensPca) {
+            ItemPca ip = planejamento.itemPca(id);
+            if (!ip.getPca().getUnidadeGestora().getId().equals(p.getUnidadeGestora().getId())) {
+                throw new RegraNegocioException("O item " + ip.getNumeroItem() + " é do PCA de outra Unidade Gestora.");
+            }
+            if (ip.isExcluido()) {
+                throw new RegraNegocioException("O item " + ip.getNumeroItem() + " foi excluído do PCA.");
+            }
+            emUso.stream().filter(u -> u.getItemPca().getId().equals(id)
+                            && (u.getProcesso().getId().equals(processoId) || !u.getProcesso().getSituacao().encerrada()
+                            || u.getSituacao() == SituacaoItem.HOMOLOGADO))
+                    .findFirst().ifPresent(u -> {
+                        throw new RegraNegocioException("O item " + ip.getNumeroItem() + " do PCA já está no processo "
+                                + u.getProcesso().numeroAno() + ".");
+                    });
+            ItemProcesso i = new ItemProcesso(p, ++numero, ip);
+            String codigo = ip.getCodigoItem() != null && ip.getCodigoItem().length() <= 20 ? ip.getCodigoItem() : null;
+            String unidade = ip.getUnidadeFornecimento().length() > 30 ? ip.getUnidadeFornecimento().substring(0, 30)
+                    : ip.getUnidadeFornecimento();
+            i.alterar(new ItemProcesso.Dados(id, ip.getTipo(), codigo, ip.getDescricao(), unidade,
+                    ip.getQuantidade().signum() > 0 ? ip.getQuantidade() : BigDecimal.ONE, null, null, false));
+            novos.add(itens.save(i));
+        }
+        return novos;
+    }
+
+    public ItemProcesso salvarItem(Long processoId, Long itemId, ItemProcesso.Dados d) {
+        ProcessoContratacao p = processo(processoId);
+        p.exigirPreparatoria();
+        ItemProcesso i = itemId == null ? new ItemProcesso(p, itens.ultimoNumero(processoId) + 1, null) : item(processoId, itemId);
+        dominio.exigir(Tabela.CRITERIO_JULGAMENTO, d.criterioJulgamento(), itemId == null ? null : i.getCriterioJulgamento());
+        dominio.exigir(Tabela.TIPO_BENEFICIO, d.tipoBeneficio(), itemId == null ? null : i.getTipoBeneficio());
+        i.alterar(d);
+        return itens.save(i);
+    }
+
+    public void excluirItem(Long processoId, Long itemId) {
+        processo(processoId).exigirPreparatoria();
+        itens.delete(item(processoId, itemId));
+    }
+
+    // ---------- Pesquisa de preços ----------
+
+    public ItemProcesso incluirCotacao(Long processoId, Long itemId, Cotacao.Dados d) {
+        processo(processoId).exigirPreparatoria();
+        ItemProcesso i = item(processoId, itemId);
+        i.incluirCotacao(d, LocalDate.now());
+        return itens.saveAndFlush(i);
+    }
+
+    public ItemProcesso alterarCotacao(Long processoId, Long itemId, Long cotacaoId, Cotacao.Dados d) {
+        processo(processoId).exigirPreparatoria();
+        ItemProcesso i = item(processoId, itemId);
+        i.alterarCotacao(cotacaoId, d, LocalDate.now());
+        return i;
+    }
+
+    public ItemProcesso excluirCotacao(Long processoId, Long itemId, Long cotacaoId) {
+        processo(processoId).exigirPreparatoria();
+        ItemProcesso i = item(processoId, itemId);
+        i.excluirCotacao(cotacaoId);
+        return i;
+    }
+
+    public ItemProcesso definirCalculo(Long processoId, Long itemId, MetodoCalculo metodo, String justificativa) {
+        processo(processoId).exigirPreparatoria();
+        ItemProcesso i = item(processoId, itemId);
+        i.definirCalculo(metodo, justificativa);
+        return i;
+    }
+
+    // ---------- ETP e TR ----------
+
+    public DocumentoPlanejamento documento(Long processoId, TipoDocumento tipo) {
+        processo(processoId);
+        return documentos.findByProcessoIdAndTipo(processoId, tipo)
+                .orElseGet(() -> documentos.save(new DocumentoPlanejamento(processoId, tipo)));
+    }
+
+    public DocumentoPlanejamento salvarDocumento(Long processoId, TipoDocumento tipo, String responsavel,
+                                                 Map<SecaoDocumento, String> secoes) {
+        processo(processoId).exigirPreparatoria();
+        DocumentoPlanejamento d = documento(processoId, tipo);
+        d.alterar(responsavel, secoes);
+        return d;
+    }
+
+    public DocumentoPlanejamento concluirDocumento(Long processoId, TipoDocumento tipo) {
+        processo(processoId).exigirPreparatoria();
+        DocumentoPlanejamento d = documento(processoId, tipo);
+        d.concluir(planejamento.login());
+        return d;
+    }
+
+    public DocumentoPlanejamento dispensarDocumento(Long processoId, TipoDocumento tipo, String justificativa) {
+        processo(processoId).exigirPreparatoria();
+        DocumentoPlanejamento d = documento(processoId, tipo);
+        d.dispensar(justificativa, planejamento.login());
+        return d;
+    }
+
+    public DocumentoPlanejamento reabrirDocumento(Long processoId, TipoDocumento tipo) {
+        processo(processoId).exigirPreparatoria();
+        DocumentoPlanejamento d = documento(processoId, tipo);
+        d.reabrir();
+        return d;
+    }
+
+    // ---------- Fases ----------
+
+    @Transactional(readOnly = true)
+    public List<FaseProcesso> historico(Long processoId) {
+        return fases.findAllByProcessoIdOrderByInicioAscIdAsc(processoId);
+    }
+
+    /** O que falta para sair da fase preparatória (art. 18 e art. 72 da Lei 14.133/2021). */
+    @Transactional(readOnly = true)
+    public List<Pendencia> pendencias(Long processoId) {
+        ProcessoContratacao p = processo(processoId);
+        List<Pendencia> lista = new ArrayList<>();
+        if (p.getFase() != Fase.PREPARATORIA) {
+            return lista;
+        }
+        List<ItemProcesso> its = itens(processoId);
+        if (its.isEmpty()) {
+            lista.add(new Pendencia("Inclua os itens (do PCA ou fora dele).", "itens", true));
+        }
+        if (its.stream().anyMatch(i -> i.getItemPca() == null) && p.getJustificativaForaPca() == null) {
+            lista.add(new Pendencia("Há itens fora do PCA: justifique a contratação não prevista no plano.", "dados", true));
+        }
+        its.stream().map(ItemProcesso::pendenciaPesquisa).filter(Objects::nonNull)
+                .forEach(m -> lista.add(new Pendencia(m, "pesquisa", true)));
+        LocalDate hoje = LocalDate.now();
+        its.forEach(i -> i.getCotacoes().stream().filter(c -> !c.isDescartada() && c.antiga(hoje)).findFirst()
+                .ifPresent(c -> lista.add(new Pendencia("Item " + i.getNumeroItem() + ": há preço antigo para a fonte ("
+                        + c.getOrigem() + "); confira se ainda vale.", "pesquisa", false))));
+        documentos.findByProcessoIdAndTipo(processoId, TipoDocumento.ETP).filter(DocumentoPlanejamento::pronto)
+                .ifPresentOrElse(d -> { }, () -> lista.add(new Pendencia(
+                        "Conclua o Estudo Técnico Preliminar (ou dispense, com justificativa).", "etp", true)));
+        documentos.findByProcessoIdAndTipo(processoId, TipoDocumento.TR).filter(DocumentoPlanejamento::pronto)
+                .ifPresentOrElse(d -> { }, () -> lista.add(new Pendencia(
+                        "Conclua o Termo de Referência.", "tr", true)));
+        if (p.getParecerJuridicoConclusao() == null) {
+            lista.add(new Pendencia("Registre o parecer jurídico (art. 53).", "preparatoria", true));
+        } else if (p.getParecerJuridicoConclusao() == ConclusaoParecer.DESFAVORAVEL) {
+            lista.add(new Pendencia("O parecer jurídico foi desfavorável: a autoridade deve motivar a continuidade.",
+                    "preparatoria", false));
+        }
+        if (p.getDisponibilidadeOrcamentaria() == null) {
+            lista.add(new Pendencia("Informe a disponibilidade orçamentária (dotação, reserva ou pré-empenho).",
+                    "preparatoria", true));
+        }
+        if (p.getAutorizacaoData() == null || p.getAutorizacaoAutoridade() == null) {
+            lista.add(new Pendencia("Registre a autorização da autoridade competente.", "preparatoria", true));
+        }
+        if (p.getInstrumentoConvocatorio() != 3) {
+            if (p.getNumeroCompra() == null) {
+                lista.add(new Pendencia("Informe o número do " + (p.getInstrumentoConvocatorio() == 1 ? "edital" : "aviso") + ".", "dados", true));
+            }
+            if (p.getDataAberturaProposta() == null || p.getDataEncerramentoProposta() == null) {
+                lista.add(new Pendencia("Informe a abertura e o encerramento do recebimento de propostas.", "dados", true));
+            }
+        }
+        return lista;
+    }
+
+    public ProcessoContratacao avancar(Long processoId, Fase nova, LocalDate data, String observacao) {
+        ProcessoContratacao p = processo(processoId);
+        LocalDate quando = Textos.exigir(data, "A data de início da fase");
+        if (quando.isAfter(LocalDate.now())) {
+            throw new RegraNegocioException("A data de início da fase não pode ser futura.");
+        }
+        if (p.getFase() == Fase.PREPARATORIA) {
+            List<String> bloqueios = pendencias(processoId).stream().filter(Pendencia::bloqueia).map(Pendencia::mensagem).toList();
+            if (!bloqueios.isEmpty()) {
+                throw new RegraNegocioException("Antes de sair da fase preparatória: " + String.join(" ", bloqueios));
+            }
+        }
+        List<Fase> proximas = p.proximasFases();
+        if (!proximas.isEmpty() && nova != proximas.getFirst() && proximas.contains(nova)
+                && (observacao == null || observacao.isBlank())) {
+            throw new RegraNegocioException("Para pular a fase “" + proximas.getFirst().nome(p.getForma())
+                    + "”, explique na observação.");
+        }
+        p.avancar(nova);
+        trocarFase(p, nova, quando, observacao);
+        return p;
+    }
+
+    public ProcessoContratacao voltar(Long processoId, Fase anterior, String motivo) {
+        ProcessoContratacao p = processo(processoId);
+        Textos.obrigatorio(motivo, 2000, "O motivo de voltar a fase");
+        p.voltar(anterior);
+        trocarFase(p, anterior, LocalDate.now(), motivo);
+        return p;
+    }
+
+    private void trocarFase(ProcessoContratacao p, Fase nova, LocalDate data, String observacao) {
+        List<FaseProcesso> h = historico(p.getId());
+        h.stream().filter(f -> f.getFim() == null).forEach(f -> {
+            if (data.isBefore(f.getInicio())) {
+                throw new RegraNegocioException("A data não pode ser anterior ao início da fase atual ("
+                        + f.getInicio().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) + ").");
+            }
+            f.encerrar(data);
+        });
+        FaseProcesso f = new FaseProcesso(p.getId(), nova, data, observacao);
+        if (nova == Fase.ENCERRADA) {
+            f.encerrar(data);
+        }
+        fases.save(f);
+    }
+
+    public ProcessoContratacao suspender(Long processoId, String motivo) {
+        ProcessoContratacao p = processo(processoId);
+        p.suspender(motivo);
+        return p;
+    }
+
+    public ProcessoContratacao retomar(Long processoId) {
+        ProcessoContratacao p = processo(processoId);
+        p.retomar();
+        return p;
+    }
+
+    /** Encerra o processo e acerta a situação dos itens que ainda estavam em andamento. */
+    public ProcessoContratacao encerrar(Long processoId, SituacaoProcesso nova, String motivo, LocalDate data) {
+        ProcessoContratacao p = processo(processoId);
+        List<ItemProcesso> its = itens(processoId);
+        if (nova == SituacaoProcesso.HOMOLOGADA) {
+            List<String> abertos = its.stream().filter(i -> i.getSituacao() == SituacaoItem.EM_ANDAMENTO)
+                    .map(i -> String.valueOf(i.getNumeroItem())).toList();
+            if (!abertos.isEmpty()) {
+                throw new RegraNegocioException("Registre o resultado dos itens " + String.join(", ", abertos) + " antes de homologar.");
+            }
+            if (its.stream().noneMatch(i -> i.getSituacao() == SituacaoItem.HOMOLOGADO)) {
+                throw new RegraNegocioException("Nenhum item foi homologado: o processo é deserto ou fracassado.");
+            }
+        }
+        p.encerrar(nova, motivo, data, LocalDate.now());
+        SituacaoItem dosAbertos = switch (nova) {
+            case DESERTA -> SituacaoItem.DESERTO;
+            case FRACASSADA -> SituacaoItem.FRACASSADO;
+            default -> SituacaoItem.CANCELADO;
+        };
+        its.stream().filter(i -> i.getSituacao() == SituacaoItem.EM_ANDAMENTO).forEach(i -> i.registrarResultado(
+                new ItemProcesso.DadosResultado(dosAbertos, null, null, null, null, data), LocalDate.now()));
+        trocarFase(p, Fase.ENCERRADA, data, motivo);
+        return p;
+    }
+
+    public ItemProcesso registrarResultado(Long processoId, Long itemId, ItemProcesso.DadosResultado d) {
+        ProcessoContratacao p = processo(processoId);
+        p.exigirEmAndamento();
+        if (p.getFase() == Fase.PREPARATORIA || p.getFase() == Fase.DIVULGACAO) {
+            throw new RegraNegocioException("O resultado dos itens é registrado depois das propostas.");
+        }
+        if (d.fornecedorId() != null && contratos.fornecedores(List.of(d.fornecedorId())).isEmpty()) {
+            throw new RegraNegocioException("Fornecedor não encontrado.");
+        }
+        ItemProcesso i = item(processoId, itemId);
+        i.registrarResultado(d, LocalDate.now());
+        return i;
+    }
+
+    // ---------- Arquivos ----------
+
+    @Transactional(readOnly = true)
+    public List<ArquivoProcesso> arquivos(Long processoId) {
+        return arquivos.findAllByProcessoIdOrderById(processoId);
+    }
+
+    @Transactional(readOnly = true)
+    public ArquivoProcesso arquivo(Long processoId, Long arquivoId) {
+        ArquivoProcesso a = arquivos.findById(arquivoId).orElseThrow(() -> new RecursoNaoEncontradoException("Arquivo não encontrado."));
+        if (!a.getProcessoId().equals(processoId)) {
+            throw new RecursoNaoEncontradoException("Arquivo não encontrado.");
+        }
+        return a;
+    }
+
+    public ArquivoProcesso incluirArquivo(Long processoId, Integer tipoDocumento, String titulo, String nome,
+                                          String tipoConteudo, byte[] conteudo) {
+        processo(processoId);
+        dominio.exigir(Tabela.TIPO_DOCUMENTO, tipoDocumento, null);
+        return arquivos.save(new ArquivoProcesso(processoId, tipoDocumento, titulo, nome, tipoConteudo, conteudo));
+    }
+
+    public void excluirArquivo(Long processoId, Long arquivoId) {
+        ArquivoProcesso a = arquivo(processoId, arquivoId);
+        if (a.enviado()) {
+            throw new RegraNegocioException("O arquivo já foi publicado no PNCP e não pode ser excluído aqui.");
+        }
+        arquivos.delete(a);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ContratosParaLicitacoes.Instrumento> instrumentos(Long processoId) {
+        return contratos.instrumentosDoProcesso(processo(processoId).getProcessoAdministrativo());
+    }
+}

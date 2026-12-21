@@ -45,7 +45,8 @@ function vazio(): DadosContrato {
     unidadeGestoraId: null,
     numero: null,
     ano: new Date().getFullYear(),
-    processoAdministrativo: '',
+    // Vindo de um processo de contratação (Planejamento e Licitações), o processo já vem preenchido.
+    processoAdministrativo: new URLSearchParams(window.location.search).get('processo') ?? '',
     situacao: 'EM_EXECUCAO',
     objeto: '',
     justificativa: null,

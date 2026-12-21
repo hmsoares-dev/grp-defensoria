@@ -104,6 +104,19 @@ final class Descricoes {
             Map.entry("ObraImovel", "Obra do imóvel"),
             Map.entry("Servico", "Serviço do imóvel"),
             Map.entry("Vistoria", "Vistoria"),
+            // Planejamento e Licitações
+            Map.entry("ArquivoProcesso", "Arquivo da licitação"),
+            Map.entry("Cotacao", "Cotação da pesquisa de preços"),
+            Map.entry("Demanda", "Demanda (DFD)"),
+            Map.entry("DocumentoPlanejamento", "ETP ou termo de referência"),
+            Map.entry("EnvioPncp", "Envio ao PNCP"),
+            Map.entry("FaseProcesso", "Fase da licitação"),
+            Map.entry("ItemDemanda", "Item da demanda"),
+            Map.entry("ItemPca", "Item do PCA"),
+            Map.entry("ItemProcesso", "Item da licitação"),
+            Map.entry("Pca", "Plano de Contratações Anual"),
+            Map.entry("ProcessoContratacao", "Processo de contratação"),
+            Map.entry("UnidadePncp", "Unidade no PNCP"),
             // Tabelas
             Map.entry("AssinanteAr", "AR: assinatura"),
             Map.entry("Conta", "Conta"),
@@ -163,6 +176,9 @@ final class Descricoes {
      * Módulo do registro, pelo pacote da classe. Execução financeira e anexos são de Contratos, de
      * Despesa sem contrato ou de Atas, conforme o registro a que pertencem.
      */
+    /** Classes do pacote licitacoes que pertencem ao módulo Plano de Contratações Anual. */
+    private static final Set<String> DO_PCA = Set.of("Demanda", "ItemDemanda", "Pca", "ItemPca");
+
     static Area modulo(Class<?> classe, String[] propriedades, Object[] estado) {
         String nome = classe.getSimpleName();
         if (DE_TABELAS.contains(nome)) {
@@ -187,6 +203,7 @@ final class Descricoes {
             case "obras" -> Area.OBRAS;
             case "frota" -> Area.FROTA;
             case "imoveis" -> Area.IMOVEIS;
+            case "licitacoes" -> DO_PCA.contains(nome) ? Area.PCA : Area.LICITACOES;
             case "tabelas" -> Area.TABELAS;
             case "comum" -> nome.equals("Perfil") || nome.equals("Usuario") ? Area.PERFIS : Area.TABELAS;
             default -> Area.TABELAS;

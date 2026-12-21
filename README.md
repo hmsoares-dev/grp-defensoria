@@ -62,6 +62,8 @@ cd frontend && npm test          # componentes Vue (Vitest)
 |---|---|---|
 | Receita | `/receita` | Receita arrecadada (inclusão, estorno, exclusão lógica pelo Administrador), previsão mensal (LOA + revisões), previsto × realizado, fechamento de meses |
 | Orçamento | `/orcamento` | LOA (despesa fixada e receita estimada), POS e PLOA com comparação, importação de PDF/Excel, créditos adicionais, remanejamentos e saldo das dotações |
+| Plano de Contratações Anual (PCA) | `/pca` | Demandas das áreas e Unidades (DFD) e o plano anual: em elaboração → aprovado → publicado no PNCP. Aprovado ou publicado, fica fechado para inclusões; o publicado só é reaberto pelo Administrador ou pelo Master, com motivo |
+| Licitações | `/licitacoes` | Processos de contratação com ETP, TR, pesquisa de preços (IN SEGES 65/2021), fases, resultado e publicação no PNCP |
 | Contratos | `/contratos` | Contratos, aditivos e reajustes, execução financeira (empenho, NL, PD, pagamento), gestores e fiscais, ocorrências, IMR/glosas, ateste e sanções |
 | Atas de Registro de Preço | `/atas` | Atas, itens, pedidos de consumo e contratos a partir da ata |
 | Despesa sem contrato | `/despesas` | Despesas sem contrato com a mesma execução financeira dos contratos |
@@ -77,7 +79,8 @@ cd frontend && npm test          # componentes Vue (Vitest)
 Desde a migração V29, o acesso é configurado na tela **Perfis**: cada perfil tem, por módulo ou por tarefa
 (fechamento de meses, exclusão de lançamentos, publicar LOA/efetivar créditos, importar LOA/POS/PLOA etc.),
 um destes níveis: **Apenas consulta**, **Consulta, inclusão e alteração** ou **Acesso completo** (excluir exige
-acesso completo). Perfis que já vêm prontos: Administrador, Gestor, Operador, Operador de Contratos e Consulta.
+acesso completo). Perfis que já vêm prontos: Administrador, Master (acesso completo a tudo, menos Tabelas), Gestor, Operador, Operador de Contratos, Diretor de Contratos,
+Requisitante de demandas, Controle Interno e Corregedoria e Consulta.
 Cada perfil tem um "grupo no login" para ligá-lo a um grupo do AD. As regras de cada endereço da API ficam em
 `comum/acesso/RegrasDeAcesso.java`; no frontend, o menu e as telas mostram só o que o perfil enxerga.
 
@@ -87,6 +90,11 @@ Cada perfil tem um "grupo no login" para ligá-lo a um grupo do AD. As regras de
   O sistema mostra a conferência antes de gravar e guarda o arquivo original. Só quem tem a tarefa de importar.
 - **Audesp (TCE-SP):** em Obras, cada obra gera os arquivos JSON do Audesp e a atualização semestral gera um `.zip`
   com todas. Os códigos Audesp do município e da entidade ficam no cadastro da Unidade Gestora (Tabelas).
+
+- **PNCP:** o PCA (módulo PCA) e cada processo (módulo Licitações) têm a aba PNCP com a prévia do que será enviado
+  e o histórico de envios. O servidor usa `GRP_PNCP_AMBIENTE` (`TREINAMENTO`, padrão, ou `PRODUCAO`),
+  `GRP_PNCP_USUARIO` e `GRP_PNCP_SENHA` (usuário de sistema do órgão no PNCP). O CNPJ e o código de cada UG no
+  PNCP ficam em Licitações → Integração com o PNCP.
 
 ## Pendências
 

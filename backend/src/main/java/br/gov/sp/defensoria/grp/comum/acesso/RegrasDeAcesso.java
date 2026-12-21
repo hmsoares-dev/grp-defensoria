@@ -6,6 +6,12 @@ import static br.gov.sp.defensoria.grp.comum.acesso.Area.CONTRATOS;
 import static br.gov.sp.defensoria.grp.comum.acesso.Area.DESPESAS;
 import static br.gov.sp.defensoria.grp.comum.acesso.Area.FROTA;
 import static br.gov.sp.defensoria.grp.comum.acesso.Area.IMOVEIS;
+import static br.gov.sp.defensoria.grp.comum.acesso.Area.LICITACOES;
+import static br.gov.sp.defensoria.grp.comum.acesso.Area.LICITACOES_PNCP;
+import static br.gov.sp.defensoria.grp.comum.acesso.Area.PCA;
+import static br.gov.sp.defensoria.grp.comum.acesso.Area.PCA_APROVACAO;
+import static br.gov.sp.defensoria.grp.comum.acesso.Area.PCA_DEMANDAS;
+import static br.gov.sp.defensoria.grp.comum.acesso.Area.PCA_REABERTURA;
 import static br.gov.sp.defensoria.grp.comum.acesso.Area.OBRAS;
 import static br.gov.sp.defensoria.grp.comum.acesso.Area.OBRAS_REABERTURA;
 import static br.gov.sp.defensoria.grp.comum.acesso.Area.ORCAMENTO;
@@ -130,12 +136,27 @@ public class RegrasDeAcesso implements AuthorizationManager<RequestAuthorization
                     "/api/v1/alteracoes-orcamentarias/**", "/api/v1/propostas-orcamentarias/**",
                     "/api/v1/arquivos-loa/**", "/api/v1/arquivos-propostas/**"),
 
+            // Plano de Contratações Anual: demandas (também pela tarefa), análise, aprovação e publicação no PNCP;
+            // reabrir o PCA já publicado só com a tarefa própria (Administrador e Master)
+            regra(POST, fixo(EDICAO, PCA_REABERTURA), "/api/v1/pca/planos/*/reabertura-publicado"),
+            regra(POST, fixo(EDICAO, PCA_APROVACAO), "/api/v1/pca/demandas/*/analise", "/api/v1/pca/planos/*/aprovacao",
+                    "/api/v1/pca/planos/*/reabertura", "/api/v1/pca/planos/*/pncp"),
+            regra(QUALQUER, modulo(List.of(PCA, PCA_DEMANDAS), List.of()), "/api/v1/pca/demandas", "/api/v1/pca/demandas/**"),
+            regra(QUALQUER, modulo(List.of(PCA), List.of(LICITACOES)), "/api/v1/pca/**"),
+
+            // Licitações: processos e envio das contratações ao PNCP. O cadastro da UG no PNCP serve aos dois módulos.
+            regra(GET, modulo(List.of(LICITACOES, LICITACOES_PNCP), List.of(PCA)), "/api/v1/licitacoes/pncp/**",
+                    "/api/v1/licitacoes/processos/*/pncp/**", "/api/v1/licitacoes/dominios"),
+            regra(PUT, fixo(EDICAO, LICITACOES_PNCP, PCA_APROVACAO), "/api/v1/licitacoes/pncp/unidades/*"),
+            regra(QUALQUER, fixo(EDICAO, LICITACOES_PNCP), "/api/v1/licitacoes/pncp/**", "/api/v1/licitacoes/processos/*/pncp/**"),
+            regra(QUALQUER, modulo(List.of(LICITACOES), List.of(CONTRATOS, ATAS)), "/api/v1/licitacoes/**"),
+
             // Contratos, Atas e Despesa sem contrato (anexos e execução financeira são dos três)
             regra(POST, fixo(COMPLETO, CONTRATOS, ATAS, DESPESAS), "/api/v1/anexos/*/desativacao"),
             regra(QUALQUER, modulo(CONTRATOS, ATAS, DESPESAS), "/api/v1/anexos/**"),
             regra(QUALQUER, modulo(CONTRATOS, DESPESAS), "/api/v1/empenhos/**", "/api/v1/notas-lancamento/**",
                     "/api/v1/programacoes-desembolso/**", "/api/v1/pagamentos/**"),
-            regra(QUALQUER, modulo(List.of(CONTRATOS, ATAS, DESPESAS), List.of(OBRAS, FROTA)), "/api/v1/fornecedores/**"),
+            regra(QUALQUER, modulo(List.of(CONTRATOS, ATAS, DESPESAS), List.of(OBRAS, FROTA, LICITACOES)), "/api/v1/fornecedores/**"),
             // Fiscalização: reabrir fatura já atestada exige acesso completo
             regra(POST, fixo(COMPLETO, CONTRATOS), "/api/v1/atestes/*/reabertura"),
             regra(QUALQUER, modulo(CONTRATOS), "/api/v1/ocorrencias/**", "/api/v1/indicadores-imr/**",

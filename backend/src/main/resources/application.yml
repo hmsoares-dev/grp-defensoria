@@ -17,7 +17,7 @@ spring:
       max-file-size: 60MB
       max-request-size: 61MB
   flyway:
-    schemas: comum,receita,orcamento,contratos,tabelas,obras,frota,imoveis
+    schemas: comum,receita,orcamento,contratos,tabelas,obras,frota,imoveis,licitacoes
     default-schema: comum
   security:
     oauth2:
@@ -44,3 +44,12 @@ springdoc:
   swagger-ui:
     enabled: ${GRP_SWAGGER:false}
     path: /swagger-ui.html
+
+# Portal Nacional de Contratações Públicas (PNCP). Sem usuário configurado, o GRP fica em SIMULAÇÃO:
+# monta e guarda o que seria enviado, sem enviar nada. Ambiente: TREINAMENTO (treina.pncp.gov.br) ou
+# PRODUCAO (pncp.gov.br). O usuário e a senha são os do sistema integrador cadastrado no PNCP.
+grp:
+  pncp:
+    ambiente: ${GRP_PNCP_AMBIENTE:TREINAMENTO}
+    usuario: ${GRP_PNCP_USUARIO:}
+    senha: ${GRP_PNCP_SENHA:}
