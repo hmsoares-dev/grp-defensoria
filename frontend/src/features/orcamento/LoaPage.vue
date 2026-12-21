@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ThOrdenavel from '../../componentes/ThOrdenavel.vue'
+import { useOrdenacao } from '../../componentes/ordenacao'
 import { colunasOrdenaveis } from '../../componentes/ordenacao'
 import { useQuasar } from 'quasar'
 import { computed, ref } from 'vue'
@@ -127,6 +129,14 @@ const colunasResumo = (titulo: string) => colunasOrdenaveis([
   { name: 'despesa', label: 'Despesa fixada', field: 'despesaFixada', align: 'right' as const, format: formatarMoeda, classes: 'codigo' },
   { name: 'diferenca', label: 'Diferença', field: 'diferenca', align: 'right' as const, format: formatarMoeda, classes: 'codigo' },
 ])
+
+const { linhas: receitasEstimadas, ordenacao: ordenacaoReceitas } = useOrdenacao(() => resumo.data.value?.receitas, {
+  ug: (r) => r.unidadeGestora.codigo,
+  natureza: (r) => r.naturezaCodigo,
+  descricao: (r) => r.naturezaDescricao,
+  fonte: (r) => r.fonte.codigo,
+  valor: (r) => r.valor,
+})
 </script>
 
 <template>
@@ -317,15 +327,15 @@ const colunasResumo = (titulo: string) => colunasOrdenaveis([
             <q-markup-table v-else flat bordered dense class="tabela-grp">
               <thead>
                 <tr>
-                  <th class="text-left">UG</th>
-                  <th class="text-left">Natureza</th>
-                  <th class="text-left">Descrição</th>
-                  <th class="text-left">Fonte</th>
-                  <th class="text-right">Valor estimado</th>
+                  <ThOrdenavel :ordenacao="ordenacaoReceitas" chave="ug">UG</ThOrdenavel>
+                  <ThOrdenavel :ordenacao="ordenacaoReceitas" chave="natureza">Natureza</ThOrdenavel>
+                  <ThOrdenavel :ordenacao="ordenacaoReceitas" chave="descricao">Descrição</ThOrdenavel>
+                  <ThOrdenavel :ordenacao="ordenacaoReceitas" chave="fonte">Fonte</ThOrdenavel>
+                  <ThOrdenavel :ordenacao="ordenacaoReceitas" chave="valor" alinhar="right">Valor estimado</ThOrdenavel>
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="(r, i) in resumo.data.value.receitas" :key="i">
+                <tr v-for="(r, i) in receitasEstimadas" :key="i">
                   <td class="codigo" :title="r.unidadeGestora.nome">{{ r.unidadeGestora.codigo }}</td>
                   <td class="codigo">{{ r.naturezaCodigo }}</td>
                   <td class="descricao">{{ r.naturezaDescricao }}</td>

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ThOrdenavel from '../../componentes/ThOrdenavel.vue'
+import { useOrdenacao } from '../../componentes/ordenacao'
 import { computed } from 'vue'
 import { formatarData, formatarMoeda } from '../receita/formato'
 import { descricaoDotacao, type EmpenhoDaDotacao, TIPOS_ALTERACAO, useDetalheDotacao, type Valores } from './execucao'
@@ -21,6 +23,21 @@ const LINHAS: [keyof Valores, string][] = [
   ['empenhado', '− Empenhado'],
   ['disponivel', '= Saldo disponível'],
 ]
+
+const { linhas: movimentos, ordenacao: ordenacaoMovimentos } = useOrdenacao(() => detalhe.data.value?.movimentos, {
+  alteracao: (m) => m.numero,
+  ato: (m) => m.dataAto ?? m.ato,
+  valor: (m) => (m.operacao === 'REDUCAO' ? -m.valor : m.valor),
+})
+const { linhas: empenhos, ordenacao: ordenacaoEmpenhos } = useOrdenacao(() => detalhe.data.value?.empenhos, {
+  empenho: (e) => e.numero,
+  emissao: (e) => e.dataEmissao,
+  origem: (e) => e.descricaoOrigem,
+  fornecedor: (e) => e.fornecedor,
+  valor: (e) => e.valor,
+  liquidado: (e) => e.liquidado,
+  pago: (e) => e.pago,
+})
 </script>
 
 <template>
@@ -60,13 +77,13 @@ const LINHAS: [keyof Valores, string][] = [
             <q-markup-table v-else flat bordered dense class="tabela-grp">
               <thead>
                 <tr>
-                  <th class="text-left">Alteração</th>
-                  <th class="text-left">Ato</th>
-                  <th class="text-right">Valor</th>
+                  <ThOrdenavel :ordenacao="ordenacaoMovimentos" chave="alteracao">Alteração</ThOrdenavel>
+                  <ThOrdenavel :ordenacao="ordenacaoMovimentos" chave="ato">Ato</ThOrdenavel>
+                  <ThOrdenavel :ordenacao="ordenacaoMovimentos" chave="valor" alinhar="right">Valor</ThOrdenavel>
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="m in detalhe.data.value.movimentos" :key="`${m.alteracaoId}-${m.operacao}`">
+                <tr v-for="m in movimentos" :key="`${m.alteracaoId}-${m.operacao}`">
                   <td>
                     <router-link :to="`/orcamento/alteracoes/${m.alteracaoId}`">nº {{ m.numero }}</router-link>
                     · {{ TIPOS_ALTERACAO[m.tipo].nome }}
@@ -87,17 +104,17 @@ const LINHAS: [keyof Valores, string][] = [
           <q-markup-table v-else flat bordered dense class="tabela-grp">
             <thead>
               <tr>
-                <th class="text-left">Empenho</th>
-                <th class="text-left">Emissão</th>
-                <th class="text-left">Origem</th>
-                <th class="text-left">Fornecedor</th>
-                <th class="text-right">Empenhado</th>
-                <th class="text-right">Liquidado</th>
-                <th class="text-right">Pago</th>
+                <ThOrdenavel :ordenacao="ordenacaoEmpenhos" chave="empenho">Empenho</ThOrdenavel>
+                <ThOrdenavel :ordenacao="ordenacaoEmpenhos" chave="emissao">Emissão</ThOrdenavel>
+                <ThOrdenavel :ordenacao="ordenacaoEmpenhos" chave="origem">Origem</ThOrdenavel>
+                <ThOrdenavel :ordenacao="ordenacaoEmpenhos" chave="fornecedor">Fornecedor</ThOrdenavel>
+                <ThOrdenavel :ordenacao="ordenacaoEmpenhos" chave="valor" alinhar="right">Empenhado</ThOrdenavel>
+                <ThOrdenavel :ordenacao="ordenacaoEmpenhos" chave="liquidado" alinhar="right">Liquidado</ThOrdenavel>
+                <ThOrdenavel :ordenacao="ordenacaoEmpenhos" chave="pago" alinhar="right">Pago</ThOrdenavel>
               </tr>
             </thead>
             <tbody>
-              <tr v-for="e in detalhe.data.value.empenhos" :key="e.id">
+              <tr v-for="e in empenhos" :key="e.id">
                 <td class="codigo">{{ e.numero }}</td>
                 <td>{{ formatarData(e.dataEmissao) }}</td>
                 <td><router-link :to="linkOrigem(e)">{{ e.descricaoOrigem }}</router-link></td>

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ThOrdenavel from '../../componentes/ThOrdenavel.vue'
+import { criarOrdenacao, ordenarLista } from '../../componentes/ordenacao'
 import { useQuasar } from 'quasar'
 import { computed, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
@@ -166,6 +168,18 @@ const dialogoItem = computed({
 })
 const acrescimos = computed(() => (a.value?.itens ?? []).filter((i) => i.operacao === 'ACRESCIMO'))
 const reducoes = computed(() => (a.value?.itens ?? []).filter((i) => i.operacao === 'REDUCAO'))
+// Ordenação pelo cabeçalho (vale para as duas tabelas: acréscimos e reduções)
+const ordenacao = criarOrdenacao()
+type ItemDaAlteracao = (typeof acrescimos.value)[number]
+const chavesOrdenacao = {
+  ug: (i: ItemDaAlteracao) => i.dotacao.unidadeGestora.codigo,
+  pt: (i: ItemDaAlteracao) => i.dotacao.programaTrabalho,
+  natureza: (i: ItemDaAlteracao) => i.dotacao.natureza.codigo,
+  fonte: (i: ItemDaAlteracao) => i.dotacao.fonte.codigo,
+  saldo: (i: ItemDaAlteracao) => i.saldoAtual?.disponivel,
+  valor: (i: ItemDaAlteracao) => i.valor,
+}
+const itensDoGrupo = (grupo: string) => ordenarLista(grupo === 'ACRESCIMO' ? acrescimos.value : reducoes.value, ordenacao, chavesOrdenacao)
 const diferenca = computed(() => (a.value ? a.value.totalAcrescimos - a.value.totalReducoes : 0))
 const dotacoesNaAlteracao = computed(() => (a.value?.itens ?? []).map((i) => i.dotacao.id).filter((x): x is number => !!x))
 
@@ -358,17 +372,17 @@ function confirmarExclusaoItem(i: ItemAlteracao) {
           <q-markup-table v-else flat bordered dense class="tabela-grp">
             <thead>
               <tr>
-                <th class="text-left">UG</th>
-                <th class="text-left">Programa de trabalho</th>
-                <th class="text-left">Natureza</th>
-                <th class="text-left">Fonte</th>
-                <th v-if="rascunho" class="text-right">Saldo disponível hoje</th>
-                <th class="text-right">Valor</th>
+                <ThOrdenavel :ordenacao="ordenacao" chave="ug">UG</ThOrdenavel>
+                <ThOrdenavel :ordenacao="ordenacao" chave="pt">Programa de trabalho</ThOrdenavel>
+                <ThOrdenavel :ordenacao="ordenacao" chave="natureza">Natureza</ThOrdenavel>
+                <ThOrdenavel :ordenacao="ordenacao" chave="fonte">Fonte</ThOrdenavel>
+                <ThOrdenavel v-if="rascunho" :ordenacao="ordenacao" chave="saldo" alinhar="right">Saldo disponível hoje</ThOrdenavel>
+                <ThOrdenavel :ordenacao="ordenacao" chave="valor" alinhar="right">Valor</ThOrdenavel>
                 <th v-if="editavel"><span class="sr-only">Ações</span></th>
               </tr>
             </thead>
             <tbody>
-              <tr v-for="i in grupo === 'ACRESCIMO' ? acrescimos : reducoes" :key="i.id">
+              <tr v-for="i in itensDoGrupo(grupo)" :key="i.id">
                 <td class="codigo" :title="i.dotacao.unidadeGestora.descricao">{{ i.dotacao.unidadeGestora.codigo }}</td>
                 <td>
                   <span class="codigo">{{ i.dotacao.programaTrabalho }}</span>
