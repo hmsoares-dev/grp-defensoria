@@ -19,8 +19,12 @@ export const SITUACOES_DEMANDA: Record<SituacaoDemanda, string> = {
   REJEITADA: 'Rejeitada',
 }
 
-export type SituacaoPca = 'ELABORACAO' | 'APROVADO'
-export const SITUACOES_PCA: Record<SituacaoPca, string> = { ELABORACAO: 'Em elaboração', APROVADO: 'Aprovado' }
+export type SituacaoPca = 'ELABORACAO' | 'APROVADO' | 'PUBLICADO'
+export const SITUACOES_PCA: Record<SituacaoPca, string> = {
+  ELABORACAO: 'Em elaboração',
+  APROVADO: 'Aprovado (fechado)',
+  PUBLICADO: 'Publicado no PNCP (fechado)',
+}
 
 export type SituacaoPncpItem = 'NAO_ENVIADO' | 'ENVIADO' | 'ALTERADO' | 'EXCLUIDO'
 export const SITUACOES_PNCP_ITEM: Record<SituacaoPncpItem, string> = {
@@ -250,14 +254,14 @@ export function totalItens(itens: { quantidade: number | null; valorUnitario: nu
 export function useDemandas(ano: MaybeRefOrGetter<number | null>) {
   return useQuery({
     queryKey: computed(() => ['licitacoes', 'demandas', toValue(ano)]),
-    queryFn: () => getJson<Demanda[]>(`/licitacoes/demandas${toValue(ano) ? `?ano=${toValue(ano)}` : ''}`),
+    queryFn: () => getJson<Demanda[]>(`/pca/demandas${toValue(ano) ? `?ano=${toValue(ano)}` : ''}`),
   })
 }
 
 export function useDemanda(id: MaybeRefOrGetter<number | null>) {
   return useQuery({
     queryKey: computed(() => ['licitacoes', 'demandas', 'id', toValue(id)]),
-    queryFn: () => getJson<Demanda>(`/licitacoes/demandas/${toValue(id)}`),
+    queryFn: () => getJson<Demanda>(`/pca/demandas/${toValue(id)}`),
     enabled: () => !!toValue(id),
   })
 }
@@ -269,15 +273,15 @@ function useMudanca<A, R>(fn: (a: A) => Promise<R>) {
 
 export function useSalvarDemanda() {
   return useMudanca(({ id, dados }: { id: number | null; dados: DadosDemanda }) =>
-    id ? putJson<Demanda>(`/licitacoes/demandas/${id}`, dados) : postJson<Demanda>('/licitacoes/demandas', dados),
+    id ? putJson<Demanda>(`/pca/demandas/${id}`, dados) : postJson<Demanda>('/pca/demandas', dados),
   )
 }
 
 export function useAcaoDemanda() {
   return useMudanca(({ id, acao, corpo }: { id: number; acao: 'envio' | 'analise' | 'excluir'; corpo?: unknown }) =>
     acao === 'excluir'
-      ? deleteJson(`/licitacoes/demandas/${id}`).then(() => null)
-      : postJson<Demanda>(`/licitacoes/demandas/${id}/${acao}`, corpo ?? {}),
+      ? deleteJson(`/pca/demandas/${id}`).then(() => null)
+      : postJson<Demanda>(`/pca/demandas/${id}/${acao}`, corpo ?? {}),
   )
 }
 
@@ -333,6 +337,9 @@ export interface Pca {
   resumo: ResumoPca
   observacao: string | null
   aprovadoPor: string | null
+  motivoReabertura: string | null
+  reabertoPor: string | null
+  reabertoEm: string | null
   itens: ItemPca[]
   porCategoria: { categoria: number; nome: string; itens: number; valor: number }[]
   porExecucao: Record<Execucao, number>
@@ -386,23 +393,23 @@ export function dadosDoItemPca(i: ItemPca | null, ano: number): DadosItemPca {
 }
 
 export function usePcas() {
-  return useQuery({ queryKey: ['licitacoes', 'pcas'], queryFn: () => getJson<ResumoPca[]>('/licitacoes/pcas') })
+  return useQuery({ queryKey: ['licitacoes', 'pcas'], queryFn: () => getJson<ResumoPca[]>('/pca/planos') })
 }
 
 export function usePca(id: MaybeRefOrGetter<number>) {
   return useQuery({
     queryKey: computed(() => ['licitacoes', 'pcas', toValue(id)]),
-    queryFn: () => getJson<Pca>(`/licitacoes/pcas/${toValue(id)}`),
+    queryFn: () => getJson<Pca>(`/pca/planos/${toValue(id)}`),
   })
 }
 
 export function useCriarPca() {
-  return useMudanca((d: { unidadeGestoraId: number | null; ano: number | null }) => postJson<Pca>('/licitacoes/pcas', d))
+  return useMudanca((d: { unidadeGestoraId: number | null; ano: number | null }) => postJson<Pca>('/pca/planos', d))
 }
 
 export function useAcaoPca(pcaId: MaybeRefOrGetter<number>) {
-  const base = () => `/licitacoes/pcas/${toValue(pcaId)}`
-  return useMudanca((a: { tipo: 'observacao' | 'aprovacao' | 'reabertura'; corpo?: unknown }) =>
+  const base = () => `/pca/planos/${toValue(pcaId)}`
+  return useMudanca((a: { tipo: 'observacao' | 'aprovacao' | 'reabertura' | 'reabertura-publicado'; corpo?: unknown }) =>
     a.tipo === 'observacao' ? putJson<Pca>(base(), a.corpo) : postJson<Pca>(`${base()}/${a.tipo}`, a.corpo ?? {}),
   )
 }
@@ -410,14 +417,14 @@ export function useAcaoPca(pcaId: MaybeRefOrGetter<number>) {
 export function useSalvarItemPca(pcaId: MaybeRefOrGetter<number>) {
   return useMudanca(({ id, dados }: { id: number | null; dados: DadosItemPca }) =>
     id
-      ? putJson<Pca>(`/licitacoes/pcas/${toValue(pcaId)}/itens/${id}`, dados)
-      : postJson<Pca>(`/licitacoes/pcas/${toValue(pcaId)}/itens`, dados),
+      ? putJson<Pca>(`/pca/planos/${toValue(pcaId)}/itens/${id}`, dados)
+      : postJson<Pca>(`/pca/planos/${toValue(pcaId)}/itens`, dados),
   )
 }
 
 export function useExcluirItemPca(pcaId: MaybeRefOrGetter<number>) {
   return useMudanca(({ id, justificativa }: { id: number; justificativa: string }) =>
-    deleteJson(`/licitacoes/pcas/${toValue(pcaId)}/itens/${id}?justificativa=${encodeURIComponent(justificativa)}`),
+    deleteJson(`/pca/planos/${toValue(pcaId)}/itens/${id}?justificativa=${encodeURIComponent(justificativa)}`),
   )
 }
 
@@ -438,7 +445,7 @@ export interface ItemDisponivel {
 export function useItensDisponiveis(ugId: MaybeRefOrGetter<number | null>) {
   return useQuery({
     queryKey: computed(() => ['licitacoes', 'itens-disponiveis', toValue(ugId)]),
-    queryFn: () => getJson<ItemDisponivel[]>(`/licitacoes/pcas/itens-disponiveis?unidadeGestoraId=${toValue(ugId)}`),
+    queryFn: () => getJson<ItemDisponivel[]>(`/pca/itens-disponiveis?unidadeGestoraId=${toValue(ugId)}`),
     enabled: () => !!toValue(ugId),
   })
 }
@@ -813,7 +820,7 @@ export function useSituacaoPncp() {
   return useQuery({ queryKey: ['licitacoes', 'pncp'], queryFn: () => getJson<SituacaoPncp>('/licitacoes/pncp') })
 }
 
-/** Base do que vai ao PNCP: "/licitacoes/pcas/1" ou "/licitacoes/processos/1". */
+/** Base do que vai ao PNCP: "/pca/planos/1" ou "/licitacoes/processos/1". */
 export function usePreviaPncp(base: MaybeRefOrGetter<string>, ativo: MaybeRefOrGetter<boolean>) {
   return useQuery({
     queryKey: computed(() => ['licitacoes', 'previa', toValue(base)]),

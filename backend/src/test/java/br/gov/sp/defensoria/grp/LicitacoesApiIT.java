@@ -119,6 +119,10 @@ class LicitacoesApiIT {
         return jwt().authorities(new SimpleGrantedAuthority("ROLE_CONSULTA"));
     }
 
+    private RequestPostProcessor master() {
+        return jwt().jwt(j -> j.subject("master")).authorities(new SimpleGrantedAuthority("ROLE_MASTER"));
+    }
+
     @BeforeEach
     void limpar() {
         pncp.chamadas.clear();
@@ -160,63 +164,82 @@ class LicitacoesApiIT {
                  "itens":[{"tipo":"MATERIAL","codigoCatalogo":"150741","descricao":"Cadeira giratória com braços",
                            "unidadeFornecimento":"Unidade","quantidade":40,"valorUnitario":850.50}]}
                 """.formatted(ug, ano, ano);
-        String dem = json(enviar(post("/api/v1/licitacoes/demandas"), requisitante(), demanda).andExpect(status().isCreated()));
+        String dem = json(enviar(post("/api/v1/pca/demandas"), requisitante(), demanda).andExpect(status().isCreated()));
         long demId = id(dem, "$.id");
         assertThat(((Number) JsonPath.read(dem, "$.valorTotal")).doubleValue()).isEqualTo(34020.0);
-        recusa(post("/api/v1/licitacoes/demandas/" + demId + "/analise"), gestor(), "{\"decisao\":\"INCLUIR_NO_PCA\"}",
+        recusa(post("/api/v1/pca/demandas/" + demId + "/analise"), gestor(), "{\"decisao\":\"INCLUIR_NO_PCA\"}",
                 "Só uma demanda enviada");
-        mvc.perform(post("/api/v1/licitacoes/demandas/" + demId + "/envio").with(requisitante()))
+        mvc.perform(post("/api/v1/pca/demandas/" + demId + "/envio").with(requisitante()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.situacao").value("ENVIADA"));
         // Requisitante não analisa; enviada não muda mais
-        enviar(post("/api/v1/licitacoes/demandas/" + demId + "/analise"), requisitante(), "{\"decisao\":\"INCLUIR_NO_PCA\"}")
+        enviar(post("/api/v1/pca/demandas/" + demId + "/analise"), requisitante(), "{\"decisao\":\"INCLUIR_NO_PCA\"}")
                 .andExpect(status().isForbidden());
-        recusa(put("/api/v1/licitacoes/demandas/" + demId), requisitante(), demanda, "já foi enviada");
+        recusa(put("/api/v1/pca/demandas/" + demId), requisitante(), demanda, "já foi enviada");
 
         // 2. A área de planejamento inclui no PCA: o plano do ano nasce com o item
-        String analisada = json(enviar(post("/api/v1/licitacoes/demandas/" + demId + "/analise"), gestor(),
+        String analisada = json(enviar(post("/api/v1/pca/demandas/" + demId + "/analise"), gestor(),
                 "{\"decisao\":\"INCLUIR_NO_PCA\",\"parecer\":\"Ok\"}").andExpect(status().isOk()));
         assertThat((String) JsonPath.read(analisada, "$.situacao")).isEqualTo("INCLUIDA_PCA");
-        String pcas = json(mvc.perform(get("/api/v1/licitacoes/pcas").with(consulta())));
+        String pcas = json(mvc.perform(get("/api/v1/pca/planos").with(consulta())));
         List<Integer> idsPca = JsonPath.read(pcas, "$[?(@.ano == " + ano + " && @.unidadeGestora.codigo == '420030')].id");
         long pcaId = idsPca.getFirst();
-        String pca = json(mvc.perform(get("/api/v1/licitacoes/pcas/" + pcaId).with(consulta())));
+        String pca = json(mvc.perform(get("/api/v1/pca/planos/" + pcaId).with(consulta())));
         List<Integer> itens = JsonPath.read(pca, "$.itens[?(@.demandaId == " + demId + ")].id");
         long itemPcaId = itens.getFirst();
 
         // 3. Aprova e publica no PNCP (precisa do CNPJ e da unidade)
-        recusa(post("/api/v1/licitacoes/pcas/" + pcaId + "/pncp"), gestor(), "", "Aprove o PCA");
-        enviar(post("/api/v1/licitacoes/pcas/" + pcaId + "/aprovacao"), operador(), "{\"data\":\"" + LocalDate.now() + "\",\"ato\":\"Ato DPG 1\"}")
+        recusa(post("/api/v1/pca/planos/" + pcaId + "/pncp"), gestor(), "", "Aprove o PCA");
+        enviar(post("/api/v1/pca/planos/" + pcaId + "/aprovacao"), operador(), "{\"data\":\"" + LocalDate.now() + "\",\"ato\":\"Ato DPG 1\"}")
                 .andExpect(status().isForbidden());
-        enviar(post("/api/v1/licitacoes/pcas/" + pcaId + "/aprovacao"), gestor(), "{\"data\":\"" + LocalDate.now() + "\",\"ato\":\"Ato DPG 1\"}")
+        enviar(post("/api/v1/pca/planos/" + pcaId + "/aprovacao"), gestor(), "{\"data\":\"" + LocalDate.now() + "\",\"ato\":\"Ato DPG 1\"}")
                 .andExpect(jsonPath("$.resumo.situacao").value("APROVADO"));
-        recusa(post("/api/v1/licitacoes/pcas/" + pcaId + "/pncp"), gestor(), "", "Cadastre o CNPJ");
+        recusa(post("/api/v1/pca/planos/" + pcaId + "/pncp"), gestor(), "", "Cadastre o CNPJ");
         enviar(put("/api/v1/licitacoes/pncp/unidades/" + ug), gestor(), "{\"cnpjOrgao\":\"08.036.157/0001-89\",\"codigoUnidade\":\"420030\"}")
                 .andExpect(status().isOk());
-        mvc.perform(get("/api/v1/licitacoes/pcas/" + pcaId + "/pncp").with(consulta()))
+        mvc.perform(get("/api/v1/pca/planos/" + pcaId + "/pncp").with(consulta()))
                 .andExpect(jsonPath("$[0].metodo").value("POST"))
                 .andExpect(jsonPath("$[0].endereco").value("/v1/orgaos/08036157000189/pca"));
-        String r = json(mvc.perform(post("/api/v1/licitacoes/pcas/" + pcaId + "/pncp").with(gestor())).andExpect(status().isOk()));
+        String r = json(mvc.perform(post("/api/v1/pca/planos/" + pcaId + "/pncp").with(gestor())).andExpect(status().isOk()));
         assertThat((Boolean) JsonPath.read(r, "$.sucesso")).isTrue();
         assertThat(pncp.chamadas.getFirst().corpo()).contains("\"codigoUnidade\":\"420030\"", "\"classificacaoCatalogo\":1");
-        mvc.perform(get("/api/v1/licitacoes/pcas/" + pcaId).with(consulta()))
+        mvc.perform(get("/api/v1/pca/planos/" + pcaId).with(consulta()))
                 .andExpect(jsonPath("$.resumo.pncpSequencial").value(pncp.sequencial))
                 .andExpect(jsonPath("$.resumo.pncpPendente").value(false));
 
-        // Revisão do PCA publicado: alteração exige justificativa e vai como retificação (PATCH)
+        // Publicado, o PCA fica fechado: nada entra nem muda; só o Administrador ou o Master reabre
+        mvc.perform(get("/api/v1/pca/planos/" + pcaId).with(consulta()))
+                .andExpect(jsonPath("$.resumo.situacao").value("PUBLICADO"));
         String item = """
                 {"categoriaPca":1,"catalogo":1,"tipo":"MATERIAL","classificacaoSuperiorCodigo":"7110",
                  "classificacaoSuperiorNome":"Mobiliário","codigoItem":"150741","descricao":"Cadeira giratória com braços",
                  "unidadeFornecimento":"Unidade","quantidade":50,"valorUnitario":850.5,"dataDesejada":"%d-11-30"%s}
                 """;
-        recusa(put("/api/v1/licitacoes/pcas/" + pcaId + "/itens/" + itemPcaId), gestor(), item.formatted(ano, ""), "justificativa");
-        enviar(put("/api/v1/licitacoes/pcas/" + pcaId + "/itens/" + itemPcaId), gestor(),
+        recusa(put("/api/v1/pca/planos/" + pcaId + "/itens/" + itemPcaId), gestor(),
+                item.formatted(ano, ",\"justificativa\":\"x\""), "fechado para inclusões");
+        recusa(post("/api/v1/pca/planos/" + pcaId + "/itens"), gestor(), item.formatted(ano, ""), "fechado para inclusões");
+        recusa(post("/api/v1/pca/planos/" + pcaId + "/reabertura"), gestor(), "", "perfil Master");
+        enviar(post("/api/v1/pca/planos/" + pcaId + "/reabertura-publicado"), gestor(), "{\"motivo\":\"Nova Unidade\"}")
+                .andExpect(status().isForbidden());
+        recusa(post("/api/v1/pca/planos/" + pcaId + "/reabertura-publicado"), master(), "{\"motivo\":\"\"}", "motivo");
+        enviar(post("/api/v1/pca/planos/" + pcaId + "/reabertura-publicado"), master(), "{\"motivo\":\"Nova Unidade inaugurada\"}")
+                .andExpect(jsonPath("$.resumo.situacao").value("ELABORACAO"))
+                .andExpect(jsonPath("$.reabertoPor").value("master"));
+
+        // Reaberto: alteração de item já publicado exige justificativa; aprova de novo e vai como retificação (PATCH)
+        recusa(put("/api/v1/pca/planos/" + pcaId + "/itens/" + itemPcaId), gestor(), item.formatted(ano, ""), "justificativa");
+        enviar(put("/api/v1/pca/planos/" + pcaId + "/itens/" + itemPcaId), gestor(),
                 item.formatted(ano, ",\"justificativa\":\"Nova Unidade inaugurada\"")).andExpect(status().isOk());
+        recusa(post("/api/v1/pca/planos/" + pcaId + "/pncp"), gestor(), "", "Aprove o PCA");
+        enviar(post("/api/v1/pca/planos/" + pcaId + "/aprovacao"), gestor(), "{\"data\":\"" + LocalDate.now() + "\",\"ato\":\"Ato DPG 2\"}")
+                .andExpect(jsonPath("$.resumo.situacao").value("APROVADO"));
         pncp.chamadas.clear();
-        mvc.perform(post("/api/v1/licitacoes/pcas/" + pcaId + "/pncp").with(gestor())).andExpect(jsonPath("$.sucesso").value(true));
+        mvc.perform(post("/api/v1/pca/planos/" + pcaId + "/pncp").with(gestor())).andExpect(jsonPath("$.sucesso").value(true));
         assertThat(pncp.chamadas).singleElement().satisfies(c -> {
             assertThat(c.metodo()).isEqualTo("PATCH");
             assertThat(c.corpo()).contains("Nova Unidade inaugurada");
         });
+        mvc.perform(get("/api/v1/pca/planos/" + pcaId).with(consulta()))
+                .andExpect(jsonPath("$.resumo.situacao").value("PUBLICADO"));
 
         // 4. Processo de contratação (pregão eletrônico) com o item do PCA
         String dados = """
@@ -324,7 +347,7 @@ class LicitacoesApiIT {
                 "PROPOSTAS", "HOMOLOGACAO", "ENCERRADA");
 
         // O PCA mostra o item como contratado
-        mvc.perform(get("/api/v1/licitacoes/pcas/" + pcaId).with(consulta()))
+        mvc.perform(get("/api/v1/pca/planos/" + pcaId).with(consulta()))
                 .andExpect(jsonPath("$.itens[?(@.id == " + itemPcaId + ")].execucao", hasItem("CONTRATADO")));
 
         // 7. Sincroniza com o PNCP: resultado do item
@@ -353,5 +376,29 @@ class LicitacoesApiIT {
                 .andExpect(jsonPath("$.tabelas.MODALIDADE[?(@.codigo == 6)].ativo", hasItem(true)))
                 .andExpect(jsonPath("$.tabelas.MODALIDADE[?(@.codigo == 8)].ativo", hasItem(false)))
                 .andExpect(jsonPath("$.secoes[?(@.chave == 'ETP_NECESSIDADE')].obrigatoria", hasItem(true)));
+    }
+
+    /** Master: acesso completo a todos os módulos e tarefas, menos Tabelas (área nova precisa entrar no perfil). */
+    @Test
+    void masterTemTudoMenosTabelas() throws Exception {
+        String u = json(mvc.perform(get("/api/v1/usuario-atual").with(master())).andExpect(status().isOk()));
+        java.util.Map<String, String> acessos = JsonPath.read(u, "$.acessos");
+        assertThat(acessos.keySet()).containsExactlyInAnyOrderElementsOf(java.util.Arrays.stream(
+                br.gov.sp.defensoria.grp.comum.acesso.Area.values())
+                .filter(a -> a != br.gov.sp.defensoria.grp.comum.acesso.Area.TABELAS)
+                .map(br.gov.sp.defensoria.grp.comum.acesso.Area::chave).toList());
+        assertThat(acessos.values()).containsOnly("COMPLETO");
+        mvc.perform(post("/api/v1/unidades-gestoras").with(master()).contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isForbidden());
+    }
+
+    /** O PCA é um módulo à parte: quem só registra demandas não entra em Licitações. */
+    @Test
+    void requisitanteSoVeOPca() throws Exception {
+        mvc.perform(get("/api/v1/pca/planos").with(requisitante())).andExpect(status().isOk());
+        mvc.perform(get("/api/v1/licitacoes/processos").with(requisitante())).andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/licitacoes/dominios").with(requisitante())).andExpect(status().isOk());
+        mvc.perform(post("/api/v1/pca/planos").with(requisitante()).contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isForbidden());
     }
 }

@@ -176,6 +176,9 @@ final class Descricoes {
      * Módulo do registro, pelo pacote da classe. Execução financeira e anexos são de Contratos, de
      * Despesa sem contrato ou de Atas, conforme o registro a que pertencem.
      */
+    /** Classes do pacote licitacoes que pertencem ao módulo Plano de Contratações Anual. */
+    private static final Set<String> DO_PCA = Set.of("Demanda", "ItemDemanda", "Pca", "ItemPca");
+
     static Area modulo(Class<?> classe, String[] propriedades, Object[] estado) {
         String nome = classe.getSimpleName();
         if (DE_TABELAS.contains(nome)) {
@@ -200,7 +203,7 @@ final class Descricoes {
             case "obras" -> Area.OBRAS;
             case "frota" -> Area.FROTA;
             case "imoveis" -> Area.IMOVEIS;
-            case "licitacoes" -> Area.LICITACOES;
+            case "licitacoes" -> DO_PCA.contains(nome) ? Area.PCA : Area.LICITACOES;
             case "tabelas" -> Area.TABELAS;
             case "comum" -> nome.equals("Perfil") || nome.equals("Usuario") ? Area.PERFIS : Area.TABELAS;
             default -> Area.TABELAS;

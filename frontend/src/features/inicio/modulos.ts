@@ -3,7 +3,7 @@ import { TIPOS_APOIO as TIPOS_APOIO_IMOVEIS } from '../imoveis/imoveis'
 import { TIPOS_DESPESA } from '../orcamento/orcamento'
 import { TIPOS_TABELA, type TipoTabela } from '../tabelas/tabelas'
 
-export type ChaveModulo = 'receita' | 'orcamento' | 'licitacoes' | 'contratos' | 'atas' | 'despesas' | 'obras' | 'frota' | 'imoveis' | 'tabelas' | 'perfis' | 'auditoria'
+export type ChaveModulo = 'receita' | 'orcamento' | 'pca' | 'licitacoes' | 'contratos' | 'atas' | 'despesas' | 'obras' | 'frota' | 'imoveis' | 'tabelas' | 'perfis' | 'auditoria'
 
 export interface ItemMenu {
   /** Identificador do atalho na tela inicial: "<módulo>.<item>". */
@@ -15,6 +15,8 @@ export interface ItemMenu {
 
 export interface Modulo {
   nome: string
+  /** Nome curto na barra de módulos, quando o nome é longo. */
+  curto?: string
   descricao: string
   icone: string
   inicio: string
@@ -114,23 +116,35 @@ export const MODULOS: Record<ChaveModulo, Modulo> = {
       },
     ],
   },
+  pca: {
+    nome: 'Plano de Contratações Anual',
+    curto: 'PCA',
+    descricao: 'Demandas das áreas e Unidades (DFD), elaboração, aprovação e publicação do PCA no PNCP.',
+    icone: 'sym_r_event_note',
+    inicio: '/pca',
+    secoes: [
+      {
+        titulo: 'Plano',
+        itens: [{ id: 'pca.planos', para: '/pca', rotulo: 'Planos de contratações (PCA)', icone: 'sym_r_event_note' }],
+      },
+      {
+        titulo: 'Demandas',
+        itens: [
+          { id: 'pca.demandas', para: '/pca/demandas', rotulo: 'Demandas das áreas', icone: 'sym_r_assignment' },
+          { id: 'pca.nova-demanda', para: '/pca/demandas/nova', rotulo: 'Nova demanda', icone: 'sym_r_add_circle' },
+        ],
+      },
+    ],
+  },
   licitacoes: {
-    nome: 'Planejamento e Licitações',
-    descricao: 'Demandas das Unidades, PCA, ETP/TR, pesquisa de preços, fases da licitação e publicação no PNCP.',
+    nome: 'Licitações',
+    descricao: 'Processos de contratação, ETP/TR, pesquisa de preços, fases da licitação e publicação no PNCP.',
     icone: 'sym_r_gavel',
     inicio: '/licitacoes',
     secoes: [
       {
         titulo: 'Início',
         itens: [{ id: 'licitacoes.painel', para: '/licitacoes', rotulo: 'Painel de contratações', icone: 'sym_r_dashboard' }],
-      },
-      {
-        titulo: 'Planejamento',
-        itens: [
-          { id: 'licitacoes.demandas', para: '/licitacoes/demandas', rotulo: 'Demandas das Unidades', icone: 'sym_r_assignment' },
-          { id: 'licitacoes.nova-demanda', para: '/licitacoes/demandas/nova', rotulo: 'Nova demanda', icone: 'sym_r_add_circle' },
-          { id: 'licitacoes.pca', para: '/licitacoes/pca', rotulo: 'Plano de Contratações Anual', icone: 'sym_r_event_note' },
-        ],
       },
       {
         titulo: 'Contratação',
@@ -373,6 +387,7 @@ const PREFIXOS_RECEITA = ['/receita', '/receitas', '/previsoes', '/cadastros']
 /** Módulo a que pertence uma rota; null na tela inicial. */
 export function moduloDaRota(caminho: string): ChaveModulo | null {
   if (caminho === '/orcamento' || caminho.startsWith('/orcamento/')) return 'orcamento'
+  if (caminho === '/pca' || caminho.startsWith('/pca/')) return 'pca'
   if (caminho === '/licitacoes' || caminho.startsWith('/licitacoes/')) return 'licitacoes'
   if (caminho === '/contratos' || caminho.startsWith('/contratos/')) return 'contratos'
   if (caminho === '/atas' || caminho.startsWith('/atas/')) return 'atas'

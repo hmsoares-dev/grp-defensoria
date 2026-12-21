@@ -7,7 +7,10 @@ import { formatarData } from '../receita/formato'
 import { type ResultadoEnvio, useEnviarPncp, useEnviosPncp, usePreviaPncp, useSituacaoPncp } from './licitacoes'
 
 /** Prévia do que será enviado ao PNCP, botão de envio e histórico. Usado no PCA e no processo. */
-const props = defineProps<{ base: string; pendente: boolean; publicado: boolean; o: string }>()
+const props = withDefaults(
+  defineProps<{ base: string; pendente: boolean; publicado: boolean; o: string; area?: string; bloqueado?: boolean }>(),
+  { area: 'licitacoes.pncp', bloqueado: false },
+)
 const $q = useQuasar()
 
 const verPrevia = ref(false)
@@ -15,7 +18,7 @@ const previa = usePreviaPncp(() => props.base, verPrevia)
 const envios = useEnviosPncp(() => props.base)
 const situacao = useSituacaoPncp()
 const enviar = useEnviarPncp(() => props.base)
-const pode = useAcesso('licitacoes.pncp')
+const pode = useAcesso(props.area)
 const resultado = ref<ResultadoEnvio | null>(null)
 const erro = ref<string | null>(null)
 
@@ -76,7 +79,7 @@ function json(texto: string | null) {
         color="primary"
         icon="sym_r_cloud_upload"
         :label="publicado ? 'Enviar alterações ao PNCP' : 'Publicar no PNCP'"
-        :disable="publicado && !pendente"
+        :disable="bloqueado || (publicado && !pendente)"
         :loading="enviar.isPending.value"
         @click="confirmar"
       />

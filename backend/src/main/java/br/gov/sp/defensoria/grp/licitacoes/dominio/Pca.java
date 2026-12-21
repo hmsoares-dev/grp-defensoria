@@ -17,8 +17,10 @@ import java.time.LocalDate;
 
 /**
  * Plano de Contratações Anual de uma UG para um ano (Lei 14.133/2021, art. 12, VII). Em elaboração recebe
- * as demandas; aprovado, pode ser publicado no PNCP. Depois de aprovado, continua podendo ser revisto
- * (itens incluídos, alterados ou excluídos com justificativa), e as mudanças vão ao PNCP como retificação.
+ * as demandas das áreas e itens; depois é aprovado e, aprovado, publicado no PNCP. Aprovado ou publicado,
+ * fica fechado para inclusões e alterações. Aprovado e ainda não publicado, volta para elaboração por quem
+ * aprova o PCA; publicado, só o Administrador ou o perfil Master reabre (tarefa "Reabrir PCA publicado").
+ * Depois de reaberto, as mudanças voltam ao PNCP como retificação na próxima publicação.
  */
 @Entity
 @Table(schema = "licitacoes", name = "pca")
@@ -53,6 +55,15 @@ public class Pca extends EntidadeAuditavel {
     @Column(name = "pncp_enviado_em")
     private Instant pncpEnviadoEm;
 
+    @Column(name = "motivo_reabertura", length = 1000)
+    private String motivoReabertura;
+
+    @Column(name = "reaberto_por", length = 100)
+    private String reabertoPor;
+
+    @Column(name = "reaberto_em")
+    private Instant reabertoEm;
+
     protected Pca() {
     }
 
@@ -65,9 +76,21 @@ public class Pca extends EntidadeAuditavel {
         this.observacao = Textos.opcional(observacao, 2000, "A observação");
     }
 
-    public void aprovar(LocalDate data, String ato, String login, LocalDate hoje) {
+    /** Inclusões e alterações de itens só com o PCA em elaboração. */
+    public void exigirEmElaboracao() {
         if (situacao == SituacaoPca.APROVADO) {
-            throw new RegraNegocioException("O PCA " + ano + " já está aprovado.");
+            throw new RegraNegocioException("O PCA " + ano + " está aprovado e fechado para inclusões e alterações. "
+                    + "Para mudar, reabra o PCA antes de publicar.");
+        }
+        if (situacao == SituacaoPca.PUBLICADO) {
+            throw new RegraNegocioException("O PCA " + ano + " já foi publicado no PNCP e está fechado para inclusões e "
+                    + "alterações. Só o Administrador ou o perfil Master pode reabri-lo.");
+        }
+    }
+
+    public void aprovar(LocalDate data, String ato, String login, LocalDate hoje) {
+        if (situacao != SituacaoPca.ELABORACAO) {
+            throw new RegraNegocioException("O PCA " + ano + " já está " + (situacao == SituacaoPca.APROVADO ? "aprovado." : "publicado."));
         }
         this.dataAprovacao = Textos.exigir(data, "A data da aprovação");
         if (dataAprovacao.isAfter(hoje)) {
@@ -78,25 +101,50 @@ public class Pca extends EntidadeAuditavel {
         this.situacao = SituacaoPca.APROVADO;
     }
 
-    /** Volta para elaboração (só antes de publicar no PNCP). */
+    /** Aprovado e ainda não publicado: volta para elaboração. */
     public void reabrir() {
-        if (situacao != SituacaoPca.APROVADO) {
-            throw new RegraNegocioException("O PCA " + ano + " ainda está em elaboração.");
+        if (situacao == SituacaoPca.ELABORACAO) {
+            throw new RegraNegocioException("O PCA " + ano + " já está em elaboração.");
         }
-        if (pncpSequencial != null) {
-            throw new RegraNegocioException("O PCA já foi publicado no PNCP: faça a revisão alterando os itens.");
+        if (situacao == SituacaoPca.PUBLICADO) {
+            throw new RegraNegocioException("O PCA " + ano + " já foi publicado no PNCP: só o Administrador ou o perfil "
+                    + "Master pode reabri-lo.");
         }
+        voltarParaElaboracao();
+    }
+
+    /** Publicado no PNCP: volta para elaboração (Administrador ou Master), com o motivo registrado. */
+    public void reabrirPublicado(String motivo, String login) {
+        if (situacao != SituacaoPca.PUBLICADO) {
+            throw new RegraNegocioException("O PCA " + ano + " não está publicado no PNCP.");
+        }
+        this.motivoReabertura = Textos.obrigatorio(motivo, 1000, "O motivo da reabertura");
+        this.reabertoPor = login;
+        this.reabertoEm = Instant.now();
+        voltarParaElaboracao();
+    }
+
+    private void voltarParaElaboracao() {
         situacao = SituacaoPca.ELABORACAO;
         dataAprovacao = null;
         atoAprovacao = null;
         aprovadoPor = null;
     }
 
+    /** Resposta do PNCP a cada envio: guarda o número do PCA no portal. */
     public void publicadoNoPncp(Integer sequencial) {
         if (sequencial != null) {
             this.pncpSequencial = sequencial;
         }
         this.pncpEnviadoEm = Instant.now();
+    }
+
+    /** Tudo enviado ao PNCP: o PCA fica publicado e fechado. */
+    public void fecharPublicado() {
+        if (situacao != SituacaoPca.APROVADO) {
+            throw new RegraNegocioException("Aprove o PCA antes de publicar no PNCP.");
+        }
+        situacao = SituacaoPca.PUBLICADO;
     }
 
     public boolean publicado() {
@@ -137,5 +185,17 @@ public class Pca extends EntidadeAuditavel {
 
     public Instant getPncpEnviadoEm() {
         return pncpEnviadoEm;
+    }
+
+    public String getMotivoReabertura() {
+        return motivoReabertura;
+    }
+
+    public String getReabertoPor() {
+        return reabertoPor;
+    }
+
+    public Instant getReabertoEm() {
+        return reabertoEm;
     }
 }

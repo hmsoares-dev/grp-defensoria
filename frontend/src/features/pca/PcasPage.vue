@@ -7,14 +7,14 @@ import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
 import { useAcesso } from '../inicio/usuario'
 import { opcoes, useUnidadesGestoras } from '../receita/arrecadacao'
 import { formatarData, formatarMoeda } from '../receita/formato'
-import { type ResumoPca, SITUACOES_PCA, useCriarPca, usePcas } from './licitacoes'
+import { type ResumoPca, SITUACOES_PCA, useCriarPca, usePcas } from '../licitacoes/licitacoes'
 
 const router = useRouter()
 const $q = useQuasar()
 const lista = usePcas()
 const unidades = useUnidadesGestoras()
 const criar = useCriarPca()
-const pode = useAcesso('licitacoes.pca')
+const pode = useAcesso('pca')
 
 const novo = ref(false)
 const ug = ref<number | null>(null)
@@ -24,7 +24,7 @@ const opcoesUg = computed(() => opcoes(unidades.data.value, (u) => u.nome))
 async function criarPca() {
   try {
     const p = await criar.mutateAsync({ unidadeGestoraId: ug.value, ano: ano.value })
-    router.push(`/licitacoes/pca/${p.resumo.id}`)
+    router.push(`/pca/planos/${p.resumo.id}`)
   } catch (e) {
     $q.notify({ type: 'negative', message: e instanceof ErroApi ? e.message : 'Não foi possível criar.' })
   }
@@ -40,7 +40,7 @@ const colunas = [
 ]
 
 function abrir(p: ResumoPca) {
-  router.push(`/licitacoes/pca/${p.id}`)
+  router.push(`/pca/planos/${p.id}`)
 }
 </script>
 
@@ -48,7 +48,7 @@ function abrir(p: ResumoPca) {
   <section class="q-gutter-y-md">
     <header class="row items-end justify-between">
       <div>
-        <p class="sobretitulo">Planejamento e Licitações</p>
+        <p class="sobretitulo">Plano de Contratações Anual</p>
         <h1 class="titulo-pagina">Plano de Contratações Anual (PCA)</h1>
         <p class="texto-secundario q-mb-none">
           Um PCA por Unidade Gestora e ano (Lei 14.133, art. 12, VII). Os itens vêm das demandas aprovadas ou são incluídos aqui.

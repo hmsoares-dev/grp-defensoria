@@ -79,10 +79,11 @@ function pararSimulacao() {
             :to="MODULOS[chave].inicio"
             flat
             no-caps
-            :label="MODULOS[chave].nome"
+            :label="MODULOS[chave].curto ?? MODULOS[chave].nome"
             class="modulos__item"
             :class="{ 'modulos__item--ativo': chave === moduloAtual }"
             :aria-current="chave === moduloAtual ? 'page' : undefined"
+            :title="MODULOS[chave].nome"
           />
         </nav>
         <q-space />

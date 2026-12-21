@@ -23,7 +23,7 @@ import {
   useDemanda,
   useDominios,
   useSalvarDemanda,
-} from './licitacoes'
+} from '../licitacoes/licitacoes'
 
 const props = defineProps<{ id?: number | null }>()
 const router = useRouter()
@@ -36,8 +36,8 @@ const unidades = useUnidadesGestoras()
 const dominios = useDominios()
 const salvar = useSalvarDemanda()
 const acao = useAcaoDemanda()
-const demandas = useAcesso('licitacoes.demandas')
-const pca = useAcesso('licitacoes.pca')
+const demandas = useAcesso('pca.demandas')
+const pca = useAcesso('pca.aprovacao')
 
 const form = reactive<DadosDemanda>(demandaVazia(new Date().getFullYear() + 1))
 const erro = ref<string | null>(null)
@@ -63,7 +63,7 @@ async function gravar() {
   try {
     const d = await salvar.mutateAsync({ id: demandaId.value, dados: form })
     if (!demandaId.value) {
-      router.push(`/licitacoes/demandas/${d.id}`)
+      router.push(`/pca/demandas/${d.id}`)
       return
     }
     aviso.value = `Demanda ${d.numeroAno} salva.`
@@ -76,7 +76,7 @@ async function executar(tipo: 'envio' | 'analise' | 'excluir', corpo?: unknown, 
   erro.value = null
   try {
     await acao.mutateAsync({ id: demandaId.value!, acao: tipo, corpo })
-    if (tipo === 'excluir') router.push('/licitacoes/demandas')
+    if (tipo === 'excluir') router.push('/pca/demandas')
     else aviso.value = sucesso ?? null
   } catch (e) {
     erro.value = e instanceof ErroApi ? e.message : 'Não foi possível concluir.'
@@ -122,8 +122,8 @@ function excluir() {
 <template>
   <section class="q-gutter-y-md">
     <header>
-      <q-btn flat dense no-caps color="primary" icon="sym_r_arrow_back" label="Voltar para as demandas" to="/licitacoes/demandas" />
-      <p class="sobretitulo q-mt-sm">Planejamento e Licitações · Documento de Formalização da Demanda</p>
+      <q-btn flat dense no-caps color="primary" icon="sym_r_arrow_back" label="Voltar para as demandas" to="/pca/demandas" />
+      <p class="sobretitulo q-mt-sm">Plano de Contratações Anual · Documento de Formalização da Demanda</p>
       <div class="row items-center justify-between">
         <h1 class="titulo-pagina">{{ demanda ? `Demanda ${demanda.numeroAno}` : 'Nova demanda' }}</h1>
         <q-chip v-if="demanda" color="primary" text-color="white">{{ SITUACOES_DEMANDA[demanda.situacao] }}</q-chip>

@@ -31,7 +31,7 @@ public final class Enums {
 
     public enum SituacaoDemanda { RASCUNHO, ENVIADA, DEVOLVIDA, INCLUIDA_PCA, REJEITADA }
 
-    public enum SituacaoPca { ELABORACAO, APROVADO }
+    public enum SituacaoPca { ELABORACAO, APROVADO, PUBLICADO }
 
     /** Situação do item do PCA em relação ao PNCP. */
     public enum SituacaoPncpItem { NAO_ENVIADO, ENVIADO, ALTERADO, EXCLUIDO }

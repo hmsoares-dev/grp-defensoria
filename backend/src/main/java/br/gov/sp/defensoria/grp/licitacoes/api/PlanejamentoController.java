@@ -2,7 +2,6 @@ package br.gov.sp.defensoria.grp.licitacoes.api;
 
 import br.gov.sp.defensoria.grp.comum.UnidadeGestora;
 import br.gov.sp.defensoria.grp.licitacoes.aplicacao.DominioPncpService;
-import br.gov.sp.defensoria.grp.licitacoes.aplicacao.DominioPncpService.Codigo;
 import br.gov.sp.defensoria.grp.licitacoes.aplicacao.DominioPncpService.Tabela;
 import br.gov.sp.defensoria.grp.licitacoes.aplicacao.PlanejamentoService;
 import br.gov.sp.defensoria.grp.licitacoes.aplicacao.PlanejamentoService.Decisao;
@@ -18,7 +17,6 @@ import br.gov.sp.defensoria.grp.licitacoes.dominio.Enums.TipoItem;
 import br.gov.sp.defensoria.grp.licitacoes.dominio.ItemDemanda;
 import br.gov.sp.defensoria.grp.licitacoes.dominio.ItemPca;
 import br.gov.sp.defensoria.grp.licitacoes.dominio.Pca;
-import br.gov.sp.defensoria.grp.licitacoes.dominio.SecaoDocumento;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -41,9 +39,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Demandas das Unidades (DFD), Plano de Contratações Anual e as tabelas de domínio do PNCP. */
+/** Módulo Plano de Contratações Anual: demandas das áreas e Unidades (DFD) e o plano de cada UG e ano. */
 @RestController
-@RequestMapping("/api/v1/licitacoes")
+@RequestMapping("/api/v1/pca")
 @Transactional
 class PlanejamentoController {
 
@@ -51,12 +49,6 @@ class PlanejamentoController {
         static UgDto de(UnidadeGestora u) {
             return new UgDto(u.getId(), u.getCodigo(), u.getNome(), u.getSigla());
         }
-    }
-
-    record SecaoDto(String chave, String tipo, String inciso, String titulo, boolean obrigatoria, String ajuda) {
-    }
-
-    record DominiosDto(Map<Tabela, List<Codigo>> tabelas, List<SecaoDto> secoes) {
     }
 
     // ---------- Demandas ----------
@@ -108,7 +100,8 @@ class PlanejamentoController {
     record CategoriaDto(int categoria, String nome, int itens, BigDecimal valor) {
     }
 
-    record PcaDto(ResumoPcaDto resumo, String observacao, String aprovadoPor, List<ItemPcaDto> itens,
+    record PcaDto(ResumoPcaDto resumo, String observacao, String aprovadoPor, String motivoReabertura,
+                  String reabertoPor, Instant reabertoEm, List<ItemPcaDto> itens,
                   List<CategoriaDto> porCategoria, Map<Execucao, Integer> porExecucao) {
     }
 
@@ -134,13 +127,6 @@ class PlanejamentoController {
         this.servico = servico;
         this.dominio = dominio;
         this.pncp = pncp;
-    }
-
-    @GetMapping("/dominios")
-    @Transactional(readOnly = true)
-    DominiosDto dominios() {
-        return new DominiosDto(dominio.todas(), Arrays.stream(SecaoDocumento.values())
-                .map(s -> new SecaoDto(s.name(), s.tipo().name(), s.inciso(), s.titulo(), s.obrigatoria(), s.ajuda())).toList());
     }
 
     private DemandaDto dto(Demanda d) {
@@ -225,64 +211,93 @@ class PlanejamentoController {
         Map<Execucao, Integer> porExecucao = new LinkedHashMap<>();
         Arrays.stream(Execucao.values()).forEach(x -> porExecucao.put(x, 0));
         lista.stream().filter(i -> !i.excluido()).forEach(i -> porExecucao.merge(i.execucao(), 1, Integer::sum));
-        return new PcaDto(resumo(p, itens), p.getObservacao(), p.getAprovadoPor(), lista, porCategoria, porExecucao);
+        return new PcaDto(resumo(p, itens), p.getObservacao(), p.getAprovadoPor(), p.getMotivoReabertura(),
+                p.getReabertoPor(), p.getReabertoEm(), lista, porCategoria, porExecucao);
     }
 
-    @GetMapping("/pcas")
+    @GetMapping("/planos")
     @Transactional(readOnly = true)
     List<ResumoPcaDto> pcas() {
         return servico.pcas().stream().map(p -> resumo(p, servico.itensDoPca(p.getId()))).toList();
     }
 
-    @PostMapping("/pcas")
+    @PostMapping("/planos")
     @ResponseStatus(HttpStatus.CREATED)
     PcaDto criarPca(@RequestBody NovoPcaRequest r) {
         return dto(servico.criarPca(r.unidadeGestoraId(), r.ano()));
     }
 
-    @GetMapping("/pcas/{id}")
+    @GetMapping("/planos/{id}")
     @Transactional(readOnly = true)
     PcaDto pca(@PathVariable Long id) {
         return dto(servico.pca(id));
     }
 
-    @PutMapping("/pcas/{id}")
+    @PutMapping("/planos/{id}")
     PcaDto alterarPca(@PathVariable Long id, @RequestBody ObservacaoRequest r) {
         return dto(servico.alterarPca(id, r.observacao()));
     }
 
-    @PostMapping("/pcas/{id}/itens")
+    @PostMapping("/planos/{id}/itens")
     @ResponseStatus(HttpStatus.CREATED)
     PcaDto incluirItem(@PathVariable Long id, @RequestBody ItemPca.Dados d) {
         servico.salvarItemPca(id, null, d);
         return dto(servico.pca(id));
     }
 
-    @PutMapping("/pcas/{id}/itens/{itemId}")
+    @PutMapping("/planos/{id}/itens/{itemId}")
     PcaDto alterarItem(@PathVariable Long id, @PathVariable Long itemId, @RequestBody ItemPca.Dados d) {
         servico.salvarItemPca(id, itemId, d);
         return dto(servico.pca(id));
     }
 
-    @DeleteMapping("/pcas/{id}/itens/{itemId}")
+    @DeleteMapping("/planos/{id}/itens/{itemId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void excluirItem(@PathVariable Long id, @PathVariable Long itemId,
                      @RequestParam(required = false) String justificativa) {
         servico.excluirItemPca(id, itemId, justificativa);
     }
 
-    @PostMapping("/pcas/{id}/aprovacao")
+    @PostMapping("/planos/{id}/aprovacao")
     PcaDto aprovar(@PathVariable Long id, @RequestBody AprovacaoRequest r) {
         return dto(servico.aprovarPca(id, r.data(), r.ato()));
     }
 
-    @PostMapping("/pcas/{id}/reabertura")
+    @PostMapping("/planos/{id}/reabertura")
     PcaDto reabrir(@PathVariable Long id) {
         return dto(servico.reabrirPca(id));
     }
 
+    record MotivoRequest(String motivo) {
+    }
+
+    /** PCA já publicado no PNCP: só o Administrador ou o perfil Master (tarefa "Reabrir PCA publicado"). */
+    @PostMapping("/planos/{id}/reabertura-publicado")
+    PcaDto reabrirPublicado(@PathVariable Long id, @RequestBody MotivoRequest r) {
+        return dto(servico.reabrirPcaPublicado(id, r.motivo()));
+    }
+
+    // ---------- PNCP ----------
+
+    @GetMapping("/planos/{id}/pncp")
+    @Transactional(readOnly = true)
+    List<PncpService.Operacao> previaPncp(@PathVariable Long id) {
+        return pncp.previaPca(id);
+    }
+
+    @PostMapping("/planos/{id}/pncp")
+    PncpService.Resultado enviarPncp(@PathVariable Long id) {
+        return pncp.enviarPca(id);
+    }
+
+    @GetMapping("/planos/{id}/pncp/envios")
+    @Transactional(readOnly = true)
+    List<PncpController.EnvioDto> enviosPncp(@PathVariable Long id) {
+        return pncp.envios(id, null).stream().map(PncpController.EnvioDto::de).toList();
+    }
+
     /** Itens dos PCAs da UG que ainda podem entrar num processo de contratação. */
-    @GetMapping("/pcas/itens-disponiveis")
+    @GetMapping("/itens-disponiveis")
     @Transactional(readOnly = true)
     List<ItemDisponivelDto> itensDisponiveis(@RequestParam Long unidadeGestoraId) {
         List<ItemPca> itens = servico.pcas().stream().filter(p -> p.getUnidadeGestora().getId().equals(unidadeGestoraId))

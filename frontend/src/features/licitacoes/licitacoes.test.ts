@@ -7,6 +7,10 @@ describe('licitacoes', () => {
     expect(MODULOS.licitacoes.inicio).toBe('/licitacoes')
     expect(moduloDaRota('/licitacoes/processos/3')).toBe('licitacoes')
     expect(moduloDaRota('/licitacoes')).toBe('licitacoes')
+    expect(MODULOS.pca.inicio).toBe('/pca')
+    expect(moduloDaRota('/pca/planos/2')).toBe('pca')
+    expect(moduloDaRota('/pca/demandas/nova')).toBe('pca')
+    expect(MODULOS.licitacoes.secoes.flatMap((s) => s.itens).some((i) => i.para.startsWith('/pca'))).toBe(false)
   })
 
   it('soma os itens da demanda como o servidor', () => {

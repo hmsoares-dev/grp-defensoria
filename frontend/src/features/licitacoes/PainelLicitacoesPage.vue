@@ -90,7 +90,7 @@ const estimadoHomologados = computed(() => (p.value ? p.value.valorHomologado + 
             <router-link
               v-for="(n, s) in p.demandas"
               :key="s"
-              :to="`/licitacoes/demandas?situacao=${s}`"
+              :to="`/pca/demandas?situacao=${s}`"
               class="row justify-between linha"
             >
               <span>{{ SITUACOES_DEMANDA[s] }}</span><strong>{{ n }}</strong>

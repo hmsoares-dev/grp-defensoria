@@ -3,7 +3,12 @@ package br.gov.sp.defensoria.grp.licitacoes.api;
 import br.gov.sp.defensoria.grp.licitacoes.aplicacao.PncpService;
 import br.gov.sp.defensoria.grp.licitacoes.dominio.EnvioPncp;
 import br.gov.sp.defensoria.grp.licitacoes.dominio.UnidadePncp;
+import br.gov.sp.defensoria.grp.licitacoes.aplicacao.DominioPncpService;
+import br.gov.sp.defensoria.grp.licitacoes.aplicacao.DominioPncpService.Codigo;
+import br.gov.sp.defensoria.grp.licitacoes.aplicacao.DominioPncpService.Tabela;
+import br.gov.sp.defensoria.grp.licitacoes.dominio.SecaoDocumento;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,10 +48,26 @@ class PncpController {
     record UnidadeRequest(String cnpjOrgao, String codigoUnidade) {
     }
 
+    record SecaoDto(String chave, String tipo, String inciso, String titulo, boolean obrigatoria, String ajuda) {
+    }
+
+    record DominiosDto(Map<Tabela, List<Codigo>> tabelas, List<SecaoDto> secoes) {
+    }
+
     private final PncpService servico;
 
-    PncpController(PncpService servico) {
+    private final DominioPncpService dominios;
+
+    PncpController(PncpService servico, DominioPncpService dominios) {
         this.servico = servico;
+        this.dominios = dominios;
+    }
+
+    @GetMapping("/dominios")
+    @Transactional(readOnly = true)
+    DominiosDto dominios() {
+        return new DominiosDto(dominios.todas(), Arrays.stream(SecaoDocumento.values())
+                .map(s -> new SecaoDto(s.name(), s.tipo().name(), s.inciso(), s.titulo(), s.obrigatoria(), s.ajuda())).toList());
     }
 
     @GetMapping("/pncp")
@@ -69,22 +90,5 @@ class PncpController {
     @Transactional(readOnly = true)
     List<EnvioDto> envios() {
         return servico.envios(null, null).stream().map(EnvioDto::de).toList();
-    }
-
-    @GetMapping("/pcas/{id}/pncp")
-    @Transactional(readOnly = true)
-    List<PncpService.Operacao> previaPca(@PathVariable Long id) {
-        return servico.previaPca(id);
-    }
-
-    @PostMapping("/pcas/{id}/pncp")
-    PncpService.Resultado enviarPca(@PathVariable Long id) {
-        return servico.enviarPca(id);
-    }
-
-    @GetMapping("/pcas/{id}/pncp/envios")
-    @Transactional(readOnly = true)
-    List<EnvioDto> enviosPca(@PathVariable Long id) {
-        return servico.envios(id, null).stream().map(EnvioDto::de).toList();
     }
 }

@@ -3,14 +3,14 @@ import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAcesso } from '../inicio/usuario'
 import { formatarData, formatarMoeda } from '../receita/formato'
-import { type Demanda, PRIORIDADES, rotulos, SITUACOES_DEMANDA, type SituacaoDemanda, useDemandas } from './licitacoes'
+import { type Demanda, PRIORIDADES, rotulos, SITUACOES_DEMANDA, type SituacaoDemanda, useDemandas } from '../licitacoes/licitacoes'
 
 const router = useRouter()
 const ano = ref<number | null>(new Date().getFullYear() + 1)
 const pedida = router.currentRoute.value.query.situacao
 const situacao = ref<SituacaoDemanda | null>(typeof pedida === 'string' && pedida in SITUACOES_DEMANDA ? (pedida as SituacaoDemanda) : null)
 const lista = useDemandas(ano)
-const pode = useAcesso('licitacoes.demandas')
+const pode = useAcesso('pca.demandas')
 
 const anos = computed(() => {
   const atual = new Date().getFullYear()
@@ -34,7 +34,7 @@ const colunas = [
 ]
 
 function abrir(d: Demanda) {
-  router.push(`/licitacoes/demandas/${d.id}`)
+  router.push(`/pca/demandas/${d.id}`)
 }
 </script>
 
@@ -42,13 +42,13 @@ function abrir(d: Demanda) {
   <section class="q-gutter-y-md">
     <header class="row items-end justify-between">
       <div>
-        <p class="sobretitulo">Planejamento e Licitações</p>
+        <p class="sobretitulo">Plano de Contratações Anual</p>
         <h1 class="titulo-pagina">Demandas das Unidades</h1>
         <p class="texto-secundario q-mb-none">
           Documento de Formalização da Demanda (DFD): a Unidade registra o que precisa e envia para análise; as aprovadas entram no PCA.
         </p>
       </div>
-      <q-btn v-if="pode.editar.value" unelevated color="primary" icon="sym_r_add" label="Nova demanda" to="/licitacoes/demandas/nova" />
+      <q-btn v-if="pode.editar.value" unelevated color="primary" icon="sym_r_add" label="Nova demanda" to="/pca/demandas/nova" />
     </header>
 
     <div class="row q-col-gutter-md items-center">

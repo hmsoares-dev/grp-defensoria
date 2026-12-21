@@ -72,7 +72,7 @@ class PainelController {
             if (pncp.pcaPendente(p)) {
                 avisos.add(new Aviso("PNCP", "PCA " + p.getAno() + " da UG " + p.getUnidadeGestora().getCodigo()
                         + (p.publicado() ? " tem alterações a enviar ao PNCP." : " está aprovado e ainda não foi publicado no PNCP."),
-                        "/licitacoes/pca/" + p.getId()));
+                        "/pca/planos/" + p.getId()));
             }
         }
         LocalDate hoje = LocalDate.now();
@@ -80,7 +80,7 @@ class PainelController {
                 && i.getDataDesejada().isBefore(hoje.plusDays(90))).count();
         if (atrasados > 0) {
             avisos.add(new Aviso("PCA", atrasados + " item(ns) do PCA com data desejada nos próximos 90 dias (ou já vencida) ainda sem processo de contratação.",
-                    pcas.size() == 1 ? "/licitacoes/pca/" + pcas.getFirst().getId() : "/licitacoes/pca"));
+                    pcas.size() == 1 ? "/pca/planos/" + pcas.getFirst().getId() : "/pca"));
         }
 
         List<Demanda> demandas = planejamento.demandas(a).stream().filter(d -> unidadeGestoraId == null
@@ -91,7 +91,7 @@ class PainelController {
         }
         if (porSituacao.get(SituacaoDemanda.ENVIADA) > 0) {
             avisos.add(new Aviso("DEMANDAS", porSituacao.get(SituacaoDemanda.ENVIADA) + " demanda(s) aguardando análise para o PCA.",
-                    "/licitacoes/demandas?situacao=ENVIADA"));
+                    "/pca/demandas?situacao=ENVIADA"));
         }
 
         List<ProcessoContratacao> lista = processos.processos().stream().filter(p -> p.getAno() == a

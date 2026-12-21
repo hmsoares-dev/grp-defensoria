@@ -134,7 +134,7 @@ const nomes: Record<string, string> = {
             <td>{{ formatarData(e.enviadoEm.slice(0, 10)) }} {{ e.enviadoEm.slice(11, 16) }}</td>
             <td>
               <router-link v-if="e.processoId" :to="`/licitacoes/processos/${e.processoId}?aba=pncp`">{{ e.operacao }}</router-link>
-              <router-link v-else-if="e.pcaId" :to="`/licitacoes/pca/${e.pcaId}`">{{ e.operacao }}</router-link>
+              <router-link v-else-if="e.pcaId" :to="`/pca/planos/${e.pcaId}`">{{ e.operacao }}</router-link>
               <span v-else>{{ e.operacao }}</span>
             </td>
             <td>{{ e.ambiente === 'PRODUCAO' ? 'Produção' : 'Treinamento' }}</td>

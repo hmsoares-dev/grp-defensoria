@@ -19,8 +19,8 @@ import {
   useExcluirItemPca,
   usePca,
   useSalvarItemPca,
-} from './licitacoes'
-import PublicacaoPncp from './PublicacaoPncp.vue'
+} from '../licitacoes/licitacoes'
+import PublicacaoPncp from '../licitacoes/PublicacaoPncp.vue'
 
 const props = defineProps<{ id: number }>()
 const $q = useQuasar()
@@ -30,12 +30,16 @@ const dominios = useDominios()
 const acao = useAcaoPca(() => props.id)
 const salvarItem = useSalvarItemPca(() => props.id)
 const excluirItem = useExcluirItemPca(() => props.id)
-const pode = useAcesso('licitacoes.pca')
+const pode = useAcesso('pca')
+const aprova = useAcesso('pca.aprovacao')
+const reabre = useAcesso('pca.reabertura')
 
 const aba = ref<'itens' | 'pncp'>('itens')
 const verExcluidos = ref(false)
 const erro = ref<string | null>(null)
 const publicado = computed(() => !!pca.value?.resumo.pncpSequencial)
+/** Só em elaboração dá para incluir, alterar ou excluir itens. */
+const aberto = computed(() => pca.value?.resumo.situacao === 'ELABORACAO')
 const itens = computed(() => (pca.value?.itens ?? []).filter((i) => verExcluidos.value || !i.excluido))
 
 // ---------- Item (incluir/alterar) ----------
@@ -80,7 +84,7 @@ function removerItem(i: ItemPca) {
 const aprovando = ref(false)
 const aprovacao = reactive({ data: hojeIso(), ato: '' })
 
-async function executar(tipo: 'aprovacao' | 'reabertura' | 'observacao', corpo?: unknown) {
+async function executar(tipo: 'aprovacao' | 'reabertura' | 'reabertura-publicado' | 'observacao', corpo?: unknown) {
   erro.value = null
   try {
     await acao.mutateAsync({ tipo, corpo })
@@ -88,6 +92,17 @@ async function executar(tipo: 'aprovacao' | 'reabertura' | 'observacao', corpo?:
   } catch (e) {
     erro.value = e instanceof ErroApi ? e.message : 'Não foi possível concluir.'
   }
+}
+
+function reabrirPublicado() {
+  $q.dialog({
+    title: 'Reabrir o PCA publicado?',
+    message:
+      'O PCA volta para elaboração e aceita inclusões e alterações. Depois será preciso aprovar e publicar de novo no PNCP. Informe o motivo da reabertura:',
+    prompt: { model: '', type: 'textarea', outlined: true },
+    cancel: { label: 'Cancelar', outline: true, color: 'primary' },
+    ok: { label: 'Reabrir', unelevated: true, color: 'primary' },
+  }).onOk((motivo: string) => executar('reabertura-publicado', { motivo }))
 }
 
 function editarObservacao() {
@@ -115,8 +130,8 @@ const colunas = [
 <template>
   <section class="q-gutter-y-md">
     <header>
-      <q-btn flat dense no-caps color="primary" icon="sym_r_arrow_back" label="Voltar para os PCAs" to="/licitacoes/pca" />
-      <p class="sobretitulo q-mt-sm">Planejamento e Licitações · Plano de Contratações Anual</p>
+      <q-btn flat dense no-caps color="primary" icon="sym_r_arrow_back" label="Voltar para os PCAs" to="/pca" />
+      <p class="sobretitulo q-mt-sm">Plano de Contratações Anual</p>
       <h1 class="titulo-pagina">{{ pca ? `PCA ${pca.resumo.ano} · ${pca.resumo.unidadeGestora.sigla ?? pca.resumo.unidadeGestora.codigo}` : 'PCA' }}</h1>
     </header>
 
@@ -160,9 +175,22 @@ const colunas = [
 
       <p v-if="erro" role="alert" class="texto-alerta">{{ erro }}</p>
 
-      <div v-if="pode.editar.value" class="row q-gutter-sm">
+      <p v-if="!aberto" class="aviso-fechado">
+        <q-icon name="sym_r_lock" size="sm" />
+        <template v-if="pca.resumo.situacao === 'APROVADO'">
+          PCA aprovado e fechado para inclusões. Publique no PNCP (aba PNCP) ou reabra para ajustes antes da publicação.
+        </template>
+        <template v-else>
+          PCA publicado no PNCP e fechado para inclusões. Só o Administrador ou o perfil Master pode reabri-lo.
+        </template>
+      </p>
+      <div v-if="pca.reabertoPor" class="texto-secundario">
+        Reaberto depois de publicado por {{ pca.reabertoPor }} em {{ pca.reabertoEm ? new Date(pca.reabertoEm).toLocaleString('pt-BR') : '' }}: {{ pca.motivoReabertura }}
+      </div>
+
+      <div class="row q-gutter-sm">
         <q-btn
-          v-if="pca.resumo.situacao === 'ELABORACAO'"
+          v-if="aberto && aprova.editar.value"
           unelevated
           color="primary"
           icon="sym_r_verified"
@@ -170,14 +198,22 @@ const colunas = [
           @click="aprovando = true"
         />
         <q-btn
-          v-else-if="!publicado"
+          v-if="pca.resumo.situacao === 'APROVADO' && aprova.editar.value"
           outline
           color="primary"
           icon="sym_r_lock_open"
           label="Reabrir para ajustes"
           @click="executar('reabertura')"
         />
-        <q-btn outline color="primary" icon="sym_r_add" label="Incluir item" @click="abrirItem(null)" />
+        <q-btn
+          v-if="pca.resumo.situacao === 'PUBLICADO' && reabre.editar.value"
+          outline
+          color="primary"
+          icon="sym_r_lock_open"
+          label="Reabrir PCA publicado"
+          @click="reabrirPublicado"
+        />
+        <q-btn v-if="aberto && pode.editar.value" outline color="primary" icon="sym_r_add" label="Incluir item" @click="abrirItem(null)" />
       </div>
 
       <q-tabs v-model="aba" align="left" no-caps active-color="primary" indicator-color="primary" class="abas">
@@ -224,7 +260,7 @@ const colunas = [
                 </q-td>
                 <q-td>{{ SITUACOES_PNCP_ITEM[i.pncpSituacao] }}</q-td>
                 <q-td class="text-right">
-                  <template v-if="pode.editar.value && !i.excluido">
+                  <template v-if="aberto && pode.editar.value && !i.excluido">
                     <q-btn flat dense round color="primary" icon="sym_r_edit" :aria-label="`Alterar item ${i.numeroItem}`" @click="abrirItem(i)" />
                     <q-btn flat dense round color="primary" icon="sym_r_delete" :aria-label="`Excluir item ${i.numeroItem}`" @click="removerItem(i)" />
                   </template>
@@ -234,8 +270,16 @@ const colunas = [
           </q-table>
         </q-tab-panel>
         <q-tab-panel name="pncp" class="q-px-none">
-          <p v-if="pca.resumo.situacao !== 'APROVADO'" class="texto-secundario">O PCA só vai ao PNCP depois de aprovado.</p>
-          <PublicacaoPncp :base="`/licitacoes/pcas/${pca.resumo.id}`" :pendente="pca.resumo.pncpPendente" :publicado="publicado" o="o PCA" />
+          <p v-if="pca.resumo.situacao === 'ELABORACAO'" class="texto-secundario">O PCA só vai ao PNCP depois de aprovado.</p>
+          <p v-else-if="pca.resumo.situacao === 'PUBLICADO'" class="texto-secundario">Publicado e em dia. Para mudar, é preciso reabrir o PCA.</p>
+          <PublicacaoPncp
+            :base="`/pca/planos/${pca.resumo.id}`"
+            :pendente="pca.resumo.situacao === 'APROVADO'"
+            :publicado="publicado"
+            :bloqueado="pca.resumo.situacao !== 'APROVADO'"
+            area="pca.aprovacao"
+            o="o PCA"
+          />
         </q-tab-panel>
       </q-tab-panels>
     </template>
@@ -336,5 +380,6 @@ const colunas = [
 .abas { border-bottom: 1px solid var(--grp-interface); }
 .quebra { white-space: normal; min-width: 260px; }
 .pequeno { font-size: 0.75rem; }
+.aviso-fechado { display: flex; gap: 0.5rem; align-items: center; margin: 0; padding: 0.5rem 0.75rem; border-left: 4px solid var(--grp-interface); }
 .excluido { opacity: 0.55; text-decoration: line-through; }
 </style>

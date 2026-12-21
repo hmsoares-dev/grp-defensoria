@@ -1,4 +1,5 @@
--- Módulo de Planejamento de Contratações e Licitações (pedido de Henrique, 21/12/2026).
+-- Módulos Plano de Contratações Anual (PCA) e Licitações (pedido de Henrique, 21/12/2026). O PCA é um módulo
+-- separado porque várias áreas o alimentam; as tabelas dos dois ficam no mesmo schema.
 -- Fecha a ponta anterior a Contratos e Atas: demandas das Unidades (DFD) → Plano de Contratações Anual (PCA,
 -- art. 12, VII, da Lei 14.133/2021) → processo de contratação com ETP, Termo de Referência e pesquisa de preços
 -- (arts. 18 e 23) → fases da licitação ou da contratação direta (art. 17 e art. 72) → resultado por item →
@@ -175,13 +176,16 @@ CREATE TABLE licitacoes.pca (
     id                   BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     unidade_gestora_id   BIGINT         NOT NULL REFERENCES comum.unidade_gestora (id),
     ano                  SMALLINT       NOT NULL,
-    situacao             VARCHAR(20)    NOT NULL CHECK (situacao IN ('ELABORACAO', 'APROVADO')),
+    situacao             VARCHAR(20)    NOT NULL CHECK (situacao IN ('ELABORACAO', 'APROVADO', 'PUBLICADO')),
     data_aprovacao       DATE,
     ato_aprovacao        VARCHAR(300),
     aprovado_por         VARCHAR(100),
     observacao           VARCHAR(2000),
     pncp_sequencial      INTEGER,
     pncp_enviado_em      TIMESTAMPTZ,
+    motivo_reabertura    VARCHAR(1000),
+    reaberto_por         VARCHAR(100),
+    reaberto_em          TIMESTAMPTZ,
     criado_em            TIMESTAMPTZ    NOT NULL DEFAULT now(),
     criado_por           VARCHAR(100)   NOT NULL,
     alterado_em          TIMESTAMPTZ,
@@ -189,6 +193,7 @@ CREATE TABLE licitacoes.pca (
     versao               BIGINT         NOT NULL DEFAULT 0,
     CONSTRAINT ux_pca UNIQUE (unidade_gestora_id, ano)
 );
+COMMENT ON COLUMN licitacoes.pca.situacao IS 'ELABORACAO recebe itens; APROVADO e PUBLICADO (no PNCP) ficam fechados para inclusões';
 COMMENT ON COLUMN licitacoes.pca.pncp_sequencial IS 'Sequencial que o PNCP deu ao plano no primeiro envio';
 
 CREATE TABLE licitacoes.pca_item (
@@ -427,21 +432,40 @@ CREATE INDEX ix_envio_pncp_data ON licitacoes.envio_pncp (criado_em DESC);
 INSERT INTO comum.perfil_acesso (perfil_id, area, nivel)
 SELECT p.id, n.area, n.nivel
   FROM comum.perfil p
-  JOIN (VALUES ('CONSULTA', 'LICITACOES', 'CONSULTA'),
+  JOIN (VALUES ('CONSULTA', 'PCA', 'CONSULTA'),
+               ('CONSULTA', 'LICITACOES', 'CONSULTA'),
+               ('AUDITORIA', 'PCA', 'CONSULTA'),
                ('AUDITORIA', 'LICITACOES', 'CONSULTA'),
+               ('GESTOR', 'PCA', 'COMPLETO'),
+               ('GESTOR', 'PCA_DEMANDAS', 'COMPLETO'),
+               ('GESTOR', 'PCA_APROVACAO', 'EDICAO'),
                ('GESTOR', 'LICITACOES', 'COMPLETO'),
-               ('GESTOR', 'LICITACOES_PCA', 'EDICAO'),
                ('GESTOR', 'LICITACOES_PNCP', 'EDICAO'),
-               ('GESTOR', 'LICITACOES_DEMANDAS', 'COMPLETO'),
-               ('OPERADOR', 'LICITACOES', 'EDICAO'),
-               ('OPERADOR', 'LICITACOES_DEMANDAS', 'EDICAO')) AS n (codigo, area, nivel)
+               ('OPERADOR', 'PCA', 'EDICAO'),
+               ('OPERADOR', 'PCA_DEMANDAS', 'EDICAO'),
+               ('OPERADOR', 'LICITACOES', 'EDICAO')) AS n (codigo, area, nivel)
     ON n.codigo = p.codigo;
 
+-- Áreas que registram as demandas e alimentam o PCA; consultam o plano.
 INSERT INTO comum.perfil (nome, descricao, codigo, acesso_total) VALUES
-    ('Requisitante de demandas', 'Unidades que registram e enviam as demandas (DFD) para o Plano de Contratações Anual; consultam o restante do módulo.',
+    ('Requisitante de demandas', 'Áreas e Unidades que registram e enviam as demandas (DFD) para o Plano de Contratações Anual; consultam o plano.',
      'REQUISITANTE', FALSE);
 INSERT INTO comum.perfil_acesso (perfil_id, area, nivel)
 SELECT p.id, n.area, n.nivel
   FROM comum.perfil p,
-       (VALUES ('LICITACOES', 'CONSULTA'), ('LICITACOES_DEMANDAS', 'COMPLETO')) AS n (area, nivel)
+       (VALUES ('PCA', 'CONSULTA'), ('PCA_DEMANDAS', 'COMPLETO')) AS n (area, nivel)
  WHERE p.codigo = 'REQUISITANTE';
+
+-- Master (pedido de Henrique): acesso completo a todos os módulos e tarefas, menos Tabelas. Entre as tarefas
+-- está reabrir um PCA já publicado no PNCP, que fora o Administrador só o Master faz.
+INSERT INTO comum.perfil (nome, descricao, codigo, acesso_total) VALUES
+    ('Master', 'Acesso completo a todos os módulos e tarefas, menos Tabelas. Pode reabrir o PCA publicado no PNCP.',
+     'MASTER', FALSE);
+INSERT INTO comum.perfil_acesso (perfil_id, area, nivel)
+SELECT p.id, a.area, 'COMPLETO'
+  FROM comum.perfil p,
+       (VALUES ('RECEITA'), ('RECEITA_FECHAMENTO'), ('RECEITA_EXCLUSAO'), ('ORCAMENTO'), ('ORCAMENTO_PUBLICACAO'),
+               ('ORCAMENTO_IMPORTACAO'), ('PCA'), ('PCA_DEMANDAS'), ('PCA_APROVACAO'), ('PCA_REABERTURA'),
+               ('LICITACOES'), ('LICITACOES_PNCP'), ('CONTRATOS'), ('CONTRATOS_DIRECAO'), ('ATAS'), ('DESPESAS'),
+               ('OBRAS'), ('OBRAS_REABERTURA'), ('FROTA'), ('IMOVEIS'), ('PERFIS'), ('AUDITORIA')) AS a (area)
+ WHERE p.codigo = 'MASTER';

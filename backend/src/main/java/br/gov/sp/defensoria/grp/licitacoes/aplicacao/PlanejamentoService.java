@@ -127,6 +127,7 @@ public class PlanejamentoService {
                 d.incluirNoPca(parecer, login());
                 Pca pca = pcas.findByUnidadeGestoraIdAndAno(d.getUnidadeGestora().getId(), (short) d.getAno())
                         .orElseGet(() -> pcas.save(new Pca(d.getUnidadeGestora(), d.getAno())));
+                pca.exigirEmElaboracao();
                 int numero = itensPca.ultimoNumero(pca.getId());
                 String categoria = dominio.nome(Tabela.CATEGORIA_ITEM_PCA, d.getCategoriaPca());
                 for (ItemDemanda i : d.getItens()) {
@@ -190,6 +191,7 @@ public class PlanejamentoService {
 
     public ItemPca salvarItemPca(Long pcaId, Long itemId, ItemPca.Dados d) {
         Pca pca = pca(pcaId);
+        pca.exigirEmElaboracao();
         ItemPca i = itemId == null ? new ItemPca(pca, itensPca.ultimoNumero(pcaId) + 1, null) : itemPca(pcaId, itemId);
         dominio.exigir(Tabela.CATEGORIA_ITEM_PCA, d.categoriaPca(), itemId == null ? null : i.getCategoriaPca());
         dominio.exigir(Tabela.CATALOGO, d.catalogo(), itemId == null ? null : i.getCatalogo());
@@ -200,6 +202,7 @@ public class PlanejamentoService {
     /** Item nunca publicado é apagado; publicado, fica marcado como excluído (com justificativa) para ir ao PNCP. */
     public void excluirItemPca(Long pcaId, Long itemId, String justificativa) {
         ItemPca i = itemPca(pcaId, itemId);
+        i.getPca().exigirEmElaboracao();
         if (itensProcesso.existsByItemPcaId(itemId)) {
             throw new RegraNegocioException("O item " + i.getNumeroItem() + " já está em um processo de contratação.");
         }
@@ -222,6 +225,12 @@ public class PlanejamentoService {
     public Pca reabrirPca(Long id) {
         Pca p = pca(id);
         p.reabrir();
+        return p;
+    }
+
+    public Pca reabrirPcaPublicado(Long id, String motivo) {
+        Pca p = pca(id);
+        p.reabrirPublicado(motivo, login());
         return p;
     }
 

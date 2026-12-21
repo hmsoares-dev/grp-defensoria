@@ -184,6 +184,9 @@ public class PncpService {
     }
 
     private List<Plano> planoPca(Pca pca) {
+        if (pca.getSituacao() == SituacaoPca.PUBLICADO) {
+            return List.of();
+        }
         if (pca.getSituacao() != SituacaoPca.APROVADO) {
             throw new RegraNegocioException("Aprove o PCA antes de publicar no PNCP.");
         }
@@ -229,9 +232,20 @@ public class PncpService {
         return previa(planoPca(planejamento.pca(pcaId)));
     }
 
+    /** Publica ou retifica o PCA no PNCP; com tudo enviado, o PCA fica publicado e fechado para inclusões. */
     public Resultado enviarPca(Long pcaId) {
         Pca pca = planejamento.pca(pcaId);
-        return executar(planoPca(pca), pcaId, null);
+        if (pca.getSituacao() == SituacaoPca.PUBLICADO) {
+            throw new RegraNegocioException("O PCA " + pca.getAno() + " já está publicado no PNCP.");
+        }
+        Resultado r = executar(planoPca(pca), pcaId, null);
+        if (r.sucesso()) {
+            pca.fecharPublicado();
+            return new Resultado(true, r.operacoes().isEmpty()
+                    ? "O PNCP já estava em dia. PCA marcado como publicado e fechado para inclusões."
+                    : r.mensagem() + " PCA publicado e fechado para inclusões.", r.operacoes());
+        }
+        return r;
     }
 
     // ---------- Contratação ----------
