@@ -103,6 +103,75 @@ public class PlanejamentoService {
         return demandas.save(dem);
     }
 
+    /** Resultado da importação: as demandas criadas ou, se houver erro, só os erros (nada é gravado). */
+    public record Importacao(List<Demanda> criadas, List<String> erros) {
+    }
+
+    /**
+     * Importa demandas da planilha modelo (uma linha por item, agrupadas pelo "Nº da demanda"). Tudo ou nada:
+     * qualquer erro devolve a lista de linhas a corrigir sem gravar. Entram como rascunho ou já enviadas.
+     */
+    public Importacao importarDemandas(Long ugId, Integer ano, byte[] arquivo, boolean enviar) {
+        UnidadeGestora ug = unidade(ugId, null);
+        int a = Textos.exigir(ano, "O ano do PCA");
+        if (a < 2000 || a > LocalDate.now().getYear() + 2) {
+            throw new RegraNegocioException("Ano do PCA inválido.");
+        }
+        PlanilhasPca.Leitura leitura = PlanilhasPca.ler(arquivo, dominio.tabela(Tabela.CATEGORIA_ITEM_PCA));
+        if (!leitura.erros().isEmpty()) {
+            return new Importacao(List.of(), leitura.erros());
+        }
+        List<String> erros = new ArrayList<>();
+        LocalDate hoje = LocalDate.now();
+        for (PlanilhasPca.DemandaLida l : leitura.demandas()) {
+            try {
+                Demanda teste = new Demanda(ug, a, 0);
+                teste.alterar(l.dados(ug.getId(), a), hoje);
+                teste.definirItens(l.itens());
+            } catch (RegraNegocioException e) {
+                erros.add("Demanda " + l.chave() + " (linha " + l.linha() + "): " + e.getMessage());
+            }
+        }
+        if (!erros.isEmpty()) {
+            return new Importacao(List.of(), erros);
+        }
+        List<Demanda> criadas = new ArrayList<>();
+        for (PlanilhasPca.DemandaLida l : leitura.demandas()) {
+            Demanda d = salvarDemanda(null, l.dados(ug.getId(), a), l.itens());
+            if (enviar) {
+                d.enviar();
+            }
+            criadas.add(d);
+        }
+        return new Importacao(criadas, List.of());
+    }
+
+    @Transactional(readOnly = true)
+    public byte[] modeloDemandas(Integer ano) {
+        return PlanilhasPca.modelo(dominio.tabela(Tabela.CATEGORIA_ITEM_PCA).values(),
+                ano == null ? LocalDate.now().getYear() + 1 : ano);
+    }
+
+    /** Demandas em Excel (aba das demandas e aba dos itens), com os mesmos filtros da tela. */
+    @Transactional(readOnly = true)
+    public byte[] planilhaDemandas(Integer ano, Long ugId, SituacaoDemanda situacao) {
+        List<Demanda> lista = demandas(ano).stream()
+                .filter(d -> ugId == null || d.getUnidadeGestora().getId().equals(ugId))
+                .filter(d -> situacao == null || d.getSituacao() == situacao).toList();
+        String titulo = "Demandas do PCA" + (ano == null ? "" : " " + ano)
+                + (situacao == null ? "" : " · " + PlanilhasPca.situacao(situacao)) + " · " + lista.size() + " demanda(s)";
+        return PlanilhasPca.demandas(lista, c -> dominio.nome(Tabela.CATEGORIA_ITEM_PCA, c), titulo);
+    }
+
+    /** O PCA completo em Excel: resumo, totais por categoria e todos os itens (também os excluídos). */
+    @Transactional(readOnly = true)
+    public byte[] planilhaPca(Long id) {
+        Pca p = pca(id);
+        List<ItemPca> itens = itensDoPca(id);
+        return PlanilhasPca.pca(p, itens, execucao(itens), c -> dominio.nome(Tabela.CATEGORIA_ITEM_PCA, c),
+                c -> dominio.nome(Tabela.CATALOGO, c));
+    }
+
     public void excluirDemanda(Long id) {
         Demanda d = demanda(id);
         if (d.getSituacao() != SituacaoDemanda.RASCUNHO) {

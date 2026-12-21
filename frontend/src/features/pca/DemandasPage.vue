@@ -1,11 +1,25 @@
 <script setup lang="ts">
+import { useQuasar } from 'quasar'
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { ErroApi } from '../../api/cliente'
 import { useAcesso } from '../inicio/usuario'
 import { formatarData, formatarMoeda } from '../receita/formato'
-import { type Demanda, PRIORIDADES, rotulos, SITUACOES_DEMANDA, type SituacaoDemanda, useDemandas } from '../licitacoes/licitacoes'
+import {
+  type Demanda,
+  PRIORIDADES,
+  rotulos,
+  SITUACOES_DEMANDA,
+  type SituacaoDemanda,
+  urlPlanilhaDemandas,
+  useDemandas,
+} from '../licitacoes/licitacoes'
+import { baixarArquivo } from '../obras/obras'
+import ImportarDemandas from './ImportarDemandas.vue'
 
 const router = useRouter()
+const $q = useQuasar()
+const importando = ref(false)
 const ano = ref<number | null>(new Date().getFullYear() + 1)
 const pedida = router.currentRoute.value.query.situacao
 const situacao = ref<SituacaoDemanda | null>(typeof pedida === 'string' && pedida in SITUACOES_DEMANDA ? (pedida as SituacaoDemanda) : null)
@@ -25,13 +39,21 @@ const contagem = computed(() => {
 })
 
 const colunas = [
-  { name: 'numero', label: 'Demanda', field: 'numeroAno', align: 'left' as const },
-  { name: 'objeto', label: 'Objeto e Unidade', field: 'objeto', align: 'left' as const },
-  { name: 'categoria', label: 'Categoria', field: 'categoria', align: 'left' as const },
-  { name: 'data', label: 'Precisa até', field: 'dataDesejada', align: 'left' as const },
-  { name: 'valor', label: 'Valor estimado', field: 'valorTotal', align: 'right' as const },
-  { name: 'situacao', label: 'Situação', field: 'situacao', align: 'left' as const },
+  { name: 'numero', label: 'Demanda', field: (d: Demanda) => d.ano * 100000 + d.numero, align: 'left' as const, sortable: true },
+  { name: 'objeto', label: 'Objeto e Unidade', field: 'objeto', align: 'left' as const, sortable: true },
+  { name: 'categoria', label: 'Categoria', field: 'categoria', align: 'left' as const, sortable: true },
+  { name: 'data', label: 'Precisa até', field: 'dataDesejada', align: 'left' as const, sortable: true },
+  { name: 'valor', label: 'Valor estimado', field: 'valorTotal', align: 'right' as const, sortable: true },
+  { name: 'situacao', label: 'Situação', field: (d: Demanda) => SITUACOES_DEMANDA[d.situacao], align: 'left' as const, sortable: true },
 ]
+
+async function baixar() {
+  try {
+    await baixarArquivo(urlPlanilhaDemandas({ ano: ano.value, situacao: situacao.value }), 'demandas-pca.xlsx')
+  } catch (e) {
+    $q.notify({ type: 'negative', message: e instanceof ErroApi ? e.message : 'Não foi possível gerar a planilha.' })
+  }
+}
 
 function abrir(d: Demanda) {
   router.push(`/pca/demandas/${d.id}`)
@@ -48,8 +70,13 @@ function abrir(d: Demanda) {
           Documento de Formalização da Demanda (DFD): a Unidade registra o que precisa e envia para análise; as aprovadas entram no PCA.
         </p>
       </div>
-      <q-btn v-if="pode.editar.value" unelevated color="primary" icon="sym_r_add" label="Nova demanda" to="/pca/demandas/nova" />
+      <div class="row q-gutter-sm">
+        <q-btn outline no-caps color="primary" icon="sym_r_download" label="Baixar em Excel" @click="baixar" />
+        <q-btn v-if="pode.editar.value" outline no-caps color="primary" icon="sym_r_upload_file" label="Importar planilha" @click="importando = true" />
+        <q-btn v-if="pode.editar.value" unelevated color="primary" icon="sym_r_add" label="Nova demanda" to="/pca/demandas/nova" />
+      </div>
     </header>
+    <ImportarDemandas v-model="importando" :ano="ano" />
 
     <div class="row q-col-gutter-md items-center">
       <q-select v-model="ano" class="col-6 col-md-2" :options="anos" label="Ano do PCA" outlined dense />

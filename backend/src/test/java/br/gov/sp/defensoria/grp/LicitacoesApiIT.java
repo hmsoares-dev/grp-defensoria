@@ -14,10 +14,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import br.gov.sp.defensoria.grp.licitacoes.pncp.ClientePncp;
 import com.jayway.jsonpath.JsonPath;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.ss.usermodel.WorkbookFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -84,7 +90,9 @@ class LicitacoesApiIT {
 
         public Resposta consultar(String caminho) {
             chamadas.add(new Chamada("GET", caminho, null));
-            return new Resposta(200, "[{\"id\":6,\"nome\":\"Pregão - Eletrônico\",\"statusAtivo\":true}]", null);
+            // Só a tabela de modalidades muda; as outras voltam vazias (ficam como estão, para os outros testes)
+            return new Resposta(200, caminho.startsWith("/v1/modalidades")
+                    ? "[{\"id\":6,\"nome\":\"Pregão - Eletrônico\",\"statusAtivo\":true}]" : "[]", null);
         }
     }
 
@@ -390,6 +398,122 @@ class LicitacoesApiIT {
         assertThat(acessos.values()).containsOnly("COMPLETO");
         mvc.perform(post("/api/v1/unidades-gestoras").with(master()).contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isForbidden());
+    }
+
+    private static byte[] xlsx(ResultActions r) throws Exception {
+        return r.andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+    }
+
+    /** Preenche a planilha modelo: apaga os exemplos e grava as linhas dadas a partir da segunda. */
+    private static byte[] preencher(byte[] modelo, Object[][] linhas) throws Exception {
+        try (Workbook wb = WorkbookFactory.create(new ByteArrayInputStream(modelo));
+             ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            Sheet aba = wb.getSheet("Demandas");
+            for (int i = aba.getLastRowNum(); i >= 1; i--) {
+                if (aba.getRow(i) != null) {
+                    aba.removeRow(aba.getRow(i));
+                }
+            }
+            for (int l = 0; l < linhas.length; l++) {
+                Row r = aba.createRow(l + 1);
+                for (int c = 0; c < linhas[l].length; c++) {
+                    Object v = linhas[l][c];
+                    if (v instanceof Number n) {
+                        r.createCell(c).setCellValue(n.doubleValue());
+                    } else if (v != null) {
+                        r.createCell(c).setCellValue(v.toString());
+                    }
+                }
+            }
+            wb.write(out);
+            return out.toByteArray();
+        }
+    }
+
+    /** Importa demandas pela planilha modelo (tudo ou nada) e baixa as demandas e o PCA completo em Excel. */
+    @Test
+    void planilhasDoPca() throws Exception {
+        long ug = idUg("420031");
+        int ano = LocalDate.now().getYear() + 1;
+        byte[] modelo = xlsx(mvc.perform(get("/api/v1/pca/demandas/planilha-modelo?ano=" + ano).with(requisitante())));
+        try (Workbook wb = WorkbookFactory.create(new ByteArrayInputStream(modelo))) {
+            assertThat(wb.getSheet("Demandas").getRow(0).getCell(0).getStringCellValue()).isEqualTo("Nº da demanda *");
+            assertThat(wb.getSheet("Demandas").getDataValidations()).isNotEmpty();
+            assertThat(wb.getSheet("Instruções")).isNotNull();
+        }
+
+        Object[][] comErro = {
+                {"A", "Regional Santos", "Ana", "Toner", "Impressoras", "Material", "15/03/" + ano, "Urgente", null,
+                        "Material", "1234", "Toner preto", "Unidade", 10, "89,90"},
+                {"B", "Regional Santos", "Ana", "Limpeza", "Sede nova", "Categoria X", "15/03/" + (ano - 1), "Alta",
+                        null, "Serviço", null, "Limpeza", "Mês", 12, 0},
+        };
+        String r = json(mvc.perform(multipart("/api/v1/pca/demandas/importacao")
+                .file(new MockMultipartFile("arquivo", "d.xlsx", null, preencher(modelo, comErro)))
+                .param("unidadeGestoraId", String.valueOf(ug)).param("ano", String.valueOf(ano)).with(requisitante()))
+                .andExpect(status().isOk()));
+        List<String> erros = JsonPath.read(r, "$.erros");
+        assertThat(erros).anyMatch(e -> e.startsWith("Linha 2, Prioridade"))
+                .anyMatch(e -> e.startsWith("Linha 3, Categoria"))
+                .anyMatch(e -> e.startsWith("Linha 3, Valor unitário estimado"));
+        assertThat((List<?>) JsonPath.read(r, "$.criadas")).isEmpty();
+
+        // Data fora do ano: o erro vem da própria demanda, com o número da linha
+        Object[][] foraDoAno = {{"1", "Regional Santos", "Ana", "Toner", "Impressoras", "Material", "15/03/" + (ano - 1),
+                "Alta", null, "Material", "1234", "Toner preto", "Unidade", 10, "89,90"}};
+        r = json(mvc.perform(multipart("/api/v1/pca/demandas/importacao")
+                .file(new MockMultipartFile("arquivo", "d.xlsx", null, preencher(modelo, foraDoAno)))
+                .param("unidadeGestoraId", String.valueOf(ug)).param("ano", String.valueOf(ano)).with(requisitante())));
+        assertThat((List<String>) JsonPath.read(r, "$.erros")).singleElement().asString()
+                .startsWith("Demanda 1 (linha 2)").contains("dentro de " + ano);
+
+        Object[][] certas = {
+                {"1", "Regional Santos", "Ana Lima", "Suprimentos de impressão", "Impressoras novas", "Material",
+                        "15/03/" + ano, "Alta", null, "Material", "1234", "Toner preto", "Unidade", 10, "89,90"},
+                {"1", null, null, null, null, null, null, null, null, "M", "1235", "Toner colorido", "Unidade", 5, 120},
+                {"2", "Sede", "Bruno", "Limpeza da sede nova", "Prédio novo", "Serviço", "01/02/" + ano, "Média",
+                        "Contrato 1/2024", "Serviço", null, "Limpeza e conservação", "Mês", 12, "R$ 10.000,00"},
+        };
+        r = json(mvc.perform(multipart("/api/v1/pca/demandas/importacao")
+                .file(new MockMultipartFile("arquivo", "d.xlsx", null, preencher(modelo, certas)))
+                .param("unidadeGestoraId", String.valueOf(ug)).param("ano", String.valueOf(ano))
+                .param("enviar", "true").with(requisitante())).andExpect(status().isOk()));
+        assertThat((List<?>) JsonPath.read(r, "$.erros")).isEmpty();
+        assertThat((List<?>) JsonPath.read(r, "$.criadas")).hasSize(2);
+        assertThat((List<String>) JsonPath.read(r, "$.criadas[*].situacao")).containsOnly("ENVIADA");
+        assertThat((List<Integer>) JsonPath.read(r, "$.criadas[*].numero")).containsExactly(1, 2);
+        assertThat(((Number) JsonPath.read(r, "$.criadas[0].valorTotal")).doubleValue()).isEqualTo(1499.0);
+        assertThat(((Number) JsonPath.read(r, "$.criadas[1].valorTotal")).doubleValue()).isEqualTo(120000.0);
+        assertThat((String) JsonPath.read(r, "$.criadas[1].categoria")).isEqualTo("Serviço");
+
+        // Baixar as demandas lançadas
+        byte[] demandas = xlsx(mvc.perform(get("/api/v1/pca/demandas/planilha?ano=" + ano + "&unidadeGestoraId=" + ug)
+                .with(requisitante())));
+        try (Workbook wb = WorkbookFactory.create(new ByteArrayInputStream(demandas))) {
+            Sheet aba = wb.getSheet("Demandas");
+            assertThat(aba.getLastRowNum()).isEqualTo(4);
+            assertThat(List.of(aba.getRow(3).getCell(4).getStringCellValue(), aba.getRow(4).getCell(4).getStringCellValue()))
+                    .containsExactlyInAnyOrder("Suprimentos de impressão", "Limpeza da sede nova");
+            assertThat(wb.getSheet("Itens das demandas").getLastRowNum()).isEqualTo(5);
+        }
+
+        // Baixar o PCA completo
+        String pca = json(enviar(post("/api/v1/pca/planos"), gestor(),
+                "{\"unidadeGestoraId\":%d,\"ano\":%d}".formatted(ug, ano)).andExpect(status().isCreated()));
+        long pcaId = id(pca, "$.resumo.id");
+        long demId = ((Number) JsonPath.read(r, "$.criadas[0].id")).longValue();
+        enviar(post("/api/v1/pca/demandas/" + demId + "/analise"), gestor(), "{\"decisao\":\"INCLUIR_NO_PCA\"}")
+                .andExpect(status().isOk());
+        var resposta = mvc.perform(get("/api/v1/pca/planos/" + pcaId + "/planilha").with(consulta()))
+                .andExpect(status().isOk()).andReturn().getResponse();
+        assertThat(resposta.getHeader("Content-Disposition")).contains("pca-" + ano + "-420031.xlsx");
+        try (Workbook wb = WorkbookFactory.create(new ByteArrayInputStream(resposta.getContentAsByteArray()))) {
+            assertThat(wb.getSheet("PCA").getRow(0).getCell(0).getStringCellValue()).contains(String.valueOf(ano));
+            Sheet itens = wb.getSheet("Itens do PCA");
+            assertThat(itens.getLastRowNum()).isEqualTo(4);
+            assertThat(itens.getRow(3).getCell(9).getStringCellValue()).isEqualTo("Toner preto");
+            assertThat(itens.getRow(4).getCell(19).getStringCellValue()).isEqualTo("1/" + ano);
+        }
     }
 
     /** O PCA é um módulo à parte: quem só registra demandas não entra em Licitações. */

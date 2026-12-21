@@ -277,6 +277,34 @@ export function useSalvarDemanda() {
   )
 }
 
+export interface ResultadoImportacao {
+  criadas: Demanda[]
+  erros: string[]
+}
+
+/** Importa demandas da planilha modelo: tudo ou nada (com erro, nada é gravado e voltam as linhas a corrigir). */
+export function useImportarDemandas() {
+  return useMudanca((d: { unidadeGestoraId: number; ano: number; enviar: boolean; arquivo: File }) => {
+    const f = new FormData()
+    f.append('unidadeGestoraId', String(d.unidadeGestoraId))
+    f.append('ano', String(d.ano))
+    f.append('enviar', String(d.enviar))
+    f.append('arquivo', d.arquivo)
+    return postForm<ResultadoImportacao>('/pca/demandas/importacao', f)
+  })
+}
+
+export const urlModeloDemandas = (ano: number) => `/pca/demandas/planilha-modelo?ano=${ano}`
+
+/** Planilha das demandas com os mesmos filtros da tela. */
+export function urlPlanilhaDemandas(f: { ano: number | null; situacao: SituacaoDemanda | null }): string {
+  const p = new URLSearchParams()
+  if (f.ano) p.set('ano', String(f.ano))
+  if (f.situacao) p.set('situacao', f.situacao)
+  const q = p.toString()
+  return `/pca/demandas/planilha${q ? `?${q}` : ''}`
+}
+
 export function useAcaoDemanda() {
   return useMudanca(({ id, acao, corpo }: { id: number; acao: 'envio' | 'analise' | 'excluir'; corpo?: unknown }) =>
     acao === 'excluir'
