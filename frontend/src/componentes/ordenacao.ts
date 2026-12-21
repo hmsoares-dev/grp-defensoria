@@ -69,25 +69,9 @@ export interface EstadoOrdenacao {
 
 type Acessor<T> = (linha: T) => unknown
 
-/**
- * Ordenação para q-markup-table (tabelas montadas à mão).
- *
- * @param linhas  lista original (ref, computed ou função)
- * @param chaves  para cada coluna ordenável, como obter o valor a comparar
- *
- * @example
- * const { linhas: veiculosOrdenados, ordenacao } = useOrdenacao(() => veiculos.value ?? [], {
- *   placa: (v) => v.placa,
- *   km: (v) => v.kmAtual,
- * })
- * // <ThOrdenavel :ordenacao="ordenacao" chave="placa">Placa</ThOrdenavel>
- * // <tr v-for="v in veiculosOrdenados" ...>
- */
-export function useOrdenacao<T>(
-  linhas: MaybeRefOrGetter<readonly T[] | null | undefined>,
-  chaves: Record<string, Acessor<T>>,
-) {
-  const ordenacao = reactive<EstadoOrdenacao>({
+/** Cria o estado de ordenação (1º clique crescente, 2º decrescente, 3º ordem original). */
+export function criarOrdenacao(): EstadoOrdenacao {
+  const ordenacao: EstadoOrdenacao = reactive({
     chave: null,
     descendente: false,
     ordenar(chave: string) {
@@ -102,21 +86,51 @@ export function useOrdenacao<T>(
       }
     },
   })
+  return ordenacao
+}
 
-  const ordenadas = computed<T[]>(() => {
-    const lista = [...(toValue(linhas) ?? [])]
-    const acessor = ordenacao.chave ? chaves[ordenacao.chave] : undefined
-    if (!acessor) return lista
-    const dir = ordenacao.descendente ? -1 : 1
-    return lista.sort((a, b) => {
-      const va = acessor(a)
-      const vb = acessor(b)
-      // vazios no fim nos dois sentidos
-      if (vazio(va) || vazio(vb)) return compararValores(va, vb)
-      return compararValores(va, vb) * dir
-    })
+/**
+ * Devolve uma cópia da lista ordenada conforme o estado. Útil quando a tabela
+ * tem grupos (ordena as linhas dentro de cada grupo).
+ */
+export function ordenarLista<T>(
+  lista: readonly T[] | null | undefined,
+  ordenacao: EstadoOrdenacao,
+  chaves: Record<string, Acessor<T>>,
+): T[] {
+  const copia = [...(lista ?? [])]
+  const acessor = ordenacao.chave ? chaves[ordenacao.chave] : undefined
+  if (!acessor) return copia
+  const dir = ordenacao.descendente ? -1 : 1
+  return copia.sort((a, b) => {
+    const va = acessor(a)
+    const vb = acessor(b)
+    // vazios ficam no fim nos dois sentidos
+    if (vazio(va) || vazio(vb)) return compararValores(va, vb)
+    return compararValores(va, vb) * dir
   })
+}
 
+/**
+ * Ordenação para q-markup-table (tabelas montadas à mão).
+ *
+ * @param linhas  lista original (ref, computed ou função)
+ * @param chaves  para cada coluna ordenável, como obter o valor a comparar
+ *
+ * @example
+ * const { linhas: veiculosOrdenados, ordenacao } = useOrdenacao(() => veiculos.value, {
+ *   placa: (v) => v.placa,
+ *   km: (v) => v.kmAtual,
+ * })
+ * // <ThOrdenavel :ordenacao="ordenacao" chave="placa">Placa</ThOrdenavel>
+ * // <tr v-for="v in veiculosOrdenados" ...>
+ */
+export function useOrdenacao<T>(
+  linhas: MaybeRefOrGetter<readonly T[] | null | undefined>,
+  chaves: Record<string, Acessor<T>>,
+) {
+  const ordenacao = criarOrdenacao()
+  const ordenadas = computed<T[]>(() => ordenarLista(toValue(linhas), ordenacao, chaves))
   return { linhas: ordenadas, ordenacao }
 }
 
@@ -132,4 +146,14 @@ export function compararNumeroAno(a: unknown, b: unknown): number {
   const mb = NUMERO_ANO.exec(String(b ?? ''))
   if (!ma || !mb) return compararValores(a, b)
   return Number(ma[2]) - Number(mb[2]) || Number(ma[1]) - Number(mb[1]) || compararValores(a, b)
+}
+
+/**
+ * Valor para ordenar "número/ano" em `useOrdenacao` (ano e depois número).
+ * Uso: `contrato: (c) => chaveNumeroAno(c.numeroFormatado)`.
+ */
+export function chaveNumeroAno(texto: string | null | undefined): number | string | null {
+  if (!texto) return null
+  const m = NUMERO_ANO.exec(texto)
+  return m ? Number(m[2]) * 1_000_000 + Number(m[1]) : texto
 }

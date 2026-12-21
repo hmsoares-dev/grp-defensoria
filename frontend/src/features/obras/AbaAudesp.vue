@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ThOrdenavel from '../../componentes/ThOrdenavel.vue'
+import { useOrdenacao } from '../../componentes/ordenacao'
 import { useQuasar } from 'quasar'
 import { computed, reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
@@ -148,6 +150,13 @@ function confirmarExclusao(e: Envio) {
     }
   })
 }
+
+const { linhas: enviosOrdenados, ordenacao } = useOrdenacao(() => envios.data.value, {
+  data: (e) => e.dataEnvio,
+  documento: (e) => ROTULOS_DOCUMENTO[e.documento],
+  protocolo: (e) => e.protocolo,
+  registrado: (e) => e.registradoPor,
+})
 </script>
 
 <template>
@@ -252,15 +261,15 @@ function confirmarExclusao(e: Envio) {
     <q-markup-table v-else flat bordered dense class="tabela-grp">
       <thead>
         <tr>
-          <th class="text-left">Data do envio</th>
-          <th class="text-left">Documento</th>
-          <th class="text-left">Protocolo</th>
-          <th class="text-left">Registrado por</th>
+          <ThOrdenavel :ordenacao="ordenacao" chave="data">Data do envio</ThOrdenavel>
+          <ThOrdenavel :ordenacao="ordenacao" chave="documento">Documento</ThOrdenavel>
+          <ThOrdenavel :ordenacao="ordenacao" chave="protocolo">Protocolo</ThOrdenavel>
+          <ThOrdenavel :ordenacao="ordenacao" chave="registrado">Registrado por</ThOrdenavel>
           <th aria-label="Ações"></th>
         </tr>
       </thead>
       <tbody>
-        <tr v-for="e in envios.data.value" :key="e.id">
+        <tr v-for="e in enviosOrdenados" :key="e.id">
           <td class="codigo">{{ formatarData(e.dataEnvio) }}</td>
           <td>
             {{ ROTULOS_DOCUMENTO[e.documento] }}

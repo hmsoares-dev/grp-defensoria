@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import ThOrdenavel from '../../componentes/ThOrdenavel.vue'
+import { criarOrdenacao, ordenarLista } from '../../componentes/ordenacao'
 import { formatarMoeda } from '../receita/formato'
 import { formatarNumero, type LinhaPainel, OCUPACOES, opcoesApoio, useApoioImoveis, usePainelImoveis } from './imoveis'
 
@@ -15,6 +17,19 @@ const verTodosAvisos = ref(false)
 const unidades = computed(() => painel.data.value?.unidades ?? [])
 const nomeRegional = (id: number | null) => regionais.data.value?.find((r) => r.id === id)?.descricao ?? 'Sem regional'
 
+// Ordenação pelo cabeçalho: ordena as Unidades dentro de cada regional
+const ordenacao = criarOrdenacao()
+const chavesOrdenacao = {
+  unidade: (u: LinhaPainel) => u.nome,
+  tipo: (u: LinhaPainel) => nomeTipo(u.tipoImovelId),
+  area: (u: LinhaPainel) => u.areaConstruida,
+  custeio: (u: LinhaPainel) => u.custeio,
+  m2: (u: LinhaPainel) => u.custoM2,
+  investimento: (u: LinhaPainel) => u.investimento,
+  total: (u: LinhaPainel) => u.total,
+  avisos: (u: LinhaPainel) => u.avisos,
+}
+
 const grupos = computed(() => {
   const m = new Map<string, LinhaPainel[]>()
   for (const u of unidades.value) {
@@ -23,7 +38,7 @@ const grupos = computed(() => {
   }
   return [...m.entries()]
     .sort((a, b) => (a[0] === 'Sem regional' ? 1 : b[0] === 'Sem regional' ? -1 : a[0].localeCompare(b[0])))
-    .map(([regional, linhas]) => ({ regional, linhas, ...somar(linhas) }))
+    .map(([regional, linhas]) => ({ regional, linhas: ordenarLista(linhas, ordenacao, chavesOrdenacao), ...somar(linhas) }))
 })
 
 function somar(l: LinhaPainel[]) {
@@ -136,14 +151,14 @@ const vencidos = computed(() => avisos.value.filter((a) => a.gravidade === 'VENC
       <q-markup-table v-else flat bordered dense class="tabela-grp">
         <thead>
           <tr>
-            <th class="text-left">Unidade</th>
-            <th class="text-left">Tipo</th>
-            <th class="text-right">Área construída</th>
-            <th class="text-right">Manutenção {{ ano }}</th>
-            <th class="text-right">Manutenção por m²</th>
-            <th class="text-right">Investimento {{ ano }}</th>
-            <th class="text-right">Total {{ ano }}</th>
-            <th class="text-center">Avisos</th>
+            <ThOrdenavel :ordenacao="ordenacao" chave="unidade">Unidade</ThOrdenavel>
+            <ThOrdenavel :ordenacao="ordenacao" chave="tipo">Tipo</ThOrdenavel>
+            <ThOrdenavel :ordenacao="ordenacao" chave="area" alinhar="right">Área construída</ThOrdenavel>
+            <ThOrdenavel :ordenacao="ordenacao" chave="custeio" alinhar="right">Manutenção {{ ano }}</ThOrdenavel>
+            <ThOrdenavel :ordenacao="ordenacao" chave="m2" alinhar="right">Manutenção por m²</ThOrdenavel>
+            <ThOrdenavel :ordenacao="ordenacao" chave="investimento" alinhar="right">Investimento {{ ano }}</ThOrdenavel>
+            <ThOrdenavel :ordenacao="ordenacao" chave="total" alinhar="right">Total {{ ano }}</ThOrdenavel>
+            <ThOrdenavel :ordenacao="ordenacao" chave="avisos" alinhar="center">Avisos</ThOrdenavel>
           </tr>
         </thead>
         <tbody>

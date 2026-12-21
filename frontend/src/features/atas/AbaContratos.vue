@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ThOrdenavel from '../../componentes/ThOrdenavel.vue'
+import { chaveNumeroAno, useOrdenacao } from '../../componentes/ordenacao'
 import { useQuasar } from 'quasar'
 import { computed, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
@@ -45,6 +47,14 @@ function confirmarDesvinculo(c: ContratoDaAta) {
     ok: { label: 'Desvincular', unelevated: true, color: 'primary' },
   }).onOk(() => desvincular.mutate(c.id))
 }
+
+const { linhas: contratos, ordenacao } = useOrdenacao(() => lista.data.value, {
+  contrato: (c) => chaveNumeroAno(c.numeroFormatado),
+  fornecedor: (c) => c.fornecedores.map((f) => f.nome).join(', '),
+  status: (c) => SITUACOES_CONTRATO[c.situacao],
+  vigencia: (c) => c.dataFinalAtual,
+  valor: (c) => c.valorAtual,
+})
 </script>
 
 <template>
@@ -79,10 +89,10 @@ function confirmarDesvinculo(c: ContratoDaAta) {
     <p v-else-if="(lista.data.value ?? []).length === 0" class="texto-secundario">Nenhum contrato vinculado.</p>
     <table v-else class="tabela-simples">
       <thead>
-        <tr><th>Contrato</th><th>Fornecedor</th><th>Status</th><th>Vigência</th><th class="text-right">Valor atualizado</th><th></th></tr>
+        <tr><ThOrdenavel :ordenacao="ordenacao" chave="contrato">Contrato</ThOrdenavel><ThOrdenavel :ordenacao="ordenacao" chave="fornecedor">Fornecedor</ThOrdenavel><ThOrdenavel :ordenacao="ordenacao" chave="status">Status</ThOrdenavel><ThOrdenavel :ordenacao="ordenacao" chave="vigencia">Vigência</ThOrdenavel><ThOrdenavel :ordenacao="ordenacao" chave="valor" alinhar="right">Valor atualizado</ThOrdenavel><th></th></tr>
       </thead>
       <tbody>
-        <tr v-for="c in lista.data.value" :key="c.id">
+        <tr v-for="c in contratos" :key="c.id">
           <td>
             <router-link :to="`/contratos/${c.id}`" class="codigo">{{ c.numeroFormatado }}</router-link>
             <div class="texto-secundario pequeno">Proc. {{ c.processoAdministrativo }}</div>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import ThOrdenavel from '../../componentes/ThOrdenavel.vue'
-import { useOrdenacao } from '../../componentes/ordenacao'
+import { chaveNumeroAno, useOrdenacao } from '../../componentes/ordenacao'
 import { useQuasar } from 'quasar'
 import { computed, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
@@ -59,7 +59,7 @@ function desligar(o: ObraDoImovel) {
 
 const { linhas: obras, ordenacao } = useOrdenacao(() => lista.data.value, {
   obra: (o) => o.nome,
-  contrato: (o) => o.contrato?.numeroAno,
+  contrato: (o) => chaveNumeroAno(o.contrato?.numeroAno),
   situacao: (o) => o.situacaoDescricao,
   inicio: (o) => o.dataInicio,
   recebimento: (o) => o.recebimentoDefinitivo,

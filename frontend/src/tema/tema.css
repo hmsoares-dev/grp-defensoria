@@ -102,3 +102,16 @@ a, .texto-verde { color: var(--grp-texto-verde); }
   background: var(--grp-fundo-creme);
   color: var(--grp-texto-verde);
 }
+
+/* Títulos de coluna ordenáveis (ThOrdenavel): mesmo comportamento das q-table,
+   também em tabelas HTML simples. Ver docs/padrao-tabelas.md */
+th.th-ordenavel { cursor: pointer; user-select: none; }
+th.th-ordenavel:focus-visible { outline: 2px solid var(--grp-primario); outline-offset: -2px; }
+th.th-ordenavel .q-table__sort-icon { opacity: 0; font-size: 120%; transition: transform 0.3s, opacity 0.2s; }
+th.th-ordenavel .q-table__sort-icon--left,
+th.th-ordenavel .q-table__sort-icon--center { margin-left: 4px; }
+th.th-ordenavel .q-table__sort-icon--right { margin-right: 4px; }
+th.th-ordenavel:hover .q-table__sort-icon,
+th.th-ordenavel:focus-visible .q-table__sort-icon { opacity: 0.64; }
+th.th-ordenavel.sorted .q-table__sort-icon { opacity: 0.86; }
+th.th-ordenavel.sort-desc .q-table__sort-icon { transform: rotate(180deg); }
