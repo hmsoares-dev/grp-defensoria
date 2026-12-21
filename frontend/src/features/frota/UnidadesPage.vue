@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ThOrdenavel from '../../componentes/ThOrdenavel.vue'
+import { useOrdenacao } from '../../componentes/ordenacao'
 import { computed, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
 import { useAcesso } from '../inicio/usuario'
@@ -52,6 +54,16 @@ async function gravar() {
     erro.value = e instanceof ErroApi ? e.message : 'Não foi possível salvar.'
   }
 }
+
+const { linhas: unidadesOrdenadas, ordenacao } = useOrdenacao(() => unidades.value, {
+  unidade: (u) => u.nome,
+  regional: (u) => u.regional,
+  proprio: (u) => u.usaVeiculoProprio,
+  locacao: (u) => u.usaLocacao,
+  aplicativo: (u) => u.usaAplicativo,
+  combustivel: (u) => u.usaCombustivel,
+  veiculos: (u) => u.veiculos,
+})
 </script>
 
 <template>
@@ -83,18 +95,18 @@ async function gravar() {
     <q-markup-table v-else flat bordered dense class="tabela-grp">
       <thead>
         <tr>
-          <th class="text-left">Unidade</th>
-          <th class="text-left">Regional</th>
-          <th class="text-center">Veículo próprio</th>
-          <th class="text-center">Locação</th>
-          <th class="text-center">Aplicativo</th>
-          <th class="text-center">Cartão combustível</th>
-          <th class="text-right">Veículos</th>
+          <ThOrdenavel :ordenacao="ordenacao" chave="unidade">Unidade</ThOrdenavel>
+          <ThOrdenavel :ordenacao="ordenacao" chave="regional">Regional</ThOrdenavel>
+          <ThOrdenavel :ordenacao="ordenacao" chave="proprio" alinhar="center">Veículo próprio</ThOrdenavel>
+          <ThOrdenavel :ordenacao="ordenacao" chave="locacao" alinhar="center">Locação</ThOrdenavel>
+          <ThOrdenavel :ordenacao="ordenacao" chave="aplicativo" alinhar="center">Aplicativo</ThOrdenavel>
+          <ThOrdenavel :ordenacao="ordenacao" chave="combustivel" alinhar="center">Cartão combustível</ThOrdenavel>
+          <ThOrdenavel :ordenacao="ordenacao" chave="veiculos" alinhar="right">Veículos</ThOrdenavel>
           <th></th>
         </tr>
       </thead>
       <tbody>
-        <tr v-for="u in unidades" :key="u.id" :class="{ inativa: !u.ativa }">
+        <tr v-for="u in unidadesOrdenadas" :key="u.id" :class="{ inativa: !u.ativa }">
           <td>
             <strong>{{ u.nome }}</strong> <span v-if="u.sigla" class="texto-secundario">({{ u.sigla }})</span>
             <q-badge v-if="!u.ativa" color="grey-7" label="Inativa" class="q-ml-xs" />

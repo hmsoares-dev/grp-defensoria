@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ThOrdenavel from '../../componentes/ThOrdenavel.vue'
+import { useOrdenacao } from '../../componentes/ordenacao'
 import { ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
 import { useAcesso } from '../inicio/usuario'
@@ -36,6 +38,15 @@ async function gravar() {
     erro.value = e instanceof ErroApi ? e.message : 'Não foi possível salvar.'
   }
 }
+
+const { linhas: empresas, ordenacao } = useOrdenacao(() => lista.data.value, {
+  servico: (e) => SERVICOS[e.servico].rotulo,
+  empresa: (e) => e.nome,
+  cnpj: (e) => e.cnpj,
+  contrato: (e) => e.numeroContrato,
+  vigencia: (e) => e.vigenciaFim,
+  situacao: (e) => (e.ativa ? 'Ativa' : 'Inativa'),
+})
 </script>
 
 <template>
@@ -54,17 +65,17 @@ async function gravar() {
     <q-markup-table v-else flat bordered dense class="tabela-grp">
       <thead>
         <tr>
-          <th class="text-left">Serviço</th>
-          <th class="text-left">Empresa</th>
-          <th class="text-left">CNPJ</th>
-          <th class="text-left">Contrato</th>
-          <th class="text-left">Vigência até</th>
-          <th class="text-left">Situação</th>
+          <ThOrdenavel :ordenacao="ordenacao" chave="servico">Serviço</ThOrdenavel>
+          <ThOrdenavel :ordenacao="ordenacao" chave="empresa">Empresa</ThOrdenavel>
+          <ThOrdenavel :ordenacao="ordenacao" chave="cnpj">CNPJ</ThOrdenavel>
+          <ThOrdenavel :ordenacao="ordenacao" chave="contrato">Contrato</ThOrdenavel>
+          <ThOrdenavel :ordenacao="ordenacao" chave="vigencia">Vigência até</ThOrdenavel>
+          <ThOrdenavel :ordenacao="ordenacao" chave="situacao">Situação</ThOrdenavel>
           <th></th>
         </tr>
       </thead>
       <tbody>
-        <tr v-for="e in lista.data.value" :key="e.id">
+        <tr v-for="e in empresas" :key="e.id">
           <td><q-icon :name="SERVICOS[e.servico].icone" class="icone-interface" /> {{ SERVICOS[e.servico].rotulo }}</td>
           <td><strong>{{ e.nome }}</strong></td>
           <td class="codigo">{{ e.cnpj ?? '—' }}</td>

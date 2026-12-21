@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ThOrdenavel from '../../componentes/ThOrdenavel.vue'
+import { useOrdenacao } from '../../componentes/ordenacao'
 import { useQuasar } from 'quasar'
 import { computed, reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
@@ -67,6 +69,15 @@ function confirmarExclusao(d: DocumentoImovel) {
     }
   })
 }
+
+const { linhas: documentos, ordenacao } = useOrdenacao(() => exibidos.value, {
+  documento: (d) => d.tipoDocumento,
+  numero: (d) => d.numero,
+  emissor: (d) => d.orgaoEmissor,
+  emissao: (d) => d.dataEmissao,
+  validade: (d) => d.dataValidade,
+  situacao: (d) => (d.substituido ? 'Substituído' : SITUACOES_DOCUMENTO[d.situacao].rotulo),
+})
 </script>
 
 <template>
@@ -84,17 +95,17 @@ function confirmarExclusao(d: DocumentoImovel) {
       <q-markup-table flat bordered dense class="tabela-grp">
         <thead>
           <tr>
-            <th class="text-left">Documento</th>
-            <th class="text-left">Número</th>
-            <th class="text-left">Emitido por</th>
-            <th class="text-left">Emissão</th>
-            <th class="text-left">Validade</th>
-            <th class="text-left">Situação</th>
+            <ThOrdenavel :ordenacao="ordenacao" chave="documento">Documento</ThOrdenavel>
+            <ThOrdenavel :ordenacao="ordenacao" chave="numero">Número</ThOrdenavel>
+            <ThOrdenavel :ordenacao="ordenacao" chave="emissor">Emitido por</ThOrdenavel>
+            <ThOrdenavel :ordenacao="ordenacao" chave="emissao">Emissão</ThOrdenavel>
+            <ThOrdenavel :ordenacao="ordenacao" chave="validade">Validade</ThOrdenavel>
+            <ThOrdenavel :ordenacao="ordenacao" chave="situacao">Situação</ThOrdenavel>
             <th></th>
           </tr>
         </thead>
         <tbody>
-          <tr v-for="d in exibidos" :key="d.id" :class="{ 'linha-estornada': d.substituido }">
+          <tr v-for="d in documentos" :key="d.id" :class="{ 'linha-estornada': d.substituido }">
             <td>{{ d.tipoDocumento }}<div v-if="d.observacao" class="texto-secundario">{{ d.observacao }}</div></td>
             <td class="codigo">{{ d.numero ?? '—' }}</td>
             <td>{{ d.orgaoEmissor ?? '—' }}</td>

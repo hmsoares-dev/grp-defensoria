@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ThOrdenavel from '../../componentes/ThOrdenavel.vue'
+import { useOrdenacao } from '../../componentes/ordenacao'
 import { computed, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ErroApi } from '../../api/cliente'
@@ -95,6 +97,15 @@ async function confirmarNovo() {
 }
 
 const abrir = (a: ResumoAtestado) => router.push(`/frota/atestados/${a.id}`)
+
+const { linhas: atestados, ordenacao } = useOrdenacao(() => lista.data.value, {
+  unidade: (a) => a.unidade,
+  atestado: (a) => TIPOS_ATESTADO[a.tipo].curto,
+  referencia: (a) => a.referencia,
+  prazo: (a) => a.prazo,
+  valor: (a) => (a.houveUtilizacao && a.tipo !== 'LOCACAO' ? a.valor : null),
+  situacao: (a) => `${a.situacao}-${a.atrasado}`,
+})
 </script>
 
 <template>
@@ -132,16 +143,16 @@ const abrir = (a: ResumoAtestado) => router.push(`/frota/atestados/${a.id}`)
       <q-markup-table v-else flat bordered dense class="tabela-grp">
         <thead>
           <tr>
-            <th class="text-left">Unidade</th>
-            <th class="text-left">Atestado</th>
-            <th class="text-left">Referência</th>
-            <th class="text-left">Prazo</th>
-            <th class="text-right">Valor</th>
-            <th class="text-left">Situação</th>
+            <ThOrdenavel :ordenacao="ordenacao" chave="unidade">Unidade</ThOrdenavel>
+            <ThOrdenavel :ordenacao="ordenacao" chave="atestado">Atestado</ThOrdenavel>
+            <ThOrdenavel :ordenacao="ordenacao" chave="referencia">Referência</ThOrdenavel>
+            <ThOrdenavel :ordenacao="ordenacao" chave="prazo">Prazo</ThOrdenavel>
+            <ThOrdenavel :ordenacao="ordenacao" chave="valor" alinhar="right">Valor</ThOrdenavel>
+            <ThOrdenavel :ordenacao="ordenacao" chave="situacao">Situação</ThOrdenavel>
           </tr>
         </thead>
         <tbody>
-          <tr v-for="a in lista.data.value" :key="a.id" class="cursor-pointer" tabindex="0" @click="abrir(a)" @keyup.enter="abrir(a)">
+          <tr v-for="a in atestados" :key="a.id" class="cursor-pointer" tabindex="0" @click="abrir(a)" @keyup.enter="abrir(a)">
             <td>{{ a.unidade }}</td>
             <td><q-icon :name="TIPOS_ATESTADO[a.tipo].icone" class="icone-interface" /> {{ TIPOS_ATESTADO[a.tipo].curto }}</td>
             <td>{{ a.referencia }}</td>

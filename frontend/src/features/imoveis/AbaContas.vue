@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ThOrdenavel from '../../componentes/ThOrdenavel.vue'
+import { useOrdenacao } from '../../componentes/ordenacao'
 import { useQuasar } from 'quasar'
 import { computed, reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
@@ -163,6 +165,11 @@ async function excluirFatura() {
     erroFatura.value = e instanceof ErroApi ? e.message : 'Não foi possível excluir.'
   }
 }
+
+const { linhas: contas, ordenacao } = useOrdenacao(() => lista.data.value, {
+  conta: (c) => c.tipoServico,
+  total: (c) => totalAno(c),
+})
 </script>
 
 <template>
@@ -181,13 +188,13 @@ async function excluirFatura() {
       <q-markup-table flat bordered dense class="tabela-grp tabela-faturas">
         <thead>
           <tr>
-            <th class="text-left">Conta</th>
+            <ThOrdenavel :ordenacao="ordenacao" chave="conta">Conta</ThOrdenavel>
             <th v-for="m in MESES_CURTOS" :key="m" class="text-right">{{ m }}</th>
-            <th class="text-right">Total {{ ano }}</th>
+            <ThOrdenavel :ordenacao="ordenacao" chave="total" alinhar="right">Total {{ ano }}</ThOrdenavel>
           </tr>
         </thead>
         <tbody>
-          <tr v-for="c in lista.data.value" :key="c.id" :class="{ 'linha-estornada': !c.ativo }">
+          <tr v-for="c in contas" :key="c.id" :class="{ 'linha-estornada': !c.ativo }">
             <td class="conta">
               <div class="row no-wrap items-start">
                 <strong class="col">{{ c.tipoServico }}</strong>
