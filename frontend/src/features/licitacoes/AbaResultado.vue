@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ThOrdenavel from '../../componentes/ThOrdenavel.vue'
+import { useOrdenacao } from '../../componentes/ordenacao'
 import { computed, reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
@@ -73,6 +75,17 @@ const estimado = computed(() =>
   props.processo.itens.filter((i) => i.situacao === 'HOMOLOGADO').reduce((s, i) => s + (i.valorTotalEstimado ?? 0), 0),
 )
 const homologado = computed(() => props.processo.itens.reduce((s, i) => s + (i.valorTotalHomologado ?? 0), 0))
+
+const { linhas: itensOrdenados, ordenacao } = useOrdenacao(() => props.processo.itens, {
+  item: (i) => i.numeroItem,
+  situacao: (i) => SITUACOES_ITEM[i.situacao],
+  fornecedor: (i) => i.fornecedor?.nome,
+  quantidade: (i) => i.quantidadeHomologada ?? i.quantidade,
+  estimado: (i) => i.valorUnitarioEstimado,
+  homologado: (i) => i.valorUnitarioHomologado,
+  total: (i) => i.valorTotalHomologado,
+  pncp: (i) => i.pncpResultadoEnviado,
+})
 </script>
 
 <template>
@@ -89,19 +102,19 @@ const homologado = computed(() => props.processo.itens.reduce((s, i) => s + (i.v
     <q-markup-table flat bordered dense class="tabela-grp">
       <thead>
         <tr>
-          <th class="text-left">Item</th>
-          <th class="text-left">Situação</th>
-          <th class="text-left">Fornecedor</th>
-          <th class="text-right">Qtde</th>
-          <th class="text-right">Estimado un.</th>
-          <th class="text-right">Homologado un.</th>
-          <th class="text-right">Total homologado</th>
-          <th class="text-left">PNCP</th>
+          <ThOrdenavel :ordenacao="ordenacao" chave="item">Item</ThOrdenavel>
+          <ThOrdenavel :ordenacao="ordenacao" chave="situacao">Situação</ThOrdenavel>
+          <ThOrdenavel :ordenacao="ordenacao" chave="fornecedor">Fornecedor</ThOrdenavel>
+          <ThOrdenavel :ordenacao="ordenacao" chave="quantidade" alinhar="right">Qtde</ThOrdenavel>
+          <ThOrdenavel :ordenacao="ordenacao" chave="estimado" alinhar="right">Estimado un.</ThOrdenavel>
+          <ThOrdenavel :ordenacao="ordenacao" chave="homologado" alinhar="right">Homologado un.</ThOrdenavel>
+          <ThOrdenavel :ordenacao="ordenacao" chave="total" alinhar="right">Total homologado</ThOrdenavel>
+          <ThOrdenavel :ordenacao="ordenacao" chave="pncp">PNCP</ThOrdenavel>
           <th v-if="editavel" />
         </tr>
       </thead>
       <tbody>
-        <tr v-for="i in processo.itens" :key="i.id">
+        <tr v-for="i in itensOrdenados" :key="i.id">
           <td class="quebra">{{ i.numeroItem }} · {{ i.descricao }}</td>
           <td>
             {{ SITUACOES_ITEM[i.situacao] }}

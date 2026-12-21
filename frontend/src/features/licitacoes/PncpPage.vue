@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ThOrdenavel from '../../componentes/ThOrdenavel.vue'
+import { useOrdenacao } from '../../componentes/ordenacao'
 import { useQuasar } from 'quasar'
 import { computed, reactive, ref, watch } from 'vue'
 import { ErroApi } from '../../api/cliente'
@@ -63,6 +65,14 @@ const nomes: Record<string, string> = {
   TIPO_DOCUMENTO: 'Tipos de documento',
   TIPO_BENEFICIO: 'Benefícios ME/EPP',
 }
+
+const { linhas: enviosRecentes, ordenacao } = useOrdenacao(() => envios.data.value?.slice(0, 50), {
+  quando: (e) => e.enviadoEm,
+  oque: (e) => e.operacao,
+  ambiente: (e) => e.ambiente,
+  resultado: (e) => e.sucesso,
+  por: (e) => e.enviadoPor,
+})
 </script>
 
 <template>
@@ -127,10 +137,10 @@ const nomes: Record<string, string> = {
       <p v-if="!envios.data.value?.length" class="texto-secundario">Nenhum envio ainda.</p>
       <q-markup-table v-else flat bordered dense class="tabela-grp">
         <thead>
-          <tr><th class="text-left">Quando</th><th class="text-left">O quê</th><th class="text-left">Ambiente</th><th class="text-left">Resultado</th><th class="text-left">Por</th></tr>
+          <tr><ThOrdenavel :ordenacao="ordenacao" chave="quando">Quando</ThOrdenavel><ThOrdenavel :ordenacao="ordenacao" chave="oque">O quê</ThOrdenavel><ThOrdenavel :ordenacao="ordenacao" chave="ambiente">Ambiente</ThOrdenavel><ThOrdenavel :ordenacao="ordenacao" chave="resultado">Resultado</ThOrdenavel><ThOrdenavel :ordenacao="ordenacao" chave="por">Por</ThOrdenavel></tr>
         </thead>
         <tbody>
-          <tr v-for="e in envios.data.value?.slice(0, 50)" :key="e.id">
+          <tr v-for="e in enviosRecentes" :key="e.id">
             <td>{{ formatarData(e.enviadoEm.slice(0, 10)) }} {{ e.enviadoEm.slice(11, 16) }}</td>
             <td>
               <router-link v-if="e.processoId" :to="`/licitacoes/processos/${e.processoId}?aba=pncp`">{{ e.operacao }}</router-link>
