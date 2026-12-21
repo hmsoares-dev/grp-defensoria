@@ -21,7 +21,7 @@ Documento de arquitetura e modelo de dados: https://claude.ai/artifact/1zdmK9ZfW
 backend/    API Java, um pacote por módulo (comum, receita, orcamento, contratos, obras, frota, imoveis, tabelas)
 frontend/   Aplicação Vue 3 + Quasar (telas em src/features/<módulo>)
 infra/      docker-compose de desenvolvimento (PostgreSQL + Keycloak)
-docs/       Decisões de arquitetura (ADRs) e regras do banco (docs/banco-de-dados.md)
+docs/       Decisões de arquitetura (ADRs), regras do banco (docs/banco-de-dados.md) e padrão de tabelas (docs/padrao-tabelas.md)
 ```
 
 ## Como rodar localmente
@@ -48,6 +48,12 @@ npm install
 npm run dev
 # http://localhost:5173
 ```
+
+## Padrões de tela
+
+- **Tabelas ordenáveis pelo cabeçalho:** toda tabela de registros, existente ou nova, ordena ao clicar no
+  título da coluna (crescente, decrescente, ordem original). Use `colunasOrdenaveis` nas `q-table` e
+  `ThOrdenavel` + `useOrdenacao` nas tabelas montadas à mão. Detalhes e exceções em `docs/padrao-tabelas.md`.
 
 ## Testes
 

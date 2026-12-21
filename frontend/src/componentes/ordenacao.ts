@@ -15,7 +15,7 @@ import { computed, reactive, toValue, type MaybeRefOrGetter } from 'vue'
 const colador = new Intl.Collator('pt-BR', { numeric: true, sensitivity: 'base' })
 
 function vazio(v: unknown): boolean {
-  return v === null || v === undefined || v === ''
+  return v === null || v === undefined || v === '' || (typeof v === 'number' && Number.isNaN(v))
 }
 
 /**
@@ -51,7 +51,9 @@ export interface ColunaTabela {
  * (ex.: data formatada), informe na coluna um `field` com o valor bruto
  * ou uma função `sort`.
  */
-export function colunasOrdenaveis<T extends ColunaTabela>(colunas: readonly T[]): T[] {
+export function colunasOrdenaveis<T extends ColunaTabela>(
+  colunas: readonly T[],
+): Array<T & Pick<ColunaTabela, 'sortable' | 'sort'>> {
   return colunas.map((c) => {
     if (c.sortable === false || c.name === 'acoes' || !c.label || c.field === '' || c.field === undefined) {
       return { ...c, sortable: false }
