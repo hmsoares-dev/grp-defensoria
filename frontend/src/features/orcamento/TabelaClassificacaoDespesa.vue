@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { colunasOrdenaveis } from '../../componentes/ordenacao'
 import { computed, ref, toRef } from 'vue'
 import { usePodeAlterarTabelas } from '../tabelas/tabelas'
 import DialogoClassificacaoDespesa from './DialogoClassificacaoDespesa.vue'
@@ -21,10 +22,10 @@ const itens = computed(() => {
   )
 })
 
-const colunas = [
+const colunas = colunasOrdenaveis([
   { name: 'codigo', label: 'Código', field: 'codigo', align: 'left' as const, classes: 'codigo', style: 'width: 160px' },
   { name: 'descricao', label: 'Descrição', field: 'descricao', align: 'left' as const },
-]
+])
 </script>
 
 <template>

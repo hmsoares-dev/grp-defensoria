@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { colunasOrdenaveis } from '../../componentes/ordenacao'
 import { computed, reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
@@ -89,12 +90,12 @@ async function salvarEnvio() {
   }
 }
 
-const colunas = [
-  { name: 'obra', label: 'Obra', field: 'id', align: 'left' as const },
-  { name: 'situacao', label: 'Situação que vai para o TCE-SP', field: 'id', align: 'left' as const },
-  { name: 'conferencia', label: 'Conferência', field: 'id', align: 'left' as const },
-  { name: 'envio', label: 'Envio', field: 'id', align: 'left' as const },
-]
+const colunas = colunasOrdenaveis([
+  { name: 'obra', label: 'Obra', field: (l: LinhaSemestral) => l.obra.nome, align: 'left' as const },
+  { name: 'situacao', label: 'Situação que vai para o TCE-SP', field: (l: LinhaSemestral) => l.situacao?.codigo, align: 'left' as const },
+  { name: 'conferencia', label: 'Conferência', field: (l: LinhaSemestral) => l.pendencias.length, align: 'left' as const },
+  { name: 'envio', label: 'Envio', field: (l: LinhaSemestral) => l.envio?.dataEnvio, align: 'left' as const },
+])
 </script>
 
 <template>

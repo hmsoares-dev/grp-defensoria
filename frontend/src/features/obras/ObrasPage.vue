@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { colunasOrdenaveis, compararNumeroAno } from '../../componentes/ordenacao'
 import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
@@ -43,13 +44,13 @@ function abrir(o: ObraResumo) {
   router.push(`/obras/${o.id}`)
 }
 
-const colunas = [
+const colunas = colunasOrdenaveis([
   { name: 'obra', label: 'Obra', field: 'nome', align: 'left' as const },
-  { name: 'contrato', label: 'Contrato', field: 'id', align: 'left' as const },
-  { name: 'contratada', label: 'Contratada', field: 'id', align: 'left' as const },
-  { name: 'valor', label: 'Valor atualizado', field: 'id', align: 'right' as const },
-  { name: 'situacao', label: 'Situação', field: 'grupo', align: 'left' as const },
-]
+  { name: 'contrato', label: 'Contrato', field: (o: ObraResumo) => o.contrato.numeroAno, sort: compararNumeroAno, align: 'left' as const },
+  { name: 'contratada', label: 'Contratada', field: (o: ObraResumo) => o.contrato.fornecedores.map((f) => f.nome).join(', '), align: 'left' as const },
+  { name: 'valor', label: 'Valor atualizado', field: (o: ObraResumo) => o.contrato.valorAtual, align: 'right' as const },
+  { name: 'situacao', label: 'Situação', field: (o: ObraResumo) => o.situacaoAtual?.descricao ?? o.grupo, align: 'left' as const },
+])
 </script>
 
 <template>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { colunasOrdenaveis } from '../../componentes/ordenacao'
 import { useQuasar } from 'quasar'
 import { computed, reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
@@ -16,13 +17,13 @@ const { editar: podeEditar, completo: podeExcluir } = useAcesso('perfis')
 const filtro = ref('')
 const opcoesPerfis = computed(() => (perfis.data.value ?? []).map((p) => ({ value: p.id, label: p.nome })))
 
-const colunas = [
+const colunas = colunasOrdenaveis([
   { name: 'nome', label: 'Nome', field: 'nome', align: 'left' as const, sortable: true },
   { name: 'login', label: 'Login', field: 'login', align: 'left' as const, sortable: true },
   { name: 'perfis', label: 'Perfis', field: 'perfis', align: 'left' as const },
   { name: 'situacao', label: 'Situação', field: 'ativo', align: 'left' as const },
   { name: 'acoes', label: '', field: 'id', align: 'right' as const },
-]
+])
 
 const aberto = ref(false)
 const editando = ref<Usuario | null>(null)

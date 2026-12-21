@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { colunasOrdenaveis, compararNumeroAno } from '../../componentes/ordenacao'
 import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
@@ -43,14 +44,14 @@ function abrir(d: DespesaResumo) {
   router.push(`/despesas/${d.id}`)
 }
 
-const colunas = [
-  { name: 'processo', label: 'Processo (número/ano)', field: 'processoAdministrativo', align: 'left' as const },
-  { name: 'fornecedores', label: 'Fornecedores', field: 'id', align: 'left' as const },
-  { name: 'classificacao', label: 'Classificação', field: 'id', align: 'left' as const },
-  { name: 'situacao', label: 'Status', field: 'situacao', align: 'left' as const },
+const colunas = colunasOrdenaveis([
+  { name: 'processo', label: 'Processo (número/ano)', field: 'processoAdministrativo', align: 'left' as const, sort: compararNumeroAno },
+  { name: 'fornecedores', label: 'Fornecedores', field: (d: DespesaResumo) => d.fornecedores[0]?.nome, align: 'left' as const },
+  { name: 'classificacao', label: 'Classificação', field: (d: DespesaResumo) => d.classificacao?.descricao, align: 'left' as const },
+  { name: 'situacao', label: 'Status', field: (d: DespesaResumo) => SITUACOES_DESPESA[d.situacao], align: 'left' as const },
   { name: 'empenhado', label: 'Valor empenhado', field: 'empenhado', align: 'right' as const },
-  { name: 'centros', label: 'Centro de custo', field: 'id', align: 'left' as const },
-]
+  { name: 'centros', label: 'Centro de custo', field: (d: DespesaResumo) => d.centrosCusto.map((x) => x.descricao).join(', '), align: 'left' as const },
+])
 </script>
 
 <template>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { colunasOrdenaveis } from '../../componentes/ordenacao'
 import { useQuery } from '@tanstack/vue-query'
 import { computed, ref, toRef } from 'vue'
 import { getJson } from '../../api/cliente'
@@ -30,10 +31,10 @@ const itens = computed(() => {
   )
 })
 
-const colunas = [
+const colunas = colunasOrdenaveis([
   { name: 'codigo', label: 'Código', field: 'codigo', align: 'left' as const, classes: 'codigo', style: 'width: 160px' },
   { name: 'descricao', label: 'Descrição', field: 'descricao', align: 'left' as const },
-]
+])
 
 function adicionar() {
   aviso.value = null

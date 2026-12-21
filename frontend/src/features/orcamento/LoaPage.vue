@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { colunasOrdenaveis } from '../../componentes/ordenacao'
 import { useQuasar } from 'quasar'
 import { computed, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
@@ -110,22 +111,22 @@ function confirmarExclusao(d: Dotacao) {
   })
 }
 
-const colunasDespesa = [
-  { name: 'ug', label: 'UG', field: 'id', align: 'left' as const },
+const colunasDespesa = colunasOrdenaveis([
+  { name: 'ug', label: 'UG', field: (d: Dotacao) => d.unidadeGestora.codigo, align: 'left' as const },
   { name: 'pt', label: 'Programa de trabalho', field: 'programaTrabalho', align: 'left' as const },
-  { name: 'natureza', label: 'Natureza', field: 'id', align: 'left' as const },
-  { name: 'fonte', label: 'Fonte', field: 'id', align: 'left' as const },
+  { name: 'natureza', label: 'Natureza', field: (d: Dotacao) => d.natureza.codigo, align: 'left' as const },
+  { name: 'fonte', label: 'Fonte', field: (d: Dotacao) => d.fonte.codigo, align: 'left' as const },
   { name: 'valor', label: 'Valor fixado', field: 'valor', align: 'right' as const },
   { name: 'acoes', label: 'Ações', field: 'id', align: 'right' as const, headerClasses: 'sr-only' },
-]
+])
 
-const colunasResumo = (titulo: string) => [
+const colunasResumo = (titulo: string) => colunasOrdenaveis([
   { name: 'codigo', label: titulo, field: 'codigo', align: 'left' as const, classes: 'codigo' },
   { name: 'descricao', label: 'Descrição', field: 'descricao', align: 'left' as const, style: 'white-space: normal; min-width: 220px' },
   { name: 'receita', label: 'Receita estimada', field: 'receitaEstimada', align: 'right' as const, format: formatarMoeda, classes: 'codigo' },
   { name: 'despesa', label: 'Despesa fixada', field: 'despesaFixada', align: 'right' as const, format: formatarMoeda, classes: 'codigo' },
   { name: 'diferenca', label: 'Diferença', field: 'diferenca', align: 'right' as const, format: formatarMoeda, classes: 'codigo' },
-]
+])
 </script>
 
 <template>

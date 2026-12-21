@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { colunasOrdenaveis } from '../../componentes/ordenacao'
 import { useQuasar } from 'quasar'
 import { computed, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
@@ -65,11 +66,11 @@ function confirmarExclusao(item: ItemApoio) {
   })
 }
 
-const colunas = [
+const colunas = colunasOrdenaveis([
   { name: 'descricao', label: 'Descrição', field: 'descricao', align: 'left' as const },
   { name: 'situacao', label: 'Situação', field: 'ativo', align: 'left' as const },
   { name: 'acoes', label: 'Ações', field: 'id', align: 'right' as const, headerClasses: 'sr-only' },
-]
+])
 </script>
 
 <template>

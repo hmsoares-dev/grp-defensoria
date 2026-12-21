@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { colunasOrdenaveis } from '../../componentes/ordenacao'
 import { computed, reactive, ref } from 'vue'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
 import { opcoes, useUnidadesGestoras } from '../receita/arrecadacao'
@@ -28,7 +29,7 @@ function pesquisar() {
   filtro.value = { ...rascunho, ate: rascunho.ate || null }
 }
 
-const colunas = [
+const colunas = colunasOrdenaveis([
   { name: 'ug', label: 'UG', field: (l: LinhaComparativo) => l.unidadeGestora.codigo, align: 'left' as const },
   { name: 'natureza', label: 'Natureza', field: (l: LinhaComparativo) => l.natureza.codigo, align: 'left' as const },
   { name: 'fonte', label: 'Fonte', field: (l: LinhaComparativo) => l.fonte.codigo, align: 'left' as const },
@@ -37,7 +38,7 @@ const colunas = [
   { name: 'realizado', label: 'Realizado', field: 'realizado', align: 'right' as const },
   { name: 'diferenca', label: 'Diferença', field: 'diferenca', align: 'right' as const },
   { name: 'percentual', label: '% realizado', field: 'percentualRealizado', align: 'right' as const },
-]
+])
 </script>
 
 <template>

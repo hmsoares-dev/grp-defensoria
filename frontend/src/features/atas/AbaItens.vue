@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { colunasOrdenaveis } from '../../componentes/ordenacao'
 import { useQuasar } from 'quasar'
 import { computed, reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
@@ -131,17 +132,17 @@ function confirmarExclusao(i: ItemAta) {
   )
 }
 
-const colunas = [
+const colunas = colunasOrdenaveis([
   { name: 'codigo', label: 'Cód. item', field: 'codigoSiafisico', align: 'left' as const },
   { name: 'descricao', label: 'Descrição / marca', field: 'descricao', align: 'left' as const },
-  { name: 'fornecedor', label: 'Fornecedor', field: 'id', align: 'left' as const },
-  { name: 'unidade', label: 'Unid. forn.', field: 'id', align: 'left' as const },
+  { name: 'fornecedor', label: 'Fornecedor', field: (i: ItemAta) => i.fornecedor.nome, align: 'left' as const },
+  { name: 'unidade', label: 'Unid. forn.', field: (i: ItemAta) => i.unidadeFornecimento.descricao, align: 'left' as const },
   { name: 'quantidade', label: 'Quantidade', field: 'quantidade', align: 'right' as const },
   { name: 'unitario', label: 'Valor unitário', field: 'valorUnitario', align: 'right' as const },
   { name: 'total', label: 'Valor total', field: 'valorTotal', align: 'right' as const },
   { name: 'saldo', label: 'Saldo', field: 'saldo', align: 'right' as const },
   { name: 'acoes', label: 'Ações', field: 'id', align: 'right' as const, headerClasses: 'sr-only' },
-]
+])
 </script>
 
 <template>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { colunasOrdenaveis } from '../../componentes/ordenacao'
 import { useQuasar } from 'quasar'
 import { computed, reactive, ref, watch } from 'vue'
 import { ErroApi } from '../../api/cliente'
@@ -98,7 +99,7 @@ function sensivel(e: EventoAuditoria) {
   return TIPOS_SENSIVEIS.includes(e.tipo)
 }
 
-const colunas = [
+const colunas = colunasOrdenaveis([
   { name: 'abrir', label: '', field: 'id', align: 'left' as const },
   { name: 'ocorridoEm', label: 'Data e hora', field: 'ocorridoEm', align: 'left' as const },
   { name: 'usuario', label: 'Usuário', field: 'usuario', align: 'left' as const },
@@ -106,7 +107,7 @@ const colunas = [
   { name: 'tipo', label: 'Tipo', field: 'tipoNome', align: 'left' as const },
   { name: 'registro', label: 'Registro', field: 'descricao', align: 'left' as const },
   { name: 'motivo', label: 'Motivo', field: 'motivo', align: 'left' as const },
-]
+])
 </script>
 
 <template>
