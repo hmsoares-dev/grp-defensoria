@@ -27,6 +27,12 @@ public class FonteRecurso extends EntidadeAuditavel {
         this.descricao = descricao;
     }
 
+    public void alterar(String codigo, String descricao, boolean ativa) {
+        this.codigo = codigo;
+        this.descricao = descricao;
+        this.ativa = ativa;
+    }
+
     public String getCodigo() {
         return codigo;
     }

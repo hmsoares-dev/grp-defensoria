@@ -9,6 +9,10 @@ import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 
 public interface ArrecadacaoRepository extends JpaRepository<Arrecadacao, Long>, JpaSpecificationExecutor<Arrecadacao> {
 
+    boolean existsByNaturezaId(Long naturezaId);
+
+    boolean existsByFonteId(Long fonteId);
+
     boolean existsByUnidadeGestoraIdAndTipoDocumentoAndNumeroDocumentoAndSituacaoNotIn(
             Long unidadeGestoraId, TipoDocumento tipo, String numero, Collection<SituacaoArrecadacao> situacoes);
 }

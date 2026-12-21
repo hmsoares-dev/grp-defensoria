@@ -14,14 +14,17 @@ import java.time.LocalDate;
 import java.util.List;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Consulta e inclusão nas tabelas de classificação da receita. */
+/** Consulta, inclusão, alteração e exclusão nas tabelas de classificação da receita. */
 @RestController
 @RequestMapping("/api/v1")
 @Transactional(readOnly = true)
@@ -54,6 +57,34 @@ class ClassificacaoController {
         return FonteRecursoDto.de(cadastro.incluirFonte(r.codigo(), r.descricao()));
     }
 
+    @PutMapping("/naturezas-receita/{id}")
+    @Transactional
+    NaturezaReceitaDto alterarNatureza(@PathVariable Long id, @Valid @RequestBody NaturezaRequest r) {
+        boolean analitica = r.analitica() == null || r.analitica();
+        return NaturezaReceitaDto.de(cadastro.alterarNatureza(id, r.codigo(), r.descricao(), analitica,
+                r.vigenciaInicio(), r.vigenciaFim()));
+    }
+
+    @PutMapping("/fontes-recurso/{id}")
+    @Transactional
+    FonteRecursoDto alterarFonte(@PathVariable Long id, @Valid @RequestBody FonteRequest r) {
+        return FonteRecursoDto.de(cadastro.alterarFonte(id, r.codigo(), r.descricao(), r.ativa() == null || r.ativa()));
+    }
+
+    @DeleteMapping("/naturezas-receita/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Transactional
+    void excluirNatureza(@PathVariable Long id) {
+        cadastro.excluirNatureza(id);
+    }
+
+    @DeleteMapping("/fontes-recurso/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Transactional
+    void excluirFonte(@PathVariable Long id) {
+        cadastro.excluirFonte(id);
+    }
+
     record NaturezaRequest(
             @NotBlank(message = "Informe o código")
             @Pattern(regexp = "\\s*\\d{4}\\.\\d{2}\\.\\d{2}\\s*", message = "Use o formato 0000.00.00")
@@ -70,7 +101,8 @@ class ClassificacaoController {
             @Pattern(regexp = "\\s*\\d{3}\\.\\d{3}\\.\\d{3}\\s*", message = "Use o formato 000.000.000")
             String codigo,
             @NotBlank(message = "Informe a descrição") @Size(max = 300, message = "No máximo 300 caracteres")
-            String descricao) {
+            String descricao,
+            Boolean ativa) {
     }
 
     @GetMapping("/naturezas-receita")

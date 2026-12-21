@@ -10,6 +10,8 @@ import org.springframework.data.repository.query.Param;
 
 public interface DotacaoInicialRepository extends JpaRepository<DotacaoInicial, Long> {
 
+    boolean existsByFonteId(Long fonteId);
+
     long countByLoaIdAndAlteracaoIsNull(Long loaId);
 
     java.util.Optional<DotacaoInicial> findFirstByLoaIdAndUnidadeGestoraIdAndFuncaoIdAndSubfuncaoIdAndProgramaIdAndAcaoIdAndNaturezaIdAndFonteIdAndAlteracaoIsNull(

@@ -1,27 +1,29 @@
 <script setup lang="ts">
+import { useMostrarAviso } from '../../componentes/mostrarAviso'
 import { colunasOrdenaveis } from '../../componentes/ordenacao'
-import { useQuery } from '@tanstack/vue-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
+import { useQuasar } from 'quasar'
 import { computed, ref, toRef } from 'vue'
-import { getJson } from '../../api/cliente'
-import { usePodeAlterarTabelas } from '../tabelas/tabelas'
-import DialogoInclusaoClassificacao, { type TipoClassificacao } from './DialogoInclusaoClassificacao.vue'
-
-interface Item {
-  id: number
-  codigo: string
-  descricao: string
-}
+import { deleteJson, ErroApi, getJson } from '../../api/cliente'
+import { data as dataBr, usePodeAlterarTabelas, usePodeExcluirTabelas } from '../tabelas/tabelas'
+import DialogoClassificacao, { type ItemClassificacao, type TipoClassificacao } from './DialogoClassificacao.vue'
 
 const props = defineProps<{ titulo: string; caminho: string; tipo: TipoClassificacao }>()
 
+const $q = useQuasar()
+const cliente = useQueryClient()
 const podeEditar = usePodeAlterarTabelas()
+const podeExcluir = usePodeExcluirTabelas()
 const filtro = ref('')
-const incluindo = ref(false)
+const aberto = ref(false)
+const editando = ref<ItemClassificacao | null>(null)
 const aviso = ref<string | null>(null)
+const erro = ref<string | null>(null)
+useMostrarAviso(aviso, erro)
 const caminho = toRef(props, 'caminho')
 const { data, isPending, error } = useQuery({
   queryKey: [caminho],
-  queryFn: () => getJson<Item[]>(caminho.value),
+  queryFn: () => getJson<ItemClassificacao[]>(caminho.value),
 })
 
 const itens = computed(() => {
@@ -31,14 +33,51 @@ const itens = computed(() => {
   )
 })
 
-const colunas = colunasOrdenaveis([
-  { name: 'codigo', label: 'Código', field: 'codigo', align: 'left' as const, classes: 'codigo', style: 'width: 160px' },
-  { name: 'descricao', label: 'Descrição', field: 'descricao', align: 'left' as const },
-])
+const vigencia = (i: ItemClassificacao) =>
+  i.vigenciaFim ? `${dataBr(i.vigenciaInicio ?? null)} a ${dataBr(i.vigenciaFim)}` : `desde ${dataBr(i.vigenciaInicio ?? null)}`
 
-function adicionar() {
+const colunas = computed(() => colunasOrdenaveis([
+  { name: 'codigo', label: 'Código', field: 'codigo', align: 'left' as const, classes: 'codigo', style: 'width: 160px' },
+  { name: 'descricao', label: 'Descrição', field: 'descricao', align: 'left' as const, style: 'white-space: normal' },
+  ...(props.tipo === 'natureza'
+    ? [
+        { name: 'classe', label: 'Tipo', field: (i: ItemClassificacao) => (i.analitica === false ? 'Sintética' : 'Analítica'), align: 'left' as const },
+        { name: 'vigencia', label: 'Vigência', field: (i: ItemClassificacao) => i.vigenciaInicio, format: (_: unknown, i: ItemClassificacao) => vigencia(i), align: 'left' as const },
+      ]
+    : [{ name: 'situacao', label: 'Situação', field: (i: ItemClassificacao) => (i.ativa === false ? 'Inativa' : 'Ativa'), align: 'left' as const }]),
+  ...(podeEditar.value || podeExcluir.value
+    ? [{ name: 'acoes', label: 'Ações', field: 'id', align: 'right' as const, headerClasses: 'sr-only' }]
+    : []),
+]))
+
+function abrir(item: ItemClassificacao | null) {
   aviso.value = null
-  incluindo.value = true
+  erro.value = null
+  editando.value = item
+  aberto.value = true
+}
+
+const excluir = useMutation({
+  mutationFn: (item: ItemClassificacao) => deleteJson(`${caminho.value}/${item.id}`),
+  onSuccess: () => cliente.invalidateQueries({ queryKey: [caminho.value] }),
+})
+
+function confirmarExclusao(item: ItemClassificacao) {
+  aviso.value = null
+  erro.value = null
+  $q.dialog({
+    title: `Excluir ${props.tipo === 'natureza' ? 'a natureza' : 'a fonte'} ${item.codigo}?`,
+    message: `${item.descricao}. Só é possível excluir o que ainda não foi usado no sistema.`,
+    cancel: { label: 'Cancelar', outline: true, color: 'primary' },
+    ok: { label: 'Excluir', unelevated: true, color: 'negative' },
+  }).onOk(async () => {
+    try {
+      await excluir.mutateAsync(item)
+      aviso.value = `Código ${item.codigo} excluído.`
+    } catch (e) {
+      erro.value = e instanceof ErroApi ? e.message : 'Não foi possível excluir. Tente novamente.'
+    }
+  })
 }
 </script>
 
@@ -62,16 +101,20 @@ function adicionar() {
         >
           <template #prepend><q-icon name="sym_r_search" class="icone-interface" /></template>
         </q-input>
-        <q-btn v-if="podeEditar" unelevated color="primary" icon="sym_r_add" label="Adicionar" @click="adicionar" />
+        <q-btn v-if="podeEditar" unelevated color="primary" icon="sym_r_add" label="Adicionar" @click="abrir(null)" />
       </div>
     </header>
 
-    <p v-if="aviso" role="status" class="aviso"><q-icon name="sym_r_check_circle" class="icone-interface" />{{ aviso }}</p>
+    <div v-if="aviso || erro" ref="areaAvisos">
+      <p v-if="aviso" role="status" class="aviso"><q-icon name="sym_r_check_circle" class="icone-interface" />{{ aviso }}</p>
+      <p v-if="erro" role="alert" class="aviso aviso--alerta"><q-icon name="sym_r_error" />{{ erro }}</p>
+    </div>
 
-    <DialogoInclusaoClassificacao
-      v-model="incluindo"
+    <DialogoClassificacao
+      v-model="aberto"
       :tipo="tipo"
-      @salvo="(codigo) => (aviso = `Código ${codigo} incluído com sucesso.`)"
+      :item="editando"
+      @salvo="(codigo) => (aviso = `Código ${codigo} ${editando ? 'alterado' : 'incluído'} com sucesso.`)"
     />
 
     <p v-if="isPending" class="texto-secundario">Carregando…</p>
@@ -89,7 +132,14 @@ function adicionar() {
         :pagination="{ rowsPerPage: 0 }"
         hide-bottom
         no-data-label="Nenhum registro encontrado"
-      />
+      >
+        <template #body-cell-acoes="{ row }">
+          <q-td class="text-right acoes">
+            <q-btn v-if="podeEditar" flat dense no-caps color="primary" icon="sym_r_edit" label="Alterar" :aria-label="`Alterar ${row.codigo}`" @click="abrir(row)" />
+            <q-btn v-if="podeExcluir" flat dense no-caps color="negative" icon="sym_r_delete" label="Excluir" :aria-label="`Excluir ${row.codigo}`" @click="confirmarExclusao(row)" />
+          </q-td>
+        </template>
+      </q-table>
       <p class="texto-secundario text-caption">{{ itens.length }} de {{ data.length }} registros</p>
     </template>
   </section>
@@ -98,4 +148,5 @@ function adicionar() {
 <style scoped>
 .campo-pesquisa { width: 320px; }
 .cabecalho-pagina { gap: 8px; }
+.acoes { white-space: nowrap; }
 </style>
