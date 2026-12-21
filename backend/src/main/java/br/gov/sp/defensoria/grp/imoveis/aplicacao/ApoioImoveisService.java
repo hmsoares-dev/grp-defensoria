@@ -3,6 +3,7 @@ package br.gov.sp.defensoria.grp.imoveis.aplicacao;
 import br.gov.sp.defensoria.grp.comum.RecursoNaoEncontradoException;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
 import br.gov.sp.defensoria.grp.imoveis.dominio.ItemApoioImovel;
+import br.gov.sp.defensoria.grp.imoveis.dominio.Ocupacao;
 import br.gov.sp.defensoria.grp.imoveis.dominio.TipoApoio;
 import br.gov.sp.defensoria.grp.imoveis.dominio.TipoResposta;
 import br.gov.sp.defensoria.grp.imoveis.infra.ItemApoioImovelRepository;
@@ -18,7 +19,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 public class ApoioImoveisService {
 
-    public record DadosItem(String descricao, TipoResposta tipoResposta, String unidadeMedida, Boolean ativo) {
+    public record DadosItem(String descricao, TipoResposta tipoResposta, String unidadeMedida, Ocupacao natureza,
+                            Boolean ativo) {
     }
 
     /** Onde cada tabela é usada, para não excluir item em uso. */
@@ -28,7 +30,8 @@ public class ApoioImoveisService {
             TipoApoio.CATEGORIA_GASTO, "SELECT count(*) FROM imoveis.gasto WHERE categoria_id = :id",
             TipoApoio.TIPO_DOCUMENTO, "SELECT count(*) FROM imoveis.documento WHERE tipo_documento_id = :id",
             TipoApoio.TIPO_SERVICO, "SELECT count(*) FROM imoveis.servico WHERE tipo_servico_id = :id",
-            TipoApoio.TIPO_CONTRATO, "SELECT count(*) FROM imoveis.contrato_imovel WHERE tipo_contrato_id = :id");
+            TipoApoio.TIPO_CONTRATO, "SELECT count(*) FROM imoveis.contrato_imovel WHERE tipo_contrato_id = :id",
+            TipoApoio.TIPO_IMOVEL, "SELECT count(*) FROM imoveis.imovel WHERE tipo_imovel_id = :id");
 
     private final ItemApoioImovelRepository itens;
     private final NamedParameterJdbcTemplate jdbc;
@@ -72,7 +75,7 @@ public class ApoioImoveisService {
         if (id != null && i.getTipo() != tipo) {
             throw new RecursoNaoEncontradoException("Item não encontrado.");
         }
-        i.alterar(d.descricao(), d.tipoResposta(), d.unidadeMedida(), d.ativo() == null || d.ativo());
+        i.alterar(d.descricao(), d.tipoResposta(), d.unidadeMedida(), d.natureza(), d.ativo() == null || d.ativo());
         itens.findByTipoAndDescricaoIgnoreCase(tipo, i.getDescricao()).filter(o -> !o.getId().equals(i.getId()))
                 .ifPresent(o -> {
                     throw new RegraNegocioException("Já existe “" + o.getDescricao() + "” nesta tabela.");

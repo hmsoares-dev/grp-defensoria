@@ -9,14 +9,22 @@ import { deleteJson, getJson, postJson, putJson } from '../../api/cliente'
  */
 
 export type Ocupacao = 'PROPRIO' | 'CEDIDO' | 'ALUGADO'
-export type TipoApoio = 'REGIONAL' | 'CARACTERISTICA' | 'CATEGORIA_GASTO' | 'TIPO_DOCUMENTO' | 'TIPO_SERVICO' | 'TIPO_CONTRATO'
+export type TipoApoio =
+  | 'REGIONAL'
+  | 'TIPO_IMOVEL'
+  | 'CARACTERISTICA'
+  | 'CATEGORIA_GASTO'
+  | 'TIPO_DOCUMENTO'
+  | 'TIPO_SERVICO'
+  | 'TIPO_CONTRATO'
 export type TipoResposta = 'SIM_NAO' | 'NUMERO' | 'TEXTO'
 export type Grupo = 'LOCACAO' | 'CONTRATOS' | 'CONTAS' | 'GASTOS' | 'OBRAS'
 
-export const OCUPACOES: Record<Ocupacao, { rotulo: string; icone: string }> = {
-  PROPRIO: { rotulo: 'Próprio', icone: 'sym_r_home' },
-  CEDIDO: { rotulo: 'Cedido', icone: 'sym_r_handshake' },
-  ALUGADO: { rotulo: 'Alugado', icone: 'sym_r_key' },
+/** Como cada tipo de imóvel funciona (decide campos e avisos); o nome do tipo vem da tabela Tipos de imóvel. */
+export const OCUPACOES: Record<Ocupacao, { rotulo: string; icone: string; explicacao: string }> = {
+  PROPRIO: { rotulo: 'Próprio', icone: 'sym_r_home', explicacao: 'Pede valor do imóvel; sem locador.' },
+  CEDIDO: { rotulo: 'Cedido', icone: 'sym_r_handshake', explicacao: 'Pede órgão cedente, termo e fim da cessão (com aviso).' },
+  ALUGADO: { rotulo: 'Alugado', icone: 'sym_r_key', explicacao: 'Pede locador e avisa se não houver contrato de locação ligado.' },
 }
 
 export const GRUPOS: Record<Grupo, { rotulo: string; cor: string; custeio: boolean }> = {
@@ -34,6 +42,13 @@ export const TIPOS_APOIO: Record<TipoApoio, { titulo: string; singular: string; 
     rota: '/tabelas/imoveis/regionais',
     icone: 'sym_r_map',
     ajuda: 'Regionais que agrupam as Unidades no painel de imóveis.',
+  },
+  TIPO_IMOVEL: {
+    titulo: 'Tipos de imóvel',
+    singular: 'tipo de imóvel',
+    rota: '/tabelas/imoveis/tipos-imovel',
+    icone: 'sym_r_home_work',
+    ajuda: 'Próprio, cedido, alugado e outros (comodato, permissão de uso...). Cada tipo funciona como próprio, cedido ou alugado.',
   },
   CARACTERISTICA: {
     titulo: 'Características do imóvel',
@@ -103,6 +118,7 @@ export interface ItemApoio {
   descricao: string
   tipoResposta: TipoResposta | null
   unidadeMedida: string | null
+  natureza: Ocupacao | null
   ativo: boolean
 }
 
@@ -110,6 +126,7 @@ export interface DadosItemApoio {
   descricao: string
   tipoResposta: TipoResposta | null
   unidadeMedida: string | null
+  natureza: Ocupacao | null
   ativo: boolean
 }
 
@@ -117,7 +134,7 @@ export interface DadosImovel {
   nome: string
   sigla: string | null
   regionalId: number | null
-  ocupacao: Ocupacao
+  tipoImovelId: number | null
   ativo: boolean
   cep: string | null
   logradouro: string | null
@@ -151,6 +168,8 @@ export interface DadosImovel {
 export interface Imovel extends DadosImovel {
   id: number
   regional: string | null
+  tipoImovel: string
+  ocupacao: Ocupacao
   criadoPor: string
   criadoEm: string
   alteradoPor: string | null
@@ -163,6 +182,8 @@ export interface ImovelResumo {
   sigla: string | null
   regionalId: number | null
   regional: string | null
+  tipoImovelId: number
+  tipoImovel: string
   ocupacao: Ocupacao
   endereco: string
   municipio: string
@@ -349,6 +370,7 @@ export interface LinhaPainel {
   nome: string
   sigla: string | null
   regionalId: number | null
+  tipoImovelId: number
   ocupacao: Ocupacao
   municipio: string
   areaConstruida: number | null
@@ -483,7 +505,7 @@ export function imovelVazio(): DadosImovel {
     nome: '',
     sigla: null,
     regionalId: null,
-    ocupacao: 'PROPRIO',
+    tipoImovelId: null,
     ativo: true,
     cep: null,
     logradouro: null,

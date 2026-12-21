@@ -30,6 +30,11 @@ public class ItemApoioImovel extends EntidadeAuditavel {
     @Column(name = "unidade_medida", length = 20)
     private String unidadeMedida;
 
+    /** Só nos tipos de imóvel: funciona como próprio, cedido ou alugado (decide campos e avisos). */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 10)
+    private Ocupacao natureza;
+
     @Column(nullable = false)
     private boolean ativo = true;
 
@@ -40,7 +45,8 @@ public class ItemApoioImovel extends EntidadeAuditavel {
         this.tipo = Textos.exigir(tipo, "O tipo da tabela");
     }
 
-    public void alterar(String descricao, TipoResposta tipoResposta, String unidadeMedida, boolean ativo) {
+    public void alterar(String descricao, TipoResposta tipoResposta, String unidadeMedida, Ocupacao natureza,
+                        boolean ativo) {
         this.descricao = Textos.obrigatorio(descricao, 150, "A descrição");
         if (tipo == TipoApoio.CARACTERISTICA) {
             this.tipoResposta = Textos.exigir(tipoResposta, "O tipo de resposta");
@@ -49,6 +55,15 @@ public class ItemApoioImovel extends EntidadeAuditavel {
         }
         this.unidadeMedida = tipo == TipoApoio.CARACTERISTICA || tipo == TipoApoio.TIPO_SERVICO
                 ? Textos.opcional(unidadeMedida, 20, "A unidade de medida") : null;
+        if (tipo == TipoApoio.TIPO_IMOVEL) {
+            Ocupacao n = Textos.exigir(natureza, "Como o tipo funciona (próprio, cedido ou alugado)");
+            if (codigo != null && this.natureza != null && n != this.natureza) {
+                throw new RegraNegocioException("“" + this.descricao + "” é usado pelo sistema: só a descrição pode mudar.");
+            }
+            this.natureza = n;
+        } else {
+            this.natureza = null;
+        }
         if (!ativo && codigo != null) {
             throw new RegraNegocioException("“" + this.descricao + "” é usado pelo sistema e não pode ser desativado.");
         }
@@ -73,6 +88,10 @@ public class ItemApoioImovel extends EntidadeAuditavel {
 
     public String getUnidadeMedida() {
         return unidadeMedida;
+    }
+
+    public Ocupacao getNatureza() {
+        return natureza;
     }
 
     public boolean isAtivo() {

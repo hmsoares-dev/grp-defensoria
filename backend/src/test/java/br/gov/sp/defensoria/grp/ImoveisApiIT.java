@@ -130,13 +130,24 @@ class ImoveisApiIT {
         return contrato;
     }
 
-    private String imovelJson(String nome, String ocupacao, long regional, String extra) {
+    private long tipoImovel(String codigo) throws Exception {
+        String json = mvc.perform(get("/api/v1/apoio-imoveis/TIPO_IMOVEL").with(consulta())).andReturn().getResponse()
+                .getContentAsString();
+        List<Integer> ids = JsonPath.read(json, "$[?(@.codigo == '" + codigo + "')].id");
+        return ids.getFirst();
+    }
+
+    private String imovelJson(String nome, String ocupacao, long regional, String extra) throws Exception {
+        return imovelJson(nome, tipoImovel(ocupacao), regional, extra);
+    }
+
+    private String imovelJson(String nome, long tipoImovel, long regional, String extra) {
         return """
-                {"nome":"%s","sigla":"UCAMP","regionalId":%d,"ocupacao":"%s","ativo":true,"cep":"13010111",
+                {"nome":"%s","sigla":"UCAMP","regionalId":%d,"tipoImovelId":%d,"ativo":true,"cep":"13010111",
                  "logradouro":"Rua Bernardino de Campos","numero":"1000","bairro":"Centro","municipio":"Campinas",
                  "areaTerreno":1200.5,"areaConstruida":800,"pisos":3,"elevadores":1,"vagasServidores":20,
                  "vagasVisitantes":5,"vagasPcd":2,"acessosEntrada":2%s}
-                """.formatted(nome, regional, ocupacao, extra);
+                """.formatted(nome, regional, tipoImovel, extra);
     }
 
     @Test
@@ -161,6 +172,27 @@ class ImoveisApiIT {
         mvc.perform(delete("/api/v1/apoio-imoveis/REGIONAL/" + regional).with(administrador()))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.detail").value("“Regional " + s + "” está em uso em 1 cadastro. Desative em vez de excluir."));
+
+        // tipos de imóvel: os três do sistema e novos, cada um funcionando como próprio, cedido ou alugado
+        mvc.perform(get("/api/v1/apoio-imoveis/TIPO_IMOVEL").with(consulta())).andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.codigo == 'ALUGADO')].natureza").value("ALUGADO"));
+        enviar(post("/api/v1/apoio-imoveis/TIPO_IMOVEL"), administrador(), "{\"descricao\":\"Comodato " + s + "\"}")
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.detail").value("Informe como o tipo funciona (próprio, cedido ou alugado)."));
+        long comodato = criar("/api/v1/apoio-imoveis/TIPO_IMOVEL", administrador(),
+                "{\"descricao\":\"Comodato " + s + "\",\"natureza\":\"CEDIDO\"}");
+        long proprio = tipoImovel("PROPRIO");
+        enviar(put("/api/v1/apoio-imoveis/TIPO_IMOVEL/" + proprio), administrador(),
+                "{\"descricao\":\"Próprio\",\"natureza\":\"ALUGADO\"}")
+                .andExpect(status().isUnprocessableContent());
+        long cedido = criar("/api/v1/imoveis", operador(), imovelJson("Unidade Comodato " + s, comodato, regional,
+                ",\"proprietario\":\"Prefeitura\",\"instrumentoCessao\":\"Termo 1/2026\""));
+        mvc.perform(get("/api/v1/imoveis/" + cedido).with(consulta())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.tipoImovel").value("Comodato " + s))
+                .andExpect(jsonPath("$.ocupacao").value("CEDIDO"))
+                .andExpect(jsonPath("$.instrumentoCessao").value("Termo 1/2026"));
+        mvc.perform(delete("/api/v1/apoio-imoveis/TIPO_IMOVEL/" + comodato).with(administrador()))
+                .andExpect(status().isUnprocessableContent());
     }
 
     @Test

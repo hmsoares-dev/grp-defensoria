@@ -18,6 +18,8 @@ const imovel = {
   sigla: 'UCAMP',
   regionalId: 1,
   regional: 'Regional Campinas',
+  tipoImovelId: 3,
+  tipoImovel: 'Alugado',
   ocupacao: 'ALUGADO',
   ativo: true,
   municipio: 'Campinas',
@@ -65,7 +67,7 @@ describe('telas de imóveis', () => {
             ano: 2026,
             unidades: [
               {
-                imovelId: 7, nome: 'Unidade Campinas', sigla: null, regionalId: 1, ocupacao: 'ALUGADO', municipio: 'Campinas',
+                imovelId: 7, nome: 'Unidade Campinas', sigla: null, regionalId: 1, tipoImovelId: 3, ocupacao: 'ALUGADO', municipio: 'Campinas',
                 areaConstruida: 800, custeio: 2400, investimento: 10000, total: 12400, custoM2: 3,
                 investimentoAcumulado: 10000, porGrupo: {}, avisos: 2, vencidos: 1,
               },
