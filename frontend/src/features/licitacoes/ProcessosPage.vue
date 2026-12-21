@@ -21,12 +21,12 @@ const linhas = computed(() => {
 })
 
 const colunas = [
-  { name: 'numero', label: 'Processo', field: 'numeroAno', align: 'left' as const },
-  { name: 'objeto', label: 'Objeto', field: 'objeto', align: 'left' as const },
-  { name: 'forma', label: 'Forma / modalidade', field: 'forma', align: 'left' as const },
-  { name: 'fase', label: 'Fase', field: 'faseNome', align: 'left' as const },
-  { name: 'valor', label: 'Estimado / homologado', field: 'valorEstimado', align: 'right' as const },
-  { name: 'pncp', label: 'PNCP', field: 'publicadoPncp', align: 'left' as const },
+  { name: 'numero', label: 'Processo', field: (p: ResumoProcesso) => p.ano * 100000 + p.numero, align: 'left' as const, sortable: true },
+  { name: 'objeto', label: 'Objeto', field: 'objeto', align: 'left' as const, sortable: true },
+  { name: 'forma', label: 'Forma / modalidade', field: (p: ResumoProcesso) => `${FORMAS[p.forma]} ${p.modalidade}`, align: 'left' as const, sortable: true },
+  { name: 'fase', label: 'Fase', field: 'faseNome', align: 'left' as const, sortable: true },
+  { name: 'valor', label: 'Estimado / homologado', field: 'valorEstimado', align: 'right' as const, sortable: true },
+  { name: 'pncp', label: 'PNCP', field: 'publicadoPncp', align: 'left' as const, sortable: true },
 ]
 
 function abrir(p: ResumoProcesso) {

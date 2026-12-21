@@ -31,12 +31,12 @@ async function criarPca() {
 }
 
 const colunas = [
-  { name: 'ano', label: 'PCA', field: 'ano', align: 'left' as const },
-  { name: 'ug', label: 'Unidade Gestora', field: 'id', align: 'left' as const },
-  { name: 'itens', label: 'Itens', field: 'itens', align: 'right' as const },
-  { name: 'valor', label: 'Valor total / no exercício', field: 'valorTotal', align: 'right' as const },
-  { name: 'situacao', label: 'Situação', field: 'situacao', align: 'left' as const },
-  { name: 'pncp', label: 'PNCP', field: 'pncpSequencial', align: 'left' as const },
+  { name: 'ano', label: 'PCA', field: 'ano', align: 'left' as const, sortable: true },
+  { name: 'ug', label: 'Unidade Gestora', field: (p: ResumoPca) => p.unidadeGestora.codigo, align: 'left' as const, sortable: true },
+  { name: 'itens', label: 'Itens', field: 'itens', align: 'right' as const, sortable: true },
+  { name: 'valor', label: 'Valor total / no exercício', field: 'valorTotal', align: 'right' as const, sortable: true },
+  { name: 'situacao', label: 'Situação', field: (p: ResumoPca) => SITUACOES_PCA[p.situacao], align: 'left' as const, sortable: true },
+  { name: 'pncp', label: 'PNCP', field: (p: ResumoPca) => p.pncpSequencial ?? 0, align: 'left' as const, sortable: true },
 ]
 
 function abrir(p: ResumoPca) {

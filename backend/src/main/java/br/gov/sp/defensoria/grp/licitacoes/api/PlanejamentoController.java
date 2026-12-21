@@ -7,6 +7,7 @@ import br.gov.sp.defensoria.grp.licitacoes.aplicacao.PlanejamentoService;
 import br.gov.sp.defensoria.grp.licitacoes.aplicacao.PlanejamentoService.Decisao;
 import br.gov.sp.defensoria.grp.licitacoes.aplicacao.PlanejamentoService.Execucao;
 import br.gov.sp.defensoria.grp.licitacoes.aplicacao.PlanejamentoService.ExecucaoItem;
+import br.gov.sp.defensoria.grp.licitacoes.aplicacao.PlanilhasPca;
 import br.gov.sp.defensoria.grp.licitacoes.aplicacao.PncpService;
 import br.gov.sp.defensoria.grp.licitacoes.dominio.Demanda;
 import br.gov.sp.defensoria.grp.licitacoes.dominio.Enums.Prioridade;
@@ -17,7 +18,9 @@ import br.gov.sp.defensoria.grp.licitacoes.dominio.Enums.TipoItem;
 import br.gov.sp.defensoria.grp.licitacoes.dominio.ItemDemanda;
 import br.gov.sp.defensoria.grp.licitacoes.dominio.ItemPca;
 import br.gov.sp.defensoria.grp.licitacoes.dominio.Pca;
+import java.io.IOException;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Arrays;
@@ -26,7 +29,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -144,6 +153,39 @@ class PlanejamentoController {
         return servico.demandas(ano).stream().map(this::dto).toList();
     }
 
+    private static ResponseEntity<byte[]> xlsx(String nome, byte[] conteudo) {
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment().filename(nome, StandardCharsets.UTF_8).build().toString())
+                .contentType(MediaType.parseMediaType(PlanilhasPca.XLSX))
+                .body(conteudo);
+    }
+
+    @GetMapping("/demandas/planilha")
+    ResponseEntity<byte[]> planilhaDemandas(@RequestParam(required = false) Integer ano,
+                                            @RequestParam(required = false) Long unidadeGestoraId,
+                                            @RequestParam(required = false) SituacaoDemanda situacao) {
+        return xlsx("demandas-pca" + (ano == null ? "" : "-" + ano) + ".xlsx",
+                servico.planilhaDemandas(ano, unidadeGestoraId, situacao));
+    }
+
+    @GetMapping("/demandas/planilha-modelo")
+    ResponseEntity<byte[]> modeloDemandas(@RequestParam(required = false) Integer ano) {
+        return xlsx("modelo-demandas-pca.xlsx", servico.modeloDemandas(ano));
+    }
+
+    record ImportacaoDto(List<DemandaDto> criadas, List<String> erros) {
+    }
+
+    /** Importa demandas da planilha modelo; com erro, nada é gravado e volta a lista de linhas a corrigir. */
+    @PostMapping(path = "/demandas/importacao", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    ImportacaoDto importarDemandas(@RequestParam Long unidadeGestoraId, @RequestParam Integer ano,
+                                   @RequestParam(defaultValue = "false") boolean enviar,
+                                   @RequestPart("arquivo") MultipartFile arquivo) throws IOException {
+        PlanejamentoService.Importacao r = servico.importarDemandas(unidadeGestoraId, ano, arquivo.getBytes(), enviar);
+        return new ImportacaoDto(r.criadas().stream().map(this::dto).toList(), r.erros());
+    }
+
     @GetMapping("/demandas/{id}")
     @Transactional(readOnly = true)
     DemandaDto demanda(@PathVariable Long id) {
@@ -231,6 +273,12 @@ class PlanejamentoController {
     @Transactional(readOnly = true)
     PcaDto pca(@PathVariable Long id) {
         return dto(servico.pca(id));
+    }
+
+    @GetMapping("/planos/{id}/planilha")
+    ResponseEntity<byte[]> planilhaPca(@PathVariable Long id) {
+        Pca p = servico.pca(id);
+        return xlsx("pca-" + p.getAno() + "-" + p.getUnidadeGestora().getCodigo() + ".xlsx", servico.planilhaPca(id));
     }
 
     @PutMapping("/planos/{id}")

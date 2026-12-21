@@ -21,6 +21,7 @@ import {
   useSalvarItemPca,
 } from '../licitacoes/licitacoes'
 import PublicacaoPncp from '../licitacoes/PublicacaoPncp.vue'
+import { baixarArquivo } from '../obras/obras'
 
 const props = defineProps<{ id: number }>()
 const $q = useQuasar()
@@ -105,6 +106,14 @@ function reabrirPublicado() {
   }).onOk((motivo: string) => executar('reabertura-publicado', { motivo }))
 }
 
+async function baixarPlanilha() {
+  try {
+    await baixarArquivo(`/pca/planos/${props.id}/planilha`, 'pca.xlsx')
+  } catch (e) {
+    $q.notify({ type: 'negative', message: e instanceof ErroApi ? e.message : 'Não foi possível gerar a planilha.' })
+  }
+}
+
 function editarObservacao() {
   $q.dialog({
     title: 'Observação do PCA',
@@ -115,14 +124,14 @@ function editarObservacao() {
 }
 
 const colunas = [
-  { name: 'n', label: 'Nº', field: 'numeroItem', align: 'left' as const },
-  { name: 'descricao', label: 'Item', field: 'descricao', align: 'left' as const },
-  { name: 'categoria', label: 'Categoria', field: 'categoria', align: 'left' as const },
-  { name: 'qtde', label: 'Quantidade', field: 'quantidade', align: 'right' as const },
-  { name: 'valor', label: 'Valor total / no exercício', field: 'valorTotal', align: 'right' as const },
-  { name: 'data', label: 'Data desejada', field: 'dataDesejada', align: 'left' as const },
-  { name: 'execucao', label: 'Execução', field: 'execucao', align: 'left' as const },
-  { name: 'pncp', label: 'PNCP', field: 'pncpSituacao', align: 'left' as const },
+  { name: 'n', label: 'Nº', field: 'numeroItem', align: 'left' as const, sortable: true },
+  { name: 'descricao', label: 'Item', field: 'descricao', align: 'left' as const, sortable: true },
+  { name: 'categoria', label: 'Categoria', field: 'categoria', align: 'left' as const, sortable: true },
+  { name: 'qtde', label: 'Quantidade', field: 'quantidade', align: 'right' as const, sortable: true },
+  { name: 'valor', label: 'Valor total / no exercício', field: 'valorTotal', align: 'right' as const, sortable: true },
+  { name: 'data', label: 'Data desejada', field: 'dataDesejada', align: 'left' as const, sortable: true },
+  { name: 'execucao', label: 'Execução', field: (i: ItemPca) => EXECUCOES[i.execucao], align: 'left' as const, sortable: true },
+  { name: 'pncp', label: 'PNCP', field: (i: ItemPca) => SITUACOES_PNCP_ITEM[i.pncpSituacao], align: 'left' as const, sortable: true },
   { name: 'acoes', label: '', field: 'id', align: 'right' as const },
 ]
 </script>
@@ -214,6 +223,7 @@ const colunas = [
           @click="reabrirPublicado"
         />
         <q-btn v-if="aberto && pode.editar.value" outline color="primary" icon="sym_r_add" label="Incluir item" @click="abrirItem(null)" />
+        <q-btn outline no-caps color="primary" icon="sym_r_download" label="Baixar PCA completo (Excel)" @click="baixarPlanilha" />
       </div>
 
       <q-tabs v-model="aba" align="left" no-caps active-color="primary" indicator-color="primary" class="abas">
