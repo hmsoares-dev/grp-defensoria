@@ -3,7 +3,7 @@ import { TIPOS_APOIO as TIPOS_APOIO_IMOVEIS } from '../imoveis/imoveis'
 import { TIPOS_DESPESA } from '../orcamento/orcamento'
 import { TIPOS_TABELA, type TipoTabela } from '../tabelas/tabelas'
 
-export type ChaveModulo = 'receita' | 'orcamento' | 'contratos' | 'atas' | 'despesas' | 'obras' | 'frota' | 'imoveis' | 'tabelas' | 'perfis'
+export type ChaveModulo = 'receita' | 'orcamento' | 'contratos' | 'atas' | 'despesas' | 'obras' | 'frota' | 'imoveis' | 'tabelas' | 'perfis' | 'auditoria'
 
 export interface ItemMenu {
   /** Identificador do atalho na tela inicial: "<módulo>.<item>". */
@@ -323,6 +323,18 @@ export const MODULOS: Record<ChaveModulo, Modulo> = {
       },
     ],
   },
+  auditoria: {
+    nome: 'Auditoria',
+    descricao: 'Painel de Auditoria Unificada: alterações, estornos, exclusões e mudanças de perfil de todos os módulos.',
+    icone: 'sym_r_policy',
+    inicio: '/auditoria',
+    secoes: [
+      {
+        titulo: 'Controle Interno e Corregedoria',
+        itens: [{ id: 'auditoria.painel', para: '/auditoria', rotulo: 'Painel de Auditoria', icone: 'sym_r_manage_search' }],
+      },
+    ],
+  },
 }
 
 const PREFIXOS_RECEITA = ['/receita', '/receitas', '/previsoes', '/cadastros']
@@ -338,6 +350,7 @@ export function moduloDaRota(caminho: string): ChaveModulo | null {
   if (caminho === '/imoveis' || caminho.startsWith('/imoveis/')) return 'imoveis'
   if (caminho === '/tabelas' || caminho.startsWith('/tabelas/')) return 'tabelas'
   if (caminho === '/perfis' || caminho.startsWith('/perfis/')) return 'perfis'
+  if (caminho === '/auditoria' || caminho.startsWith('/auditoria/')) return 'auditoria'
   if (PREFIXOS_RECEITA.some((p) => caminho === p || caminho.startsWith(`${p}/`))) return 'receita'
   return null
 }

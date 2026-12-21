@@ -35,6 +35,7 @@ const TODAS_AREAS = [
   'obras.reabertura-medicao',
   'tabelas',
   'perfis',
+  'auditoria',
 ]
 const nivelEm = (areas: string[], nivel: string) => Object.fromEntries(areas.map((a) => [a, nivel]))
 
@@ -45,6 +46,7 @@ export const ACESSOS_PADRAO: Record<string, Record<string, string>> = {
   OPERADOR: nivelEm(['receita', 'contratos', 'atas', 'despesas', 'obras', 'frota', 'imoveis'], 'EDICAO'),
   CONSULTA: nivelEm(MODULOS_NEGOCIO, 'CONSULTA'),
   OPERADOR_CONTRATOS: { contratos: 'COMPLETO' },
+  AUDITORIA: { ...nivelEm([...MODULOS_NEGOCIO, 'tabelas', 'auditoria'], 'CONSULTA') },
 }
 
 /** Corpo de /usuario-atual de um usuário com um perfil padrão (ADMINISTRADOR, GESTOR, OPERADOR, CONSULTA...). */
