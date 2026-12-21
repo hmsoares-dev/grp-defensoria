@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ThOrdenavel from '../../componentes/ThOrdenavel.vue'
+import { criarOrdenacao, ordenarLista } from '../../componentes/ordenacao'
 import { useQuasar } from 'quasar'
 import { computed, reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
@@ -168,6 +170,16 @@ function justificar(item: ItemProcesso) {
 }
 
 const total = computed(() => props.processo.itens.reduce((s, i) => s + (i.valorTotalEstimado ?? 0), 0))
+
+// Ordenação pelo cabeçalho dos preços pesquisados (vale para a tabela de cada item)
+const ordenacaoCotacoes = criarOrdenacao()
+const cotacoesOrdenadas = (cotacoes: Cotacao[]) =>
+  ordenarLista(cotacoes, ordenacaoCotacoes, {
+    parametro: (c) => FONTES[c.fonte],
+    origem: (c) => c.origem,
+    data: (c) => c.dataCotacao,
+    preco: (c) => c.valorUnitario,
+  })
 </script>
 
 <template>
@@ -232,10 +244,10 @@ const total = computed(() => props.processo.itens.reduce((s, i) => s + (i.valorT
           <q-markup-table flat bordered dense class="tabela-grp">
             <thead>
               <tr>
-                <th class="text-left">Parâmetro (art. 5º)</th>
-                <th class="text-left">Origem</th>
-                <th class="text-left">Data</th>
-                <th class="text-right">Preço unitário</th>
+                <ThOrdenavel :ordenacao="ordenacaoCotacoes" chave="parametro">Parâmetro (art. 5º)</ThOrdenavel>
+                <ThOrdenavel :ordenacao="ordenacaoCotacoes" chave="origem">Origem</ThOrdenavel>
+                <ThOrdenavel :ordenacao="ordenacaoCotacoes" chave="data">Data</ThOrdenavel>
+                <ThOrdenavel :ordenacao="ordenacaoCotacoes" chave="preco" alinhar="right">Preço unitário</ThOrdenavel>
                 <th class="text-left">Observação</th>
                 <th v-if="editavel" />
               </tr>
@@ -244,7 +256,7 @@ const total = computed(() => props.processo.itens.reduce((s, i) => s + (i.valorT
               <tr v-if="i.cotacoes.length === 0">
                 <td colspan="6" class="texto-secundario">Nenhum preço pesquisado. A IN 65/2021 pede ao menos 3, de preferência dos parâmetros I e II.</td>
               </tr>
-              <tr v-for="c in i.cotacoes" :key="c.id" :class="{ descartada: c.descartada || c.antiga }">
+              <tr v-for="c in cotacoesOrdenadas(i.cotacoes)" :key="c.id" :class="{ descartada: c.descartada || c.antiga }">
                 <td>{{ FONTES[c.fonte] }}</td>
                 <td class="quebra">
                   {{ c.origem }}
