@@ -286,7 +286,7 @@ class ContratosApiIT {
                 .andExpect(jsonPath("$[*].id", contains((int) id)));
 
         long r = criar("/api/v1/contratos/" + id + "/responsaveis", operador(), """
-                {"papel":"FISCAL","nome":"Maria Fiscal","identificacao":"12345","centroCustoId":%d,
+                {"papel":"FISCAL_TECNICO","nome":"Maria Fiscal","identificacao":"12345","centroCustoId":%d,"dataInicio":"2026-03-05",
                  "dataPublicacao":"2026-03-05"}
                 """.formatted(cc1));
         mvc.perform(get("/api/v1/contratos/" + id + "/responsaveis").with(consulta()))

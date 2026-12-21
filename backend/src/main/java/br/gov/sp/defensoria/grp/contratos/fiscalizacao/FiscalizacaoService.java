@@ -1,0 +1,445 @@
+package br.gov.sp.defensoria.grp.contratos.fiscalizacao;
+
+import br.gov.sp.defensoria.grp.comum.RecursoNaoEncontradoException;
+import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
+import br.gov.sp.defensoria.grp.contratos.dominio.Contrato;
+import br.gov.sp.defensoria.grp.contratos.dominio.Fornecedor;
+import br.gov.sp.defensoria.grp.contratos.dominio.Responsavel;
+import br.gov.sp.defensoria.grp.contratos.dominio.TipoDocumentoPagamento;
+import br.gov.sp.defensoria.grp.contratos.infra.ContratoRepository;
+import br.gov.sp.defensoria.grp.contratos.infra.FornecedorRepository;
+import br.gov.sp.defensoria.grp.contratos.infra.ResponsavelRepository;
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Fiscalização do contrato (Lei 14.133/2021): ocorrências e notificações, IMR/ANS com glosas, ateste de faturas e
+ * processos sancionatórios. Gestores e fiscais por vigência ficam no cadastro do contrato (ContratosService).
+ */
+@Service
+@Transactional
+class FiscalizacaoService {
+
+    private final ContratoRepository contratos;
+    private final ResponsavelRepository responsaveis;
+    private final FornecedorRepository fornecedores;
+    private final OcorrenciaRepository ocorrencias;
+    private final IndicadorImrRepository indicadores;
+    private final AtesteRepository atestes;
+    private final ProcessoSancionatorioRepository processos;
+    private final Clock relogio;
+
+    FiscalizacaoService(ContratoRepository contratos, ResponsavelRepository responsaveis,
+                        FornecedorRepository fornecedores, OcorrenciaRepository ocorrencias,
+                        IndicadorImrRepository indicadores, AtesteRepository atestes,
+                        ProcessoSancionatorioRepository processos, Optional<Clock> relogio) {
+        this.contratos = contratos;
+        this.responsaveis = responsaveis;
+        this.fornecedores = fornecedores;
+        this.ocorrencias = ocorrencias;
+        this.indicadores = indicadores;
+        this.atestes = atestes;
+        this.processos = processos;
+        this.relogio = relogio.orElse(Clock.systemDefaultZone());
+    }
+
+    LocalDate hoje() {
+        return LocalDate.now(relogio);
+    }
+
+    @Transactional(readOnly = true)
+    Contrato contrato(Long id) {
+        return contratos.findById(id).orElseThrow(() -> new RecursoNaoEncontradoException("Contrato não encontrado."));
+    }
+
+    private Responsavel responsavel(Long id) {
+        return responsaveis.findById(id)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Gestor/fiscal não encontrado."));
+    }
+
+    @Transactional(readOnly = true)
+    List<Responsavel> responsaveis(Long contratoId) {
+        return responsaveis.findAllByContratoIdOrderByPapelAscNomeAsc(contratoId);
+    }
+
+    /**
+     * Pedido de registrar ou atestar sem estar designado: só o Administrador e a Direção do Departamento de Contratos
+     * (tarefa "Registrar ocorrências e atestar sem designação").
+     */
+    record Direcao(String login, boolean autorizado) {
+    }
+
+    /** Login gravado como autor "pela direção": mantém o anterior; um novo pedido exige a permissão. */
+    private static String autorDirecao(Direcao d, Long responsavelId, String anterior) {
+        if (responsavelId != null || d == null) {
+            return null;
+        }
+        if (anterior != null) {
+            return anterior;
+        }
+        if (!d.autorizado()) {
+            throw new RegraNegocioException("Só o gestor ou fiscal designado, o Administrador ou a Direção do "
+                    + "Departamento de Contratos podem fazer este registro. Escolha o designado.");
+        }
+        return d.login() == null || d.login().isBlank() ? "sem login" : d.login();
+    }
+
+    // ---------- Ocorrências ----------
+
+    record DadosOcorrencia(Ocorrencia.Tipo tipo, Ocorrencia.Gravidade gravidade, LocalDate dataOcorrencia,
+                           String assunto, String descricao, Long responsavelId, Direcao direcao,
+                           LocalDate prazoRegularizacao,
+                           LocalDate dataCiencia, String resposta, LocalDate dataResposta,
+                           Ocorrencia.Situacao situacao, LocalDate dataEncerramento) {
+    }
+
+    @Transactional(readOnly = true)
+    List<Ocorrencia> ocorrencias(Long contratoId) {
+        contrato(contratoId);
+        return ocorrencias.findAllByContratoIdOrderByNumeroDesc(contratoId);
+    }
+
+    Ocorrencia incluirOcorrencia(Long contratoId, DadosOcorrencia d) {
+        Contrato c = contrato(contratoId);
+        return ocorrencias.save(new Ocorrencia(c, ocorrencias.ultimoNumero(contratoId) + 1, dados(d, null), hoje()));
+    }
+
+    Ocorrencia alterarOcorrencia(Long id, DadosOcorrencia d) {
+        Ocorrencia o = ocorrencia(id);
+        o.alterar(dados(d, o.getRegistradoPorDirecao()), hoje());
+        return o;
+    }
+
+    void excluirOcorrencia(Long id) {
+        Ocorrencia o = ocorrencia(id);
+        if (o.getProcessoSancionatorio() != null) {
+            throw new RegraNegocioException("Esta ocorrência está no processo sancionatório e não pode ser excluída. "
+                    + "Retire-a do processo antes.");
+        }
+        ocorrencias.delete(o);
+    }
+
+    private Ocorrencia ocorrencia(Long id) {
+        return ocorrencias.findById(id).orElseThrow(() -> new RecursoNaoEncontradoException("Ocorrência não encontrada."));
+    }
+
+    private Ocorrencia.Dados dados(DadosOcorrencia d, String direcaoAnterior) {
+        return new Ocorrencia.Dados(d.tipo(), d.gravidade(), d.dataOcorrencia(), d.assunto(), d.descricao(),
+                d.responsavelId() == null ? null : responsavel(d.responsavelId()),
+                autorDirecao(d.direcao(), d.responsavelId(), direcaoAnterior), d.prazoRegularizacao(), d.dataCiencia(), d.resposta(), d.dataResposta(),
+                d.situacao(), d.dataEncerramento());
+    }
+
+    // ---------- IMR / ANS ----------
+
+    @Transactional(readOnly = true)
+    List<IndicadorImr> indicadores(Long contratoId) {
+        contrato(contratoId);
+        return indicadores.findAllByContratoIdOrderByIdAsc(contratoId);
+    }
+
+    IndicadorImr incluirIndicador(Long contratoId, IndicadorImr.Dados d) {
+        return indicadores.save(new IndicadorImr(contrato(contratoId), d));
+    }
+
+    IndicadorImr alterarIndicador(Long id, IndicadorImr.Dados d) {
+        IndicadorImr i = indicador(id);
+        if (atestes.existsResultadoDoIndicador(id) && !mesmasFaixas(i.getFaixas(), d.faixas())) {
+            throw new RegraNegocioException("Este indicador já foi usado em atestes: as faixas não podem mudar, para não "
+                    + "alterar glosas já calculadas. Desative-o e inclua um novo indicador.");
+        }
+        i.alterar(d);
+        return i;
+    }
+
+    private static boolean mesmasFaixas(List<IndicadorImr.Faixa> a, List<IndicadorImr.Faixa> b) {
+        if (a.size() != b.size()) {
+            return false;
+        }
+        for (int k = 0; k < a.size(); k++) {
+            if (!igual(a.get(k).de(), b.get(k).de()) || !igual(a.get(k).ate(), b.get(k).ate())
+                    || !igual(a.get(k).percentualGlosa(), b.get(k).percentualGlosa())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean igual(BigDecimal x, BigDecimal y) {
+        return x == null ? y == null : y != null && x.compareTo(y) == 0;
+    }
+
+    void excluirIndicador(Long id) {
+        IndicadorImr i = indicador(id);
+        if (atestes.existsResultadoDoIndicador(id)) {
+            throw new RegraNegocioException("Este indicador já foi usado em atestes e não pode ser excluído. "
+                    + "Desmarque \"Ativo\" para que ele não seja mais pedido.");
+        }
+        indicadores.delete(i);
+    }
+
+    private IndicadorImr indicador(Long id) {
+        return indicadores.findById(id).orElseThrow(() -> new RecursoNaoEncontradoException("Indicador não encontrado."));
+    }
+
+    Contrato definirGlosaMaxima(Long contratoId, BigDecimal percentual) {
+        Contrato c = contrato(contratoId);
+        c.definirGlosaMaxima(percentual);
+        return c;
+    }
+
+    /** Previsão contratual de desconto da multa no faturamento. */
+    Contrato definirDescontoMultaFaturamento(Long contratoId, boolean previsto) {
+        Contrato c = contrato(contratoId);
+        if (!previsto && processos.findAllByContratoIdOrderByDataAberturaDescIdDesc(contratoId).stream()
+                .anyMatch(p -> p.getFormaCobrancaMulta() == ProcessoSancionatorio.FormaCobranca.DESCONTO_PAGAMENTO)) {
+            throw new RegraNegocioException("Há multa deste contrato cobrada por desconto no pagamento. Altere a forma "
+                    + "de cobrança no processo sancionatório antes de retirar a previsão.");
+        }
+        c.definirDescontoMultaFaturamento(previsto);
+        return c;
+    }
+
+    // ---------- Atestes ----------
+
+    record ResultadoInformado(Long indicadorId, BigDecimal resultado, String justificativa) {
+    }
+
+    record DadosAteste(LocalDate competencia, TipoDocumentoPagamento tipoDocumento, String numeroDocumento,
+                       LocalDate dataEmissao, BigDecimal valorDocumento, BigDecimal glosaAdicional,
+                       String motivoGlosaAdicional, Long responsavelId, Direcao direcao, LocalDate dataAteste,
+                       String observacao, List<ResultadoInformado> resultados, List<DescontoInformado> descontosMulta) {
+    }
+
+    record DescontoInformado(Long processoId, BigDecimal valor) {
+    }
+
+    @Transactional(readOnly = true)
+    List<Ateste> atestes(Long contratoId) {
+        contrato(contratoId);
+        return atestes.findAllByContratoIdOrderByCompetenciaDescIdDesc(contratoId);
+    }
+
+    @Transactional(readOnly = true)
+    Ateste ateste(Long id) {
+        return atestes.findById(id).orElseThrow(() -> new RecursoNaoEncontradoException("Ateste não encontrado."));
+    }
+
+    Ateste incluirAteste(Long contratoId, DadosAteste d) {
+        Contrato c = contrato(contratoId);
+        exigirDocumentoUnico(contratoId, d, -1L);
+        return atestes.save(new Ateste(c, dados(c, d, null, -1L), hoje()));
+    }
+
+    Ateste alterarAteste(Long id, DadosAteste d) {
+        Ateste a = ateste(id);
+        exigirDocumentoUnico(a.getContrato().getId(), d, id);
+        a.alterar(dados(a.getContrato(), d, a.getAtestadoPorDirecao(), id), hoje());
+        return a;
+    }
+
+    private void exigirDocumentoUnico(Long contratoId, DadosAteste d, Long id) {
+        if (atestes.existsByContratoIdAndTipoDocumentoAndNumeroDocumentoAndIdNot(contratoId, d.tipoDocumento(),
+                d.numeroDocumento().trim(), id)) {
+            throw new RegraNegocioException("Este documento já tem ateste neste contrato.");
+        }
+    }
+
+    Ateste atestar(Long id) {
+        Ateste a = ateste(id);
+        a.atestar(indicadores.findAllByContratoIdOrderByIdAsc(a.getContrato().getId()).stream()
+                .filter(IndicadorImr::isAtivo).toList());
+        atualizarMultas(a);
+        return a;
+    }
+
+    Ateste reabrirAteste(Long id) {
+        Ateste a = ateste(id);
+        a.reabrir();
+        atualizarMultas(a);
+        return a;
+    }
+
+    /** Recalcula a situação das multas lançadas no ateste (quitada quando os atestes fechados somam o valor). */
+    private void atualizarMultas(Ateste a) {
+        atestes.flush();
+        a.getDescontosMulta().forEach(d -> d.getProcesso().atualizarDescontado(descontado(d.getProcesso())));
+    }
+
+    /** Multa já descontada em atestes fechados. */
+    @Transactional(readOnly = true)
+    BigDecimal descontado(ProcessoSancionatorio p) {
+        return atestes.somaDescontosAtestados(p.getId());
+    }
+
+    /** Quanto da multa ainda falta lançar em ateste (zero se não é cobrada por desconto). */
+    @Transactional(readOnly = true)
+    BigDecimal saldoMulta(ProcessoSancionatorio p) {
+        if (!p.multaADescontar()) {
+            return BigDecimal.ZERO;
+        }
+        return p.getValorMulta().subtract(descontado(p)).max(BigDecimal.ZERO);
+    }
+
+    void excluirAteste(Long id) {
+        Ateste a = ateste(id);
+        a.exigirRascunho();
+        atestes.delete(a);
+    }
+
+    private Ateste.Dados dados(Contrato c, DadosAteste d, String direcaoAnterior, Long atesteId) {
+        List<Ateste.Resultado> resultados = new ArrayList<>();
+        Set<Long> vistos = new HashSet<>();
+        for (ResultadoInformado r : d.resultados() == null ? List.<ResultadoInformado>of() : d.resultados()) {
+            if (r.resultado() == null) {
+                continue;
+            }
+            IndicadorImr i = indicador(r.indicadorId());
+            if (!i.getContrato().getId().equals(c.getId())) {
+                throw new RegraNegocioException("O indicador \"" + i.getNome() + "\" não é deste contrato.");
+            }
+            if (!vistos.add(i.getId())) {
+                throw new RegraNegocioException("O indicador \"" + i.getNome() + "\" foi informado duas vezes.");
+            }
+            resultados.add(new Ateste.Resultado(i, r.resultado(), r.justificativa()));
+        }
+        return new Ateste.Dados(d.competencia(), d.tipoDocumento(), d.numeroDocumento(), d.dataEmissao(),
+                d.valorDocumento(), d.glosaAdicional(), d.motivoGlosaAdicional(),
+                d.responsavelId() == null ? null : responsavel(d.responsavelId()),
+                autorDirecao(d.direcao(), d.responsavelId(), direcaoAnterior), d.dataAteste(), d.observacao(),
+                resultados, descontos(c, d.descontosMulta(), atesteId));
+    }
+
+    /** Desconto de multa lançado na fatura: multa aplicada, deste contrato, cobrada por desconto e sem passar do saldo. */
+    private List<Ateste.DescontoMulta> descontos(Contrato c, List<DescontoInformado> informados, Long atesteId) {
+        List<Ateste.DescontoMulta> lista = new ArrayList<>();
+        Set<Long> vistos = new HashSet<>();
+        for (DescontoInformado di : informados == null ? List.<DescontoInformado>of() : informados) {
+            if (di.valor() == null || di.valor().signum() == 0) {
+                continue;
+            }
+            ProcessoSancionatorio p = processo(di.processoId());
+            String nome = "A multa do processo " + (p.getProcessoAdministrativo() == null ? "" : p.getProcessoAdministrativo() + " ");
+            if (!p.getContrato().getId().equals(c.getId())) {
+                throw new RegraNegocioException(nome + "não é deste contrato.");
+            }
+            if (!vistos.add(p.getId())) {
+                throw new RegraNegocioException(nome + "foi informada duas vezes.");
+            }
+            if (di.valor().signum() < 0) {
+                throw new RegraNegocioException("O desconto da multa não pode ser negativo.");
+            }
+            if (!c.isDescontoMultaFaturamento()) {
+                throw new RegraNegocioException("O contrato não prevê desconto da multa no faturamento.");
+            }
+            if (!p.sancaoEmVigor() || p.getValorMulta() == null
+                    || p.getFormaCobrancaMulta() != ProcessoSancionatorio.FormaCobranca.DESCONTO_PAGAMENTO) {
+                throw new RegraNegocioException(nome + "não está aplicada para desconto no pagamento.");
+            }
+            BigDecimal saldo = p.getValorMulta().subtract(atestes.somaDescontosOutrosAtestes(p.getId(), atesteId));
+            if (di.valor().compareTo(saldo) > 0) {
+                throw new RegraNegocioException(nome + "tem saldo de " + Formatos.moeda(saldo.max(BigDecimal.ZERO))
+                        + " a descontar (já lançado em outros atestes).");
+            }
+            lista.add(new Ateste.DescontoMulta(p, di.valor()));
+        }
+        return lista;
+    }
+
+    // ---------- Processos sancionatórios ----------
+
+    record DadosProcesso(Long fornecedorId, String processoAdministrativo, LocalDate dataAbertura,
+                         ProcessoSancionatorio.Infracao infracao, ProcessoSancionatorio.Sancao sancaoProposta,
+                         String descricaoFatos, LocalDate dataNotificacao, LocalDate dataDefesa,
+                         ProcessoSancionatorio.Decisao decisao, LocalDate dataDecisao, String fundamentoDecisao,
+                         ProcessoSancionatorio.Sancao sancaoAplicada, BigDecimal valorMulta, Integer prazoMeses,
+                         LocalDate dataInicioEfeitos, LocalDate dataPublicacao, LocalDate dataIntimacaoDecisao,
+                         LocalDate dataRecurso, ProcessoSancionatorio.ResultadoRecurso resultadoRecurso,
+                         LocalDate dataJulgamentoRecurso, ProcessoSancionatorio.FormaCobranca formaCobrancaMulta,
+                         ProcessoSancionatorio.SituacaoMulta situacaoMulta, LocalDate dataRegistroCadastro,
+                         String observacao, List<Long> ocorrenciaIds) {
+    }
+
+    @Transactional(readOnly = true)
+    List<ProcessoSancionatorio> processos(Long contratoId) {
+        contrato(contratoId);
+        return processos.findAllByContratoIdOrderByDataAberturaDescIdDesc(contratoId);
+    }
+
+    @Transactional(readOnly = true)
+    ProcessoSancionatorio processo(Long id) {
+        return processos.findById(id)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Processo sancionatório não encontrado."));
+    }
+
+    @Transactional(readOnly = true)
+    List<Ocorrencia> ocorrenciasDoProcesso(Long processoId) {
+        return ocorrencias.findAllByProcessoSancionatorioIdOrderByNumeroAsc(processoId);
+    }
+
+    ProcessoSancionatorio incluirProcesso(Long contratoId, DadosProcesso d) {
+        Contrato c = contrato(contratoId);
+        ProcessoSancionatorio p = processos.save(new ProcessoSancionatorio(c, dados(d), hoje()));
+        vincularOcorrencias(p, d.ocorrenciaIds());
+        return p;
+    }
+
+    ProcessoSancionatorio alterarProcesso(Long id, DadosProcesso d) {
+        ProcessoSancionatorio p = processo(id);
+        p.alterar(dados(d), hoje());
+        vincularOcorrencias(p, d.ocorrenciaIds());
+        p.atualizarDescontado(descontado(p));
+        return p;
+    }
+
+    void excluirProcesso(Long id) {
+        ProcessoSancionatorio p = processo(id);
+        if (p.getDecisao() != null) {
+            throw new RegraNegocioException("Processo já decidido não pode ser excluído.");
+        }
+        if (atestes.existsDescontoDoProcesso(id)) {
+            throw new RegraNegocioException("A multa deste processo já foi lançada em ateste. Retire o desconto antes.");
+        }
+        vincularOcorrencias(p, List.of());
+        ocorrencias.flush();
+        processos.delete(p);
+    }
+
+    private void vincularOcorrencias(ProcessoSancionatorio p, List<Long> ids) {
+        Set<Long> novos = new HashSet<>(ids == null ? List.of() : ids);
+        for (Ocorrencia o : ocorrencias.findAllByProcessoSancionatorioIdOrderByNumeroAsc(p.getId())) {
+            if (!novos.remove(o.getId())) {
+                o.vincular(null);
+            }
+        }
+        for (Long oid : novos) {
+            Ocorrencia o = ocorrencia(oid);
+            if (!o.getContrato().getId().equals(p.getContrato().getId())) {
+                throw new RegraNegocioException("A ocorrência " + o.numeroFormatado() + " não é deste contrato.");
+            }
+            if (o.getProcessoSancionatorio() != null && !o.getProcessoSancionatorio().getId().equals(p.getId())) {
+                throw new RegraNegocioException("A ocorrência " + o.numeroFormatado() + " já está em outro processo sancionatório.");
+            }
+            o.vincular(p);
+        }
+    }
+
+    private ProcessoSancionatorio.Dados dados(DadosProcesso d) {
+        Fornecedor f = fornecedores.findById(d.fornecedorId())
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Fornecedor não encontrado."));
+        return new ProcessoSancionatorio.Dados(f, d.processoAdministrativo(), d.dataAbertura(), d.infracao(),
+                d.sancaoProposta(), d.descricaoFatos(), d.dataNotificacao(), d.dataDefesa(), d.decisao(),
+                d.dataDecisao(), d.fundamentoDecisao(), d.sancaoAplicada(), d.valorMulta(), d.prazoMeses(),
+                d.dataInicioEfeitos(), d.dataPublicacao(), d.dataIntimacaoDecisao(), d.dataRecurso(),
+                d.resultadoRecurso(), d.dataJulgamentoRecurso(), d.formaCobrancaMulta(), d.situacaoMulta(),
+                d.dataRegistroCadastro(), d.observacao());
+    }
+}

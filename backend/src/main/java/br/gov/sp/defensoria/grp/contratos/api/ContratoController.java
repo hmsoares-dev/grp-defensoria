@@ -386,11 +386,14 @@ class ContratoController {
 
     // ---------- Gestores e fiscais ----------
 
-    record ResponsavelDto(Long id, PapelResponsavel papel, String nome, String identificacao, Ref centroCusto,
-                          LocalDate dataPublicacao, LocalDate dataFim, Instant alteradoEm, String alteradoPor) {
-        static ResponsavelDto de(Responsavel r) {
-            return new ResponsavelDto(r.getId(), r.getPapel(), r.getNome(), r.getIdentificacao(),
-                    Ref.de(r.getCentroCusto()), r.getDataPublicacao(), r.getDataFim(),
+    record ResponsavelDto(Long id, PapelResponsavel papel, String descricaoPapel, boolean substituto, String nome,
+                          String identificacao, Ref centroCusto, String atoDesignacao, LocalDate dataInicio,
+                          LocalDate dataPublicacao, LocalDate dataFim, boolean vigente, Instant alteradoEm,
+                          String alteradoPor) {
+        static ResponsavelDto de(Responsavel r, LocalDate hoje) {
+            return new ResponsavelDto(r.getId(), r.getPapel(), r.descricaoPapel(), r.isSubstituto(), r.getNome(),
+                    r.getIdentificacao(), Ref.de(r.getCentroCusto()), r.getAtoDesignacao(), r.getDataInicio(),
+                    r.getDataPublicacao(), r.getDataFim(), r.vigenteEm(hoje),
                     r.getAlteradoEm() != null ? r.getAlteradoEm() : r.getCriadoEm(),
                     r.getAlteradoPor() != null ? r.getAlteradoPor() : r.getCriadoPor());
         }
@@ -398,34 +401,38 @@ class ContratoController {
 
     record ResponsavelRequest(
             @NotNull(message = "Informe se é gestor ou fiscal") PapelResponsavel papel,
+            Boolean substituto,
             @NotBlank(message = "Informe o nome") @Size(max = 200, message = "No máximo 200 caracteres") String nome,
             @Size(max = 50, message = "No máximo 50 caracteres") String identificacao,
             Long centroCustoId,
+            @Size(max = 100, message = "No máximo 100 caracteres") String atoDesignacao,
+            @NotNull(message = "Informe o início da designação") LocalDate dataInicio,
             LocalDate dataPublicacao,
             LocalDate dataFim) {
 
         DadosResponsavel dados() {
-            return new DadosResponsavel(papel, nome, identificacao, centroCustoId, dataPublicacao, dataFim);
+            return new DadosResponsavel(papel, Boolean.TRUE.equals(substituto), nome, identificacao, centroCustoId,
+                    atoDesignacao, dataInicio, dataPublicacao, dataFim);
         }
     }
 
     @GetMapping("/contratos/{id}/responsaveis")
     @Transactional(readOnly = true)
     List<ResponsavelDto> responsaveis(@PathVariable Long id) {
-        return servico.responsaveis(id).stream().map(ResponsavelDto::de).toList();
+        return servico.responsaveis(id).stream().map(r -> ResponsavelDto.de(r, servico.hoje())).toList();
     }
 
     @PostMapping("/contratos/{id}/responsaveis")
     @ResponseStatus(HttpStatus.CREATED)
     @Transactional
     ResponsavelDto incluirResponsavel(@PathVariable Long id, @Valid @RequestBody ResponsavelRequest r) {
-        return ResponsavelDto.de(servico.incluirResponsavel(id, r.dados()));
+        return ResponsavelDto.de(servico.incluirResponsavel(id, r.dados()), servico.hoje());
     }
 
     @PutMapping("/responsaveis/{id}")
     @Transactional
     ResponsavelDto alterarResponsavel(@PathVariable Long id, @Valid @RequestBody ResponsavelRequest r) {
-        return ResponsavelDto.de(servico.alterarResponsavel(id, r.dados()));
+        return ResponsavelDto.de(servico.alterarResponsavel(id, r.dados()), servico.hoje());
     }
 
     @DeleteMapping("/responsaveis/{id}")

@@ -30,6 +30,7 @@ const TODAS_AREAS = [
   ...MODULOS_NEGOCIO,
   'receita.fechamento-meses',
   'receita.exclusao',
+  'contratos.direcao-fiscalizacao',
   'orcamento.publicacao',
   'orcamento.importacao',
   'obras.reabertura-medicao',
@@ -46,6 +47,7 @@ export const ACESSOS_PADRAO: Record<string, Record<string, string>> = {
   OPERADOR: nivelEm(['receita', 'contratos', 'atas', 'despesas', 'obras', 'frota', 'imoveis'], 'EDICAO'),
   CONSULTA: nivelEm(MODULOS_NEGOCIO, 'CONSULTA'),
   OPERADOR_CONTRATOS: { contratos: 'COMPLETO' },
+  DIRETOR_CONTRATOS: nivelEm(['contratos', 'contratos.direcao-fiscalizacao', 'atas'], 'COMPLETO'),
   AUDITORIA: { ...nivelEm([...MODULOS_NEGOCIO, 'tabelas', 'auditoria'], 'CONSULTA') },
 }
 

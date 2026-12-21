@@ -136,6 +136,10 @@ public class RegrasDeAcesso implements AuthorizationManager<RequestAuthorization
             regra(QUALQUER, modulo(CONTRATOS, DESPESAS), "/api/v1/empenhos/**", "/api/v1/notas-lancamento/**",
                     "/api/v1/programacoes-desembolso/**", "/api/v1/pagamentos/**"),
             regra(QUALQUER, modulo(List.of(CONTRATOS, ATAS, DESPESAS), List.of(OBRAS, FROTA)), "/api/v1/fornecedores/**"),
+            // Fiscalização: reabrir fatura já atestada exige acesso completo
+            regra(POST, fixo(COMPLETO, CONTRATOS), "/api/v1/atestes/*/reabertura"),
+            regra(QUALQUER, modulo(CONTRATOS), "/api/v1/ocorrencias/**", "/api/v1/indicadores-imr/**",
+                    "/api/v1/atestes/**", "/api/v1/processos-sancionatorios/**"),
             regra(QUALQUER, modulo(List.of(CONTRATOS), USAM_CONTRATOS), "/api/v1/contratos/**", "/api/v1/aditivos/**",
                     "/api/v1/responsaveis/**"),
             regra(QUALQUER, modulo(ATAS, CONTRATOS), "/api/v1/atas/**", "/api/v1/itens-ata/**", "/api/v1/pedidos-ata/**"),
