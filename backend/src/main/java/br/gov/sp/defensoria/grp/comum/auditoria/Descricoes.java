@@ -104,6 +104,19 @@ final class Descricoes {
             Map.entry("ObraImovel", "Obra do imóvel"),
             Map.entry("Servico", "Serviço do imóvel"),
             Map.entry("Vistoria", "Vistoria"),
+            // Planejamento e Licitações
+            Map.entry("ArquivoProcesso", "Arquivo da licitação"),
+            Map.entry("Cotacao", "Cotação da pesquisa de preços"),
+            Map.entry("Demanda", "Demanda (DFD)"),
+            Map.entry("DocumentoPlanejamento", "ETP ou termo de referência"),
+            Map.entry("EnvioPncp", "Envio ao PNCP"),
+            Map.entry("FaseProcesso", "Fase da licitação"),
+            Map.entry("ItemDemanda", "Item da demanda"),
+            Map.entry("ItemPca", "Item do PCA"),
+            Map.entry("ItemProcesso", "Item da licitação"),
+            Map.entry("Pca", "Plano de Contratações Anual"),
+            Map.entry("ProcessoContratacao", "Processo de contratação"),
+            Map.entry("UnidadePncp", "Unidade no PNCP"),
             // Tabelas
             Map.entry("AssinanteAr", "AR: assinatura"),
             Map.entry("Conta", "Conta"),
@@ -187,6 +200,7 @@ final class Descricoes {
             case "obras" -> Area.OBRAS;
             case "frota" -> Area.FROTA;
             case "imoveis" -> Area.IMOVEIS;
+            case "licitacoes" -> Area.LICITACOES;
             case "tabelas" -> Area.TABELAS;
             case "comum" -> nome.equals("Perfil") || nome.equals("Usuario") ? Area.PERFIS : Area.TABELAS;
             default -> Area.TABELAS;

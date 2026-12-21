@@ -1,0 +1,340 @@
+<script setup lang="ts">
+import { useQuasar } from 'quasar'
+import { computed, reactive, ref } from 'vue'
+import { ErroApi } from '../../api/cliente'
+import { useAcesso } from '../inicio/usuario'
+import { formatarData, formatarMoeda, hojeIso } from '../receita/formato'
+import {
+  type DadosItemPca,
+  dadosDoItemPca,
+  EXECUCOES,
+  type ItemPca,
+  opcoesPncp,
+  rotulos,
+  SITUACOES_PCA,
+  SITUACOES_PNCP_ITEM,
+  TIPOS_ITEM,
+  useAcaoPca,
+  useDominios,
+  useExcluirItemPca,
+  usePca,
+  useSalvarItemPca,
+} from './licitacoes'
+import PublicacaoPncp from './PublicacaoPncp.vue'
+
+const props = defineProps<{ id: number }>()
+const $q = useQuasar()
+const consulta = usePca(() => props.id)
+const pca = computed(() => consulta.data.value ?? null)
+const dominios = useDominios()
+const acao = useAcaoPca(() => props.id)
+const salvarItem = useSalvarItemPca(() => props.id)
+const excluirItem = useExcluirItemPca(() => props.id)
+const pode = useAcesso('licitacoes.pca')
+
+const aba = ref<'itens' | 'pncp'>('itens')
+const verExcluidos = ref(false)
+const erro = ref<string | null>(null)
+const publicado = computed(() => !!pca.value?.resumo.pncpSequencial)
+const itens = computed(() => (pca.value?.itens ?? []).filter((i) => verExcluidos.value || !i.excluido))
+
+// ---------- Item (incluir/alterar) ----------
+const dialogo = ref(false)
+const editando = ref<ItemPca | null>(null)
+const form = reactive<DadosItemPca>(dadosDoItemPca(null, new Date().getFullYear()))
+
+function abrirItem(i: ItemPca | null) {
+  editando.value = i
+  Object.assign(form, dadosDoItemPca(i, pca.value?.resumo.ano ?? new Date().getFullYear()))
+  erro.value = null
+  dialogo.value = true
+}
+
+async function gravarItem() {
+  erro.value = null
+  try {
+    await salvarItem.mutateAsync({ id: editando.value?.id ?? null, dados: form })
+    dialogo.value = false
+  } catch (e) {
+    erro.value = e instanceof ErroApi ? e.message : 'Não foi possível salvar.'
+  }
+}
+
+function removerItem(i: ItemPca) {
+  $q.dialog({
+    title: `Excluir o item ${i.numeroItem}?`,
+    message: i.pncpSituacao === 'NAO_ENVIADO' ? 'Motivo da exclusão:' : 'O item já está no PNCP. Informe a justificativa que será enviada:',
+    prompt: { model: '', type: 'textarea', outlined: true },
+    cancel: { label: 'Cancelar', outline: true, color: 'primary' },
+    ok: { label: 'Excluir', unelevated: true, color: 'negative' },
+  }).onOk(async (justificativa: string) => {
+    try {
+      await excluirItem.mutateAsync({ id: i.id, justificativa })
+    } catch (e) {
+      $q.notify({ type: 'negative', message: e instanceof ErroApi ? e.message : 'Não foi possível excluir.' })
+    }
+  })
+}
+
+// ---------- Aprovação ----------
+const aprovando = ref(false)
+const aprovacao = reactive({ data: hojeIso(), ato: '' })
+
+async function executar(tipo: 'aprovacao' | 'reabertura' | 'observacao', corpo?: unknown) {
+  erro.value = null
+  try {
+    await acao.mutateAsync({ tipo, corpo })
+    aprovando.value = false
+  } catch (e) {
+    erro.value = e instanceof ErroApi ? e.message : 'Não foi possível concluir.'
+  }
+}
+
+function editarObservacao() {
+  $q.dialog({
+    title: 'Observação do PCA',
+    prompt: { model: pca.value?.observacao ?? '', type: 'textarea', outlined: true },
+    cancel: { label: 'Cancelar', outline: true, color: 'primary' },
+    ok: { label: 'Salvar', unelevated: true, color: 'primary' },
+  }).onOk((observacao: string) => executar('observacao', { observacao }))
+}
+
+const colunas = [
+  { name: 'n', label: 'Nº', field: 'numeroItem', align: 'left' as const },
+  { name: 'descricao', label: 'Item', field: 'descricao', align: 'left' as const },
+  { name: 'categoria', label: 'Categoria', field: 'categoria', align: 'left' as const },
+  { name: 'qtde', label: 'Quantidade', field: 'quantidade', align: 'right' as const },
+  { name: 'valor', label: 'Valor total / no exercício', field: 'valorTotal', align: 'right' as const },
+  { name: 'data', label: 'Data desejada', field: 'dataDesejada', align: 'left' as const },
+  { name: 'execucao', label: 'Execução', field: 'execucao', align: 'left' as const },
+  { name: 'pncp', label: 'PNCP', field: 'pncpSituacao', align: 'left' as const },
+  { name: 'acoes', label: '', field: 'id', align: 'right' as const },
+]
+</script>
+
+<template>
+  <section class="q-gutter-y-md">
+    <header>
+      <q-btn flat dense no-caps color="primary" icon="sym_r_arrow_back" label="Voltar para os PCAs" to="/licitacoes/pca" />
+      <p class="sobretitulo q-mt-sm">Planejamento e Licitações · Plano de Contratações Anual</p>
+      <h1 class="titulo-pagina">{{ pca ? `PCA ${pca.resumo.ano} · ${pca.resumo.unidadeGestora.sigla ?? pca.resumo.unidadeGestora.codigo}` : 'PCA' }}</h1>
+    </header>
+
+    <p v-if="consulta.isPending.value" class="texto-secundario">Carregando…</p>
+    <p v-else-if="consulta.error.value" class="texto-alerta">Não foi possível carregar: {{ consulta.error.value.message }}</p>
+    <template v-else-if="pca">
+      <div class="cabecalho bg-creme">
+        <div><span class="texto-secundario">UG</span> {{ pca.resumo.unidadeGestora.codigo }} · {{ pca.resumo.unidadeGestora.nome }}</div>
+        <div><span class="texto-secundario">Situação</span> <strong>{{ SITUACOES_PCA[pca.resumo.situacao] }}</strong></div>
+        <div v-if="pca.resumo.dataAprovacao">
+          <span class="texto-secundario">Aprovado em</span> {{ formatarData(pca.resumo.dataAprovacao) }} · {{ pca.resumo.atoAprovacao }}
+          ({{ pca.aprovadoPor }})
+        </div>
+        <div><span class="texto-secundario">Itens</span> {{ pca.resumo.itens }}</div>
+        <div><span class="texto-secundario">Valor total</span> {{ formatarMoeda(pca.resumo.valorTotal) }}</div>
+        <div><span class="texto-secundario">No exercício</span> {{ formatarMoeda(pca.resumo.valorExercicio) }}</div>
+        <div class="linha">
+          <span class="texto-secundario">Observação</span> {{ pca.observacao || '—' }}
+          <q-btn v-if="pode.editar.value" flat dense round size="sm" color="primary" icon="sym_r_edit" aria-label="Editar observação" @click="editarObservacao" />
+        </div>
+      </div>
+
+      <div class="row q-col-gutter-md">
+        <div class="col-12 col-md-6">
+          <div class="quadro">
+            <div class="texto-secundario">Por categoria</div>
+            <div v-for="c in pca.porCategoria" :key="c.categoria" class="row justify-between">
+              <span>{{ c.nome }} ({{ c.itens }})</span><span class="codigo">{{ formatarMoeda(c.valor) }}</span>
+            </div>
+          </div>
+        </div>
+        <div class="col-12 col-md-6">
+          <div class="quadro">
+            <div class="texto-secundario">Execução do plano</div>
+            <div v-for="e in rotulos(EXECUCOES)" :key="e.value" class="row justify-between">
+              <span>{{ e.label }}</span><span>{{ pca.porExecucao[e.value] ?? 0 }} item(ns)</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <p v-if="erro" role="alert" class="texto-alerta">{{ erro }}</p>
+
+      <div v-if="pode.editar.value" class="row q-gutter-sm">
+        <q-btn
+          v-if="pca.resumo.situacao === 'ELABORACAO'"
+          unelevated
+          color="primary"
+          icon="sym_r_verified"
+          label="Aprovar o PCA"
+          @click="aprovando = true"
+        />
+        <q-btn
+          v-else-if="!publicado"
+          outline
+          color="primary"
+          icon="sym_r_lock_open"
+          label="Reabrir para ajustes"
+          @click="executar('reabertura')"
+        />
+        <q-btn outline color="primary" icon="sym_r_add" label="Incluir item" @click="abrirItem(null)" />
+      </div>
+
+      <q-tabs v-model="aba" align="left" no-caps active-color="primary" indicator-color="primary" class="abas">
+        <q-tab name="itens" icon="sym_r_list" label="Itens do plano" />
+        <q-tab name="pncp" icon="sym_r_cloud_sync" label="PNCP" />
+      </q-tabs>
+
+      <q-tab-panels v-model="aba" animated keep-alive>
+        <q-tab-panel name="itens" class="q-px-none">
+          <q-toggle v-model="verExcluidos" label="Mostrar itens excluídos" />
+          <q-table
+            class="tabela-grp"
+            flat
+            bordered
+            dense
+            :rows="itens"
+            :columns="colunas"
+            row-key="id"
+            :pagination="{ rowsPerPage: 0 }"
+            hide-pagination
+          >
+            <template #body="{ row: i }: { row: ItemPca }">
+              <q-tr :class="{ excluido: i.excluido }">
+                <q-td>{{ i.numeroItem }}</q-td>
+                <q-td class="quebra">
+                  {{ i.descricao }}
+                  <div class="texto-secundario pequeno">
+                    {{ TIPOS_ITEM[i.tipo] }}<template v-if="i.codigoItem"> · cód. {{ i.codigoItem }}</template>
+                    <template v-if="i.demanda"> · demanda {{ i.demanda }}</template>
+                    <template v-if="i.unidadeRequisitante"> · {{ i.unidadeRequisitante }}</template>
+                  </div>
+                  <div v-if="i.justificativaAlteracao" class="texto-secundario pequeno">Justificativa: {{ i.justificativaAlteracao }}</div>
+                </q-td>
+                <q-td>{{ i.categoria }}</q-td>
+                <q-td class="text-right">{{ i.quantidade.toLocaleString('pt-BR') }} {{ i.unidadeFornecimento }}</q-td>
+                <q-td class="text-right codigo">
+                  {{ formatarMoeda(i.valorTotal) }}
+                  <div class="texto-secundario">{{ formatarMoeda(i.valorOrcamentoExercicio) }}</div>
+                </q-td>
+                <q-td>{{ formatarData(i.dataDesejada) }}</q-td>
+                <q-td>
+                  {{ EXECUCOES[i.execucao] }}
+                  <div v-for="p in i.processos" :key="p" class="texto-secundario pequeno">{{ p }}</div>
+                </q-td>
+                <q-td>{{ SITUACOES_PNCP_ITEM[i.pncpSituacao] }}</q-td>
+                <q-td class="text-right">
+                  <template v-if="pode.editar.value && !i.excluido">
+                    <q-btn flat dense round color="primary" icon="sym_r_edit" :aria-label="`Alterar item ${i.numeroItem}`" @click="abrirItem(i)" />
+                    <q-btn flat dense round color="primary" icon="sym_r_delete" :aria-label="`Excluir item ${i.numeroItem}`" @click="removerItem(i)" />
+                  </template>
+                </q-td>
+              </q-tr>
+            </template>
+          </q-table>
+        </q-tab-panel>
+        <q-tab-panel name="pncp" class="q-px-none">
+          <p v-if="pca.resumo.situacao !== 'APROVADO'" class="texto-secundario">O PCA só vai ao PNCP depois de aprovado.</p>
+          <PublicacaoPncp :base="`/licitacoes/pcas/${pca.resumo.id}`" :pendente="pca.resumo.pncpPendente" :publicado="publicado" o="o PCA" />
+        </q-tab-panel>
+      </q-tab-panels>
+    </template>
+
+    <q-dialog v-model="aprovando">
+      <q-card style="min-width: 420px">
+        <q-card-section><div class="text-h6">Aprovar o PCA</div></q-card-section>
+        <q-card-section class="q-gutter-y-md">
+          <q-input v-model="aprovacao.data" type="date" stack-label label="Data da aprovação" outlined dense />
+          <q-input v-model="aprovacao.ato" label="Ato de aprovação (ex.: Ato DPG nº 12/2026)" outlined dense />
+        </q-card-section>
+        <q-card-actions align="right">
+          <q-btn v-close-popup outline color="primary" label="Cancelar" />
+          <q-btn unelevated color="primary" label="Aprovar" @click="executar('aprovacao', aprovacao)" />
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
+
+    <q-dialog v-model="dialogo">
+      <q-card style="min-width: min(860px, 95vw)">
+        <q-card-section><div class="text-h6">{{ editando ? `Item ${editando.numeroItem}` : 'Novo item do PCA' }}</div></q-card-section>
+        <q-card-section>
+          <div class="row q-col-gutter-sm">
+            <q-select
+              v-model="form.categoriaPca"
+              class="col-12 col-md-4"
+              :options="opcoesPncp(dominios.data.value, 'CATEGORIA_ITEM_PCA', form.categoriaPca)"
+              label="Categoria *"
+              emit-value
+              map-options
+              outlined
+              dense
+            />
+            <q-select
+              v-model="form.catalogo"
+              class="col-6 col-md-4"
+              :options="opcoesPncp(dominios.data.value, 'CATALOGO', form.catalogo)"
+              label="Catálogo *"
+              emit-value
+              map-options
+              outlined
+              dense
+            />
+            <q-select v-model="form.tipo" class="col-6 col-md-4" :options="rotulos(TIPOS_ITEM)" label="Tipo *" emit-value map-options outlined dense />
+            <q-input v-model="form.classificacaoSuperiorCodigo" class="col-4 col-md-3" label="Classe/grupo (código) *" outlined dense />
+            <q-input v-model="form.classificacaoSuperiorNome" class="col-8 col-md-5" label="Classe/grupo (nome) *" outlined dense />
+            <q-input v-model="form.codigoItem" class="col-12 col-md-4" label="Código do item (CATMAT/CATSER)" outlined dense />
+            <q-input v-model="form.descricao" class="col-12" label="Descrição *" outlined dense />
+            <q-input v-model="form.unidadeFornecimento" class="col-4 col-md-2" label="Unidade *" outlined dense />
+            <q-input v-model.number="form.quantidade" class="col-4 col-md-2" type="number" step="any" label="Quantidade *" outlined dense />
+            <q-input v-model.number="form.valorUnitario" class="col-4 col-md-2" type="number" step="0.01" label="Valor unitário *" outlined dense />
+            <q-input
+              v-model.number="form.valorOrcamentoExercicio"
+              class="col-6 col-md-3"
+              type="number"
+              step="0.01"
+              label="Valor no exercício"
+              hint="Vazio = valor total"
+              outlined
+              dense
+            />
+            <q-input v-model="form.dataDesejada" class="col-6 col-md-3" type="date" stack-label label="Data desejada *" outlined dense />
+            <q-input v-model="form.unidadeRequisitante" class="col-12 col-md-6" label="Unidade requisitante" outlined dense />
+            <q-input v-model="form.grupoContratacaoCodigo" class="col-4 col-md-2" label="Grupo (código)" outlined dense />
+            <q-input v-model="form.grupoContratacaoNome" class="col-8 col-md-4" label="Grupo de contratação (nome)" outlined dense />
+            <q-input
+              v-if="editando && editando.pncpSituacao !== 'NAO_ENVIADO'"
+              v-model="form.justificativa"
+              class="col-12"
+              type="textarea"
+              autogrow
+              label="Justificativa da alteração (vai ao PNCP) *"
+              outlined
+            />
+          </div>
+          <p v-if="erro" role="alert" class="texto-alerta q-mt-sm">{{ erro }}</p>
+        </q-card-section>
+        <q-card-actions align="right">
+          <q-btn v-close-popup outline color="primary" label="Cancelar" />
+          <q-btn unelevated color="primary" label="Salvar" :loading="salvarItem.isPending.value" @click="gravarItem" />
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
+  </section>
+</template>
+
+<style scoped>
+.cabecalho {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 2rem;
+  padding: 0.75rem 1rem;
+  border-radius: 8px;
+  border-left: 4px solid var(--grp-interface);
+}
+.linha { flex-basis: 100%; }
+.quadro { border: 1px solid var(--grp-interface); border-radius: 8px; padding: 0.75rem 1rem; }
+.abas { border-bottom: 1px solid var(--grp-interface); }
+.quebra { white-space: normal; min-width: 260px; }
+.pequeno { font-size: 0.75rem; }
+.excluido { opacity: 0.55; text-decoration: line-through; }
+</style>

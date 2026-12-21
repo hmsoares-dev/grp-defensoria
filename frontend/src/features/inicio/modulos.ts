@@ -3,7 +3,7 @@ import { TIPOS_APOIO as TIPOS_APOIO_IMOVEIS } from '../imoveis/imoveis'
 import { TIPOS_DESPESA } from '../orcamento/orcamento'
 import { TIPOS_TABELA, type TipoTabela } from '../tabelas/tabelas'
 
-export type ChaveModulo = 'receita' | 'orcamento' | 'contratos' | 'atas' | 'despesas' | 'obras' | 'frota' | 'imoveis' | 'tabelas' | 'perfis' | 'auditoria'
+export type ChaveModulo = 'receita' | 'orcamento' | 'licitacoes' | 'contratos' | 'atas' | 'despesas' | 'obras' | 'frota' | 'imoveis' | 'tabelas' | 'perfis' | 'auditoria'
 
 export interface ItemMenu {
   /** Identificador do atalho na tela inicial: "<módulo>.<item>". */
@@ -111,6 +111,37 @@ export const MODULOS: Record<ChaveModulo, Modulo> = {
             icone: 'sym_r_swap_horiz',
           },
         ],
+      },
+    ],
+  },
+  licitacoes: {
+    nome: 'Planejamento e Licitações',
+    descricao: 'Demandas das Unidades, PCA, ETP/TR, pesquisa de preços, fases da licitação e publicação no PNCP.',
+    icone: 'sym_r_gavel',
+    inicio: '/licitacoes',
+    secoes: [
+      {
+        titulo: 'Início',
+        itens: [{ id: 'licitacoes.painel', para: '/licitacoes', rotulo: 'Painel de contratações', icone: 'sym_r_dashboard' }],
+      },
+      {
+        titulo: 'Planejamento',
+        itens: [
+          { id: 'licitacoes.demandas', para: '/licitacoes/demandas', rotulo: 'Demandas das Unidades', icone: 'sym_r_assignment' },
+          { id: 'licitacoes.nova-demanda', para: '/licitacoes/demandas/nova', rotulo: 'Nova demanda', icone: 'sym_r_add_circle' },
+          { id: 'licitacoes.pca', para: '/licitacoes/pca', rotulo: 'Plano de Contratações Anual', icone: 'sym_r_event_note' },
+        ],
+      },
+      {
+        titulo: 'Contratação',
+        itens: [
+          { id: 'licitacoes.processos', para: '/licitacoes/processos', rotulo: 'Processos de contratação', icone: 'sym_r_gavel' },
+          { id: 'licitacoes.novo-processo', para: '/licitacoes/processos/novo', rotulo: 'Novo processo', icone: 'sym_r_add_circle' },
+        ],
+      },
+      {
+        titulo: 'PNCP',
+        itens: [{ id: 'licitacoes.pncp', para: '/licitacoes/pncp', rotulo: 'Integração com o PNCP', icone: 'sym_r_cloud_sync' }],
       },
     ],
   },
@@ -342,6 +373,7 @@ const PREFIXOS_RECEITA = ['/receita', '/receitas', '/previsoes', '/cadastros']
 /** Módulo a que pertence uma rota; null na tela inicial. */
 export function moduloDaRota(caminho: string): ChaveModulo | null {
   if (caminho === '/orcamento' || caminho.startsWith('/orcamento/')) return 'orcamento'
+  if (caminho === '/licitacoes' || caminho.startsWith('/licitacoes/')) return 'licitacoes'
   if (caminho === '/contratos' || caminho.startsWith('/contratos/')) return 'contratos'
   if (caminho === '/atas' || caminho.startsWith('/atas/')) return 'atas'
   if (caminho === '/despesas' || caminho.startsWith('/despesas/')) return 'despesas'

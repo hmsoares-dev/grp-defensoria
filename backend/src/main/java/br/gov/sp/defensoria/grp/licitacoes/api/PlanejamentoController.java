@@ -1,0 +1,301 @@
+package br.gov.sp.defensoria.grp.licitacoes.api;
+
+import br.gov.sp.defensoria.grp.comum.UnidadeGestora;
+import br.gov.sp.defensoria.grp.licitacoes.aplicacao.DominioPncpService;
+import br.gov.sp.defensoria.grp.licitacoes.aplicacao.DominioPncpService.Codigo;
+import br.gov.sp.defensoria.grp.licitacoes.aplicacao.DominioPncpService.Tabela;
+import br.gov.sp.defensoria.grp.licitacoes.aplicacao.PlanejamentoService;
+import br.gov.sp.defensoria.grp.licitacoes.aplicacao.PlanejamentoService.Decisao;
+import br.gov.sp.defensoria.grp.licitacoes.aplicacao.PlanejamentoService.Execucao;
+import br.gov.sp.defensoria.grp.licitacoes.aplicacao.PlanejamentoService.ExecucaoItem;
+import br.gov.sp.defensoria.grp.licitacoes.aplicacao.PncpService;
+import br.gov.sp.defensoria.grp.licitacoes.dominio.Demanda;
+import br.gov.sp.defensoria.grp.licitacoes.dominio.Enums.Prioridade;
+import br.gov.sp.defensoria.grp.licitacoes.dominio.Enums.SituacaoDemanda;
+import br.gov.sp.defensoria.grp.licitacoes.dominio.Enums.SituacaoPca;
+import br.gov.sp.defensoria.grp.licitacoes.dominio.Enums.SituacaoPncpItem;
+import br.gov.sp.defensoria.grp.licitacoes.dominio.Enums.TipoItem;
+import br.gov.sp.defensoria.grp.licitacoes.dominio.ItemDemanda;
+import br.gov.sp.defensoria.grp.licitacoes.dominio.ItemPca;
+import br.gov.sp.defensoria.grp.licitacoes.dominio.Pca;
+import br.gov.sp.defensoria.grp.licitacoes.dominio.SecaoDocumento;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import org.springframework.http.HttpStatus;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+/** Demandas das Unidades (DFD), Plano de Contratações Anual e as tabelas de domínio do PNCP. */
+@RestController
+@RequestMapping("/api/v1/licitacoes")
+@Transactional
+class PlanejamentoController {
+
+    record UgDto(Long id, String codigo, String nome, String sigla) {
+        static UgDto de(UnidadeGestora u) {
+            return new UgDto(u.getId(), u.getCodigo(), u.getNome(), u.getSigla());
+        }
+    }
+
+    record SecaoDto(String chave, String tipo, String inciso, String titulo, boolean obrigatoria, String ajuda) {
+    }
+
+    record DominiosDto(Map<Tabela, List<Codigo>> tabelas, List<SecaoDto> secoes) {
+    }
+
+    // ---------- Demandas ----------
+
+    record ItemDemandaDto(Long id, int numero, TipoItem tipo, String codigoCatalogo, String descricao,
+                          String unidadeFornecimento, BigDecimal quantidade, BigDecimal valorUnitario, BigDecimal valorTotal) {
+        static ItemDemandaDto de(ItemDemanda i) {
+            return new ItemDemandaDto(i.getId(), i.getNumero(), i.getTipo(), i.getCodigoCatalogo(), i.getDescricao(),
+                    i.getUnidadeFornecimento(), i.getQuantidade(), i.getValorUnitario(), i.valorTotal());
+        }
+    }
+
+    record DemandaDto(Long id, UgDto unidadeGestora, int ano, int numero, String numeroAno, String unidadeRequisitante,
+                      String responsavel, String objeto, String justificativa, int categoriaPca, String categoria,
+                      LocalDate dataDesejada, Prioridade prioridade, String contratacaoVigente, SituacaoDemanda situacao,
+                      Instant enviadaEm, Instant analisadaEm, String analisadaPor, String parecerAnalise,
+                      BigDecimal valorTotal, List<ItemDemandaDto> itens, String criadoPor, Instant criadoEm) {
+    }
+
+    record DadosDemanda(Long unidadeGestoraId, Integer ano, String unidadeRequisitante, String responsavel,
+                        String objeto, String justificativa, Integer categoriaPca, LocalDate dataDesejada,
+                        Prioridade prioridade, String contratacaoVigente, List<ItemDemanda.Dados> itens) {
+        Demanda.Dados dados() {
+            return new Demanda.Dados(unidadeGestoraId, ano, unidadeRequisitante, responsavel, objeto, justificativa,
+                    categoriaPca, dataDesejada, prioridade, contratacaoVigente);
+        }
+    }
+
+    record AnaliseRequest(Decisao decisao, String parecer) {
+    }
+
+    // ---------- PCA ----------
+
+    record ResumoPcaDto(Long id, UgDto unidadeGestora, int ano, SituacaoPca situacao, LocalDate dataAprovacao,
+                        String atoAprovacao, Integer pncpSequencial, Instant pncpEnviadoEm, int itens,
+                        BigDecimal valorTotal, BigDecimal valorExercicio, boolean pncpPendente) {
+    }
+
+    record ItemPcaDto(Long id, int numeroItem, Long demandaId, String demanda, int categoriaPca, String categoria,
+                      int catalogo, TipoItem tipo, String classificacaoSuperiorCodigo, String classificacaoSuperiorNome,
+                      String pdmCodigo, String pdmDescricao, String codigoItem, String descricao,
+                      String unidadeFornecimento, BigDecimal quantidade, BigDecimal valorUnitario, BigDecimal valorTotal,
+                      BigDecimal valorOrcamentoExercicio, LocalDate dataDesejada, String unidadeRequisitante,
+                      String grupoContratacaoCodigo, String grupoContratacaoNome, boolean excluido,
+                      String justificativaAlteracao, SituacaoPncpItem pncpSituacao, Execucao execucao,
+                      List<String> processos) {
+    }
+
+    record CategoriaDto(int categoria, String nome, int itens, BigDecimal valor) {
+    }
+
+    record PcaDto(ResumoPcaDto resumo, String observacao, String aprovadoPor, List<ItemPcaDto> itens,
+                  List<CategoriaDto> porCategoria, Map<Execucao, Integer> porExecucao) {
+    }
+
+    record NovoPcaRequest(Long unidadeGestoraId, Integer ano) {
+    }
+
+    record AprovacaoRequest(LocalDate data, String ato) {
+    }
+
+    record ObservacaoRequest(String observacao) {
+    }
+
+    record ItemDisponivelDto(Long id, int pcaAno, int numeroItem, String descricao, TipoItem tipo, String categoria,
+                             BigDecimal quantidade, String unidadeFornecimento, BigDecimal valorTotal,
+                             String unidadeRequisitante, Execucao execucao) {
+    }
+
+    private final PlanejamentoService servico;
+    private final DominioPncpService dominio;
+    private final PncpService pncp;
+
+    PlanejamentoController(PlanejamentoService servico, DominioPncpService dominio, PncpService pncp) {
+        this.servico = servico;
+        this.dominio = dominio;
+        this.pncp = pncp;
+    }
+
+    @GetMapping("/dominios")
+    @Transactional(readOnly = true)
+    DominiosDto dominios() {
+        return new DominiosDto(dominio.todas(), Arrays.stream(SecaoDocumento.values())
+                .map(s -> new SecaoDto(s.name(), s.tipo().name(), s.inciso(), s.titulo(), s.obrigatoria(), s.ajuda())).toList());
+    }
+
+    private DemandaDto dto(Demanda d) {
+        return new DemandaDto(d.getId(), UgDto.de(d.getUnidadeGestora()), d.getAno(), d.getNumero(), d.numeroAno(),
+                d.getUnidadeRequisitante(), d.getResponsavel(), d.getObjeto(), d.getJustificativa(), d.getCategoriaPca(),
+                dominio.nome(Tabela.CATEGORIA_ITEM_PCA, d.getCategoriaPca()), d.getDataDesejada(), d.getPrioridade(),
+                d.getContratacaoVigente(), d.getSituacao(), d.getEnviadaEm(), d.getAnalisadaEm(), d.getAnalisadaPor(),
+                d.getParecerAnalise(), d.valorTotal(), d.getItens().stream().map(ItemDemandaDto::de).toList(),
+                d.getCriadoPor(), d.getCriadoEm());
+    }
+
+    @GetMapping("/demandas")
+    @Transactional(readOnly = true)
+    List<DemandaDto> demandas(@RequestParam(required = false) Integer ano) {
+        return servico.demandas(ano).stream().map(this::dto).toList();
+    }
+
+    @GetMapping("/demandas/{id}")
+    @Transactional(readOnly = true)
+    DemandaDto demanda(@PathVariable Long id) {
+        return dto(servico.demanda(id));
+    }
+
+    @PostMapping("/demandas")
+    @ResponseStatus(HttpStatus.CREATED)
+    DemandaDto incluirDemanda(@RequestBody DadosDemanda r) {
+        return dto(servico.salvarDemanda(null, r.dados(), r.itens()));
+    }
+
+    @PutMapping("/demandas/{id}")
+    DemandaDto alterarDemanda(@PathVariable Long id, @RequestBody DadosDemanda r) {
+        return dto(servico.salvarDemanda(id, r.dados(), r.itens()));
+    }
+
+    @DeleteMapping("/demandas/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void excluirDemanda(@PathVariable Long id) {
+        servico.excluirDemanda(id);
+    }
+
+    @PostMapping("/demandas/{id}/envio")
+    DemandaDto enviarDemanda(@PathVariable Long id) {
+        return dto(servico.enviarDemanda(id));
+    }
+
+    @PostMapping("/demandas/{id}/analise")
+    DemandaDto analisar(@PathVariable Long id, @RequestBody AnaliseRequest r) {
+        return dto(servico.analisarDemanda(id, r.decisao(), r.parecer()));
+    }
+
+    // ---------- PCA ----------
+
+    private ResumoPcaDto resumo(Pca p, List<ItemPca> itens) {
+        List<ItemPca> ativos = itens.stream().filter(i -> !i.isExcluido()).toList();
+        return new ResumoPcaDto(p.getId(), UgDto.de(p.getUnidadeGestora()), p.getAno(), p.getSituacao(),
+                p.getDataAprovacao(), p.getAtoAprovacao(), p.getPncpSequencial(), p.getPncpEnviadoEm(), ativos.size(),
+                ativos.stream().map(ItemPca::getValorTotal).reduce(BigDecimal.ZERO, BigDecimal::add),
+                ativos.stream().map(ItemPca::getValorOrcamentoExercicio).reduce(BigDecimal.ZERO, BigDecimal::add),
+                pncp.pcaPendente(p));
+    }
+
+    private PcaDto dto(Pca p) {
+        List<ItemPca> itens = servico.itensDoPca(p.getId());
+        Map<Long, ExecucaoItem> exec = servico.execucao(itens);
+        List<ItemPcaDto> lista = itens.stream().map(i -> {
+            ExecucaoItem e = exec.get(i.getId());
+            return new ItemPcaDto(i.getId(), i.getNumeroItem(), i.getDemanda() == null ? null : i.getDemanda().getId(),
+                    i.getDemanda() == null ? null : i.getDemanda().numeroAno(), i.getCategoriaPca(),
+                    dominio.nome(Tabela.CATEGORIA_ITEM_PCA, i.getCategoriaPca()), i.getCatalogo(), i.getTipo(),
+                    i.getClassificacaoSuperiorCodigo(), i.getClassificacaoSuperiorNome(), i.getPdmCodigo(),
+                    i.getPdmDescricao(), i.getCodigoItem(), i.getDescricao(), i.getUnidadeFornecimento(),
+                    i.getQuantidade(), i.getValorUnitario(), i.getValorTotal(), i.getValorOrcamentoExercicio(),
+                    i.getDataDesejada(), i.getUnidadeRequisitante(), i.getGrupoContratacaoCodigo(),
+                    i.getGrupoContratacaoNome(), i.isExcluido(), i.getJustificativaAlteracao(), i.getPncpSituacao(),
+                    e == null ? Execucao.NAO_INICIADO : e.execucao(), e == null ? List.of() : e.processos());
+        }).toList();
+        Map<Integer, List<ItemPca>> grupos = itens.stream().filter(i -> !i.isExcluido())
+                .collect(Collectors.groupingBy(ItemPca::getCategoriaPca, java.util.TreeMap::new, Collectors.toList()));
+        List<CategoriaDto> porCategoria = grupos.entrySet().stream().map(g -> new CategoriaDto(g.getKey(),
+                dominio.nome(Tabela.CATEGORIA_ITEM_PCA, g.getKey()), g.getValue().size(),
+                g.getValue().stream().map(ItemPca::getValorTotal).reduce(BigDecimal.ZERO, BigDecimal::add))).toList();
+        Map<Execucao, Integer> porExecucao = new LinkedHashMap<>();
+        Arrays.stream(Execucao.values()).forEach(x -> porExecucao.put(x, 0));
+        lista.stream().filter(i -> !i.excluido()).forEach(i -> porExecucao.merge(i.execucao(), 1, Integer::sum));
+        return new PcaDto(resumo(p, itens), p.getObservacao(), p.getAprovadoPor(), lista, porCategoria, porExecucao);
+    }
+
+    @GetMapping("/pcas")
+    @Transactional(readOnly = true)
+    List<ResumoPcaDto> pcas() {
+        return servico.pcas().stream().map(p -> resumo(p, servico.itensDoPca(p.getId()))).toList();
+    }
+
+    @PostMapping("/pcas")
+    @ResponseStatus(HttpStatus.CREATED)
+    PcaDto criarPca(@RequestBody NovoPcaRequest r) {
+        return dto(servico.criarPca(r.unidadeGestoraId(), r.ano()));
+    }
+
+    @GetMapping("/pcas/{id}")
+    @Transactional(readOnly = true)
+    PcaDto pca(@PathVariable Long id) {
+        return dto(servico.pca(id));
+    }
+
+    @PutMapping("/pcas/{id}")
+    PcaDto alterarPca(@PathVariable Long id, @RequestBody ObservacaoRequest r) {
+        return dto(servico.alterarPca(id, r.observacao()));
+    }
+
+    @PostMapping("/pcas/{id}/itens")
+    @ResponseStatus(HttpStatus.CREATED)
+    PcaDto incluirItem(@PathVariable Long id, @RequestBody ItemPca.Dados d) {
+        servico.salvarItemPca(id, null, d);
+        return dto(servico.pca(id));
+    }
+
+    @PutMapping("/pcas/{id}/itens/{itemId}")
+    PcaDto alterarItem(@PathVariable Long id, @PathVariable Long itemId, @RequestBody ItemPca.Dados d) {
+        servico.salvarItemPca(id, itemId, d);
+        return dto(servico.pca(id));
+    }
+
+    @DeleteMapping("/pcas/{id}/itens/{itemId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void excluirItem(@PathVariable Long id, @PathVariable Long itemId,
+                     @RequestParam(required = false) String justificativa) {
+        servico.excluirItemPca(id, itemId, justificativa);
+    }
+
+    @PostMapping("/pcas/{id}/aprovacao")
+    PcaDto aprovar(@PathVariable Long id, @RequestBody AprovacaoRequest r) {
+        return dto(servico.aprovarPca(id, r.data(), r.ato()));
+    }
+
+    @PostMapping("/pcas/{id}/reabertura")
+    PcaDto reabrir(@PathVariable Long id) {
+        return dto(servico.reabrirPca(id));
+    }
+
+    /** Itens dos PCAs da UG que ainda podem entrar num processo de contratação. */
+    @GetMapping("/pcas/itens-disponiveis")
+    @Transactional(readOnly = true)
+    List<ItemDisponivelDto> itensDisponiveis(@RequestParam Long unidadeGestoraId) {
+        List<ItemPca> itens = servico.pcas().stream().filter(p -> p.getUnidadeGestora().getId().equals(unidadeGestoraId))
+                .flatMap(p -> servico.itensDoPca(p.getId()).stream()).filter(i -> !i.isExcluido()).toList();
+        Map<Long, ExecucaoItem> exec = servico.execucao(itens);
+        Map<Long, ItemPca> porId = itens.stream().collect(Collectors.toMap(ItemPca::getId, Function.identity()));
+        return porId.values().stream()
+                .filter(i -> exec.get(i.getId()).execucao() == Execucao.NAO_INICIADO
+                        || exec.get(i.getId()).execucao() == Execucao.NAO_CONTRATADO)
+                .sorted(java.util.Comparator.comparing((ItemPca i) -> -i.getPca().getAno()).thenComparing(ItemPca::getNumeroItem))
+                .map(i -> new ItemDisponivelDto(i.getId(), i.getPca().getAno(), i.getNumeroItem(), i.getDescricao(), i.getTipo(),
+                        dominio.nome(Tabela.CATEGORIA_ITEM_PCA, i.getCategoriaPca()), i.getQuantidade(),
+                        i.getUnidadeFornecimento(), i.getValorTotal(), i.getUnidadeRequisitante(), exec.get(i.getId()).execucao()))
+                .toList();
+    }
+}
