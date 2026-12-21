@@ -1,7 +1,9 @@
 package br.gov.sp.defensoria.grp.licitacoes.api;
 
+import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
 import br.gov.sp.defensoria.grp.licitacoes.aplicacao.PncpService;
 import br.gov.sp.defensoria.grp.licitacoes.dominio.EnvioPncp;
+import br.gov.sp.defensoria.grp.licitacoes.dominio.SituacaoEnvio;
 import br.gov.sp.defensoria.grp.licitacoes.dominio.UnidadePncp;
 import br.gov.sp.defensoria.grp.licitacoes.aplicacao.DominioPncpService;
 import br.gov.sp.defensoria.grp.licitacoes.aplicacao.DominioPncpService.Codigo;
@@ -11,6 +13,7 @@ import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -28,11 +31,21 @@ class PncpController {
 
     record EnvioDto(Long id, String operacao, Long pcaId, Long processoId, String ambiente, String metodo,
                     String endereco, String conteudo, Integer statusHttp, String resposta, boolean sucesso,
-                    String enviadoPor, Instant enviadoEm) {
+                    String enviadoPor, Instant enviadoEm, SituacaoEnvio situacao, boolean aConferir,
+                    boolean primeiraPublicacao) {
         static EnvioDto de(EnvioPncp e) {
             return new EnvioDto(e.getId(), e.getOperacao(), e.getPcaId(), e.getProcessoId(), e.getAmbiente(), e.getMetodo(),
                     e.getEndereco(), e.getConteudo(), e.getStatusHttp(), e.getResposta(), e.isSucesso(), e.getCriadoPor(),
-                    e.getCriadoEm());
+                    e.getCriadoEm(), e.getSituacao(), e.aConferir(), e.primeiraPublicacao());
+        }
+    }
+
+    record ConferenciaRequest(Boolean recebido, Integer ano, Integer numero) {
+        boolean exigirRecebido() {
+            if (recebido == null) {
+                throw new RegraNegocioException("Informe se o PNCP recebeu ou não.");
+            }
+            return recebido;
         }
     }
 
@@ -82,6 +95,7 @@ class PncpController {
     }
 
     @PostMapping("/pncp/dominios")
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     Map<String, Integer> atualizarDominios() {
         return servico.atualizarDominios();
     }

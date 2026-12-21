@@ -36,6 +36,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -334,8 +335,16 @@ class PlanejamentoController {
     }
 
     @PostMapping("/planos/{id}/pncp")
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     PncpService.Resultado enviarPncp(@PathVariable Long id) {
         return pncp.enviarPca(id);
+    }
+
+    /** Resultado da conferência no portal de um envio que ficou sem confirmação. */
+    @PostMapping("/planos/{id}/pncp/envios/{envioId}/conferencia")
+    PncpController.EnvioDto conferirEnvio(@PathVariable Long id, @PathVariable Long envioId,
+                                          @RequestBody PncpController.ConferenciaRequest r) {
+        return PncpController.EnvioDto.de(pncp.conferirEnvio(id, null, envioId, r.exigirRecebido(), r.ano(), r.numero()));
     }
 
     @GetMapping("/planos/{id}/pncp/envios")

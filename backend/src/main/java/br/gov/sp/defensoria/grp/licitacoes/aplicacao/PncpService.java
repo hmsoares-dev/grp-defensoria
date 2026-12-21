@@ -1,5 +1,6 @@
 package br.gov.sp.defensoria.grp.licitacoes.aplicacao;
 
+import br.gov.sp.defensoria.grp.comum.RecursoNaoEncontradoException;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
 import br.gov.sp.defensoria.grp.contratos.ContratosParaLicitacoes;
 import br.gov.sp.defensoria.grp.contratos.ContratosParaObras.Pessoa;
@@ -15,34 +16,45 @@ import br.gov.sp.defensoria.grp.licitacoes.dominio.ItemPca;
 import br.gov.sp.defensoria.grp.licitacoes.dominio.ItemProcesso;
 import br.gov.sp.defensoria.grp.licitacoes.dominio.Pca;
 import br.gov.sp.defensoria.grp.licitacoes.dominio.ProcessoContratacao;
+import br.gov.sp.defensoria.grp.licitacoes.dominio.SituacaoEnvio;
 import br.gov.sp.defensoria.grp.licitacoes.dominio.UnidadePncp;
 import br.gov.sp.defensoria.grp.licitacoes.pncp.ClientePncp;
+import br.gov.sp.defensoria.grp.licitacoes.pncp.ClientePncp.FalhaDeComunicacao;
 import br.gov.sp.defensoria.grp.licitacoes.pncp.ClientePncp.Parte;
 import br.gov.sp.defensoria.grp.licitacoes.pncp.ClientePncp.Resposta;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.function.Consumer;
+import java.util.Set;
+import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.springframework.dao.ConcurrencyFailureException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Publicação e sincronização com o PNCP (Manual de Integração v2.6): PCA (seção 9), contratação com
  * documentos (11.1 e 11.6), retificação e situação (11.3), situação dos itens (11.12) e resultados (11.15).
- * Cada chamada fica registrada com o que foi enviado e o que o portal respondeu. Um envio que falha no
- * meio para ali; o que já foi aceito fica marcado, e o próximo envio continua de onde parou.
+ * <p>
+ * O envio nunca acontece dentro de uma transação do banco. Cada chamada tem três passos: gravar o que vai
+ * sair (ENVIANDO), chamar o portal sem prender conexão do banco, e gravar a resposta junto com a marca de
+ * enviado. Assim, uma falha no meio não apaga o que o PNCP já aceitou, e o próximo envio continua de onde
+ * parou. Sem resposta certa, a chamada fica INCERTO e só é repetida depois que alguém confere no portal.
  */
 @Service
-@Transactional
 public class PncpService {
 
     /** Uma chamada que será (ou foi) feita ao PNCP. */
@@ -59,6 +71,8 @@ public class PncpService {
     private static final Pattern SEQ_PCA = Pattern.compile("/pca/(\\d{4})/(\\d+)");
     private static final Pattern SEQ_COMPRA = Pattern.compile("/compras/(\\d{4})/(\\d+)");
     private static final Pattern SEQ_ARQUIVO = Pattern.compile("/arquivos/(\\d+)");
+    private static final String CONFERIR = " Não dá para saber se o PNCP recebeu. Confira no portal e informe o resultado no "
+            + "histórico de envios antes de enviar de novo.";
     private static final DateTimeFormatter DATA_HORA = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss");
 
     private final ClientePncp cliente;
@@ -69,11 +83,14 @@ public class PncpService {
     private final EnvioPncpRepository envios;
     private final ItemPcaRepository itensPca;
     private final ContratosParaLicitacoes contratos;
+    private final EnviosEmAberto emAberto;
+    private final TransactionTemplate transacao;
     private final JsonMapper json;
 
     PncpService(ClientePncp cliente, DominioPncpService dominio, PlanejamentoService planejamento,
                 ProcessosService processos, UnidadePncpRepository unidades, EnvioPncpRepository envios,
-                ItemPcaRepository itensPca, ContratosParaLicitacoes contratos, JsonMapper json) {
+                ItemPcaRepository itensPca, ContratosParaLicitacoes contratos,
+                EnviosEmAberto emAberto, PlatformTransactionManager transacoes, JsonMapper json) {
         this.cliente = cliente;
         this.dominio = dominio;
         this.planejamento = planejamento;
@@ -82,6 +99,8 @@ public class PncpService {
         this.envios = envios;
         this.itensPca = itensPca;
         this.contratos = contratos;
+        this.emAberto = emAberto;
+        this.transacao = new TransactionTemplate(transacoes);
         this.json = json;
     }
 
@@ -96,6 +115,7 @@ public class PncpService {
         return unidades.findAll();
     }
 
+    @Transactional
     public UnidadePncp salvarUnidade(Long ugId, String cnpj, String codigo) {
         planejamento.unidade(ugId, ugId);
         UnidadePncp u = unidades.findByUnidadeGestoraId(ugId).orElseGet(() -> new UnidadePncp(ugId));
@@ -124,9 +144,10 @@ public class PncpService {
 
     // ---------- Tabelas de domínio ----------
 
-    /** Busca no PNCP as tabelas de domínio (serviços públicos de consulta) e grava a lista atual. */
+    /** Busca no PNCP as tabelas de domínio (serviços públicos de consulta) e, com todas em mãos, grava a lista atual. */
+    @Transactional(propagation = Propagation.NEVER)
     public Map<String, Integer> atualizarDominios() {
-        Map<String, Integer> r = new LinkedHashMap<>();
+        Map<Tabela, List<Codigo>> recebidas = new LinkedHashMap<>();
         for (Tabela t : Tabela.values()) {
             if (t.servico() == null) {
                 continue;
@@ -147,9 +168,13 @@ public class PncpService {
                     lista.add(new Codigo(n.get("id").asInt(), nome, n.path("statusAtivo").asBoolean(true)));
                 }
             }
-            r.put(t.nome(), dominio.atualizar(t, lista));
+            recebidas.put(t, lista);
         }
-        return r;
+        return transacao.execute(tx -> {
+            Map<String, Integer> r = new LinkedHashMap<>();
+            recebidas.forEach((t, lista) -> r.put(t.nome(), dominio.atualizar(t, lista)));
+            return r;
+        });
     }
 
     // ---------- PCA ----------
@@ -178,9 +203,9 @@ public class PncpService {
         return m;
     }
 
-    /** Uma chamada planejada: descrição, método, caminho, corpo e o que fazer quando der certo. */
-    private record Plano(String descricao, String metodo, String caminho, Object corpo, List<Parte> partes,
-                         Map<String, String> cabecalhos, Consumer<Resposta> aoConcluir) {
+    /** Uma chamada planejada: o que ela publica (alvo e versão do registro), descrição, método, caminho e corpo. */
+    private record Plano(String alvo, Long versao, String descricao, String metodo, String caminho, Object corpo,
+                         List<Parte> partes, Map<String, String> cabecalhos) {
     }
 
     private List<Plano> planoPca(Pca pca) {
@@ -200,28 +225,25 @@ public class PncpService {
             corpo.put("codigoUnidade", u.getCodigoUnidade());
             corpo.put("anoPca", pca.getAno());
             corpo.put("itensPlano", ativos.stream().map(this::itemPcaJson).toList());
-            planos.add(new Plano("Publicar o PCA " + pca.getAno() + " com " + ativos.size() + " itens", "POST", base,
-                    corpo, null, null, r -> {
-                        pca.publicadoNoPncp(sequencial(SEQ_PCA, r));
-                        ativos.forEach(ItemPca::enviadoAoPncp);
-                    }));
+            planos.add(new Plano("PCA", pca.getVersao(), "Publicar o PCA " + pca.getAno() + " com " + ativos.size() + " itens", "POST", base,
+                    corpo, null, null));
             return planos;
         }
         String itens = base + "/" + pca.getAno() + "/" + pca.getPncpSequencial() + "/itens";
         List<ItemPca> novos = todos.stream().filter(i -> !i.isExcluido() && i.getPncpSituacao() == SituacaoPncpItem.NAO_ENVIADO).toList();
         if (!novos.isEmpty()) {
-            planos.add(new Plano("Incluir " + novos.size() + " item(ns) no PCA publicado", "POST", itens,
-                    novos.stream().map(this::itemPcaJson).toList(), null, null, r -> novos.forEach(ItemPca::enviadoAoPncp)));
+            planos.add(new Plano("PCA_ITENS", pca.getVersao(), "Incluir " + novos.size() + " item(ns) no PCA publicado", "POST", itens,
+                    novos.stream().map(this::itemPcaJson).toList(), null, null));
         }
         for (ItemPca i : todos) {
             if (!i.isExcluido() && i.getPncpSituacao() == SituacaoPncpItem.ALTERADO) {
                 Map<String, Object> corpo = itemPcaJson(i);
                 corpo.put("justificativa", i.getJustificativaAlteracao());
-                planos.add(new Plano("Retificar o item " + i.getNumeroItem(), "PATCH", itens + "/" + i.getNumeroItem(),
-                        corpo, null, null, r -> i.enviadoAoPncp()));
+                planos.add(new Plano("PCA_ITEM:" + i.getId(), i.getVersao(), "Retificar o item " + i.getNumeroItem(), "PATCH", itens + "/" + i.getNumeroItem(),
+                        corpo, null, null));
             } else if (i.isExcluido() && i.precisaEnviar()) {
-                planos.add(new Plano("Excluir o item " + i.getNumeroItem(), "DELETE", itens + "/" + i.getNumeroItem(),
-                        Map.of("justificativa", i.getJustificativaAlteracao()), null, null, r -> i.enviadoAoPncp()));
+                planos.add(new Plano("PCA_ITEM:" + i.getId(), i.getVersao(), "Excluir o item " + i.getNumeroItem(), "DELETE", itens + "/" + i.getNumeroItem(),
+                        Map.of("justificativa", i.getJustificativaAlteracao()), null, null));
             }
         }
         return planos;
@@ -233,19 +255,28 @@ public class PncpService {
     }
 
     /** Publica ou retifica o PCA no PNCP; com tudo enviado, o PCA fica publicado e fechado para inclusões. */
+    @Transactional(propagation = Propagation.NEVER)
     public Resultado enviarPca(Long pcaId) {
-        Pca pca = planejamento.pca(pcaId);
-        if (pca.getSituacao() == SituacaoPca.PUBLICADO) {
-            throw new RegraNegocioException("O PCA " + pca.getAno() + " já está publicado no PNCP.");
+        transacao.executeWithoutResult(tx -> {
+            Pca pca = planejamento.pca(pcaId);
+            if (pca.getSituacao() == SituacaoPca.PUBLICADO) {
+                throw new RegraNegocioException("O PCA " + pca.getAno() + " já está publicado no PNCP.");
+            }
+        });
+        Resultado r = executar(pcaId, null);
+        if (!r.sucesso()) {
+            return r;
         }
-        Resultado r = executar(planoPca(pca), pcaId, null);
-        if (r.sucesso()) {
+        transacao.executeWithoutResult(tx -> fecharSeEmDia(planejamento.pca(pcaId)));
+        return new Resultado(true, r.operacoes().isEmpty()
+                ? "O PNCP já estava em dia. PCA marcado como publicado e fechado para inclusões."
+                : r.mensagem() + " PCA publicado e fechado para inclusões.", r.operacoes());
+    }
+
+    private void fecharSeEmDia(Pca pca) {
+        if (pca.getSituacao() == SituacaoPca.APROVADO && pca.publicado() && planoPca(pca).isEmpty()) {
             pca.fecharPublicado();
-            return new Resultado(true, r.operacoes().isEmpty()
-                    ? "O PNCP já estava em dia. PCA marcado como publicado e fechado para inclusões."
-                    : r.mensagem() + " PCA publicado e fechado para inclusões.", r.operacoes());
         }
-        return r;
     }
 
     // ---------- Contratação ----------
@@ -346,30 +377,20 @@ public class PncpService {
             List<Parte> partes = List.of(
                     new Parte("compra", "compra.json", "application/json", json.writeValueAsBytes(compra)),
                     new Parte("documento", principal.getNomeArquivo(), principal.getTipoConteudo(), principal.getConteudo()));
-            planos.add(new Plano("Publicar a contratação com o documento “" + principal.getTitulo() + "”", "POST", base,
-                    compra, partes, cabecalhosDocumento(principal), r -> {
-                        Matcher m = SEQ_COMPRA.matcher(local(r));
-                        if (!m.find()) {
-                            throw new RegraNegocioException("O PNCP aceitou, mas não devolveu o número da contratação: " + local(r));
-                        }
-                        p.publicadoNoPncp(Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)));
-                        principal.enviadoAoPncp(1);
-                    }));
+            planos.add(new Plano("COMPRA:" + principal.getId(), p.getVersao(), "Publicar a contratação com o documento “" + principal.getTitulo() + "”", "POST", base,
+                    compra, partes, cabecalhosDocumento(principal)));
         } else if (p.isPncpPendente()) {
             Map<String, Object> corpo = compraJson(p, u, null);
             corpo.put("situacaoCompraId", p.getSituacao().codigoPncp());
             corpo.put("justificativa", p.getMotivoSituacao() != null ? corta(p.getMotivoSituacao(), 255)
                     : "Atualização dos dados da contratação pelo sistema de origem.");
-            planos.add(new Plano("Retificar a contratação (dados e situação)", "PATCH", caminhoCompra(base, p),
-                    corpo, null, null, r -> p.sincronizadoNoPncp()));
+            planos.add(new Plano("COMPRA_DADOS", p.getVersao(), "Retificar a contratação (dados e situação)", "PATCH", caminhoCompra(base, p),
+                    corpo, null, null));
         }
         for (ArquivoProcesso a : pendentes) {
-            planos.add(new Plano("Publicar o documento “" + a.getTitulo() + "”", "POST", "@compra/arquivos", null,
+            planos.add(new Plano("ARQUIVO:" + a.getId(), a.getVersao(), "Publicar o documento “" + a.getTitulo() + "”", "POST", "@compra/arquivos", null,
                     List.of(new Parte("arquivo", a.getNomeArquivo(), a.getTipoConteudo(), a.getConteudo())),
-                    cabecalhosDocumento(a), r -> {
-                        Matcher m = SEQ_ARQUIVO.matcher(local(r));
-                        a.enviadoAoPncp(m.find() ? Integer.valueOf(m.group(1)) : null);
-                    }));
+                    cabecalhosDocumento(a)));
         }
         Map<Long, Pessoa> fornecedores = contratos.fornecedores(itens.stream().map(ItemProcesso::getFornecedorId)
                 .filter(Objects::nonNull).toList());
@@ -379,16 +400,15 @@ public class PncpService {
             }
             if (i.getSituacao() == SituacaoItem.HOMOLOGADO) {
                 Pessoa f = fornecedores.get(i.getFornecedorId());
-                planos.add(new Plano("Resultado do item " + i.getNumeroItem() + " (" + f.nome() + ")", "POST",
-                        "@compra/itens/" + i.getNumeroItem() + "/resultados", resultadoJson(i, f, p.isSrp()), null, null,
-                        r -> i.resultadoEnviado()));
+                planos.add(new Plano("ITEM:" + i.getId(), i.getVersao(), "Resultado do item " + i.getNumeroItem() + " (" + f.nome() + ")", "POST",
+                        "@compra/itens/" + i.getNumeroItem() + "/resultados", resultadoJson(i, f, p.isSrp()), null, null));
             } else {
                 Map<String, Object> corpo = new LinkedHashMap<>();
                 corpo.put("situacaoCompraItemId", i.getSituacao().codigoPncp());
                 corpo.put("justificativa", "Item " + i.getSituacao().name().toLowerCase() + " no processo "
                         + p.getProcessoAdministrativo() + ".");
-                planos.add(new Plano("Situação do item " + i.getNumeroItem() + ": " + i.getSituacao().name().toLowerCase(),
-                        "PATCH", "@compra/itens/" + i.getNumeroItem(), corpo, null, null, r -> i.resultadoEnviado()));
+                planos.add(new Plano("ITEM:" + i.getId(), i.getVersao(), "Situação do item " + i.getNumeroItem() + ": " + i.getSituacao().name().toLowerCase(),
+                        "PATCH", "@compra/itens/" + i.getNumeroItem(), corpo, null, null));
             }
         }
         return planos;
@@ -408,9 +428,9 @@ public class PncpService {
         return previa(planoContratacao(p), p);
     }
 
+    @Transactional(propagation = Propagation.NEVER)
     public Resultado enviarContratacao(Long processoId) {
-        ProcessoContratacao p = processos.processo(processoId);
-        return executar(planoContratacao(p), null, p);
+        return executar(null, processoId);
     }
 
     // ---------- Execução ----------
@@ -452,35 +472,209 @@ public class PncpService {
         return sb.toString().strip();
     }
 
-    private Resultado executar(List<Plano> planos, Long pcaId, ProcessoContratacao p) {
-        if (!cliente.configurado()) {
-            throw new RegraNegocioException("O usuário do PNCP não está configurado no servidor do GRP "
-                    + "(GRP_PNCP_USUARIO e GRP_PNCP_SENHA). Confira a prévia do envio enquanto isso.");
+    /** Chamada pronta para sair, já gravada como ENVIANDO; não depende mais do banco. */
+    private record Chamada(Long envioId, String alvo, String descricao, String metodo, String endereco, String conteudo,
+                           String corpo, List<Parte> partes, Map<String, String> cabecalhos) {
+        Operacao operacao(Integer status, String resposta, boolean sucesso) {
+            return new Operacao(descricao, metodo, endereco, conteudo, status, resposta, sucesso);
         }
-        if (planos.isEmpty()) {
-            return new Resultado(true, "Nada pendente: o PNCP já está em dia.", List.of());
-        }
+    }
+
+    private Resultado executar(Long pcaId, Long processoId) {
+        Set<String> enviados = new HashSet<>();
         List<Operacao> feitas = new ArrayList<>();
-        for (Plano pl : planos) {
-            String endereco = endereco(pl, p, false);
-            String conteudo = conteudo(pl);
+        Chamada c;
+        while ((c = preparar(pcaId, processoId, enviados)) != null) {
+            enviados.add(c.alvo());
+            Long envioId = c.envioId();
             Resposta r;
-            if (pl.partes() != null) {
-                r = cliente.multipart(endereco, pl.partes(), pl.cabecalhos());
-            } else {
-                r = cliente.json(pl.metodo(), endereco, pl.corpo() == null ? null : json.writeValueAsString(pl.corpo()));
+            try {
+                r = c.partes() != null ? cliente.multipart(c.endereco(), c.partes(), c.cabecalhos())
+                        : cliente.json(c.metodo(), c.endereco(), c.corpo());
+            } catch (FalhaDeComunicacao e) {
+                boolean incerto = e.podeTerChegado() && !repetivel(c.metodo());
+                responder(envioId, incerto ? SituacaoEnvio.INCERTO : SituacaoEnvio.RECUSADO, null, e.getMessage());
+                feitas.add(c.operacao(null, e.getMessage(), false));
+                return new Resultado(false, e.getMessage() + (incerto ? CONFERIR : " Tente de novo mais tarde."), feitas);
+            } catch (RuntimeException e) {
+                // Nada saiu do GRP (ex.: o PNCP recusou o login)
+                responder(envioId, SituacaoEnvio.RECUSADO, null, e.getMessage());
+                throw e;
             }
             String resposta = r.corpo() == null || r.corpo().isBlank() ? r.location() : r.corpo();
-            envios.save(new EnvioPncp(pl.descricao(), pcaId, p == null ? null : p.getId(), cliente.ambiente(),
-                    pl.metodo(), cliente.enderecoBase() + endereco, conteudo, r.status(), resposta, r.sucesso()));
-            feitas.add(new Operacao(pl.descricao(), pl.metodo(), endereco, conteudo, r.status(), resposta, r.sucesso()));
+            feitas.add(c.operacao(r.status(), resposta, r.sucesso()));
             if (!r.sucesso()) {
-                return new Resultado(false, "O PNCP recusou: " + pl.descricao() + " (HTTP " + r.status() + "). "
-                        + mensagemDoPncp(r.corpo()), feitas);
+                boolean incerto = r.status() >= 500 && !repetivel(c.metodo());
+                responder(envioId, incerto ? SituacaoEnvio.INCERTO : SituacaoEnvio.RECUSADO, r.status(), resposta);
+                return new Resultado(false, (incerto ? "O PNCP respondeu com erro interno: " : "O PNCP recusou: ") + c.descricao()
+                        + " (HTTP " + r.status() + "). " + mensagemDoPncp(r.corpo()) + (incerto ? CONFERIR : ""), feitas);
             }
-            pl.aoConcluir().accept(r);
+            boolean semNumero = !Boolean.TRUE.equals(comNovaTentativa(() -> aceitar(envioId, r, resposta)));
+            if (semNumero) {
+                return new Resultado(false, "O PNCP aceitou “" + c.descricao() + "”, mas não devolveu o número da publicação."
+                        + CONFERIR, feitas);
+            }
         }
-        return new Resultado(true, "Enviado ao PNCP (" + feitas.size() + " operação(ões)).", feitas);
+        return feitas.isEmpty() ? new Resultado(true, "Nada pendente: o PNCP já está em dia.", feitas)
+                : new Resultado(true, "Enviado ao PNCP (" + feitas.size() + " operação(ões)).", feitas);
+    }
+
+    /** Grava a próxima chamada pendente antes de ela sair; null quando não há mais nada a enviar. */
+    private Chamada preparar(Long pcaId, Long processoId, Set<String> enviados) {
+        try {
+            return transacao.execute(tx -> {
+                ProcessoContratacao p = processoId == null ? null : processos.processo(processoId);
+                List<Plano> planos = p == null ? planoPca(planejamento.pca(pcaId)) : planoContratacao(p);
+                if (!cliente.configurado()) {
+                    throw new RegraNegocioException("O usuário do PNCP não está configurado no servidor do GRP "
+                            + "(GRP_PNCP_USUARIO e GRP_PNCP_SENHA). Confira a prévia do envio enquanto isso.");
+                }
+                if (p == null) {
+                    emAberto.exigirNenhumDoPca(pcaId);
+                } else {
+                    emAberto.exigirNenhumDoProcesso(processoId);
+                }
+                Plano pl = planos.stream().filter(x -> !enviados.contains(x.alvo())).findFirst().orElse(null);
+                if (pl == null) {
+                    return null;
+                }
+                String endereco = endereco(pl, p, false);
+                String conteudo = conteudo(pl);
+                EnvioPncp e = envios.saveAndFlush(new EnvioPncp(pl.descricao(), pcaId, processoId, pl.alvo(), pl.versao(),
+                        cliente.ambiente(), pl.metodo(), cliente.enderecoBase() + endereco, conteudo));
+                return new Chamada(e.getId(), pl.alvo(), pl.descricao(), pl.metodo(), endereco, conteudo,
+                        pl.corpo() == null ? null : json.writeValueAsString(pl.corpo()), pl.partes(), pl.cabecalhos());
+            });
+        } catch (DataIntegrityViolationException e) {
+            throw new RegraNegocioException("Outra pessoa está enviando ao PNCP agora. Aguarde e atualize a página.");
+        }
+    }
+
+    /** Repetir uma retificação dá no mesmo resultado; repetir uma inclusão pode publicar em duplicidade. */
+    private static boolean repetivel(String metodo) {
+        return "PATCH".equals(metodo);
+    }
+
+    private void responder(Long envioId, SituacaoEnvio situacao, Integer status, String resposta) {
+        transacao.executeWithoutResult(tx -> envio(envioId).responder(situacao, status, resposta));
+    }
+
+    /**
+     * Grava o aceite do PNCP e marca como enviado o que a chamada publicou. Falso se faltou o número da
+     * publicação: o envio fica para conferência, para o número ser informado à mão.
+     */
+    private boolean aceitar(Long envioId, Resposta r, String resposta) {
+        EnvioPncp e = envio(envioId);
+        String local = local(r);
+        String alvo = e.getAlvo();
+        Integer ano = null;
+        Integer sequencial = null;
+        if (alvo.equals("PCA") || alvo.startsWith("COMPRA:")) {
+            Matcher m = (alvo.equals("PCA") ? SEQ_PCA : SEQ_COMPRA).matcher(local);
+            if (!m.find()) {
+                e.responder(SituacaoEnvio.INCERTO, r.status(), resposta);
+                return false;
+            }
+            ano = Integer.valueOf(m.group(1));
+            sequencial = Integer.valueOf(m.group(2));
+        } else if (alvo.startsWith("ARQUIVO:")) {
+            Matcher m = SEQ_ARQUIVO.matcher(local);
+            sequencial = m.find() ? Integer.valueOf(m.group(1)) : null;
+        }
+        marcarEnviado(e, ano, sequencial);
+        e.responder(SituacaoEnvio.CONCLUIDO, r.status(), resposta);
+        return true;
+    }
+
+    /** Marca como enviado o que a chamada publicou. O que mudou durante o envio continua pendente. */
+    private void marcarEnviado(EnvioPncp e, Integer ano, Integer sequencial) {
+        String alvo = e.getAlvo();
+        int sep = alvo.indexOf(':');
+        Long id = sep < 0 ? null : Long.valueOf(alvo.substring(sep + 1));
+        if (e.getPcaId() != null) {
+            // Com um envio em aberto o PCA não reabre, então os itens são os mesmos que saíram
+            List<ItemPca> itens = itensPca.findAllByPcaIdOrderByNumeroItem(e.getPcaId());
+            switch (sep < 0 ? alvo : alvo.substring(0, sep)) {
+                case "PCA" -> {
+                    planejamento.pca(e.getPcaId()).publicadoNoPncp(sequencial);
+                    itens.stream().filter(i -> !i.isExcluido()).forEach(ItemPca::enviadoAoPncp);
+                }
+                case "PCA_ITENS" -> itens.stream()
+                        .filter(i -> !i.isExcluido() && i.getPncpSituacao() == SituacaoPncpItem.NAO_ENVIADO)
+                        .forEach(ItemPca::enviadoAoPncp);
+                case "PCA_ITEM" -> itens.stream().filter(i -> i.getId().equals(id)).forEach(ItemPca::enviadoAoPncp);
+                default -> throw new IllegalStateException("Alvo desconhecido: " + alvo);
+            }
+            return;
+        }
+        ProcessoContratacao p = processos.processo(e.getProcessoId());
+        switch (sep < 0 ? alvo : alvo.substring(0, sep)) {
+            case "COMPRA" -> {
+                boolean mudou = p.getVersao() != e.getVersaoAlvo();
+                p.publicadoNoPncp(ano, sequencial);
+                if (mudou) {
+                    p.alteradoDuranteEnvio();
+                }
+                processos.arquivo(p.getId(), id).enviadoAoPncp(1);
+            }
+            case "COMPRA_DADOS" -> {
+                if (p.getVersao() == e.getVersaoAlvo()) {
+                    p.sincronizadoNoPncp();
+                }
+            }
+            case "ARQUIVO" -> processos.arquivo(p.getId(), id).enviadoAoPncp(sequencial);
+            case "ITEM" -> {
+                ItemProcesso i = processos.item(p.getId(), id);
+                if (i.getVersao() == e.getVersaoAlvo()) {
+                    i.resultadoEnviado();
+                }
+            }
+            default -> throw new IllegalStateException("Alvo desconhecido: " + alvo);
+        }
+    }
+
+    /** O aceite do PNCP não pode se perder porque alguém salvou o mesmo registro no mesmo instante. */
+    private <T> T comNovaTentativa(Supplier<T> gravacao) {
+        for (int i = 1; ; i++) {
+            try {
+                return transacao.execute(tx -> gravacao.get());
+            } catch (ConcurrencyFailureException e) {
+                if (i == 5) {
+                    throw e;
+                }
+            }
+        }
+    }
+
+    private EnvioPncp envio(Long id) {
+        return envios.findById(id).orElseThrow(() -> new RecursoNaoEncontradoException("Envio não encontrado."));
+    }
+
+    /**
+     * Resultado da conferência no portal de um envio sem confirmação. Recebido: marca como enviado (na primeira
+     * publicação, com o ano e o número que o portal mostra). Não recebido: libera para enviar de novo.
+     */
+    @Transactional
+    public EnvioPncp conferirEnvio(Long pcaId, Long processoId, Long envioId, boolean recebido, Integer ano, Integer numero) {
+        EnvioPncp e = envio(envioId);
+        if (!Objects.equals(e.getPcaId(), pcaId) || !Objects.equals(e.getProcessoId(), processoId)) {
+            throw new RecursoNaoEncontradoException("Envio não encontrado.");
+        }
+        e.conferir(recebido);
+        if (recebido) {
+            boolean primeira = e.primeiraPublicacao();
+            if (primeira && (numero == null || numero <= 0)) {
+                throw new RegraNegocioException("Informe o número da publicação que aparece no PNCP.");
+            }
+            if (primeira && processoId != null && (ano == null || ano < 2021 || ano > 2100)) {
+                throw new RegraNegocioException("Informe o ano da contratação que aparece no PNCP.");
+            }
+            marcarEnviado(e, ano, primeira ? numero : null);
+            if (pcaId != null) {
+                fecharSeEmDia(planejamento.pca(pcaId));
+            }
+        }
+        return e;
     }
 
     private String mensagemDoPncp(String corpo) {
@@ -498,11 +692,6 @@ public class PncpService {
 
     private static String local(Resposta r) {
         return r.location() != null ? r.location() : r.corpo() == null ? "" : r.corpo();
-    }
-
-    private static Integer sequencial(Pattern padrao, Resposta r) {
-        Matcher m = padrao.matcher(local(r));
-        return m.find() ? Integer.valueOf(m.group(2)) : null;
     }
 
     private static String corta(String s, int max) {

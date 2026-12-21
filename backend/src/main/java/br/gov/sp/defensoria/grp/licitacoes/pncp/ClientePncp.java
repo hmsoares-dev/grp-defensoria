@@ -1,5 +1,6 @@
 package br.gov.sp.defensoria.grp.licitacoes.pncp;
 
+import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
 import java.util.List;
 import java.util.Map;
 
@@ -16,6 +17,20 @@ public interface ClientePncp {
     record Resposta(int status, String corpo, String location) {
         public boolean sucesso() {
             return status >= 200 && status < 300;
+        }
+    }
+
+    /** A chamada não teve resposta. Diz se o PNCP pode tê-la recebido mesmo assim. */
+    class FalhaDeComunicacao extends RegraNegocioException {
+        private final boolean podeTerChegado;
+
+        public FalhaDeComunicacao(String mensagem, boolean podeTerChegado) {
+            super(mensagem);
+            this.podeTerChegado = podeTerChegado;
+        }
+
+        public boolean podeTerChegado() {
+            return podeTerChegado;
         }
     }
 

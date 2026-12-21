@@ -30,6 +30,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.IntFunction;
+import java.util.function.Supplier;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.CellType;
@@ -81,6 +82,11 @@ public final class PlanilhasPca {
             this.titulo = titulo;
             this.largura = largura;
         }
+
+        /** As colunas marcadas com * no modelo; as outras podem faltar na planilha. */
+        boolean obrigatoria() {
+            return titulo.endsWith("*");
+        }
     }
 
     /** Uma demanda lida da planilha: dados da demanda, itens e as linhas de origem (para as mensagens). */
@@ -117,7 +123,7 @@ public final class PlanilhasPca {
                     if (colunas.containsKey(Coluna.DESCRICAO) && colunas.containsKey(Coluna.DEMANDA)) {
                         List<String> faltando = new ArrayList<>();
                         for (Coluna c : Coluna.values()) {
-                            if (!colunas.containsKey(c)) {
+                            if (c.obrigatoria() && !colunas.containsKey(c)) {
                                 faltando.add(c.titulo.replace(" *", ""));
                             }
                         }
@@ -191,6 +197,8 @@ public final class PlanilhasPca {
                 g.prioridade = l.prioridade();
                 g.vigente = l.texto(Coluna.VIGENTE, 300, false);
                 grupos.put(chave, g);
+            } else {
+                l.conferir(g, categorias);
             }
             TipoItem tipo = l.tipo();
             String codigo = l.texto(Coluna.CODIGO, 100, false);
@@ -242,13 +250,50 @@ public final class PlanilhasPca {
     private record Leitor(Row r, int n, Map<Coluna, Integer> colunas, DataFormatter formato, List<String> erros) {
 
         private Cell cel(Coluna c) {
-            return r.getCell(colunas.get(c));
+            Integer indice = colunas.get(c);
+            return indice == null ? null : r.getCell(indice);
         }
 
         private String bruto(Coluna c) {
             Cell cel = cel(c);
             String t = cel == null ? "" : formato.formatCellValue(cel).trim();
             return t.isEmpty() ? null : t;
+        }
+
+        /**
+         * Linha seguinte da mesma demanda: os dados da demanda podem ficar em branco ou repetir os da primeira
+         * linha. Diferentes, é erro de preenchimento (ou número de demanda trocado) e a pessoa precisa decidir.
+         */
+        void conferir(Grupo g, Map<Integer, Codigo> categorias) {
+            igual(g, Coluna.REQUISITANTE, g.requisitante, () -> bruto(Coluna.REQUISITANTE));
+            igual(g, Coluna.RESPONSAVEL, g.responsavel, () -> bruto(Coluna.RESPONSAVEL));
+            igual(g, Coluna.OBJETO, g.objeto, () -> bruto(Coluna.OBJETO));
+            igual(g, Coluna.JUSTIFICATIVA, g.justificativa, () -> bruto(Coluna.JUSTIFICATIVA));
+            igual(g, Coluna.CATEGORIA, g.categoria, () -> categoria(categorias));
+            igual(g, Coluna.DATA_DESEJADA, g.data, () -> data(Coluna.DATA_DESEJADA));
+            igual(g, Coluna.PRIORIDADE, g.prioridade, this::prioridade);
+            if (g.vigente == null && bruto(Coluna.VIGENTE) != null) {
+                erro(Coluna.VIGENTE, "está em branco na linha " + g.linha + ", a primeira da demanda " + g.chave
+                        + ". Preencha lá também ou deixe em branco aqui.");
+            } else {
+                igual(g, Coluna.VIGENTE, g.vigente, () -> bruto(Coluna.VIGENTE));
+            }
+        }
+
+        private void igual(Grupo g, Coluna c, Object primeira, Supplier<?> leitura) {
+            if (bruto(c) == null) {
+                return;
+            }
+            Object aqui = leitura.get();
+            // Sem valor na primeira linha ou com valor inválido aqui, o erro já foi anotado
+            if (primeira != null && aqui != null && !comparavel(primeira).equals(comparavel(aqui))) {
+                erro(c, "diferente da linha " + g.linha + ", da mesma demanda " + g.chave
+                        + ". Deixe igual, deixe em branco ou use outro número de demanda.");
+            }
+        }
+
+        private static Object comparavel(Object v) {
+            return v instanceof String s ? s.replaceAll("\\s+", " ").trim().toLowerCase(Locale.ROOT) : v;
         }
 
         private void erro(Coluna c, String msg) {
@@ -416,9 +461,9 @@ public final class PlanilhasPca {
                     "",
                     "• Uma linha por item. As linhas com o mesmo \"Nº da demanda\" formam uma única demanda.",
                     "• Os dados da demanda (Unidade requisitante até Contratação vigente) são lidos da primeira linha de "
-                            + "cada demanda; nas linhas seguintes podem ficar em branco.",
+                            + "cada demanda; nas linhas seguintes, deixe em branco ou repita igual.",
                     "• O \"Nº da demanda\" serve só para agrupar os itens na planilha; o GRP dá o número oficial ao importar.",
-                    "• Colunas com * são obrigatórias. Apague as linhas de exemplo antes de importar.",
+                    "• Colunas com * são obrigatórias; as outras podem até ser retiradas. Apague as linhas de exemplo antes de importar.",
                     "• Data desejada: dd/mm/aaaa, dentro do ano do PCA escolhido na importação.",
                     "• Prioridade: Alta, Média ou Baixa. Tipo do item: Material ou Serviço.",
                     "• Valores com vírgula para os centavos (ex.: 1.234,56).",

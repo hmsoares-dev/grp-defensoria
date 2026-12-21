@@ -823,6 +823,16 @@ export interface ResultadoEnvio {
   operacoes: Operacao[]
 }
 
+export type SituacaoEnvio = 'ENVIANDO' | 'CONCLUIDO' | 'RECUSADO' | 'INCERTO' | 'NAO_RECEBIDO'
+
+export function textoEnvio(e: Pick<Envio, 'situacao' | 'aConferir' | 'statusHttp'>): string {
+  if (e.aConferir) return 'sem confirmação, confira no portal'
+  if (e.situacao === 'ENVIANDO') return 'enviando'
+  if (e.situacao === 'NAO_RECEBIDO') return 'conferido: o PNCP não recebeu'
+  if (e.situacao === 'CONCLUIDO') return e.statusHttp && e.statusHttp < 300 ? `ok (HTTP ${e.statusHttp})` : 'ok, conferido no portal'
+  return e.statusHttp ? `falhou (HTTP ${e.statusHttp})` : 'falhou (sem resposta)'
+}
+
 export interface Envio {
   id: number
   operacao: string
@@ -837,6 +847,11 @@ export interface Envio {
   sucesso: boolean
   enviadoPor: string
   enviadoEm: string
+  situacao: SituacaoEnvio
+  /** Sem resposta certa do PNCP: alguém precisa conferir no portal. */
+  aConferir: boolean
+  /** Primeira publicação: se o PNCP recebeu, é preciso informar o número que aparece no portal. */
+  primeiraPublicacao: boolean
 }
 
 export interface SituacaoPncp {
@@ -870,6 +885,12 @@ export function useTodosEnvios() {
 
 export function useEnviarPncp(base: MaybeRefOrGetter<string>) {
   return useMudanca(() => postJson<ResultadoEnvio>(`${toValue(base)}/pncp`, {}))
+}
+
+export function useConferirEnvio(base: MaybeRefOrGetter<string>) {
+  return useMudanca(({ id, ...dados }: { id: number; recebido: boolean; ano: number | null; numero: number | null }) =>
+    postJson<Envio>(`${toValue(base)}/pncp/envios/${id}/conferencia`, dados),
+  )
 }
 
 export function useSalvarUnidadePncp() {

@@ -7,7 +7,7 @@ import { ErroApi } from '../../api/cliente'
 import { useAcesso } from '../inicio/usuario'
 import { useUnidadesGestoras } from '../receita/arrecadacao'
 import { formatarData } from '../receita/formato'
-import { useAtualizarDominios, useDominios, useSalvarUnidadePncp, useSituacaoPncp, useTodosEnvios } from './licitacoes'
+import { textoEnvio, useAtualizarDominios, useDominios, useSalvarUnidadePncp, useSituacaoPncp, useTodosEnvios } from './licitacoes'
 
 const $q = useQuasar()
 const situacao = useSituacaoPncp()
@@ -70,7 +70,7 @@ const { linhas: enviosRecentes, ordenacao } = useOrdenacao(() => envios.data.val
   quando: (e) => e.enviadoEm,
   oque: (e) => e.operacao,
   ambiente: (e) => e.ambiente,
-  resultado: (e) => e.sucesso,
+  resultado: (e) => textoEnvio(e),
   por: (e) => e.enviadoPor,
 })
 </script>
@@ -148,7 +148,7 @@ const { linhas: enviosRecentes, ordenacao } = useOrdenacao(() => envios.data.val
               <span v-else>{{ e.operacao }}</span>
             </td>
             <td>{{ e.ambiente === 'PRODUCAO' ? 'Produção' : 'Treinamento' }}</td>
-            <td :class="e.sucesso ? '' : 'texto-alerta'">{{ e.sucesso ? 'ok' : 'falhou' }} (HTTP {{ e.statusHttp ?? '-' }})</td>
+            <td :class="e.sucesso || (e.situacao === 'ENVIANDO' && !e.aConferir) ? '' : 'texto-alerta'">{{ textoEnvio(e) }}</td>
             <td>{{ e.enviadoPor }}</td>
           </tr>
         </tbody>

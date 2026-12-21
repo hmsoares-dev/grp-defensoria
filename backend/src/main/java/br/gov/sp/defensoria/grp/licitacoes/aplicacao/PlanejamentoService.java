@@ -47,10 +47,11 @@ public class PlanejamentoService {
     private final UnidadeGestoraRepository unidades;
     private final DominioPncpService dominio;
     private final AuditorAware<String> auditor;
+    private final EnviosEmAberto enviosEmAberto;
 
     PlanejamentoService(DemandaRepository demandas, PcaRepository pcas, ItemPcaRepository itensPca,
                         ItemProcessoRepository itensProcesso, UnidadeGestoraRepository unidades,
-                        DominioPncpService dominio, AuditorAware<String> auditor) {
+                        DominioPncpService dominio, AuditorAware<String> auditor, EnviosEmAberto enviosEmAberto) {
         this.demandas = demandas;
         this.pcas = pcas;
         this.itensPca = itensPca;
@@ -58,6 +59,7 @@ public class PlanejamentoService {
         this.unidades = unidades;
         this.dominio = dominio;
         this.auditor = auditor;
+        this.enviosEmAberto = enviosEmAberto;
     }
 
     String login() {
@@ -293,6 +295,7 @@ public class PlanejamentoService {
 
     public Pca reabrirPca(Long id) {
         Pca p = pca(id);
+        enviosEmAberto.exigirNenhumDoPca(id);
         p.reabrir();
         return p;
     }

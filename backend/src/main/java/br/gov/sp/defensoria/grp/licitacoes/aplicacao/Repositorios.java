@@ -10,6 +10,7 @@ import br.gov.sp.defensoria.grp.licitacoes.dominio.ItemPca;
 import br.gov.sp.defensoria.grp.licitacoes.dominio.ItemProcesso;
 import br.gov.sp.defensoria.grp.licitacoes.dominio.Pca;
 import br.gov.sp.defensoria.grp.licitacoes.dominio.ProcessoContratacao;
+import br.gov.sp.defensoria.grp.licitacoes.dominio.SituacaoEnvio;
 import br.gov.sp.defensoria.grp.licitacoes.dominio.UnidadePncp;
 import java.util.List;
 import java.util.Optional;
@@ -89,6 +90,10 @@ interface EnvioPncpRepository extends JpaRepository<EnvioPncp, Long> {
     List<EnvioPncp> findAllByPcaIdOrderByIdDesc(Long pcaId);
 
     List<EnvioPncp> findAllByProcessoIdOrderByIdDesc(Long processoId);
+
+    List<EnvioPncp> findAllByPcaIdAndSituacaoIn(Long pcaId, List<SituacaoEnvio> situacoes);
+
+    List<EnvioPncp> findAllByProcessoIdAndSituacaoIn(Long processoId, List<SituacaoEnvio> situacoes);
 }
 
 interface UnidadePncpRepository extends JpaRepository<UnidadePncp, Long> {

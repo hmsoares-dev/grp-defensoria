@@ -40,6 +40,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * Planejamento e Licitações: demanda da Unidade → PCA aprovado e publicado no PNCP → processo com pesquisa de
@@ -58,6 +59,17 @@ class LicitacoesApiIT {
     static class ClienteFalso implements ClientePncp {
         final List<Chamada> chamadas = new ArrayList<>();
         int sequencial = 40;
+        /** O que fazer na próxima chamada de envio, no lugar da resposta normal (uma vez só). */
+        java.util.function.Supplier<Resposta> proxima;
+
+        /** Anota a chamada; envio nunca pode acontecer com transação do banco aberta. */
+        private Resposta receber(String metodo, String caminho, String corpo) {
+            assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
+            chamadas.add(new Chamada(metodo, caminho, corpo));
+            var p = proxima;
+            proxima = null;
+            return p == null ? null : p.get();
+        }
 
         public String ambiente() {
             return "TREINAMENTO";
@@ -72,7 +84,10 @@ class LicitacoesApiIT {
         }
 
         public Resposta json(String metodo, String caminho, String json) {
-            chamadas.add(new Chamada(metodo, caminho, json));
+            Resposta combinada = receber(metodo, caminho, json);
+            if (combinada != null) {
+                return combinada;
+            }
             if ("POST".equals(metodo) && caminho.endsWith("/pca")) {
                 return new Resposta(201, "", enderecoBase() + caminho + "/" + LocalDate.now().getYear() + "/" + (++sequencial));
             }
@@ -81,7 +96,10 @@ class LicitacoesApiIT {
         }
 
         public Resposta multipart(String caminho, List<Parte> partes, Map<String, String> cabecalhos) {
-            chamadas.add(new Chamada("POST", caminho, new String(partes.getFirst().conteudo())));
+            Resposta combinada = receber("POST", caminho, new String(partes.getFirst().conteudo()));
+            if (combinada != null) {
+                return combinada;
+            }
             if (caminho.endsWith("/compras")) {
                 return new Resposta(201, "", enderecoBase() + caminho + "/2026/" + (++sequencial));
             }
@@ -89,6 +107,7 @@ class LicitacoesApiIT {
         }
 
         public Resposta consultar(String caminho) {
+            assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
             chamadas.add(new Chamada("GET", caminho, null));
             // Só a tabela de modalidades muda; as outras voltam vazias (ficam como estão, para os outros testes)
             return new Resposta(200, caminho.startsWith("/v1/modalidades")
@@ -375,6 +394,109 @@ class LicitacoesApiIT {
         enviar(post("/api/v1/licitacoes/processos"), consulta(), dados).andExpect(status().isForbidden());
     }
 
+    /** Cria um PCA aprovado com um item, pronto para publicar. */
+    private long pcaAprovado(long ug, int ano) throws Exception {
+        enviar(put("/api/v1/licitacoes/pncp/unidades/" + ug), gestor(), "{\"cnpjOrgao\":\"08.036.157/0001-89\",\"codigoUnidade\":\"1\"}")
+                .andExpect(status().isOk());
+        long pca = id(json(enviar(post("/api/v1/pca/planos"), gestor(), "{\"unidadeGestoraId\":%d,\"ano\":%d}".formatted(ug, ano))
+                .andExpect(status().isCreated())), "$.resumo.id");
+        enviar(post("/api/v1/pca/planos/" + pca + "/itens"), gestor(), """
+                {"categoriaPca":1,"catalogo":1,"tipo":"MATERIAL","classificacaoSuperiorCodigo":"7110",
+                 "classificacaoSuperiorNome":"Mobiliário","codigoItem":"1","descricao":"Mesa","unidadeFornecimento":"Unidade",
+                 "quantidade":5,"valorUnitario":10,"dataDesejada":"%d-11-30"}
+                """.formatted(ano)).andExpect(status().is2xxSuccessful());
+        enviar(post("/api/v1/pca/planos/" + pca + "/aprovacao"), gestor(), "{\"data\":\"" + LocalDate.now() + "\",\"ato\":\"Ato 1\"}")
+                .andExpect(status().isOk());
+        return pca;
+    }
+
+    /** A conexão cai depois do envio: nada se perde, nada é repetido sem alguém conferir no portal. */
+    @Test
+    void envioSemRespostaFicaParaConferir() throws Exception {
+        long pca = pcaAprovado(idUg("420101"), LocalDate.now().getYear() + 2);
+        String base = "/api/v1/pca/planos/" + pca + "/pncp";
+        pncp.proxima = () -> {
+            throw new ClientePncp.FalhaDeComunicacao("Não foi possível falar com o PNCP (timeout).", true);
+        };
+        String r = json(mvc.perform(post(base).with(gestor())).andExpect(status().isOk()));
+        assertThat((Boolean) JsonPath.read(r, "$.sucesso")).isFalse();
+        assertThat((String) JsonPath.read(r, "$.mensagem")).contains("Confira no portal");
+        String envios = json(mvc.perform(get(base + "/envios").with(consulta())).andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].situacao").value("INCERTO")).andExpect(jsonPath("$[0].aConferir").value(true)));
+        String conferencia = base + "/envios/" + id(envios, "$[0].id") + "/conferencia";
+
+        // Enquanto ninguém conferir, não reenvia nem reabre
+        recusa(post(base), gestor(), "", "sem confirmação");
+        recusa(post("/api/v1/pca/planos/" + pca + "/reabertura"), gestor(), "", "sem confirmação");
+        assertThat(pncp.chamadas).hasSize(1);
+
+        // Não recebeu: libera, e o reenvio em que o PNCP não devolve o número também fica para conferir
+        enviar(post(conferencia), operador(), "{\"recebido\":false}").andExpect(status().isForbidden());
+        enviar(post(conferencia), gestor(), "{\"recebido\":false}").andExpect(jsonPath("$.situacao").value("NAO_RECEBIDO"));
+        recusa(post(conferencia), gestor(), "{\"recebido\":true,\"numero\":7}", "não está aguardando");
+        pncp.proxima = () -> new ClientePncp.Resposta(201, "", null);
+        r = json(mvc.perform(post(base).with(gestor())).andExpect(status().isOk()));
+        assertThat((String) JsonPath.read(r, "$.mensagem")).contains("não devolveu o número");
+
+        // Recebeu: com o número do portal, o PCA fica publicado sem nova chamada
+        envios = json(mvc.perform(get(base + "/envios").with(consulta())));
+        conferencia = base + "/envios/" + id(envios, "$[0].id") + "/conferencia";
+        recusa(post(conferencia), gestor(), "{\"recebido\":true}", "Informe o número");
+        enviar(post(conferencia), gestor(), "{\"recebido\":true,\"numero\":77}").andExpect(jsonPath("$.sucesso").value(true));
+        mvc.perform(get("/api/v1/pca/planos/" + pca).with(consulta()))
+                .andExpect(jsonPath("$.resumo.pncpSequencial").value(77))
+                .andExpect(jsonPath("$.resumo.situacao").value("PUBLICADO"))
+                .andExpect(jsonPath("$.itens[0].pncpSituacao").value("ENVIADO"));
+        assertThat(pncp.chamadas).hasSize(2);
+    }
+
+    /** Uma etapa aceita continua gravada mesmo que a seguinte falhe, e o reenvio parte dali. */
+    @Test
+    void falhaNaSegundaEtapaNaoApagaAPrimeira() throws Exception {
+        int ano = LocalDate.now().getYear() + 3;
+        long pca = pcaAprovado(idUg("420101"), ano);
+        String base = "/api/v1/pca/planos/" + pca + "/pncp";
+        // Dois cliques ao mesmo tempo: o segundo é recusado enquanto o primeiro espera o PNCP
+        pncp.proxima = () -> {
+            try {
+                recusa(post(base), gestor(), "", "em andamento");
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+            return null;
+        };
+        mvc.perform(post(base).with(gestor())).andExpect(jsonPath("$.sucesso").value(true));
+
+        // Reabre, muda o item e inclui outro: a retificação terá duas etapas
+        enviar(post("/api/v1/pca/planos/" + pca + "/reabertura-publicado"), master(), "{\"motivo\":\"Ajuste\"}").andExpect(status().isOk());
+        String item = """
+                {"categoriaPca":1,"catalogo":1,"tipo":"MATERIAL","classificacaoSuperiorCodigo":"7110",
+                 "classificacaoSuperiorNome":"Mobiliário","codigoItem":"1","descricao":"%s","unidadeFornecimento":"Unidade",
+                 "quantidade":8,"valorUnitario":10,"dataDesejada":"%d-11-30","justificativa":"Ajuste"}
+                """;
+        long itemId = id(json(mvc.perform(get("/api/v1/pca/planos/" + pca).with(consulta()))), "$.itens[0].id");
+        enviar(put("/api/v1/pca/planos/" + pca + "/itens/" + itemId), gestor(), item.formatted("Mesa grande", ano)).andExpect(status().isOk());
+        enviar(post("/api/v1/pca/planos/" + pca + "/itens"), gestor(), item.formatted("Armário", ano)).andExpect(status().is2xxSuccessful());
+        enviar(post("/api/v1/pca/planos/" + pca + "/aprovacao"), gestor(), "{\"data\":\"" + LocalDate.now() + "\",\"ato\":\"Ato 2\"}")
+                .andExpect(status().isOk());
+        pncp.chamadas.clear();
+        pncp.proxima = () -> {
+            // A primeira etapa (inclusão) é aceita; a conexão cai na segunda (retificação)
+            pncp.proxima = () -> {
+                throw new ClientePncp.FalhaDeComunicacao("Não foi possível falar com o PNCP (caiu).", true);
+            };
+            return new ClientePncp.Resposta(201, "", null);
+        };
+        String r = json(mvc.perform(post(base).with(gestor())).andExpect(status().isOk()));
+        assertThat((Boolean) JsonPath.read(r, "$.sucesso")).isFalse();
+        assertThat(pncp.chamadas).extracting(Chamada::metodo).containsExactly("POST", "PATCH");
+        // Repetir a retificação é seguro: vai direto, e só ela
+        pncp.chamadas.clear();
+        mvc.perform(post(base).with(gestor())).andExpect(jsonPath("$.sucesso").value(true));
+        assertThat(pncp.chamadas).extracting(Chamada::metodo).containsExactly("PATCH");
+        mvc.perform(get("/api/v1/pca/planos/" + pca).with(consulta())).andExpect(jsonPath("$.resumo.situacao").value("PUBLICADO"));
+    }
+
     @Test
     void atualizaTabelasDoPncp() throws Exception {
         mvc.perform(post("/api/v1/licitacoes/pncp/dominios").with(operador())).andExpect(status().isForbidden());
@@ -467,6 +589,19 @@ class LicitacoesApiIT {
         assertThat((List<String>) JsonPath.read(r, "$.erros")).singleElement().asString()
                 .startsWith("Demanda 1 (linha 2)").contains("dentro de " + ano);
 
+        // Mesma demanda com dados diferentes na segunda linha: não escolhe por conta própria
+        Object[][] divergente = {
+                {"1", "Regional Santos", "Ana", "Toner", "Impressoras", "Material", "15/03/" + ano, "Alta", null,
+                        "Material", "1234", "Toner preto", "Unidade", 10, "89,90"},
+                {"1", "regional  santos", "Ana", "Toner", "Outra justificativa", "Material", "2027-03-15".replace("2027", "" + ano),
+                        "Baixa", "Contrato 1", "Material", "1235", "Toner azul", "Unidade", 10, "89,90"}};
+        r = json(mvc.perform(multipart("/api/v1/pca/demandas/importacao")
+                .file(new MockMultipartFile("arquivo", "d.xlsx", null, preencher(modelo, divergente)))
+                .param("unidadeGestoraId", String.valueOf(ug)).param("ano", String.valueOf(ano)).with(requisitante())));
+        assertThat((List<String>) JsonPath.read(r, "$.erros")).hasSize(3)
+                .anyMatch(e -> e.startsWith("Linha 3, Justificativa") && e.contains("diferente da linha 2"))
+                .anyMatch(e -> e.startsWith("Linha 3, Prioridade")).anyMatch(e -> e.startsWith("Linha 3, Contratação vigente"));
+
         Object[][] certas = {
                 {"1", "Regional Santos", "Ana Lima", "Suprimentos de impressão", "Impressoras novas", "Material",
                         "15/03/" + ano, "Alta", null, "Material", "1234", "Toner preto", "Unidade", 10, "89,90"},
@@ -485,6 +620,30 @@ class LicitacoesApiIT {
         assertThat(((Number) JsonPath.read(r, "$.criadas[0].valorTotal")).doubleValue()).isEqualTo(1499.0);
         assertThat(((Number) JsonPath.read(r, "$.criadas[1].valorTotal")).doubleValue()).isEqualTo(120000.0);
         assertThat((String) JsonPath.read(r, "$.criadas[1].categoria")).isEqualTo("Serviço");
+
+        // Sem as colunas opcionais também importa (noutra UG, para não mudar as contagens daqui); sem uma obrigatória, não
+        for (String coluna : List.of("Contratação vigente", "Código CATMAT/CATSER", "Quantidade *")) {
+            byte[] semColuna = preencher(modelo, new Object[][] {{"1", "Sede", "Ana", "Toner", "Impressoras", "Material",
+                    "15/03/" + ano, "Alta", null, "Material", null, "Toner preto", "Unidade", 10, "89,90"}});
+            try (Workbook wb = WorkbookFactory.create(new ByteArrayInputStream(semColuna)); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+                Row cab = wb.getSheet("Demandas").getRow(0);
+                cab.forEach(c -> {
+                    if (coluna.equals(c.getStringCellValue())) {
+                        c.setCellValue("");
+                    }
+                });
+                wb.write(out);
+                semColuna = out.toByteArray();
+            }
+            String s = json(mvc.perform(multipart("/api/v1/pca/demandas/importacao")
+                    .file(new MockMultipartFile("arquivo", "d.xlsx", null, semColuna))
+                    .param("unidadeGestoraId", String.valueOf(idUg("420101"))).param("ano", String.valueOf(ano)).with(requisitante())));
+            if (coluna.endsWith("*")) {
+                assertThat((List<String>) JsonPath.read(s, "$.erros")).singleElement().asString().contains("Quantidade");
+            } else {
+                assertThat((List<?>) JsonPath.read(s, "$.criadas")).as(coluna).hasSize(1);
+            }
+        }
 
         // Baixar as demandas lançadas
         byte[] demandas = xlsx(mvc.perform(get("/api/v1/pca/demandas/planilha?ano=" + ano + "&unidadeGestoraId=" + ug)

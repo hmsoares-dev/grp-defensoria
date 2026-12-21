@@ -49,10 +49,12 @@ public class ProcessosService {
     private final PlanejamentoService planejamento;
     private final DominioPncpService dominio;
     private final ContratosParaLicitacoes contratos;
+    private final EnviosEmAberto enviosEmAberto;
 
     ProcessosService(ProcessoRepository processos, ItemProcessoRepository itens, FaseProcessoRepository fases,
                      DocumentoPlanejamentoRepository documentos, ArquivoProcessoRepository arquivos,
-                     PlanejamentoService planejamento, DominioPncpService dominio, ContratosParaLicitacoes contratos) {
+                     PlanejamentoService planejamento, DominioPncpService dominio, ContratosParaLicitacoes contratos,
+                     EnviosEmAberto enviosEmAberto) {
         this.processos = processos;
         this.itens = itens;
         this.fases = fases;
@@ -61,6 +63,7 @@ public class ProcessosService {
         this.planejamento = planejamento;
         this.dominio = dominio;
         this.contratos = contratos;
+        this.enviosEmAberto = enviosEmAberto;
     }
 
     // ---------- Processo ----------
@@ -337,6 +340,9 @@ public class ProcessosService {
     public ProcessoContratacao voltar(Long processoId, Fase anterior, String motivo) {
         ProcessoContratacao p = processo(processoId);
         Textos.obrigatorio(motivo, 2000, "O motivo de voltar a fase");
+        if (anterior == Fase.PREPARATORIA) {
+            enviosEmAberto.exigirNenhumDoProcesso(processoId);
+        }
         p.voltar(anterior);
         trocarFase(p, anterior, LocalDate.now(), motivo);
         return p;
@@ -438,6 +444,7 @@ public class ProcessosService {
         if (a.enviado()) {
             throw new RegraNegocioException("O arquivo já foi publicado no PNCP e não pode ser excluído aqui.");
         }
+        enviosEmAberto.exigirNenhumDoProcesso(processoId);
         arquivos.delete(a);
     }
 
