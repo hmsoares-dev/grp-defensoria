@@ -18,7 +18,7 @@ Documento de arquitetura e modelo de dados: https://claude.ai/artifact/1zdmK9ZfW
 ## Estrutura
 
 ```
-backend/    API Java, um pacote por módulo (comum, receita, orcamento, contratos, obras, frota, imoveis, tabelas)
+backend/    API Java, um pacote por módulo (comum, receita, orcamento, contratos, obras, frota, imoveis, licitacoes, tabelas)
 frontend/   Aplicação Vue 3 + Quasar (telas em src/features/<módulo>)
 infra/      docker-compose de desenvolvimento (PostgreSQL + Keycloak)
 docs/       Decisões de arquitetura (ADRs), regras do banco (docs/banco-de-dados.md) e padrão de tabelas (docs/padrao-tabelas.md)
@@ -41,6 +41,7 @@ cd backend
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=local
 # API em http://localhost:8080/api/v1 · documentação em http://localhost:8080/swagger-ui.html
 # (o Swagger só fica ligado no perfil local; em homologação, GRP_SWAGGER=true; em produção, desligado)
+# (com o banco em outra máquina ou o PNCP em produção, o perfil local se recusa a subir)
 
 # 3. Frontend
 cd frontend

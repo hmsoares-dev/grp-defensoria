@@ -11,6 +11,8 @@ As migrações ficam em `backend/src/main/resources/db/migration` e rodam sozinh
    funcionam do mesmo jeito para o JPA e ficam como estão por causa da regra 1.
 3. **Numeração:** pegar o próximo número livre depois do maior da `main` no momento do merge.
    Duas threads trabalhando em paralelo devem combinar o número antes de abrir o PR.
+4. **Trilha de auditoria:** `comum.evento_auditoria` só aceita inclusão. Desde a V36 o banco recusa `UPDATE`,
+   `DELETE` e `TRUNCATE` nela, inclusive os feitos por uma migração.
 
 ## Números que não existem
 

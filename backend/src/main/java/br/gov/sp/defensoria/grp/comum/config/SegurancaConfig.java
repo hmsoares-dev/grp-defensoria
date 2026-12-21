@@ -1,9 +1,11 @@
 package br.gov.sp.defensoria.grp.comum.config;
 
 import br.gov.sp.defensoria.grp.comum.acesso.RegrasDeAcesso;
+import jakarta.servlet.DispatcherType;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
@@ -28,15 +30,23 @@ class SegurancaConfig {
 
     @Bean
     @Profile("!local")
-    SecurityFilterChain api(HttpSecurity http, RegrasDeAcesso regras) throws Exception {
+    SecurityFilterChain api(HttpSecurity http, RegrasDeAcesso regras,
+            @Value("${springdoc.api-docs.enabled:false}") boolean documentacao) throws Exception {
         return http
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/actuator/health/**", "/v3/api-docs/**", "/swagger-ui/**").permitAll()
-                        // Cada endereço da API exige um nível em um módulo ou tarefa (módulo Perfis de acesso)
-                        .requestMatchers("/api/**").access(regras)
-                        .anyRequest().denyAll())
+                .authorizeHttpRequests(auth -> {
+                    // Página de erro interna do servidor: barrada, todo erro viraria "acesso negado"
+                    auth.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll();
+                    auth.requestMatchers("/actuator/health/**").permitAll();
+                    if (documentacao) {
+                        // Só quando ligada com GRP_SWAGGER=true (homologação)
+                        auth.requestMatchers("/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**").permitAll();
+                    }
+                    // Cada endereço da API exige um nível em um módulo ou tarefa (módulo Perfis de acesso)
+                    auth.requestMatchers("/api/**").access(regras);
+                    auth.anyRequest().denyAll();
+                })
                 .oauth2ResourceServer(o -> o.jwt(jwt -> jwt.jwtAuthenticationConverter(new ConversorPapeis())))
                 .build();
     }
@@ -44,7 +54,7 @@ class SegurancaConfig {
     /**
      * Perfil "local": sem login, para desenvolver sem Keycloak. Vale o Administrador, mas as mesmas regras
      * de acesso são aplicadas, para conferir o que cada perfil vê (cabeçalho de simulação de perfil).
-     * Nunca usar em homologação ou produção.
+     * Nunca usar em homologação ou produção: ver TravaPerfilLocal.
      */
     @Bean
     @Profile("local")
