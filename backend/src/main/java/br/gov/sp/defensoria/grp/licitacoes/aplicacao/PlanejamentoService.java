@@ -17,9 +17,14 @@ import br.gov.sp.defensoria.grp.licitacoes.dominio.Pca;
 import br.gov.sp.defensoria.grp.licitacoes.dominio.Textos;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import org.springframework.data.domain.AuditorAware;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -48,10 +53,13 @@ public class PlanejamentoService {
     private final DominioPncpService dominio;
     private final AuditorAware<String> auditor;
     private final EnviosEmAberto enviosEmAberto;
+    private final UnidadePncpRepository unidadesPncp;
+    private final CatalogoComprasService catalogo;
 
     PlanejamentoService(DemandaRepository demandas, PcaRepository pcas, ItemPcaRepository itensPca,
                         ItemProcessoRepository itensProcesso, UnidadeGestoraRepository unidades,
-                        DominioPncpService dominio, AuditorAware<String> auditor, EnviosEmAberto enviosEmAberto) {
+                        DominioPncpService dominio, AuditorAware<String> auditor, EnviosEmAberto enviosEmAberto,
+                        UnidadePncpRepository unidadesPncp, CatalogoComprasService catalogo) {
         this.demandas = demandas;
         this.pcas = pcas;
         this.itensPca = itensPca;
@@ -60,6 +68,8 @@ public class PlanejamentoService {
         this.dominio = dominio;
         this.auditor = auditor;
         this.enviosEmAberto = enviosEmAberto;
+        this.unidadesPncp = unidadesPncp;
+        this.catalogo = catalogo;
     }
 
     String login() {
@@ -95,14 +105,73 @@ public class PlanejamentoService {
             if (ano < 2000 || ano > LocalDate.now().getYear() + 2) {
                 throw new RegraNegocioException("Ano do PCA inválido.");
             }
-            dem = new Demanda(ug, ano, demandas.ultimoNumero(ug.getId(), (short) ano) + 1);
+            dem = new Demanda(ug, ano, numeroDoDfd(ug, ano, d.numeroDfd()));
         } else {
             dem = demanda(id);
         }
-        dominio.exigir(Tabela.CATEGORIA_ITEM_PCA, d.categoriaPca(), id == null ? null : dem.getCategoriaPca());
         dem.alterar(d, LocalDate.now());
-        dem.definirItens(itens == null ? List.of() : itens);
+        dem.definirItens(completar(itens, dem));
+        dem.relacionar(relacionadas(d.relacionadas(), dem));
         return demandas.save(dem);
+    }
+
+    /** O número informado (DFD já feito no Compras.gov.br) ou o próximo da UG no ano corrente. */
+    private Demanda.Numero numeroDoDfd(UnidadeGestora ug, int anoPca, String informado) {
+        Demanda.Numero n = Demanda.Numero.ler(informado);
+        if (n == null) {
+            int ano = Math.min(LocalDate.now().getYear(), anoPca);
+            return new Demanda.Numero(demandas.ultimoNumero(ug.getId(), (short) ano) + 1, ano);
+        }
+        if (demandas.existsByUnidadeGestoraIdAndAnoDocumentoAndNumero(ug.getId(), (short) n.ano(), n.numero())) {
+            throw new RegraNegocioException("Já existe o DFD " + n.numero() + "/" + n.ano() + " na UG " + ug.getCodigo() + ".");
+        }
+        return n;
+    }
+
+    /** Confere a categoria de cada item e acha o código da classe ou do grupo pelo nome, quando só ele veio. */
+    private List<ItemDemanda.Dados> completar(List<ItemDemanda.Dados> itens, Demanda atual) {
+        if (itens == null || itens.isEmpty()) {
+            return List.of();
+        }
+        List<CatalogoComprasService.Classe> classes = catalogo.classes();
+        List<ItemDemanda.Dados> r = new ArrayList<>();
+        for (ItemDemanda.Dados i : itens) {
+            boolean jaUsada = atual.getItens().stream().anyMatch(x -> Objects.equals(x.getCategoriaPca(), i.categoriaPca()));
+            dominio.exigir(Tabela.CATEGORIA_ITEM_PCA, i.categoriaPca(), jaUsada ? i.categoriaPca() : null);
+            String codigo = i.classificacaoSuperiorCodigo() == null || i.classificacaoSuperiorCodigo().isBlank()
+                    ? CatalogoComprasService.codigoPeloNome(classes, i.tipo(), i.classificacaoSuperiorNome())
+                    : i.classificacaoSuperiorCodigo();
+            r.add(new ItemDemanda.Dados(i.tipo(), i.categoriaPca(), codigo, i.classificacaoSuperiorNome(), i.pdmCodigo(),
+                    i.pdmDescricao(), i.codigoCatalogo(), i.descricao(), i.unidadeFornecimento(), i.quantidade(),
+                    i.valorUnitario()));
+        }
+        return r;
+    }
+
+    private Set<Demanda> relacionadas(List<Long> ids, Demanda atual) {
+        if (ids == null || ids.isEmpty()) {
+            return Set.of();
+        }
+        Set<Demanda> outras = new LinkedHashSet<>(demandas.findAllById(new LinkedHashSet<>(ids)));
+        if (outras.size() != new LinkedHashSet<>(ids).size()
+                || outras.stream().anyMatch(o -> !o.getUnidadeGestora().getId().equals(atual.getUnidadeGestora().getId()))) {
+            throw new RegraNegocioException("Relacione só com DFDs da mesma Unidade Gestora.");
+        }
+        return outras;
+    }
+
+    public Demanda acompanharDemanda(Long id, String texto) {
+        Demanda d = demanda(id);
+        d.acompanhar(texto);
+        return demandas.saveAndFlush(d);
+    }
+
+    /** Código de cada UG no PNCP e no Compras.gov.br (UASG), para as que têm. */
+    @Transactional(readOnly = true)
+    public Map<Long, String> uasgs() {
+        Map<Long, String> m = new HashMap<>();
+        unidadesPncp.findAll().forEach(u -> m.put(u.getUnidadeGestoraId(), u.getCodigoUnidade()));
+        return m;
     }
 
     /** Resultado da importação: as demandas criadas ou, se houver erro, só os erros (nada é gravado). */
@@ -125,9 +194,17 @@ public class PlanejamentoService {
         }
         List<String> erros = new ArrayList<>();
         LocalDate hoje = LocalDate.now();
-        for (PlanilhasPca.DemandaLida l : leitura.demandas()) {
+        Set<Demanda.Numero> numeros = new HashSet<>();
+        // Primeiro os que já têm número, para os outros não ocuparem o número deles
+        List<PlanilhasPca.DemandaLida> ordenadas = leitura.demandas().stream()
+                .sorted(Comparator.comparing(l -> l.numeroDfd() == null)).toList();
+        for (PlanilhasPca.DemandaLida l : ordenadas) {
             try {
-                Demanda teste = new Demanda(ug, a, 0);
+                Demanda.Numero n = numeroDoDfd(ug, a, l.numeroDfd());
+                if (l.numeroDfd() != null && !numeros.add(n)) {
+                    throw new RegraNegocioException("o número está repetido na planilha.");
+                }
+                Demanda teste = new Demanda(ug, a, n);
                 teste.alterar(l.dados(ug.getId(), a), hoje);
                 teste.definirItens(l.itens());
             } catch (RegraNegocioException e) {
@@ -138,7 +215,7 @@ public class PlanejamentoService {
             return new Importacao(List.of(), erros);
         }
         List<Demanda> criadas = new ArrayList<>();
-        for (PlanilhasPca.DemandaLida l : leitura.demandas()) {
+        for (PlanilhasPca.DemandaLida l : ordenadas) {
             Demanda d = salvarDemanda(null, l.dados(ug.getId(), a), l.itens());
             if (enviar) {
                 d.enviar();
@@ -162,7 +239,7 @@ public class PlanejamentoService {
                 .filter(d -> situacao == null || d.getSituacao() == situacao).toList();
         String titulo = "Demandas do PCA" + (ano == null ? "" : " " + ano)
                 + (situacao == null ? "" : " · " + PlanilhasPca.situacao(situacao)) + " · " + lista.size() + " demanda(s)";
-        return PlanilhasPca.demandas(lista, c -> dominio.nome(Tabela.CATEGORIA_ITEM_PCA, c), titulo);
+        return PlanilhasPca.demandas(lista, c -> dominio.nome(Tabela.CATEGORIA_ITEM_PCA, c), uasgs(), titulo);
     }
 
     /** O PCA completo em Excel: resumo, totais por categoria e todos os itens (também os excluídos). */
@@ -200,13 +277,17 @@ public class PlanejamentoService {
                         .orElseGet(() -> pcas.save(new Pca(d.getUnidadeGestora(), d.getAno())));
                 pca.exigirEmElaboracao();
                 int numero = itensPca.ultimoNumero(pca.getId());
-                String categoria = dominio.nome(Tabela.CATEGORIA_ITEM_PCA, d.getCategoriaPca());
+                // Contratação futura: o PNCP não recebe o DFD, só os itens. Assim o portal mostra de que DFD cada um veio.
+                String contratacao = uasgs().getOrDefault(d.getUnidadeGestora().getId(), d.getUnidadeGestora().getCodigo())
+                        + "-" + d.numeroAno();
+                String nomeContratacao = d.getObjeto().length() > 255 ? d.getObjeto().substring(0, 255) : d.getObjeto();
                 for (ItemDemanda i : d.getItens()) {
                     ItemPca item = new ItemPca(pca, ++numero, d);
-                    item.alterar(new ItemPca.Dados(d.getCategoriaPca(), i.getCodigoCatalogo() != null ? 1 : 2, i.getTipo(),
-                            String.valueOf(d.getCategoriaPca()), categoria, null, null, i.getCodigoCatalogo(),
+                    item.alterar(new ItemPca.Dados(i.getCategoriaPca(), 1, i.getTipo(),
+                            i.getClassificacaoSuperiorCodigo(), i.getClassificacaoSuperiorNome(), i.getPdmCodigo(),
+                            i.getPdmDescricao(), i.getCodigoCatalogo(),
                             i.getDescricao(), i.getUnidadeFornecimento(), i.getQuantidade(), i.getValorUnitario(), null,
-                            d.getDataDesejada(), d.getUnidadeRequisitante(), null, null, null));
+                            d.getDataDesejada(), d.getUnidadeRequisitante(), contratacao, nomeContratacao, null));
                     itensPca.save(item);
                 }
             }
@@ -266,7 +347,11 @@ public class PlanejamentoService {
         ItemPca i = itemId == null ? new ItemPca(pca, itensPca.ultimoNumero(pcaId) + 1, null) : itemPca(pcaId, itemId);
         dominio.exigir(Tabela.CATEGORIA_ITEM_PCA, d.categoriaPca(), itemId == null ? null : i.getCategoriaPca());
         dominio.exigir(Tabela.CATALOGO, d.catalogo(), itemId == null ? null : i.getCatalogo());
-        i.alterar(d);
+        String codigo = Textos.opcional(d.classificacaoSuperiorCodigo(), 100, "O código da classe (material) ou grupo (serviço)");
+        if (codigo == null) {
+            codigo = CatalogoComprasService.codigoPeloNome(catalogo.classes(), d.tipo(), d.classificacaoSuperiorNome());
+        }
+        i.alterar(d.comClasse(codigo));
         return itensPca.save(i);
     }
 
@@ -284,13 +369,55 @@ public class PlanejamentoService {
         }
     }
 
-    public Pca aprovarPca(Long id, LocalDate data, String ato) {
+    /** Registra a aprovação da autoridade competente. Só passa o plano que o PNCP pode receber, item por item. */
+    public Pca aprovarPca(Long id, LocalDate data, String ato, String autoridade) {
         Pca p = pca(id);
-        if (itensPca.findAllByPcaIdOrderByNumeroItem(id).stream().allMatch(ItemPca::isExcluido)) {
+        List<ItemPca> itens = itensPca.findAllByPcaIdOrderByNumeroItem(id);
+        if (itens.stream().allMatch(ItemPca::isExcluido)) {
             throw new RegraNegocioException("O PCA não tem itens.");
         }
-        p.aprovar(data, ato, login(), LocalDate.now());
+        exigirCompleto(itens);
+        p.aprovar(data, ato, autoridade, login(), LocalDate.now());
+        renumerar(itens);
         return p;
+    }
+
+    /** O que falta nos itens para o PNCP aceitar o plano. */
+    static List<String> pendencias(List<ItemPca> itens) {
+        return itens.stream().filter(i -> !i.pendencias().isEmpty())
+                .map(i -> "Item " + i.getNumeroItem() + ": " + String.join(" e ", i.pendencias()) + ".").toList();
+    }
+
+    static void exigirCompleto(List<ItemPca> itens) {
+        List<String> faltas = pendencias(itens);
+        if (!faltas.isEmpty()) {
+            throw new RegraNegocioException("O PNCP não aceita o PCA assim. Complete: "
+                    + String.join(" ", faltas.subList(0, Math.min(5, faltas.size())))
+                    + (faltas.size() > 5 ? " E mais " + (faltas.size() - 5) + " item(ns)." : ""));
+        }
+    }
+
+    /** Tudo o que falta para publicar, nos itens e no cadastro da UG no PNCP. */
+    @Transactional(readOnly = true)
+    public List<String> pendenciasParaPncp(Pca p, List<ItemPca> itens) {
+        List<String> r = new ArrayList<>(pendencias(itens));
+        if (unidadesPncp.findByUnidadeGestoraId(p.getUnidadeGestora().getId()).filter(u -> u.getCnpjOrgao() != null).isEmpty()) {
+            r.add("Falta o CNPJ do órgão ou o código da unidade (UASG) da UG " + p.getUnidadeGestora().getCodigo()
+                    + " em Integração com o PNCP.");
+        }
+        return r;
+    }
+
+    /** O PNCP pede numeração sequencial: fecha os buracos deixados por itens apagados antes de serem publicados. */
+    private void renumerar(List<ItemPca> itens) {
+        int ultimo = itens.stream().filter(i -> i.getPncpSituacao() != SituacaoPncpItem.NAO_ENVIADO)
+                .mapToInt(ItemPca::getNumeroItem).max().orElse(0);
+        for (ItemPca i : itens) {
+            if (i.getPncpSituacao() == SituacaoPncpItem.NAO_ENVIADO && i.getNumeroItem() != ++ultimo) {
+                i.renumerar(ultimo);
+                itensPca.saveAndFlush(i);
+            }
+        }
     }
 
     public Pca reabrirPca(Long id) {

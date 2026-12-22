@@ -20,6 +20,7 @@ import {
   usePca,
   useSalvarItemPca,
 } from '../licitacoes/licitacoes'
+import CampoClasse from './CampoClasse.vue'
 import PublicacaoPncp from '../licitacoes/PublicacaoPncp.vue'
 import { baixarArquivo } from '../obras/obras'
 
@@ -83,7 +84,7 @@ function removerItem(i: ItemPca) {
 
 // ---------- Aprovação ----------
 const aprovando = ref(false)
-const aprovacao = reactive({ data: hojeIso(), ato: '' })
+const aprovacao = reactive({ data: hojeIso(), ato: '', autoridade: '' })
 
 async function executar(tipo: 'aprovacao' | 'reabertura' | 'reabertura-publicado' | 'observacao', corpo?: unknown) {
   erro.value = null
@@ -125,10 +126,10 @@ function editarObservacao() {
 
 const colunas = [
   { name: 'n', label: 'Nº', field: 'numeroItem', align: 'left' as const, sortable: true },
-  { name: 'descricao', label: 'Item', field: 'descricao', align: 'left' as const, sortable: true },
+  { name: 'descricao', label: 'Item', field: 'titulo', align: 'left' as const, sortable: true },
   { name: 'categoria', label: 'Categoria', field: 'categoria', align: 'left' as const, sortable: true },
   { name: 'qtde', label: 'Quantidade', field: 'quantidade', align: 'right' as const, sortable: true },
-  { name: 'valor', label: 'Valor total / no exercício', field: 'valorTotal', align: 'right' as const, sortable: true },
+  { name: 'valor', label: 'Valor total / orçamento do exercício', field: 'valorTotal', align: 'right' as const, sortable: true },
   { name: 'data', label: 'Data desejada', field: 'dataDesejada', align: 'left' as const, sortable: true },
   { name: 'execucao', label: 'Execução', field: (i: ItemPca) => EXECUCOES[i.execucao], align: 'left' as const, sortable: true },
   { name: 'pncp', label: 'PNCP', field: (i: ItemPca) => SITUACOES_PNCP_ITEM[i.pncpSituacao], align: 'left' as const, sortable: true },
@@ -152,7 +153,7 @@ const colunas = [
         <div><span class="texto-secundario">Situação</span> <strong>{{ SITUACOES_PCA[pca.resumo.situacao] }}</strong></div>
         <div v-if="pca.resumo.dataAprovacao">
           <span class="texto-secundario">Aprovado em</span> {{ formatarData(pca.resumo.dataAprovacao) }} · {{ pca.resumo.atoAprovacao }}
-          ({{ pca.aprovadoPor }})
+          · {{ pca.resumo.autoridadeAprovacao }} (registrado por {{ pca.aprovadoPor }})
         </div>
         <div><span class="texto-secundario">Itens</span> {{ pca.resumo.itens }}</div>
         <div><span class="texto-secundario">Valor total</span> {{ formatarMoeda(pca.resumo.valorTotal) }}</div>
@@ -195,6 +196,14 @@ const colunas = [
       </p>
       <div v-if="pca.reabertoPor" class="texto-secundario">
         Reaberto depois de publicado por {{ pca.reabertoPor }} em {{ pca.reabertoEm ? new Date(pca.reabertoEm).toLocaleString('pt-BR') : '' }}: {{ pca.motivoReabertura }}
+      </div>
+
+      <div v-if="pca.pendencias.length && pca.resumo.situacao !== 'PUBLICADO'" class="pendencias" role="status">
+        <strong>Falta completar para o PNCP aceitar o plano:</strong>
+        <ul>
+          <li v-for="p in pca.pendencias" :key="p">{{ p }}</li>
+        </ul>
+        <router-link to="/licitacoes/pncp">Integração com o PNCP</router-link>
       </div>
 
       <div class="row q-gutter-sm">
@@ -249,12 +258,13 @@ const colunas = [
               <q-tr :class="{ excluido: i.excluido }">
                 <q-td>{{ i.numeroItem }}</q-td>
                 <q-td class="quebra">
-                  {{ i.descricao }}
+                  {{ i.titulo }}
                   <div class="texto-secundario pequeno">
-                    {{ TIPOS_ITEM[i.tipo] }}<template v-if="i.codigoItem"> · cód. {{ i.codigoItem }}</template>
-                    <template v-if="i.demanda"> · demanda {{ i.demanda }}</template>
+                    {{ TIPOS_ITEM[i.tipo] }}<template v-if="i.classificacaoSuperiorNome"> · {{ i.tipo === 'MATERIAL' ? 'classe' : 'grupo' }} {{ i.classificacaoSuperiorCodigo }} {{ i.classificacaoSuperiorNome }}</template><template v-if="i.codigoItem"> · cód. {{ i.codigoItem }}</template>
+                    <template v-if="i.demanda"> · DFD {{ i.demanda }}</template>
                     <template v-if="i.unidadeRequisitante"> · {{ i.unidadeRequisitante }}</template>
                   </div>
+                  <div v-if="i.pendencias.length" class="texto-alerta pequeno">PNCP: {{ i.pendencias.join(' e ') }}</div>
                   <div v-if="i.justificativaAlteracao" class="texto-secundario pequeno">Justificativa: {{ i.justificativaAlteracao }}</div>
                 </q-td>
                 <q-td>{{ i.categoria }}</q-td>
@@ -296,11 +306,14 @@ const colunas = [
 
     <q-dialog v-model="aprovando">
       <q-card style="min-width: 420px">
-        <q-card-section><div class="text-h6">Aprovar o PCA</div></q-card-section>
+        <q-card-section><div class="text-h6">Aprovação da autoridade competente</div></q-card-section>
         <q-card-section class="q-gutter-y-md">
-          <q-input v-model="aprovacao.data" type="date" stack-label label="Data da aprovação" outlined dense />
-          <q-input v-model="aprovacao.ato" label="Ato de aprovação (ex.: Ato DPG nº 12/2026)" outlined dense />
+          <p class="q-mb-none">Aprovado, o PCA {{ pca?.resumo.ano }} fica fechado e liberado para envio ao PNCP.</p>
+          <q-input v-model="aprovacao.autoridade" label="Autoridade competente (nome e cargo) *" outlined dense />
+          <q-input v-model="aprovacao.data" type="date" stack-label label="Data da aprovação *" outlined dense />
+          <q-input v-model="aprovacao.ato" label="Ato de aprovação (ex.: Ato DPG nº 12/2026) *" outlined dense />
         </q-card-section>
+        <q-card-section v-if="erro" class="q-py-none"><p role="alert" class="texto-alerta">{{ erro }}</p></q-card-section>
         <q-card-actions align="right">
           <q-btn v-close-popup outline color="primary" label="Cancelar" />
           <q-btn unelevated color="primary" label="Aprovar" @click="executar('aprovacao', aprovacao)" />
@@ -317,7 +330,7 @@ const colunas = [
               v-model="form.categoriaPca"
               class="col-12 col-md-4"
               :options="opcoesPncp(dominios.data.value, 'CATEGORIA_ITEM_PCA', form.categoriaPca)"
-              label="Categoria *"
+              label="Categoria do item *"
               emit-value
               map-options
               outlined
@@ -333,12 +346,20 @@ const colunas = [
               outlined
               dense
             />
-            <q-select v-model="form.tipo" class="col-6 col-md-4" :options="rotulos(TIPOS_ITEM)" label="Tipo *" emit-value map-options outlined dense />
-            <q-input v-model="form.classificacaoSuperiorCodigo" class="col-4 col-md-3" label="Classe/grupo (código) *" outlined dense />
-            <q-input v-model="form.classificacaoSuperiorNome" class="col-8 col-md-5" label="Classe/grupo (nome) *" outlined dense />
+            <q-select v-model="form.tipo" class="col-6 col-md-4" :options="rotulos(TIPOS_ITEM)" label="Material ou serviço *" emit-value map-options outlined dense />
+            <CampoClasse
+              v-model:codigo="form.classificacaoSuperiorCodigo"
+              v-model:nome="form.classificacaoSuperiorNome"
+              :tipo="form.tipo"
+              class="col-12 col-md-8"
+            />
             <q-input v-model="form.codigoItem" class="col-12 col-md-4" label="Código do item (CATMAT/CATSER)" outlined dense />
-            <q-input v-model="form.descricao" class="col-12" label="Descrição *" outlined dense />
-            <q-input v-model="form.unidadeFornecimento" class="col-4 col-md-2" label="Unidade *" outlined dense />
+            <template v-if="form.tipo === 'MATERIAL'">
+              <q-input v-model="form.pdmCodigo" class="col-4 col-md-3" label="PDM (código)" outlined dense />
+              <q-input v-model="form.pdmDescricao" class="col-8 col-md-9" label="PDM (descrição)" outlined dense />
+            </template>
+            <q-input v-model="form.descricao" class="col-12" label="Descrição" outlined dense />
+            <q-input v-model="form.unidadeFornecimento" class="col-4 col-md-2" label="Unid. fornecimento" outlined dense />
             <q-input v-model.number="form.quantidade" class="col-4 col-md-2" type="number" step="any" label="Quantidade *" outlined dense />
             <q-input v-model.number="form.valorUnitario" class="col-4 col-md-2" type="number" step="0.01" label="Valor unitário *" outlined dense />
             <q-input
@@ -346,15 +367,15 @@ const colunas = [
               class="col-6 col-md-3"
               type="number"
               step="0.01"
-              label="Valor no exercício"
+              label="Orçamento do exercício"
               hint="Vazio = valor total"
               outlined
               dense
             />
-            <q-input v-model="form.dataDesejada" class="col-6 col-md-3" type="date" stack-label label="Data desejada *" outlined dense />
-            <q-input v-model="form.unidadeRequisitante" class="col-12 col-md-6" label="Unidade requisitante" outlined dense />
-            <q-input v-model="form.grupoContratacaoCodigo" class="col-4 col-md-2" label="Grupo (código)" outlined dense />
-            <q-input v-model="form.grupoContratacaoNome" class="col-8 col-md-4" label="Grupo de contratação (nome)" outlined dense />
+            <q-input v-model="form.dataDesejada" class="col-6 col-md-3" type="date" stack-label label="Data desejada para a contratação *" outlined dense />
+            <q-input v-model="form.unidadeRequisitante" class="col-12 col-md-6" label="Área requisitante" outlined dense />
+            <q-input v-model="form.grupoContratacaoCodigo" class="col-4 col-md-2" label="Contratação futura (código)" outlined dense />
+            <q-input v-model="form.grupoContratacaoNome" class="col-8 col-md-4" label="Contratação futura (nome)" outlined dense />
             <q-input
               v-if="editando && editando.pncpSituacao !== 'NAO_ENVIADO'"
               v-model="form.justificativa"
@@ -391,5 +412,7 @@ const colunas = [
 .quebra { white-space: normal; min-width: 260px; }
 .pequeno { font-size: 0.75rem; }
 .aviso-fechado { display: flex; gap: 0.5rem; align-items: center; margin: 0; padding: 0.5rem 0.75rem; border-left: 4px solid var(--grp-interface); }
+.pendencias { padding: 0.5rem 0.75rem; border-left: 4px solid var(--q-negative); }
+.pendencias ul { margin: 0.25rem 0; padding-left: 1.2rem; max-height: 180px; overflow: auto; }
 .excluido { opacity: 0.55; text-decoration: line-through; }
 </style>

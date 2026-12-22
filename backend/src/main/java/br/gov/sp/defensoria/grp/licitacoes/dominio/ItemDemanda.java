@@ -13,13 +13,19 @@ import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 
-/** Item da demanda: o que a Unidade precisa, em quantidade e com o valor estimado. */
+/**
+ * Material ou serviço do DFD: classe (CATMAT) ou grupo (CATSER), PDM, descrição, quantidade e valor estimado.
+ * Materiais e serviços têm numeração separada, como no DFD do Compras.gov.br.
+ */
 @Entity
 @Table(schema = "licitacoes", name = "demanda_item")
 public class ItemDemanda extends EntidadeAuditavel {
 
-    public record Dados(TipoItem tipo, String codigoCatalogo, String descricao, String unidadeFornecimento,
-                        BigDecimal quantidade, BigDecimal valorUnitario) {
+    public static final String UNIDADE_PADRAO = "Unidade";
+
+    public record Dados(TipoItem tipo, Integer categoriaPca, String classificacaoSuperiorCodigo,
+                        String classificacaoSuperiorNome, String pdmCodigo, String pdmDescricao, String codigoCatalogo,
+                        String descricao, String unidadeFornecimento, BigDecimal quantidade, BigDecimal valorUnitario) {
     }
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
@@ -33,10 +39,26 @@ public class ItemDemanda extends EntidadeAuditavel {
     @Column(nullable = false, length = 10)
     private TipoItem tipo;
 
+    /** Categoria do item do PCA no PNCP. */
+    @Column(name = "categoria_pca", nullable = false)
+    private int categoriaPca;
+
+    @Column(name = "classificacao_superior_codigo", length = 100)
+    private String classificacaoSuperiorCodigo;
+
+    @Column(name = "classificacao_superior_nome", length = 255)
+    private String classificacaoSuperiorNome;
+
+    @Column(name = "pdm_codigo", length = 100)
+    private String pdmCodigo;
+
+    @Column(name = "pdm_descricao", length = 255)
+    private String pdmDescricao;
+
     @Column(name = "codigo_catalogo", length = 100)
     private String codigoCatalogo;
 
-    @Column(nullable = false, length = 2048)
+    @Column(length = 2048)
     private String descricao;
 
     @Column(name = "unidade_fornecimento", nullable = false, length = 255)
@@ -51,17 +73,26 @@ public class ItemDemanda extends EntidadeAuditavel {
     protected ItemDemanda() {
     }
 
-    ItemDemanda(Demanda demanda, int numero) {
+    ItemDemanda(Demanda demanda, TipoItem tipo, int numero) {
         this.demanda = demanda;
+        this.tipo = tipo;
         this.numero = numero;
     }
 
     void alterar(Dados d) {
-        String rotulo = "Item " + numero + ": ";
-        this.tipo = Textos.exigir(d.tipo(), rotulo + "material ou serviço");
+        boolean material = tipo == TipoItem.MATERIAL;
+        String rotulo = (material ? "Material " : "Serviço ") + numero + ": ";
+        this.categoriaPca = d.categoriaPca() == null ? tipo.categoriaPadrao() : d.categoriaPca();
+        this.classificacaoSuperiorCodigo = Textos.opcional(d.classificacaoSuperiorCodigo(), 100,
+                rotulo + "o código " + (material ? "da classe" : "do grupo"));
+        this.classificacaoSuperiorNome = Textos.obrigatorio(d.classificacaoSuperiorNome(), 255,
+                rotulo + (material ? "a classe" : "o grupo"));
+        this.pdmCodigo = material ? Textos.opcional(d.pdmCodigo(), 100, rotulo + "o código do PDM") : null;
+        this.pdmDescricao = material ? Textos.opcional(d.pdmDescricao(), 255, rotulo + "o PDM") : null;
         this.codigoCatalogo = Textos.opcional(d.codigoCatalogo(), 100, rotulo + "o código do catálogo");
-        this.descricao = Textos.obrigatorio(d.descricao(), 2048, rotulo + "a descrição");
-        this.unidadeFornecimento = Textos.obrigatorio(d.unidadeFornecimento(), 255, rotulo + "a unidade de fornecimento");
+        this.descricao = Textos.opcional(d.descricao(), 2048, rotulo + "a descrição");
+        String unidade = Textos.opcional(d.unidadeFornecimento(), 255, rotulo + "a unidade de fornecimento");
+        this.unidadeFornecimento = unidade == null ? UNIDADE_PADRAO : unidade;
         this.quantidade = Textos.positivo(d.quantidade(), rotulo + "a quantidade");
         this.valorUnitario = Textos.naoNegativo(d.valorUnitario(), rotulo + "o valor unitário estimado");
     }
@@ -80,6 +111,26 @@ public class ItemDemanda extends EntidadeAuditavel {
 
     public TipoItem getTipo() {
         return tipo;
+    }
+
+    public int getCategoriaPca() {
+        return categoriaPca;
+    }
+
+    public String getClassificacaoSuperiorCodigo() {
+        return classificacaoSuperiorCodigo;
+    }
+
+    public String getClassificacaoSuperiorNome() {
+        return classificacaoSuperiorNome;
+    }
+
+    public String getPdmCodigo() {
+        return pdmCodigo;
+    }
+
+    public String getPdmDescricao() {
+        return pdmDescricao;
     }
 
     public String getCodigoCatalogo() {

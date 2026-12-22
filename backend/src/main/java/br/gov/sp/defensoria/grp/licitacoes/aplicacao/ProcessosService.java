@@ -167,7 +167,7 @@ public class ProcessosService {
             String codigo = ip.getCodigoItem() != null && ip.getCodigoItem().length() <= 20 ? ip.getCodigoItem() : null;
             String unidade = ip.getUnidadeFornecimento().length() > 30 ? ip.getUnidadeFornecimento().substring(0, 30)
                     : ip.getUnidadeFornecimento();
-            i.alterar(new ItemProcesso.Dados(id, ip.getTipo(), codigo, ip.getDescricao(), unidade,
+            i.alterar(new ItemProcesso.Dados(id, ip.getTipo(), codigo, ip.titulo(), unidade,
                     ip.getQuantidade().signum() > 0 ? ip.getQuantidade() : BigDecimal.ONE, null, null, false));
             novos.add(itens.save(i));
         }

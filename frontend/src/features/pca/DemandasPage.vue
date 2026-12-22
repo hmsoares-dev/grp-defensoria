@@ -39,11 +39,11 @@ const contagem = computed(() => {
 })
 
 const colunas = [
-  { name: 'numero', label: 'Demanda', field: (d: Demanda) => d.ano * 100000 + d.numero, align: 'left' as const, sortable: true },
-  { name: 'objeto', label: 'Objeto e Unidade', field: 'objeto', align: 'left' as const, sortable: true },
-  { name: 'categoria', label: 'Categoria', field: 'categoria', align: 'left' as const, sortable: true },
-  { name: 'data', label: 'Precisa até', field: 'dataDesejada', align: 'left' as const, sortable: true },
-  { name: 'valor', label: 'Valor estimado', field: 'valorTotal', align: 'right' as const, sortable: true },
+  { name: 'numero', label: 'Nº do DFD', field: (d: Demanda) => d.anoDocumento * 1000000 + d.numero, align: 'left' as const, sortable: true },
+  { name: 'objeto', label: 'Objeto e área requisitante', field: 'objeto', align: 'left' as const, sortable: true },
+  { name: 'categoria', label: 'Categoria no PNCP', field: 'categoria', align: 'left' as const, sortable: true },
+  { name: 'data', label: 'Conclusão da contratação', field: 'dataDesejada', align: 'left' as const, sortable: true },
+  { name: 'valor', label: 'Valor total', field: 'valorTotal', align: 'right' as const, sortable: true },
   { name: 'situacao', label: 'Situação', field: (d: Demanda) => SITUACOES_DEMANDA[d.situacao], align: 'left' as const, sortable: true },
 ]
 
@@ -65,15 +65,15 @@ function abrir(d: Demanda) {
     <header class="row items-end justify-between">
       <div>
         <p class="sobretitulo">Plano de Contratações Anual</p>
-        <h1 class="titulo-pagina">Demandas das Unidades</h1>
+        <h1 class="titulo-pagina">Documentos de Formalização da Demanda (DFD)</h1>
         <p class="texto-secundario q-mb-none">
-          Documento de Formalização da Demanda (DFD): a Unidade registra o que precisa e envia para análise; as aprovadas entram no PCA.
+          A área requisitante registra o que precisa e envia para análise; os DFDs aceitos entram no PCA.
         </p>
       </div>
       <div class="row q-gutter-sm">
         <q-btn outline no-caps color="primary" icon="sym_r_download" label="Baixar em Excel" @click="baixar" />
         <q-btn v-if="pode.editar.value" outline no-caps color="primary" icon="sym_r_upload_file" label="Importar planilha" @click="importando = true" />
-        <q-btn v-if="pode.editar.value" unelevated color="primary" icon="sym_r_add" label="Nova demanda" to="/pca/demandas/nova" />
+        <q-btn v-if="pode.editar.value" unelevated color="primary" icon="sym_r_add" label="Novo DFD" to="/pca/demandas/nova" />
       </div>
     </header>
     <ImportarDemandas v-model="importando" :ano="ano" />
@@ -106,7 +106,7 @@ function abrir(d: Demanda) {
 
     <p v-if="lista.isPending.value" class="texto-secundario">Carregando…</p>
     <p v-else-if="lista.error.value" class="texto-alerta">Não foi possível carregar: {{ lista.error.value.message }}</p>
-    <p v-else-if="linhas.length === 0" class="vazio">Nenhuma demanda para este filtro.</p>
+    <p v-else-if="linhas.length === 0" class="vazio">Nenhum DFD para este filtro.</p>
     <q-table
       v-else
       class="tabela-grp"
@@ -123,11 +123,11 @@ function abrir(d: Demanda) {
         <q-tr class="cursor-pointer" tabindex="0" @click="abrir(d)" @keyup.enter="abrir(d)">
           <q-td>
             <span class="codigo text-weight-bold">{{ d.numeroAno }}</span>
-            <div class="texto-secundario pequeno">UG {{ d.unidadeGestora.codigo }} · prioridade {{ PRIORIDADES[d.prioridade].toLowerCase() }}</div>
+            <div class="texto-secundario pequeno">{{ d.uasg ? `UASG ${d.uasg}` : `UG ${d.unidadeGestora.codigo}` }} · prioridade {{ PRIORIDADES[d.prioridade].toLowerCase() }}</div>
           </q-td>
           <q-td class="quebra">
             {{ d.objeto }}
-            <div class="texto-secundario pequeno">{{ d.unidadeRequisitante }} · {{ d.responsavel }}</div>
+            <div class="texto-secundario pequeno">{{ [d.unidadeRequisitante, ...d.responsaveis.map((r) => r.nome)].join(' · ') }}</div>
           </q-td>
           <q-td>{{ d.categoria }}</q-td>
           <q-td>{{ formatarData(d.dataDesejada) }}</q-td>

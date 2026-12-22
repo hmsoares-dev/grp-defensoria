@@ -11,6 +11,7 @@ import br.gov.sp.defensoria.grp.licitacoes.dominio.Enums.TipoItem;
 import br.gov.sp.defensoria.grp.licitacoes.dominio.ItemDemanda;
 import br.gov.sp.defensoria.grp.licitacoes.dominio.ItemPca;
 import br.gov.sp.defensoria.grp.licitacoes.dominio.Pca;
+import br.gov.sp.defensoria.grp.licitacoes.dominio.ResponsavelDemanda;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -23,6 +24,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
@@ -31,6 +33,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.function.IntFunction;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.CellType;
@@ -47,7 +50,7 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
 /**
  * Planilhas Excel do módulo PCA: modelo e leitura da importação de demandas, e exportação das demandas e do plano.
- * A importação tem uma linha por item; as linhas com o mesmo "Nº da demanda" formam uma demanda.
+ * A importação tem uma linha por item; as linhas com o mesmo "Nº do DFD" formam um DFD.
  */
 public final class PlanilhasPca {
 
@@ -59,28 +62,38 @@ public final class PlanilhasPca {
 
     /** Colunas da planilha de importação, na ordem do modelo. */
     enum Coluna {
-        DEMANDA("Nº da demanda *", 16),
-        REQUISITANTE("Unidade requisitante *", 30),
-        RESPONSAVEL("Responsável *", 26),
-        OBJETO("Objeto *", 40),
-        JUSTIFICATIVA("Justificativa da necessidade *", 50),
-        CATEGORIA("Categoria *", 26),
-        DATA_DESEJADA("Data desejada *", 16),
+        DEMANDA("Nº do DFD *", 16, "Nº da demanda"),
+        REQUISITANTE("Área requisitante *", 34, "Unidade requisitante"),
+        DATA_CONCLUSAO("Data da conclusão da contratação *", 20, "Data desejada"),
+        OBJETO("Descrição sucinta do objeto *", 45, "Objeto"),
+        JUSTIFICATIVA("Justificativa de necessidade *", 50, "Justificativa da necessidade"),
         PRIORIDADE("Prioridade *", 13),
+        RESPONSAVEIS("Responsáveis", 30, "Responsável"),
         VIGENTE("Contratação vigente", 30),
-        TIPO("Tipo do item *", 14),
+        TIPO("Material ou serviço *", 14, "Tipo do item"),
+        CLASSE("Classe ou grupo *", 40),
+        CODIGO_CLASSE("Código da classe ou grupo", 18),
+        PDM("PDM", 30),
+        DESCRICAO("Descrição", 45, "Descrição do item"),
         CODIGO("Código CATMAT/CATSER", 20),
-        DESCRICAO("Descrição do item *", 45),
-        UNIDADE("Unidade de fornecimento *", 22),
-        QUANTIDADE("Quantidade *", 13),
-        VALOR("Valor unitário estimado *", 20);
+        CATEGORIA("Categoria do item no PNCP", 26, "Categoria"),
+        UNIDADE("Unidade de fornecimento", 22),
+        QUANTIDADE("Qtd *", 13, "Quantidade"),
+        VALOR("Val. unit. (R$) *", 20, "Valor unitário estimado");
 
         final String titulo;
         final int largura;
+        /** Título da planilha modelo antiga, que também é aceito. */
+        final String antigo;
 
         Coluna(String titulo, int largura) {
+            this(titulo, largura, null);
+        }
+
+        Coluna(String titulo, int largura, String antigo) {
             this.titulo = titulo;
             this.largura = largura;
+            this.antigo = antigo;
         }
 
         /** As colunas marcadas com * no modelo; as outras podem faltar na planilha. */
@@ -90,13 +103,18 @@ public final class PlanilhasPca {
     }
 
     /** Uma demanda lida da planilha: dados da demanda, itens e as linhas de origem (para as mensagens). */
-    public record DemandaLida(String chave, int linha, String unidadeRequisitante, String responsavel, String objeto,
-                              String justificativa, Integer categoriaPca, LocalDate dataDesejada, Prioridade prioridade,
+    public record DemandaLida(String chave, int linha, String unidadeRequisitante, List<ResponsavelDemanda> responsaveis,
+                              String objeto, String justificativa, LocalDate dataDesejada, Prioridade prioridade,
                               String contratacaoVigente, List<ItemDemanda.Dados> itens) {
 
+        /** Número oficial, quando a planilha traz o número completo (40/2026); só "1" serve para agrupar as linhas. */
+        public String numeroDfd() {
+            return chave.contains("/") ? chave : null;
+        }
+
         public Demanda.Dados dados(Long ugId, int ano) {
-            return new Demanda.Dados(ugId, ano, unidadeRequisitante, responsavel, objeto, justificativa, categoriaPca,
-                    dataDesejada, prioridade, contratacaoVigente);
+            return new Demanda.Dados(ugId, ano, numeroDfd(), unidadeRequisitante, responsaveis, objeto, justificativa,
+                    dataDesejada, prioridade, contratacaoVigente, List.of());
         }
     }
 
@@ -120,7 +138,7 @@ public final class PlanilhasPca {
             for (Sheet aba : wb) {
                 for (int i = aba.getFirstRowNum(); i <= Math.min(aba.getLastRowNum(), aba.getFirstRowNum() + 10); i++) {
                     Map<Coluna, Integer> colunas = cabecalho(aba.getRow(i), formato);
-                    if (colunas.containsKey(Coluna.DESCRICAO) && colunas.containsKey(Coluna.DEMANDA)) {
+                    if (colunas.containsKey(Coluna.TIPO) && colunas.containsKey(Coluna.DEMANDA)) {
                         List<String> faltando = new ArrayList<>();
                         for (Coluna c : Coluna.values()) {
                             if (c.obrigatoria() && !colunas.containsKey(c)) {
@@ -135,8 +153,8 @@ public final class PlanilhasPca {
                     }
                 }
             }
-            return new Leitura(List.of(), List.of("Não encontrei o cabeçalho da planilha modelo (colunas \"Nº da demanda\" e "
-                    + "\"Descrição do item\"). Baixe a planilha modelo e preencha a partir dela."));
+            return new Leitura(List.of(), List.of("Não encontrei o cabeçalho da planilha modelo (colunas \"Nº do DFD\" e "
+                    + "\"Material ou serviço\"). Baixe a planilha modelo e preencha a partir dela."));
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -155,6 +173,9 @@ public final class PlanilhasPca {
         Map<String, Coluna> porTitulo = new LinkedHashMap<>();
         for (Coluna c : Coluna.values()) {
             porTitulo.put(normalizar(c.titulo), c);
+            if (c.antigo != null) {
+                porTitulo.put(normalizar(c.antigo), c);
+            }
         }
         for (Cell cel : linha) {
             Coluna c = porTitulo.get(normalizar(formato.formatCellValue(cel)));
@@ -189,32 +210,47 @@ public final class PlanilhasPca {
             if (g == null) {
                 g = new Grupo(chave, n);
                 g.requisitante = l.texto(Coluna.REQUISITANTE, 255, true);
-                g.responsavel = l.texto(Coluna.RESPONSAVEL, 200, true);
-                g.objeto = l.texto(Coluna.OBJETO, 2000, true);
+                g.responsaveis = l.texto(Coluna.RESPONSAVEIS, 1000, false);
+                g.objeto = l.texto(Coluna.OBJETO, Demanda.MAX_OBJETO, true);
                 g.justificativa = l.texto(Coluna.JUSTIFICATIVA, 4000, true);
-                g.categoria = l.categoria(categorias);
-                g.data = l.data(Coluna.DATA_DESEJADA);
+                g.data = l.data(Coluna.DATA_CONCLUSAO);
                 g.prioridade = l.prioridade();
                 g.vigente = l.texto(Coluna.VIGENTE, 300, false);
                 grupos.put(chave, g);
             } else {
-                l.conferir(g, categorias);
+                l.conferir(g);
             }
             TipoItem tipo = l.tipo();
             String codigo = l.texto(Coluna.CODIGO, 100, false);
-            String descricao = l.texto(Coluna.DESCRICAO, 2048, true);
-            String unidade = l.texto(Coluna.UNIDADE, 255, true);
+            Integer categoria = l.categoria(categorias);
+            String classe = l.texto(Coluna.CLASSE, 255, true);
+            String codigoClasse = l.texto(Coluna.CODIGO_CLASSE, 100, false);
+            String pdm = l.texto(Coluna.PDM, 255, false);
+            String descricao = l.texto(Coluna.DESCRICAO, 2048, false);
+            String unidade = l.texto(Coluna.UNIDADE, 255, false);
             BigDecimal qtde = l.positivo(Coluna.QUANTIDADE);
             BigDecimal valor = l.positivo(Coluna.VALOR);
-            g.itens.add(new ItemDemanda.Dados(tipo, codigo, descricao, unidade, qtde, valor));
+            g.itens.add(new ItemDemanda.Dados(tipo, categoria, codigoClasse, classe, null, pdm, codigo, descricao, unidade, qtde, valor));
         }
         if (grupos.isEmpty() && erros.isEmpty()) {
             erros.add("A planilha não tem nenhuma linha preenchida abaixo do cabeçalho.");
         }
         List<DemandaLida> lidasDemandas = grupos.values().stream().map(g -> new DemandaLida(g.chave, g.linha,
-                g.requisitante, g.responsavel, g.objeto, g.justificativa, g.categoria, g.data, g.prioridade, g.vigente,
+                g.requisitante, responsaveis(g.responsaveis), g.objeto, g.justificativa, g.data, g.prioridade, g.vigente,
                 List.copyOf(g.itens))).toList();
         return new Leitura(lidasDemandas, erros);
+    }
+
+    /** "Nome; Nome, cargo": um responsável por ponto e vírgula, com o cargo depois da vírgula. */
+    private static List<ResponsavelDemanda> responsaveis(String texto) {
+        if (texto == null) {
+            return List.of();
+        }
+        return Arrays.stream(texto.split(";")).map(String::trim).filter(t -> !t.isEmpty()).map(t -> {
+            int virgula = t.indexOf(',');
+            return virgula < 0 ? new ResponsavelDemanda(t, null, null)
+                    : new ResponsavelDemanda(t.substring(0, virgula), t.substring(virgula + 1), null);
+        }).toList();
     }
 
     private static boolean vazia(Row r, Map<Coluna, Integer> colunas, DataFormatter formato) {
@@ -231,10 +267,9 @@ public final class PlanilhasPca {
         final String chave;
         final int linha;
         String requisitante;
-        String responsavel;
+        String responsaveis;
         String objeto;
         String justificativa;
-        Integer categoria;
         LocalDate data;
         Prioridade prioridade;
         String vigente;
@@ -264,19 +299,23 @@ public final class PlanilhasPca {
          * Linha seguinte da mesma demanda: os dados da demanda podem ficar em branco ou repetir os da primeira
          * linha. Diferentes, é erro de preenchimento (ou número de demanda trocado) e a pessoa precisa decidir.
          */
-        void conferir(Grupo g, Map<Integer, Codigo> categorias) {
+        void conferir(Grupo g) {
             igual(g, Coluna.REQUISITANTE, g.requisitante, () -> bruto(Coluna.REQUISITANTE));
-            igual(g, Coluna.RESPONSAVEL, g.responsavel, () -> bruto(Coluna.RESPONSAVEL));
             igual(g, Coluna.OBJETO, g.objeto, () -> bruto(Coluna.OBJETO));
             igual(g, Coluna.JUSTIFICATIVA, g.justificativa, () -> bruto(Coluna.JUSTIFICATIVA));
-            igual(g, Coluna.CATEGORIA, g.categoria, () -> categoria(categorias));
-            igual(g, Coluna.DATA_DESEJADA, g.data, () -> data(Coluna.DATA_DESEJADA));
+            igual(g, Coluna.DATA_CONCLUSAO, g.data, () -> data(Coluna.DATA_CONCLUSAO));
             igual(g, Coluna.PRIORIDADE, g.prioridade, this::prioridade);
-            if (g.vigente == null && bruto(Coluna.VIGENTE) != null) {
-                erro(Coluna.VIGENTE, "está em branco na linha " + g.linha + ", a primeira da demanda " + g.chave
+            opcional(g, Coluna.RESPONSAVEIS, g.responsaveis);
+            opcional(g, Coluna.VIGENTE, g.vigente);
+        }
+
+        /** Campo opcional em branco na primeira linha e preenchido aqui também é divergência. */
+        private void opcional(Grupo g, Coluna c, String primeira) {
+            if (primeira == null && bruto(c) != null) {
+                erro(c, "está em branco na linha " + g.linha + ", a primeira do DFD " + g.chave
                         + ". Preencha lá também ou deixe em branco aqui.");
             } else {
-                igual(g, Coluna.VIGENTE, g.vigente, () -> bruto(Coluna.VIGENTE));
+                igual(g, c, primeira, () -> bruto(c));
             }
         }
 
@@ -287,8 +326,8 @@ public final class PlanilhasPca {
             Object aqui = leitura.get();
             // Sem valor na primeira linha ou com valor inválido aqui, o erro já foi anotado
             if (primeira != null && aqui != null && !comparavel(primeira).equals(comparavel(aqui))) {
-                erro(c, "diferente da linha " + g.linha + ", da mesma demanda " + g.chave
-                        + ". Deixe igual, deixe em branco ou use outro número de demanda.");
+                erro(c, "diferente da linha " + g.linha + ", do mesmo DFD " + g.chave
+                        + ". Deixe igual, deixe em branco ou use outro número de DFD.");
             }
         }
 
@@ -314,8 +353,7 @@ public final class PlanilhasPca {
         Integer categoria(Map<Integer, Codigo> categorias) {
             String t = bruto(Coluna.CATEGORIA);
             if (t == null) {
-                erro(Coluna.CATEGORIA, "preencha.");
-                return null;
+                return null; // fica a do tipo: Material ou Serviço
             }
             String norm = normalizar(t);
             for (Codigo c : categorias.values()) {
@@ -433,14 +471,19 @@ public final class PlanilhasPca {
                 aba.setColumnWidth(i, cols[i].largura * 256);
             }
             aba.createFreezePane(0, 1);
+            int feito = ano - 1;
             Object[][] exemplo = {
-                    {"1", "Regional Campinas", "Maria da Silva", "Mobiliário para a nova sede", "Substituir cadeiras "
-                            + "com mais de 10 anos de uso.", "Material", LocalDate.of(ano, 4, 30), "Alta", "",
-                            "Material", "150741", "Cadeira giratória com braços reguláveis", "Unidade", 120, 850.5},
-                    {"1", "", "", "", "", "", null, "", "", "Material", "215488", "Apoio para os pés", "Unidade", 60, 95},
-                    {"2", "Departamento de Engenharia", "João Souza", "Manutenção predial preventiva e corretiva",
-                            "Contrato atual termina em março.", "Serviço", LocalDate.of(ano, 3, 31), "Média",
-                            "Contrato 12/2024", "Serviço", "2771", "Manutenção predial", "Mês", 12, 48000},
+                    {"40/" + feito, "Coordenadoria de Tecnologia da Informação", LocalDate.of(ano, 12, 31),
+                            "Contratação de soluções de videoconferência e audiovisual",
+                            "Ampliar a colaboração entre equipes e a qualidade das reuniões.", "Alta",
+                            "Maria da Silva, Coordenadora; João Souza", "", "Material", "Equipamentos de entrada de dados",
+                            "", "Equipamento videoconferência", "", "", "Soluções de TIC", "Unidade", 1, 210000},
+                    {"40/" + feito, "", null, "", "", "", "", "", "Serviço", "Serviços de computação em nuvem", "", "",
+                            "Software como serviço - SaaS", "", "Soluções de TIC", "", 1, 470000},
+                    {"2", "Coordenadoria Geral de Administração", LocalDate.of(ano, 3, 31), "Manutenção predial",
+                            "Contrato atual termina em março.", "Média", "", "Contrato 12/2024", "Serviço",
+                            "Tipos especiais de serviços de construção", "", "", "Manutenção / Reforma Predial", "", "", "Mês",
+                            12, 48000},
             };
             for (int l = 0; l < exemplo.length; l++) {
                 Row r = aba.createRow(l + 1);
@@ -457,18 +500,24 @@ public final class PlanilhasPca {
             Sheet inst = wb.createSheet("Instruções");
             inst.setColumnWidth(0, 110 * 256);
             String[] linhas = {
-                    "Como preencher a planilha de demandas do PCA",
+                    "Como preencher a planilha de DFDs do PCA",
                     "",
-                    "• Uma linha por item. As linhas com o mesmo \"Nº da demanda\" formam uma única demanda.",
-                    "• Os dados da demanda (Unidade requisitante até Contratação vigente) são lidos da primeira linha de "
-                            + "cada demanda; nas linhas seguintes, deixe em branco ou repita igual.",
-                    "• O \"Nº da demanda\" serve só para agrupar os itens na planilha; o GRP dá o número oficial ao importar.",
+                    "• Uma linha por item. As linhas com o mesmo \"Nº do DFD\" formam um único DFD (Documento de Formalização da Demanda).",
+                    "• Os dados do DFD (Área requisitante até Contratação vigente) são lidos da primeira linha de "
+                            + "cada DFD; nas linhas seguintes, deixe em branco ou repita igual.",
+                    "• Nº do DFD: se o documento já tem número no Compras.gov.br, use o número completo (ex.: 40/2026) e o GRP o "
+                            + "mantém. Se não tem, use 1, 2, 3... só para agrupar os itens; o GRP dá o número ao importar.",
+                    "• Descrição sucinta do objeto: até 200 caracteres, o limite do DFD.",
+                    "• Classe ou grupo: a classe do material (CATMAT) ou o grupo do serviço (CATSER), como aparece no DFD. "
+                            + "O código pode ficar em branco se o nome for igual ao do catálogo.",
+                    "• Responsáveis: separe por ponto e vírgula; o cargo vai depois de uma vírgula.",
+                    "• Categoria do item no PNCP: em branco, fica Material ou Serviço, conforme o tipo.",
                     "• Colunas com * são obrigatórias; as outras podem até ser retiradas. Apague as linhas de exemplo antes de importar.",
-                    "• Data desejada: dd/mm/aaaa, dentro do ano do PCA escolhido na importação.",
-                    "• Prioridade: Alta, Média ou Baixa. Tipo do item: Material ou Serviço.",
+                    "• Data da conclusão da contratação: dd/mm/aaaa, dentro do ano do PCA escolhido na importação.",
+                    "• Prioridade: Alta, Média ou Baixa. Material ou serviço: escolha um dos dois.",
                     "• Valores com vírgula para os centavos (ex.: 1.234,56).",
                     "• Se houver qualquer erro, nada é importado e o GRP mostra a lista de linhas a corrigir.",
-                    "• As demandas entram como rascunho (ou já enviadas para análise, se marcar a opção na importação).",
+                    "• Os DFDs entram como rascunho (ou já enviados para análise, se marcar a opção na importação).",
                     "",
                     "Categorias do PCA (tabela do PNCP):",
             };
@@ -500,45 +549,51 @@ public final class PlanilhasPca {
 
     // ---------- Exportação ----------
 
-    public static byte[] demandas(List<Demanda> lista, IntFunction<String> categoria, String titulo) {
+    public static byte[] demandas(List<Demanda> lista, IntFunction<String> categoria,
+                                  Map<Long, String> uasgs, String titulo) {
         try (XSSFWorkbook wb = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             Estilos e = new Estilos(wb);
             Sheet aba = wb.createSheet("Demandas");
-            String[] cols = {"Demanda", "UG", "Unidade requisitante", "Responsável", "Objeto", "Justificativa",
-                    "Categoria", "Data desejada", "Prioridade", "Contratação vigente", "Situação", "Itens",
-                    "Valor estimado", "Enviada em", "Analisada por", "Analisada em", "Parecer", "Registrada por",
-                    "Registrada em"};
+            String[] cols = {"Nº do DFD", "UG", "UASG", "Ano do PCA", "Área requisitante", "Descrição sucinta do objeto",
+                    "Justificativa de necessidade", "Data da conclusão da contratação", "Prioridade", "Responsáveis",
+                    "Contratação vigente", "Relacionamentos", "Situação", "Itens", "Valor total", "Enviada em",
+                    "Analisada por", "Analisada em", "Parecer", "Registrada por", "Registrada em"};
             int n = e.titulo(aba, titulo, cols);
             for (Demanda d : lista) {
                 Row r = aba.createRow(n++);
-                Object[] v = {d.numeroAno(), ug(d), d.getUnidadeRequisitante(), d.getResponsavel(), d.getObjeto(),
-                        d.getJustificativa(), categoria.apply(d.getCategoriaPca()), d.getDataDesejada(),
-                        prioridade(d.getPrioridade()), d.getContratacaoVigente(), situacao(d.getSituacao()),
-                        d.getItens().size(), d.valorTotal(), d.getEnviadaEm(), d.getAnalisadaPor(), d.getAnalisadaEm(),
-                        d.getParecerAnalise(), d.getCriadoPor(), d.getCriadoEm()};
+                Object[] v = {d.numeroAno(), ug(d), uasgs.get(d.getUnidadeGestora().getId()), d.getAno(),
+                        d.getUnidadeRequisitante(), d.getObjeto(), d.getJustificativa(), d.getDataDesejada(),
+                        prioridade(d.getPrioridade()),
+                        d.getResponsaveis().stream().map(ResponsavelDemanda::toString).collect(Collectors.joining("; ")),
+                        d.getContratacaoVigente(),
+                        d.getRelacionadas().stream().map(Demanda::numeroAno).collect(Collectors.joining("; ")),
+                        situacao(d.getSituacao()), d.getItens().size(), d.valorTotal(), d.getEnviadaEm(),
+                        d.getAnalisadaPor(), d.getAnalisadaEm(), d.getParecerAnalise(), d.getCriadoPor(), d.getCriadoEm()};
                 for (int c = 0; c < v.length; c++) {
                     e.valor(r, c, v[c]);
                 }
             }
-            e.larguras(aba, new int[] {12, 10, 28, 24, 40, 40, 22, 14, 11, 22, 18, 7, 16, 17, 18, 17, 40, 18, 17});
+            e.larguras(aba, new int[] {12, 10, 10, 8, 32, 40, 40, 18, 11, 30, 22, 18, 18, 7, 16, 17, 18, 17, 40, 18, 17});
 
             Sheet itens = wb.createSheet("Itens das demandas");
-            String[] ci = {"Demanda", "Situação da demanda", "Unidade requisitante", "Item", "Tipo",
-                    "Código CATMAT/CATSER", "Descrição", "Unidade de fornecimento", "Quantidade", "Valor unitário",
-                    "Valor total"};
+            String[] ci = {"Nº do DFD", "Situação do DFD", "Área requisitante", "Material ou serviço", "Nº do item",
+                    "Classe ou grupo (código)", "Classe ou grupo", "PDM", "Código CATMAT/CATSER", "Descrição",
+                    "Categoria do item no PNCP", "Unidade de fornecimento", "Qtd", "Val. unit. (R$)", "Val. total (R$)"};
             n = e.titulo(itens, titulo, ci);
             for (Demanda d : lista) {
                 for (ItemDemanda i : d.getItens()) {
                     Row r = itens.createRow(n++);
-                    Object[] v = {d.numeroAno(), situacao(d.getSituacao()), d.getUnidadeRequisitante(), i.getNumero(),
-                            tipo(i.getTipo()), i.getCodigoCatalogo(), i.getDescricao(), i.getUnidadeFornecimento(),
+                    Object[] v = {d.numeroAno(), situacao(d.getSituacao()), d.getUnidadeRequisitante(),
+                            tipo(i.getTipo()), i.getNumero(), i.getClassificacaoSuperiorCodigo(),
+                            i.getClassificacaoSuperiorNome(), i.getPdmDescricao(), i.getCodigoCatalogo(), i.getDescricao(),
+                            categoria.apply(i.getCategoriaPca()), i.getUnidadeFornecimento(),
                             i.getQuantidade(), i.getValorUnitario(), i.valorTotal()};
                     for (int c = 0; c < v.length; c++) {
                         e.valor(r, c, v[c]);
                     }
                 }
             }
-            e.larguras(itens, new int[] {12, 18, 28, 6, 10, 18, 45, 18, 12, 15, 16});
+            e.larguras(itens, new int[] {12, 18, 32, 12, 8, 14, 36, 30, 18, 45, 22, 18, 12, 15, 16});
             wb.write(out);
             return out.toByteArray();
         } catch (IOException ex) {
@@ -567,7 +622,8 @@ public final class PlanilhasPca {
                     {"Situação", situacao(p.getSituacao())},
                     {"Aprovado em", p.getDataAprovacao()},
                     {"Ato de aprovação", p.getAtoAprovacao()},
-                    {"Aprovado por", p.getAprovadoPor()},
+                    {"Autoridade competente", p.getAutoridadeAprovacao()},
+                    {"Aprovação registrada por", p.getAprovadoPor()},
                     {"Sequencial no PNCP", p.getPncpSequencial()},
                     {"Último envio ao PNCP", p.getPncpEnviadoEm()},
                     {"Itens", ativos.size()},
@@ -602,9 +658,9 @@ public final class PlanilhasPca {
             Sheet aba = wb.createSheet("Itens do PCA");
             String[] cols = {"Nº", "Categoria", "Catálogo", "Tipo", "Classe/grupo (código)", "Classe/grupo (nome)",
                     "PDM (código)", "PDM (descrição)", "Código do item", "Descrição", "Unidade de fornecimento",
-                    "Quantidade", "Valor unitário", "Valor total", "Valor no exercício", "Data desejada",
-                    "Unidade requisitante", "Grupo de contratação (código)", "Grupo de contratação (nome)",
-                    "Demanda de origem", "Execução", "Processos", "Situação no PNCP", "Excluído",
+                    "Quantidade", "Valor unitário", "Valor total", "Valor orçamentário no exercício", "Data desejada para a contratação",
+                    "Área requisitante", "Contratação futura (código)", "Contratação futura (nome)",
+                    "DFD de origem", "Execução", "Processos", "Situação no PNCP", "Excluído",
                     "Justificativa da alteração"};
             n = e.titulo(aba, "PCA " + p.getAno() + " · " + p.getUnidadeGestora().getCodigo() + " · "
                     + situacao(p.getSituacao()), cols);

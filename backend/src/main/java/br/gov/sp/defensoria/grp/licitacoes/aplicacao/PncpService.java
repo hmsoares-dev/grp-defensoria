@@ -73,6 +73,8 @@ public class PncpService {
     private static final Pattern SEQ_ARQUIVO = Pattern.compile("/arquivos/(\\d+)");
     private static final String CONFERIR = " Não dá para saber se o PNCP recebeu. Confira no portal e informe o resultado no "
             + "histórico de envios antes de enviar de novo.";
+    /** Máximo de itens que o PNCP recebe em cada envio do PCA (Manual, 9.1 e 9.8). */
+    static final int ITENS_POR_ENVIO = 1000;
     private static final DateTimeFormatter DATA_HORA = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss");
 
     private final ClientePncp cliente;
@@ -124,7 +126,7 @@ public class PncpService {
     }
 
     private UnidadePncp unidadeDa(Long ugId, String codigoUg) {
-        return unidades.findByUnidadeGestoraId(ugId).orElseThrow(() -> new RegraNegocioException(
+        return unidades.findByUnidadeGestoraId(ugId).filter(u -> u.getCnpjOrgao() != null).orElseThrow(() -> new RegraNegocioException(
                 "Cadastre o CNPJ do órgão e o código da unidade no PNCP para a UG " + codigoUg
                         + " (Planejamento e Licitações > PNCP)."));
     }
@@ -179,6 +181,21 @@ public class PncpService {
 
     // ---------- PCA ----------
 
+    /** Item a incluir: os campos opcionais vazios não vão. */
+    private Map<String, Object> novoItemPcaJson(ItemPca i) {
+        Map<String, Object> m = itemPcaJson(i);
+        m.values().removeIf(Objects::isNull);
+        return m;
+    }
+
+    /** Item a retificar: o PNCP só muda o que recebe, então um campo que ficou vazio vai como texto vazio. */
+    private Map<String, Object> retificacaoItemPcaJson(ItemPca i) {
+        Map<String, Object> m = itemPcaJson(i);
+        m.replaceAll((k, v) -> v == null ? "" : v);
+        m.put("justificativa", i.getJustificativaAlteracao());
+        return m;
+    }
+
     private Map<String, Object> itemPcaJson(ItemPca i) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("numeroItem", i.getNumeroItem());
@@ -217,36 +234,46 @@ public class PncpService {
         }
         UnidadePncp u = unidadeDa(pca.getUnidadeGestora().getId(), pca.getUnidadeGestora().getCodigo());
         List<ItemPca> todos = itensPca.findAllByPcaIdOrderByNumeroItem(pca.getId());
+        PlanejamentoService.exigirCompleto(todos);
         List<Plano> planos = new ArrayList<>();
         String base = "/v1/orgaos/" + u.getCnpjOrgao() + "/pca";
+        List<List<ItemPca>> lotes = lotes(todos);
         if (!pca.publicado()) {
-            List<ItemPca> ativos = todos.stream().filter(i -> !i.isExcluido()).toList();
+            List<ItemPca> ativos = lotes.isEmpty() ? List.of() : lotes.removeFirst();
             Map<String, Object> corpo = new LinkedHashMap<>();
             corpo.put("codigoUnidade", u.getCodigoUnidade());
             corpo.put("anoPca", pca.getAno());
-            corpo.put("itensPlano", ativos.stream().map(this::itemPcaJson).toList());
+            corpo.put("itensPlano", ativos.stream().map(this::novoItemPcaJson).toList());
             planos.add(new Plano("PCA", pca.getVersao(), "Publicar o PCA " + pca.getAno() + " com " + ativos.size() + " itens", "POST", base,
                     corpo, null, null));
-            return planos;
         }
-        String itens = base + "/" + pca.getAno() + "/" + pca.getPncpSequencial() + "/itens";
-        List<ItemPca> novos = todos.stream().filter(i -> !i.isExcluido() && i.getPncpSituacao() == SituacaoPncpItem.NAO_ENVIADO).toList();
-        if (!novos.isEmpty()) {
-            planos.add(new Plano("PCA_ITENS", pca.getVersao(), "Incluir " + novos.size() + " item(ns) no PCA publicado", "POST", itens,
-                    novos.stream().map(this::itemPcaJson).toList(), null, null));
+        // Na prévia da primeira publicação o PNCP ainda não deu o número do plano
+        String itens = base + "/" + pca.getAno() + "/" + (pca.publicado() ? pca.getPncpSequencial() : "{sequencial}") + "/itens";
+        for (List<ItemPca> novos : lotes) {
+            planos.add(new Plano("PCA_ITENS:" + novos.getFirst().getNumeroItem(), pca.getVersao(), "Incluir " + novos.size() + " item(ns) no PCA publicado", "POST", itens,
+                    novos.stream().map(this::novoItemPcaJson).toList(), null, null));
         }
         for (ItemPca i : todos) {
             if (!i.isExcluido() && i.getPncpSituacao() == SituacaoPncpItem.ALTERADO) {
-                Map<String, Object> corpo = itemPcaJson(i);
-                corpo.put("justificativa", i.getJustificativaAlteracao());
                 planos.add(new Plano("PCA_ITEM:" + i.getId(), i.getVersao(), "Retificar o item " + i.getNumeroItem(), "PATCH", itens + "/" + i.getNumeroItem(),
-                        corpo, null, null));
+                        retificacaoItemPcaJson(i), null, null));
             } else if (i.isExcluido() && i.precisaEnviar()) {
                 planos.add(new Plano("PCA_ITEM:" + i.getId(), i.getVersao(), "Excluir o item " + i.getNumeroItem(), "DELETE", itens + "/" + i.getNumeroItem(),
                         Map.of("justificativa", i.getJustificativaAlteracao()), null, null));
             }
         }
         return planos;
+    }
+
+    /** Itens ainda não publicados, em grupos do tamanho que o PNCP aceita por envio. */
+    private static List<List<ItemPca>> lotes(List<ItemPca> itens) {
+        List<ItemPca> novos = itens.stream()
+                .filter(i -> !i.isExcluido() && i.getPncpSituacao() == SituacaoPncpItem.NAO_ENVIADO).toList();
+        List<List<ItemPca>> r = new ArrayList<>();
+        for (int i = 0; i < novos.size(); i += ITENS_POR_ENVIO) {
+            r.add(novos.subList(i, Math.min(novos.size(), i + ITENS_POR_ENVIO)));
+        }
+        return r;
     }
 
     @Transactional(readOnly = true)
@@ -597,11 +624,10 @@ public class PncpService {
             switch (sep < 0 ? alvo : alvo.substring(0, sep)) {
                 case "PCA" -> {
                     planejamento.pca(e.getPcaId()).publicadoNoPncp(sequencial);
-                    itens.stream().filter(i -> !i.isExcluido()).forEach(ItemPca::enviadoAoPncp);
+                    lotes(itens).stream().findFirst().ifPresent(l -> l.forEach(ItemPca::enviadoAoPncp));
                 }
-                case "PCA_ITENS" -> itens.stream()
-                        .filter(i -> !i.isExcluido() && i.getPncpSituacao() == SituacaoPncpItem.NAO_ENVIADO)
-                        .forEach(ItemPca::enviadoAoPncp);
+                // Os grupos saem em ordem: o que acabou de sair é sempre o primeiro dos pendentes
+                case "PCA_ITENS" -> lotes(itens).stream().findFirst().ifPresent(l -> l.forEach(ItemPca::enviadoAoPncp));
                 case "PCA_ITEM" -> itens.stream().filter(i -> i.getId().equals(id)).forEach(ItemPca::enviadoAoPncp);
                 default -> throw new IllegalStateException("Alvo desconhecido: " + alvo);
             }

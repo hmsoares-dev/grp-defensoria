@@ -7,7 +7,7 @@ import { ErroApi } from '../../api/cliente'
 import { useAcesso } from '../inicio/usuario'
 import { useUnidadesGestoras } from '../receita/arrecadacao'
 import { formatarData } from '../receita/formato'
-import { textoEnvio, useAtualizarDominios, useDominios, useSalvarUnidadePncp, useSituacaoPncp, useTodosEnvios } from './licitacoes'
+import { textoEnvio, useAtualizarCatalogo, useAtualizarDominios, useCatalogo, useDominios, useSalvarUnidadePncp, useSituacaoPncp, useTodosEnvios } from './licitacoes'
 
 const $q = useQuasar()
 const situacao = useSituacaoPncp()
@@ -17,6 +17,9 @@ const envios = useTodosEnvios()
 const salvar = useSalvarUnidadePncp()
 const atualizar = useAtualizarDominios()
 const pode = useAcesso('licitacoes.pncp')
+const podeCatalogo = useAcesso('pca.aprovacao')
+const catalogo = useCatalogo()
+const atualizarCatalogo = useAtualizarCatalogo()
 
 const status = computed(() => situacao.data.value?.status ?? null)
 const formUg = reactive<Record<number, { cnpjOrgao: string; codigoUnidade: string }>>({})
@@ -27,7 +30,7 @@ watch(
   ([ugs, s]) => {
     for (const u of ugs ?? []) {
       const c = s?.unidades.find((x) => x.unidadeGestoraId === u.id)
-      formUg[u.id] = { cnpjOrgao: c?.cnpjOrgao ?? '', codigoUnidade: c?.codigoUnidade ?? u.codigo }
+      formUg[u.id] = { cnpjOrgao: c?.cnpjOrgao ?? '', codigoUnidade: c?.codigoUnidade ?? '' }
     }
   },
   { immediate: true },
@@ -40,6 +43,16 @@ async function gravar(ugId: number) {
     $q.notify({ type: 'positive', message: 'Dados da UG no PNCP salvos.' })
   } catch (e) {
     erro.value = e instanceof ErroApi ? e.message : 'Não foi possível salvar.'
+  }
+}
+
+async function carregarCatalogo() {
+  erro.value = null
+  try {
+    const r = await atualizarCatalogo.mutateAsync()
+    $q.notify({ type: 'positive', message: `Catálogo atualizado: ${r.MATERIAL} classes de material e ${r.SERVICO} grupos de serviço.` })
+  } catch (e) {
+    erro.value = e instanceof ErroApi ? e.message : 'Não foi possível atualizar.'
   }
 }
 
@@ -104,12 +117,12 @@ const { linhas: enviosRecentes, ordenacao } = useOrdenacao(() => envios.data.val
 
     <div class="bloco">
       <h2 class="subtitulo">Unidades Gestoras no PNCP</h2>
-      <p class="texto-secundario">CNPJ do órgão e código da unidade cadastrada no PNCP, usados em todos os envios da UG.</p>
+      <p class="texto-secundario">CNPJ do órgão e código da unidade cadastrada no PNCP (a UASG do Compras.gov.br, ex.: 990037), usados em todos os envios da UG.</p>
       <div v-for="u in unidades.data.value" :key="u.id" class="row q-col-gutter-sm items-center q-mb-sm">
         <div class="col-12 col-md-5">{{ u.codigo }} · {{ u.nome }}</div>
         <template v-if="formUg[u.id]">
           <q-input v-model="formUg[u.id]!.cnpjOrgao" class="col-6 col-md-3" label="CNPJ do órgão" outlined dense :readonly="!pode.editar.value" />
-          <q-input v-model="formUg[u.id]!.codigoUnidade" class="col-4 col-md-2" label="Código da unidade" outlined dense :readonly="!pode.editar.value" />
+          <q-input v-model="formUg[u.id]!.codigoUnidade" class="col-4 col-md-2" label="Código da unidade (UASG)" outlined dense :readonly="!pode.editar.value" />
           <div class="col-2 col-md-2">
             <q-btn v-if="pode.editar.value" outline color="primary" icon="sym_r_save" label="Salvar" @click="gravar(u.id)" />
           </div>
@@ -130,6 +143,21 @@ const { linhas: enviosRecentes, ordenacao } = useOrdenacao(() => envios.data.val
           </div>
         </q-expansion-item>
       </q-list>
+    </div>
+
+    <div class="bloco">
+      <div class="row items-center justify-between">
+        <h2 class="subtitulo">Classes de material e grupos de serviço</h2>
+        <q-btn v-if="podeCatalogo.editar.value" outline color="primary" icon="sym_r_sync" label="Atualizar do Compras.gov.br" :loading="atualizarCatalogo.isPending.value" @click="carregarCatalogo" />
+      </div>
+      <p class="texto-secundario q-mb-none">
+        O PNCP exige a classe (CATMAT) ou o grupo (CATSER) em cada item do PCA.
+        {{
+          catalogo.data.value?.length
+            ? `${catalogo.data.value.filter((c) => c.tipo === 'MATERIAL').length} classes e ${catalogo.data.value.filter((c) => c.tipo === 'SERVICO').length} grupos carregados.`
+            : 'Lista ainda não carregada: atualize para escolher a classe numa lista, em vez de digitar o código e o nome.'
+        }}
+      </p>
     </div>
 
     <div class="bloco">

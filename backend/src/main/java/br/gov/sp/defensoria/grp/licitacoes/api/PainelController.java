@@ -79,7 +79,7 @@ class PainelController {
         long atrasados = itens.stream().filter(i -> exec.get(i.getId()).execucao() == Execucao.NAO_INICIADO
                 && i.getDataDesejada().isBefore(hoje.plusDays(90))).count();
         if (atrasados > 0) {
-            avisos.add(new Aviso("PCA", atrasados + " item(ns) do PCA com data desejada nos próximos 90 dias (ou já vencida) ainda sem processo de contratação.",
+            avisos.add(new Aviso("PCA", atrasados + " item(ns) do PCA com data da conclusão da contratação nos próximos 90 dias (ou já vencida) ainda sem processo de contratação.",
                     pcas.size() == 1 ? "/pca/planos/" + pcas.getFirst().getId() : "/pca"));
         }
 
