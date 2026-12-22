@@ -20,11 +20,13 @@ import org.springframework.data.jpa.repository.Query;
 
 interface DemandaRepository extends JpaRepository<Demanda, Long> {
 
-    @Query("select coalesce(max(d.numero), 0) from Demanda d where d.unidadeGestora.id = :ugId and d.ano = :ano")
+    @Query("select coalesce(max(d.numero), 0) from Demanda d where d.unidadeGestora.id = :ugId and d.anoDocumento = :ano")
     int ultimoNumero(Long ugId, short ano);
 
+    boolean existsByUnidadeGestoraIdAndAnoDocumentoAndNumero(Long ugId, short ano, int numero);
+
     @Query("select d from Demanda d join fetch d.unidadeGestora where (:ano is null or d.ano = :ano) "
-            + "order by d.ano desc, d.numero desc")
+            + "order by d.ano desc, d.anoDocumento desc, d.numero desc")
     List<Demanda> listar(Short ano);
 }
 

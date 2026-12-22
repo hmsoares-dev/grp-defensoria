@@ -14,7 +14,8 @@ public class UnidadePncp extends EntidadeAuditavel {
     @Column(name = "unidade_gestora_id", nullable = false, updatable = false)
     private Long unidadeGestoraId;
 
-    @Column(name = "cnpj_orgao", nullable = false, length = 14)
+    /** Nulo quando só o código da unidade (UASG) é conhecido; sem o CNPJ nada é enviado. */
+    @Column(name = "cnpj_orgao", length = 14)
     private String cnpjOrgao;
 
     @Column(name = "codigo_unidade", nullable = false, length = 20)
@@ -33,7 +34,7 @@ public class UnidadePncp extends EntidadeAuditavel {
             throw new RegraNegocioException("O CNPJ do órgão tem 14 dígitos.");
         }
         this.cnpjOrgao = c;
-        this.codigoUnidade = Textos.obrigatorio(codigoUnidade, 20, "O código da unidade compradora no PNCP");
+        this.codigoUnidade = Textos.obrigatorio(codigoUnidade, 20, "O código da unidade no PNCP (UASG)");
     }
 
     public Long getUnidadeGestoraId() {

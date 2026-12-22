@@ -2,16 +2,17 @@ import { fireEvent, screen } from '@testing-library/vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderizar, usuarioTeste } from '../../test/renderizar'
 import { urlModeloDemandas, urlPlanilhaDemandas } from '../licitacoes/licitacoes'
+import DemandaPage from './DemandaPage.vue'
 import DemandasPage from './DemandasPage.vue'
 
 afterEach(() => vi.restoreAllMocks())
 
 function demanda(id: number, numero: number, objeto: string, valorTotal: number) {
   return {
-    id, ano: 2027, numero, numeroAno: `${numero}/2027`, unidadeGestora: { id: 1, codigo: '420101', nome: 'DPG', sigla: 'DPG' },
-    unidadeRequisitante: 'Regional', responsavel: 'Ana', objeto, justificativa: 'x', categoriaPca: 1, categoria: 'Material',
+    id, ano: 2027, numero, numeroAno: `${numero}/2026`, unidadeGestora: { id: 1, codigo: '420101', nome: 'DPG', sigla: 'DPG' },
+    uasg: '990037', anoDocumento: 2026, unidadeRequisitante: 'Regional', responsaveis: [], objeto, justificativa: 'x', categoria: 'Material',
     dataDesejada: '2027-03-01', prioridade: 'ALTA', contratacaoVigente: null, situacao: 'RASCUNHO', enviadaEm: null,
-    analisadaEm: null, analisadaPor: null, parecerAnalise: null, valorTotal, itens: [], criadoPor: 'ana', criadoEm: '2026-12-21T10:00:00Z',
+    analisadaEm: null, analisadaPor: null, parecerAnalise: null, valorTotal, itens: [], acompanhamentos: [], relacionadas: [], relacionadaPor: [], editadoPor: 'ana', criadoPor: 'ana', criadoEm: '2026-12-21T10:00:00Z',
   }
 }
 
@@ -36,11 +37,32 @@ describe('planilhas do PCA', () => {
     expect(await screen.findByRole('button', { name: /Importar planilha/ })).toBeTruthy()
 
     const ordem = () => screen.getAllByText(/^(Cadeiras|Notebooks|Toner)$/).map((e) => e.textContent?.trim().split(' ')[0])
-    await fireEvent.click(screen.getByText('Valor estimado'))
+    await fireEvent.click(screen.getByText('Valor total'))
     expect(ordem()).toEqual(['Toner', 'Cadeiras', 'Notebooks'])
-    await fireEvent.click(screen.getByText('Valor estimado'))
+    await fireEvent.click(screen.getByText('Valor total'))
     expect(ordem()).toEqual(['Notebooks', 'Cadeiras', 'Toner'])
-    await fireEvent.click(screen.getByText('Demanda'))
+    await fireEvent.click(screen.getByText('Nº do DFD'))
     expect(ordem()).toEqual(['Toner', 'Cadeiras', 'Notebooks'])
+  })
+
+  it('DFD: seções do documento do Compras.gov.br e classe escolhida no catálogo', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      const u = String(url)
+      if (u.endsWith('/usuario-atual')) return new Response(JSON.stringify(usuarioTeste('GESTOR', 'teste', { acessos: { pca: 'COMPLETO', 'pca.demandas': 'COMPLETO' } })))
+      if (u.endsWith('/pca/catalogo')) return new Response(JSON.stringify([{ tipo: 'MATERIAL', codigo: '7025', nome: 'EQUIPAMENTOS DE ENTRADA DE DADOS' }]))
+      if (u.endsWith('/licitacoes/dominios')) return new Response(JSON.stringify({ tabelas: {}, secoes: [] }))
+      return new Response('[]')
+    })
+    await renderizar(DemandaPage)
+    for (const t of ['1. Informações gerais', '2. Justificativa de necessidade', '3.1 Materiais', '3.2 Serviços', '4. Responsáveis'])
+      expect(await screen.findByText(t)).toBeTruthy()
+    expect(screen.getByLabelText('Área requisitante *')).toBeTruthy()
+    expect(screen.getByLabelText('Data da conclusão da contratação *')).toBeTruthy()
+    await fireEvent.click(await screen.findByLabelText('Classe *'))
+    await fireEvent.click(await screen.findByText('EQUIPAMENTOS DE ENTRADA DE DADOS (7025)'))
+    expect((screen.getByLabelText('Classe *') as HTMLInputElement).value).toContain('7025')
+    // Sem catálogo de serviços, o grupo é digitado
+    await fireEvent.click(await screen.findByText('Adicionar serviço'))
+    expect(await screen.findByLabelText('Grupo (nome) *')).toBeTruthy()
   })
 })

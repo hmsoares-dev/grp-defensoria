@@ -58,7 +58,7 @@ async function confirmar() {
     }
     $q.notify({
       type: 'positive',
-      message: `${r.criadas.length} demanda(s) importada(s): ${r.criadas.map((d) => d.numeroAno).join(', ')}${enviar.value ? ', já enviadas para análise' : ', em rascunho'}.`,
+      message: `${r.criadas.length} DFD(s) importado(s): ${r.criadas.map((d) => d.numeroAno).join(', ')}${enviar.value ? ', já enviados para análise' : ', em rascunho'}.`,
     })
     aberto.value = false
   } catch (e) {
@@ -70,10 +70,10 @@ async function confirmar() {
 <template>
   <q-dialog v-model="aberto">
     <q-card style="min-width: min(640px, 95vw)">
-      <q-card-section><div class="text-h6">Importar demandas de planilha do Excel</div></q-card-section>
+      <q-card-section><div class="text-h6">Importar DFDs de planilha do Excel</div></q-card-section>
       <q-card-section class="q-gutter-y-md">
         <p class="q-mb-none">
-          Preencha a planilha modelo com uma linha por item. As linhas com o mesmo "Nº da demanda" viram uma só demanda.
+          Preencha a planilha modelo com uma linha por item. As linhas com o mesmo "Nº do DFD" viram um só DFD. Número completo, como 40/2026, é mantido.
           Se houver algum erro, nada é importado e a lista do que corrigir aparece aqui.
         </p>
         <q-btn outline no-caps color="primary" icon="sym_r_download" label="Baixar planilha modelo" @click="baixarModelo" />
@@ -93,7 +93,7 @@ async function confirmar() {
         <q-file v-model="arquivo" accept=".xlsx,.xls" label="Planilha preenchida (.xlsx) *" outlined dense clearable>
           <template #prepend><q-icon name="sym_r_upload_file" /></template>
         </q-file>
-        <q-checkbox v-model="enviar" label="Enviar as demandas para análise logo depois de importar" />
+        <q-checkbox v-model="enviar" label="Enviar os DFDs para análise logo depois de importar" />
         <p v-if="erro" role="alert" class="texto-alerta q-mb-none">{{ erro }}</p>
         <div v-if="erros.length" role="alert" class="erros">
           <strong>Nada foi importado. Corrija a planilha e envie de novo:</strong>

@@ -43,6 +43,10 @@ public class Pca extends EntidadeAuditavel {
     @Column(name = "ato_aprovacao", length = 300)
     private String atoAprovacao;
 
+    /** Autoridade competente que aprovou o plano (nome e cargo). */
+    @Column(name = "autoridade_aprovacao", length = 200)
+    private String autoridadeAprovacao;
+
     @Column(name = "aprovado_por", length = 100)
     private String aprovadoPor;
 
@@ -88,7 +92,7 @@ public class Pca extends EntidadeAuditavel {
         }
     }
 
-    public void aprovar(LocalDate data, String ato, String login, LocalDate hoje) {
+    public void aprovar(LocalDate data, String ato, String autoridade, String login, LocalDate hoje) {
         if (situacao != SituacaoPca.ELABORACAO) {
             throw new RegraNegocioException("O PCA " + ano + " já está " + (situacao == SituacaoPca.APROVADO ? "aprovado." : "publicado."));
         }
@@ -97,6 +101,7 @@ public class Pca extends EntidadeAuditavel {
             throw new RegraNegocioException("A data da aprovação não pode ser futura.");
         }
         this.atoAprovacao = Textos.obrigatorio(ato, 300, "O ato de aprovação (ex.: Ato DPG nº ...)");
+        this.autoridadeAprovacao = Textos.obrigatorio(autoridade, 200, "A autoridade competente que aprovou (nome e cargo)");
         this.aprovadoPor = login;
         this.situacao = SituacaoPca.APROVADO;
     }
@@ -128,6 +133,7 @@ public class Pca extends EntidadeAuditavel {
         situacao = SituacaoPca.ELABORACAO;
         dataAprovacao = null;
         atoAprovacao = null;
+        autoridadeAprovacao = null;
         aprovadoPor = null;
     }
 
@@ -169,6 +175,10 @@ public class Pca extends EntidadeAuditavel {
 
     public String getAtoAprovacao() {
         return atoAprovacao;
+    }
+
+    public String getAutoridadeAprovacao() {
+        return autoridadeAprovacao;
     }
 
     public String getAprovadoPor() {

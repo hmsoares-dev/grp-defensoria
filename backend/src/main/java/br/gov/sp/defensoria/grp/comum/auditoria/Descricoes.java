@@ -105,6 +105,7 @@ final class Descricoes {
             Map.entry("Servico", "Serviço do imóvel"),
             Map.entry("Vistoria", "Vistoria"),
             // Planejamento e Licitações
+            Map.entry("AcompanhamentoDemanda", "Acompanhamento do DFD"),
             Map.entry("ArquivoProcesso", "Arquivo da licitação"),
             Map.entry("Cotacao", "Cotação da pesquisa de preços"),
             Map.entry("Demanda", "Demanda (DFD)"),
@@ -177,7 +178,7 @@ final class Descricoes {
      * Despesa sem contrato ou de Atas, conforme o registro a que pertencem.
      */
     /** Classes do pacote licitacoes que pertencem ao módulo Plano de Contratações Anual. */
-    private static final Set<String> DO_PCA = Set.of("Demanda", "ItemDemanda", "Pca", "ItemPca");
+    private static final Set<String> DO_PCA = Set.of("Demanda", "ItemDemanda", "AcompanhamentoDemanda", "Pca", "ItemPca");
 
     static Area modulo(Class<?> classe, String[] propriedades, Object[] estado) {
         String nome = classe.getSimpleName();

@@ -117,6 +117,17 @@ class LicitacoesApiIT {
 
     @TestConfiguration(proxyBeanMethods = false)
     static class PncpFalso {
+        /** Mesmo formato dos dados abertos do Compras.gov.br; as classes vêm em duas páginas. */
+        @Bean
+        @Primary
+        br.gov.sp.defensoria.grp.licitacoes.pncp.ClienteCompras clienteComprasFalso() {
+            return caminho -> new br.gov.sp.defensoria.grp.licitacoes.pncp.ClientePncp.Resposta(200, caminho.contains("consultarGrupoServico")
+                    ? "{\"resultado\":[{\"codigoGrupo\":164,\"nomeGrupo\":\"SERVIÇOS  DE COMPUTAÇÃO EM NUVEM\",\"statusGrupo\":true}],\"paginasRestantes\":0}"
+                    : caminho.endsWith("pagina=1")
+                    ? "{\"resultado\":[{\"codigoClasse\":7025,\"nomeClasse\":\"EQUIPAMENTOS DE ENTRADA DE DADOS\",\"statusClasse\":true}],\"paginasRestantes\":1}"
+                    : "{\"resultado\":[{\"codigoClasse\":8115,\"nomeClasse\":\"CAIXAS, CAIXOTES E ENGRADADOS\",\"statusClasse\":true}],\"paginasRestantes\":0}", null);
+        }
+
         @Bean
         @Primary
         ClienteFalso clientePncpFalso() {
@@ -129,6 +140,9 @@ class LicitacoesApiIT {
 
     @Autowired
     ClienteFalso pncp;
+
+    @Autowired
+    org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     static RequestPostProcessor gestor() {
         return jwt().jwt(j -> j.subject("gestor.licitacoes")).authorities(new SimpleGrantedAuthority("ROLE_GESTOR"));
@@ -185,15 +199,23 @@ class LicitacoesApiIT {
 
         // 1. A Unidade registra a demanda (DFD) e envia
         String demanda = """
-                {"unidadeGestoraId":%d,"ano":%d,"unidadeRequisitante":"Regional Campinas","responsavel":"Maria Silva",
+                {"unidadeGestoraId":%d,"ano":%d,"numeroDfd":"40/%d","unidadeRequisitante":"Regional Campinas",
+                 "responsaveis":[{"nome":"Maria Silva","cargo":"Coordenadora"}],
                  "objeto":"Aquisição de cadeiras ergonômicas","justificativa":"Cadeiras atuais quebradas",
-                 "categoriaPca":1,"dataDesejada":"%d-11-30","prioridade":"ALTA",
-                 "itens":[{"tipo":"MATERIAL","codigoCatalogo":"150741","descricao":"Cadeira giratória com braços",
+                 "dataDesejada":"%d-11-30","prioridade":"ALTA",
+                 "itens":[{"tipo":"MATERIAL","classificacaoSuperiorNome":"Mobiliário para escritório","codigoCatalogo":"150741","descricao":"Cadeira giratória com braços",
                            "unidadeFornecimento":"Unidade","quantidade":40,"valorUnitario":850.50}]}
-                """.formatted(ug, ano, ano);
+                """.formatted(ug, ano, ano - 1, ano);
         String dem = json(enviar(post("/api/v1/pca/demandas"), requisitante(), demanda).andExpect(status().isCreated()));
         long demId = id(dem, "$.id");
         assertThat(((Number) JsonPath.read(dem, "$.valorTotal")).doubleValue()).isEqualTo(34020.0);
+        // O número é o do DFD (ano do documento), não o do PCA; o mesmo número não entra duas vezes
+        assertThat((String) JsonPath.read(dem, "$.numeroAno")).isEqualTo("40/" + (ano - 1));
+        assertThat((String) JsonPath.read(dem, "$.uasg")).isEqualTo("990037");
+        recusa(post("/api/v1/pca/demandas"), requisitante(), demanda, "Já existe o DFD 40/");
+        // Salvar de novo regrava os mesmos itens
+        enviar(put("/api/v1/pca/demandas/" + demId), requisitante(), demanda).andExpect(status().isOk())
+                .andExpect(jsonPath("$.itens.length()").value(1)).andExpect(jsonPath("$.responsaveis[0].cargo").value("Coordenadora"));
         recusa(post("/api/v1/pca/demandas/" + demId + "/analise"), gestor(), "{\"decisao\":\"INCLUIR_NO_PCA\"}",
                 "Só uma demanda enviada");
         mvc.perform(post("/api/v1/pca/demandas/" + demId + "/envio").with(requisitante()))
@@ -216,9 +238,19 @@ class LicitacoesApiIT {
 
         // 3. Aprova e publica no PNCP (precisa do CNPJ e da unidade)
         recusa(post("/api/v1/pca/planos/" + pcaId + "/pncp"), gestor(), "", "Aprove o PCA");
-        enviar(post("/api/v1/pca/planos/" + pcaId + "/aprovacao"), operador(), "{\"data\":\"" + LocalDate.now() + "\",\"ato\":\"Ato DPG 1\"}")
+        enviar(post("/api/v1/pca/planos/" + pcaId + "/aprovacao"), operador(), "{\"data\":\"" + LocalDate.now() + "\",\"ato\":\"Ato DPG 1\",\"autoridade\":\"Defensora Pública-Geral\"}")
                 .andExpect(status().isForbidden());
-        enviar(post("/api/v1/pca/planos/" + pcaId + "/aprovacao"), gestor(), "{\"data\":\"" + LocalDate.now() + "\",\"ato\":\"Ato DPG 1\"}")
+        // Sem o código da classe o PNCP recusa: não dá para aprovar até completar
+        String aprovacao = "{\"data\":\"" + LocalDate.now() + "\",\"ato\":\"Ato DPG 1\",\"autoridade\":\"Defensora Pública-Geral\"}";
+        recusa(post("/api/v1/pca/planos/" + pcaId + "/aprovacao"), gestor(), aprovacao, "falta o código da classe");
+        enviar(put("/api/v1/pca/planos/" + pcaId + "/itens/" + itemPcaId), gestor(), """
+                {"categoriaPca":1,"catalogo":1,"tipo":"MATERIAL","classificacaoSuperiorCodigo":"7110",
+                 "classificacaoSuperiorNome":"Mobiliário para escritório","quantidade":40,"valorUnitario":850.5,
+                 "dataDesejada":"%d-11-30","grupoContratacaoCodigo":"990037-40/%d"}
+                """.formatted(ano, ano - 1)).andExpect(status().isOk());
+        recusa(post("/api/v1/pca/planos/" + pcaId + "/aprovacao"), gestor(), aprovacao.replace("Defensora Pública-Geral", ""),
+                "autoridade competente");
+        enviar(post("/api/v1/pca/planos/" + pcaId + "/aprovacao"), gestor(), "{\"data\":\"" + LocalDate.now() + "\",\"ato\":\"Ato DPG 1\",\"autoridade\":\"Defensora Pública-Geral\"}")
                 .andExpect(jsonPath("$.resumo.situacao").value("APROVADO"));
         recusa(post("/api/v1/pca/planos/" + pcaId + "/pncp"), gestor(), "", "Cadastre o CNPJ");
         enviar(put("/api/v1/licitacoes/pncp/unidades/" + ug), gestor(), "{\"cnpjOrgao\":\"08.036.157/0001-89\",\"codigoUnidade\":\"420030\"}")
@@ -228,7 +260,9 @@ class LicitacoesApiIT {
                 .andExpect(jsonPath("$[0].endereco").value("/v1/orgaos/08036157000189/pca"));
         String r = json(mvc.perform(post("/api/v1/pca/planos/" + pcaId + "/pncp").with(gestor())).andExpect(status().isOk()));
         assertThat((Boolean) JsonPath.read(r, "$.sucesso")).isTrue();
-        assertThat(pncp.chamadas.getFirst().corpo()).contains("\"codigoUnidade\":\"420030\"", "\"classificacaoCatalogo\":1");
+        assertThat(pncp.chamadas.getFirst().corpo()).contains("\"codigoUnidade\":\"420030\"", "\"classificacaoCatalogo\":1",
+                "\"classificacaoSuperiorCodigo\":\"7110\"", "\"unidadeFornecimento\":\"Unidade\"", "\"grupoContratacaoCodigo\":\"990037-40/" + (ano - 1))
+                .doesNotContain("null", "\"descricao\"");
         mvc.perform(get("/api/v1/pca/planos/" + pcaId).with(consulta()))
                 .andExpect(jsonPath("$.resumo.pncpSequencial").value(pncp.sequencial))
                 .andExpect(jsonPath("$.resumo.pncpPendente").value(false));
@@ -257,7 +291,7 @@ class LicitacoesApiIT {
         enviar(put("/api/v1/pca/planos/" + pcaId + "/itens/" + itemPcaId), gestor(),
                 item.formatted(ano, ",\"justificativa\":\"Nova Unidade inaugurada\"")).andExpect(status().isOk());
         recusa(post("/api/v1/pca/planos/" + pcaId + "/pncp"), gestor(), "", "Aprove o PCA");
-        enviar(post("/api/v1/pca/planos/" + pcaId + "/aprovacao"), gestor(), "{\"data\":\"" + LocalDate.now() + "\",\"ato\":\"Ato DPG 2\"}")
+        enviar(post("/api/v1/pca/planos/" + pcaId + "/aprovacao"), gestor(), "{\"data\":\"" + LocalDate.now() + "\",\"ato\":\"Ato DPG 2\",\"autoridade\":\"Defensora Pública-Geral\"}")
                 .andExpect(jsonPath("$.resumo.situacao").value("APROVADO"));
         pncp.chamadas.clear();
         mvc.perform(post("/api/v1/pca/planos/" + pcaId + "/pncp").with(gestor())).andExpect(jsonPath("$.sucesso").value(true));
@@ -405,7 +439,7 @@ class LicitacoesApiIT {
                  "classificacaoSuperiorNome":"Mobiliário","codigoItem":"1","descricao":"Mesa","unidadeFornecimento":"Unidade",
                  "quantidade":5,"valorUnitario":10,"dataDesejada":"%d-11-30"}
                 """.formatted(ano)).andExpect(status().is2xxSuccessful());
-        enviar(post("/api/v1/pca/planos/" + pca + "/aprovacao"), gestor(), "{\"data\":\"" + LocalDate.now() + "\",\"ato\":\"Ato 1\"}")
+        enviar(post("/api/v1/pca/planos/" + pca + "/aprovacao"), gestor(), "{\"data\":\"" + LocalDate.now() + "\",\"ato\":\"Ato 1\",\"autoridade\":\"Defensora Pública-Geral\"}")
                 .andExpect(status().isOk());
         return pca;
     }
@@ -477,7 +511,7 @@ class LicitacoesApiIT {
         long itemId = id(json(mvc.perform(get("/api/v1/pca/planos/" + pca).with(consulta()))), "$.itens[0].id");
         enviar(put("/api/v1/pca/planos/" + pca + "/itens/" + itemId), gestor(), item.formatted("Mesa grande", ano)).andExpect(status().isOk());
         enviar(post("/api/v1/pca/planos/" + pca + "/itens"), gestor(), item.formatted("Armário", ano)).andExpect(status().is2xxSuccessful());
-        enviar(post("/api/v1/pca/planos/" + pca + "/aprovacao"), gestor(), "{\"data\":\"" + LocalDate.now() + "\",\"ato\":\"Ato 2\"}")
+        enviar(post("/api/v1/pca/planos/" + pca + "/aprovacao"), gestor(), "{\"data\":\"" + LocalDate.now() + "\",\"ato\":\"Ato 2\",\"autoridade\":\"Defensora Pública-Geral\"}")
                 .andExpect(status().isOk());
         pncp.chamadas.clear();
         pncp.proxima = () -> {
@@ -559,16 +593,18 @@ class LicitacoesApiIT {
         int ano = LocalDate.now().getYear() + 1;
         byte[] modelo = xlsx(mvc.perform(get("/api/v1/pca/demandas/planilha-modelo?ano=" + ano).with(requisitante())));
         try (Workbook wb = WorkbookFactory.create(new ByteArrayInputStream(modelo))) {
-            assertThat(wb.getSheet("Demandas").getRow(0).getCell(0).getStringCellValue()).isEqualTo("Nº da demanda *");
+            assertThat(wb.getSheet("Demandas").getRow(0).getCell(0).getStringCellValue()).isEqualTo("Nº do DFD *");
             assertThat(wb.getSheet("Demandas").getDataValidations()).isNotEmpty();
             assertThat(wb.getSheet("Instruções")).isNotNull();
         }
 
+        // Nº, área, conclusão, objeto, justificativa, prioridade, responsáveis, vigente, tipo, classe, código da classe,
+        // PDM, descrição, código, categoria, unidade, qtd, valor
         Object[][] comErro = {
-                {"A", "Regional Santos", "Ana", "Toner", "Impressoras", "Material", "15/03/" + ano, "Urgente", null,
-                        "Material", "1234", "Toner preto", "Unidade", 10, "89,90"},
-                {"B", "Regional Santos", "Ana", "Limpeza", "Sede nova", "Categoria X", "15/03/" + (ano - 1), "Alta",
-                        null, "Serviço", null, "Limpeza", "Mês", 12, 0},
+                {"A", "Regional Santos", "15/03/" + ano, "Toner", "Impressoras", "Urgente", "Ana", null, "Material",
+                        "Suprimentos", "7045", null, "Toner preto", "1234", null, "Unidade", 10, "89,90"},
+                {"B", "Regional Santos", "15/03/" + (ano - 1), "Limpeza", "Sede nova", "Alta", "Ana", null, "Serviço",
+                        "Serviços de limpeza", "853", null, "Limpeza", null, "Categoria X", "Mês", 12, 0},
         };
         String r = json(mvc.perform(multipart("/api/v1/pca/demandas/importacao")
                 .file(new MockMultipartFile("arquivo", "d.xlsx", null, preencher(modelo, comErro)))
@@ -577,12 +613,12 @@ class LicitacoesApiIT {
         List<String> erros = JsonPath.read(r, "$.erros");
         assertThat(erros).anyMatch(e -> e.startsWith("Linha 2, Prioridade"))
                 .anyMatch(e -> e.startsWith("Linha 3, Categoria"))
-                .anyMatch(e -> e.startsWith("Linha 3, Valor unitário estimado"));
+                .anyMatch(e -> e.startsWith("Linha 3, Val. unit."));
         assertThat((List<?>) JsonPath.read(r, "$.criadas")).isEmpty();
 
         // Data fora do ano: o erro vem da própria demanda, com o número da linha
-        Object[][] foraDoAno = {{"1", "Regional Santos", "Ana", "Toner", "Impressoras", "Material", "15/03/" + (ano - 1),
-                "Alta", null, "Material", "1234", "Toner preto", "Unidade", 10, "89,90"}};
+        Object[][] foraDoAno = {{"1", "Regional Santos", "15/03/" + (ano - 1), "Toner", "Impressoras", "Alta", "Ana",
+                null, "Material", "Suprimentos", "7045", null, "Toner preto", "1234", null, "Unidade", 10, "89,90"}};
         r = json(mvc.perform(multipart("/api/v1/pca/demandas/importacao")
                 .file(new MockMultipartFile("arquivo", "d.xlsx", null, preencher(modelo, foraDoAno)))
                 .param("unidadeGestoraId", String.valueOf(ug)).param("ano", String.valueOf(ano)).with(requisitante())));
@@ -591,10 +627,10 @@ class LicitacoesApiIT {
 
         // Mesma demanda com dados diferentes na segunda linha: não escolhe por conta própria
         Object[][] divergente = {
-                {"1", "Regional Santos", "Ana", "Toner", "Impressoras", "Material", "15/03/" + ano, "Alta", null,
-                        "Material", "1234", "Toner preto", "Unidade", 10, "89,90"},
-                {"1", "regional  santos", "Ana", "Toner", "Outra justificativa", "Material", "2027-03-15".replace("2027", "" + ano),
-                        "Baixa", "Contrato 1", "Material", "1235", "Toner azul", "Unidade", 10, "89,90"}};
+                {"1", "Regional Santos", "15/03/" + ano, "Toner", "Impressoras", "Alta", "Ana", null, "Material",
+                        "Suprimentos", "7045", null, "Toner preto", "1234", null, "Unidade", 10, "89,90"},
+                {"1", "regional  santos", ano + "-03-15", "Toner", "Outra justificativa", "Baixa", "Ana", "Contrato 1",
+                        "Material", "Suprimentos", "7045", null, "Toner azul", "1235", null, "Unidade", 10, "89,90"}};
         r = json(mvc.perform(multipart("/api/v1/pca/demandas/importacao")
                 .file(new MockMultipartFile("arquivo", "d.xlsx", null, preencher(modelo, divergente)))
                 .param("unidadeGestoraId", String.valueOf(ug)).param("ano", String.valueOf(ano)).with(requisitante())));
@@ -603,11 +639,13 @@ class LicitacoesApiIT {
                 .anyMatch(e -> e.startsWith("Linha 3, Prioridade")).anyMatch(e -> e.startsWith("Linha 3, Contratação vigente"));
 
         Object[][] certas = {
-                {"1", "Regional Santos", "Ana Lima", "Suprimentos de impressão", "Impressoras novas", "Material",
-                        "15/03/" + ano, "Alta", null, "Material", "1234", "Toner preto", "Unidade", 10, "89,90"},
-                {"1", null, null, null, null, null, null, null, null, "M", "1235", "Toner colorido", "Unidade", 5, 120},
-                {"2", "Sede", "Bruno", "Limpeza da sede nova", "Prédio novo", "Serviço", "01/02/" + ano, "Média",
-                        "Contrato 1/2024", "Serviço", null, "Limpeza e conservação", "Mês", 12, "R$ 10.000,00"},
+                {"1", "Regional Santos", "15/03/" + ano, "Suprimentos de impressão", "Impressoras novas", "Alta",
+                        "Ana Lima, Diretora; Rui", null, "Material", "Suprimentos", "7045", null, "Toner preto", "1234",
+                        null, "Unidade", 10, "89,90"},
+                {"1", null, null, null, null, null, null, null, "M", "Suprimentos", "7045", "Toner", null, "1235", null, null, 5, 120},
+                {"18/" + (ano - 1), "Sede", "01/02/" + ano, "Limpeza da sede nova", "Prédio novo", "Média", null,
+                        "Contrato 1/2024", "Serviço", "Serviços de limpeza", "853", null, "Limpeza e conservação", null,
+                        null, "Mês", 12, "R$ 10.000,00"},
         };
         r = json(mvc.perform(multipart("/api/v1/pca/demandas/importacao")
                 .file(new MockMultipartFile("arquivo", "d.xlsx", null, preencher(modelo, certas)))
@@ -616,15 +654,16 @@ class LicitacoesApiIT {
         assertThat((List<?>) JsonPath.read(r, "$.erros")).isEmpty();
         assertThat((List<?>) JsonPath.read(r, "$.criadas")).hasSize(2);
         assertThat((List<String>) JsonPath.read(r, "$.criadas[*].situacao")).containsOnly("ENVIADA");
-        assertThat((List<Integer>) JsonPath.read(r, "$.criadas[*].numero")).containsExactly(1, 2);
-        assertThat(((Number) JsonPath.read(r, "$.criadas[0].valorTotal")).doubleValue()).isEqualTo(1499.0);
-        assertThat(((Number) JsonPath.read(r, "$.criadas[1].valorTotal")).doubleValue()).isEqualTo(120000.0);
-        assertThat((String) JsonPath.read(r, "$.criadas[1].categoria")).isEqualTo("Serviço");
+        assertThat((List<Integer>) JsonPath.read(r, "$.criadas[*].numero")).containsExactly(18, 19);
+        assertThat((List<String>) JsonPath.read(r, "$.criadas[1].responsaveis[*].nome")).containsExactly("Ana Lima", "Rui");
+        assertThat(((Number) JsonPath.read(r, "$.criadas[1].valorTotal")).doubleValue()).isEqualTo(1499.0);
+        assertThat(((Number) JsonPath.read(r, "$.criadas[0].valorTotal")).doubleValue()).isEqualTo(120000.0);
+        assertThat((String) JsonPath.read(r, "$.criadas[0].categoria")).isEqualTo("Serviço");
 
         // Sem as colunas opcionais também importa (noutra UG, para não mudar as contagens daqui); sem uma obrigatória, não
-        for (String coluna : List.of("Contratação vigente", "Código CATMAT/CATSER", "Quantidade *")) {
-            byte[] semColuna = preencher(modelo, new Object[][] {{"1", "Sede", "Ana", "Toner", "Impressoras", "Material",
-                    "15/03/" + ano, "Alta", null, "Material", null, "Toner preto", "Unidade", 10, "89,90"}});
+        for (String coluna : List.of("Contratação vigente", "Código CATMAT/CATSER", "Qtd *")) {
+            byte[] semColuna = preencher(modelo, new Object[][] {{"1", "Sede", "15/03/" + ano, "Toner", "Impressoras",
+                    "Alta", "Ana", null, "Material", "Suprimentos", null, null, "Toner preto", null, null, "Unidade", 10, "89,90"}});
             try (Workbook wb = WorkbookFactory.create(new ByteArrayInputStream(semColuna)); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
                 Row cab = wb.getSheet("Demandas").getRow(0);
                 cab.forEach(c -> {
@@ -639,7 +678,7 @@ class LicitacoesApiIT {
                     .file(new MockMultipartFile("arquivo", "d.xlsx", null, semColuna))
                     .param("unidadeGestoraId", String.valueOf(idUg("420101"))).param("ano", String.valueOf(ano)).with(requisitante())));
             if (coluna.endsWith("*")) {
-                assertThat((List<String>) JsonPath.read(s, "$.erros")).singleElement().asString().contains("Quantidade");
+                assertThat((List<String>) JsonPath.read(s, "$.erros")).singleElement().asString().contains("Qtd");
             } else {
                 assertThat((List<?>) JsonPath.read(s, "$.criadas")).as(coluna).hasSize(1);
             }
@@ -651,7 +690,7 @@ class LicitacoesApiIT {
         try (Workbook wb = WorkbookFactory.create(new ByteArrayInputStream(demandas))) {
             Sheet aba = wb.getSheet("Demandas");
             assertThat(aba.getLastRowNum()).isEqualTo(4);
-            assertThat(List.of(aba.getRow(3).getCell(4).getStringCellValue(), aba.getRow(4).getCell(4).getStringCellValue()))
+            assertThat(List.of(aba.getRow(3).getCell(5).getStringCellValue(), aba.getRow(4).getCell(5).getStringCellValue()))
                     .containsExactlyInAnyOrder("Suprimentos de impressão", "Limpeza da sede nova");
             assertThat(wb.getSheet("Itens das demandas").getLastRowNum()).isEqualTo(5);
         }
@@ -660,7 +699,7 @@ class LicitacoesApiIT {
         String pca = json(enviar(post("/api/v1/pca/planos"), gestor(),
                 "{\"unidadeGestoraId\":%d,\"ano\":%d}".formatted(ug, ano)).andExpect(status().isCreated()));
         long pcaId = id(pca, "$.resumo.id");
-        long demId = ((Number) JsonPath.read(r, "$.criadas[0].id")).longValue();
+        long demId = ((Number) JsonPath.read(r, "$.criadas[1].id")).longValue();
         enviar(post("/api/v1/pca/demandas/" + demId + "/analise"), gestor(), "{\"decisao\":\"INCLUIR_NO_PCA\"}")
                 .andExpect(status().isOk());
         var resposta = mvc.perform(get("/api/v1/pca/planos/" + pcaId + "/planilha").with(consulta()))
@@ -671,8 +710,69 @@ class LicitacoesApiIT {
             Sheet itens = wb.getSheet("Itens do PCA");
             assertThat(itens.getLastRowNum()).isEqualTo(4);
             assertThat(itens.getRow(3).getCell(9).getStringCellValue()).isEqualTo("Toner preto");
-            assertThat(itens.getRow(4).getCell(19).getStringCellValue()).isEqualTo("1/" + ano);
+            assertThat(itens.getRow(4).getCell(19).getStringCellValue()).isIn("18/" + (ano - 1), "19/" + LocalDate.now().getYear());
         }
+    }
+
+    /** Catálogo do Compras.gov.br, relacionamentos, acompanhamento e PCA maior que o limite do PNCP por envio. */
+    @Test
+    void dfdComoNoComprasEPcaEmLotes() throws Exception {
+        mvc.perform(post("/api/v1/pca/catalogo").with(requisitante())).andExpect(status().isForbidden());
+        mvc.perform(post("/api/v1/pca/catalogo").with(gestor())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.MATERIAL").value(2)).andExpect(jsonPath("$.SERVICO").value(1));
+        mvc.perform(get("/api/v1/pca/catalogo").with(requisitante())).andExpect(jsonPath("$.length()").value(3));
+
+        long ug = idUg("420031");
+        int ano = LocalDate.now().getYear() + 2;
+        String dfd = """
+                {"unidadeGestoraId":%d,"ano":%d,"unidadeRequisitante":"Coordenadoria de Tecnologia da Informação",
+                 "objeto":"Soluções de colaboração","justificativa":"Ampliar a colaboração","dataDesejada":"%d-12-31",
+                 "prioridade":"MEDIA","relacionadas":[%s],
+                 "itens":[{"tipo":"SERVICO","classificacaoSuperiorNome":"Serviços de computação em nuvem","quantidade":1,"valorUnitario":470000},
+                          {"tipo":"MATERIAL","classificacaoSuperiorNome":"Equipamentos de entrada de dados","quantidade":1,"valorUnitario":210000}]}
+                """;
+        String um = json(enviar(post("/api/v1/pca/demandas"), requisitante(), dfd.formatted(ug, ano, ano, "")).andExpect(status().isCreated()));
+        // Materiais e serviços numerados em separado, com o código achado pelo nome no catálogo
+        assertThat((List<Integer>) JsonPath.read(um, "$.itens[*].numero")).containsExactly(1, 1);
+        assertThat((List<String>) JsonPath.read(um, "$.itens[*].classificacaoSuperiorCodigo")).containsExactly("7025", "164");
+        assertThat((String) JsonPath.read(um, "$.numeroAno")).endsWith("/" + LocalDate.now().getYear());
+        long idUm = id(um, "$.id");
+        String dois = json(enviar(post("/api/v1/pca/demandas"), requisitante(), dfd.formatted(ug, ano, ano, idUm)).andExpect(status().isCreated()));
+        long idDois = id(dois, "$.id");
+        mvc.perform(get("/api/v1/pca/demandas/" + idUm).with(requisitante())).andExpect(jsonPath("$.relacionadaPor[0].id").value(idDois));
+        recusa(put("/api/v1/pca/demandas/" + idUm), requisitante(), dfd.formatted(ug, ano, ano, idUm), "ele mesmo");
+        recusa(post("/api/v1/pca/demandas"), requisitante(), dfd.formatted(ug, ano, ano, "").replace("Soluções", "x".repeat(200)), "objeto");
+        mvc.perform(post("/api/v1/pca/demandas/" + idUm + "/envio").with(requisitante())).andExpect(status().isOk());
+        enviar(post("/api/v1/pca/demandas/" + idUm + "/acompanhamentos"), requisitante(), "{\"texto\":\"Aguardando cotação\"}")
+                .andExpect(jsonPath("$.acompanhamentos[0].texto").value("DFD enviado para análise."))
+                .andExpect(jsonPath("$.acompanhamentos[1].texto").value("Aguardando cotação"))
+                .andExpect(jsonPath("$.acompanhamentos[1].em").isNotEmpty());
+        enviar(post("/api/v1/pca/demandas/" + idUm + "/analise"), gestor(), "{\"decisao\":\"INCLUIR_NO_PCA\"}").andExpect(status().isOk());
+        String pcas = json(mvc.perform(get("/api/v1/pca/planos").with(consulta())));
+        long pca = ((List<Integer>) JsonPath.read(pcas, "$[?(@.ano == " + ano + " && @.unidadeGestora.codigo == '420031')].id")).getFirst();
+
+        // Mais itens do que o PNCP aceita num envio, com um buraco na numeração
+        jdbc.update("""
+                INSERT INTO licitacoes.pca_item (pca_id, numero_item, categoria_pca, catalogo, tipo, classificacao_superior_codigo,
+                    classificacao_superior_nome, unidade_fornecimento, quantidade, valor_unitario, valor_total,
+                    valor_orcamento_exercicio, data_desejada, criado_por)
+                SELECT ?, n, 1, 1, 'MATERIAL', '7025', 'Equipamentos', 'Unidade', 1, 1, 1, 1, make_date(?, 6, 30), 'teste'
+                  FROM generate_series(4, 1006) n""", pca, ano);
+        enviar(put("/api/v1/licitacoes/pncp/unidades/" + ug), gestor(), "{\"cnpjOrgao\":\"08.036.157/0001-89\",\"codigoUnidade\":\"990099\"}")
+                .andExpect(status().isOk());
+        enviar(post("/api/v1/pca/planos/" + pca + "/aprovacao"), gestor(), "{\"data\":\"" + LocalDate.now()
+                + "\",\"ato\":\"Ato 3\",\"autoridade\":\"Defensora Pública-Geral\"}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.resumo.autoridadeAprovacao").value("Defensora Pública-Geral"))
+                .andExpect(jsonPath("$.itens[1004].numeroItem").value(1005));
+        mvc.perform(get("/api/v1/pca/planos/" + pca + "/pncp").with(consulta())).andExpect(jsonPath("$.length()").value(2));
+        pncp.chamadas.clear();
+        String r = json(mvc.perform(post("/api/v1/pca/planos/" + pca + "/pncp").with(gestor())).andExpect(status().isOk()));
+        assertThat((Boolean) JsonPath.read(r, "$.sucesso")).isTrue();
+        assertThat(pncp.chamadas).hasSize(2);
+        assertThat((List<?>) JsonPath.read(pncp.chamadas.get(0).corpo(), "$.itensPlano")).hasSize(1000);
+        assertThat((List<Integer>) JsonPath.read(pncp.chamadas.get(1).corpo(), "$[*].numeroItem")).containsExactly(1001, 1002, 1003, 1004, 1005);
+        assertThat(pncp.chamadas.get(1).caminho()).endsWith("/" + pncp.sequencial + "/itens");
+        mvc.perform(get("/api/v1/pca/planos/" + pca).with(consulta())).andExpect(jsonPath("$.resumo.situacao").value("PUBLICADO"));
     }
 
     /** O PCA é um módulo à parte: quem só registra demandas não entra em Licitações. */

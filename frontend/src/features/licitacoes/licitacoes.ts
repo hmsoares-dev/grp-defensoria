@@ -147,7 +147,38 @@ export function opcoesPncp(d: Dominios | undefined, tabela: TabelaPncp, atual?: 
     .map((c) => ({ value: c.codigo, label: `${c.codigo} - ${c.nome}` }))
 }
 
+// ---------- Classes de material e grupos de serviço (Compras.gov.br) ----------
+
+export interface Classe {
+  tipo: TipoItem
+  codigo: string
+  nome: string
+}
+
+export function useCatalogo() {
+  return useQuery({ queryKey: ['licitacoes', 'catalogo'], queryFn: () => getJson<Classe[]>('/pca/catalogo'), staleTime: 300_000 })
+}
+
+export function useAtualizarCatalogo() {
+  return useMudanca(() => postJson<Record<TipoItem, number>>('/pca/catalogo', {}))
+}
+
 // ---------- Demandas (DFD) ----------
+
+/** Tamanho da descrição sucinta do objeto no DFD do Compras.gov.br. */
+export const MAX_OBJETO = 200
+
+export interface Responsavel {
+  nome: string
+  cargo: string | null
+  email: string | null
+}
+
+export interface Relacionamento {
+  id: number
+  numeroAno: string
+  objeto: string
+}
 
 export interface UgRef {
   id: number
@@ -160,9 +191,14 @@ export interface ItemDemanda {
   id?: number
   numero?: number
   tipo: TipoItem
+  categoriaPca: number | null
+  classificacaoSuperiorCodigo: string | null
+  classificacaoSuperiorNome: string | null
+  pdmCodigo: string | null
+  pdmDescricao: string | null
   codigoCatalogo: string | null
-  descricao: string
-  unidadeFornecimento: string
+  descricao: string | null
+  unidadeFornecimento: string | null
   quantidade: number | null
   valorUnitario: number | null
   valorTotal?: number
@@ -171,14 +207,15 @@ export interface ItemDemanda {
 export interface Demanda {
   id: number
   unidadeGestora: UgRef
+  uasg: string | null
   ano: number
+  anoDocumento: number
   numero: number
   numeroAno: string
   unidadeRequisitante: string
-  responsavel: string
+  responsaveis: Responsavel[]
   objeto: string
   justificativa: string
-  categoriaPca: number
   categoria: string
   dataDesejada: string
   prioridade: Prioridade
@@ -190,21 +227,26 @@ export interface Demanda {
   parecerAnalise: string | null
   valorTotal: number
   itens: ItemDemanda[]
+  acompanhamentos: { em: string; por: string; texto: string }[]
+  relacionadas: Relacionamento[]
+  relacionadaPor: Relacionamento[]
   criadoPor: string
   criadoEm: string
+  editadoPor: string
 }
 
 export interface DadosDemanda {
   unidadeGestoraId: number | null
   ano: number | null
+  numeroDfd: string | null
   unidadeRequisitante: string
-  responsavel: string
+  responsaveis: Responsavel[]
   objeto: string
   justificativa: string
-  categoriaPca: number | null
   dataDesejada: string | null
   prioridade: Prioridade
   contratacaoVigente: string | null
+  relacionadas: number[]
   itens: ItemDemanda[]
 }
 
@@ -214,34 +256,48 @@ export function demandaVazia(ano: number): DadosDemanda {
   return {
     unidadeGestoraId: null,
     ano,
+    numeroDfd: null,
     unidadeRequisitante: '',
-    responsavel: '',
+    responsaveis: [],
     objeto: '',
     justificativa: '',
-    categoriaPca: null,
-    dataDesejada: null,
+    dataDesejada: `${ano}-12-31`,
     prioridade: 'MEDIA',
     contratacaoVigente: null,
+    relacionadas: [],
     itens: [itemVazio()],
   }
 }
 
-export function itemVazio(): ItemDemanda {
-  return { tipo: 'MATERIAL', codigoCatalogo: null, descricao: '', unidadeFornecimento: 'Unidade', quantidade: null, valorUnitario: null }
+export function itemVazio(tipo: TipoItem = 'MATERIAL'): ItemDemanda {
+  return {
+    tipo,
+    categoriaPca: tipo === 'MATERIAL' ? 1 : 2,
+    classificacaoSuperiorCodigo: null,
+    classificacaoSuperiorNome: null,
+    pdmCodigo: null,
+    pdmDescricao: null,
+    codigoCatalogo: null,
+    descricao: null,
+    unidadeFornecimento: 'Unidade',
+    quantidade: null,
+    valorUnitario: null,
+  }
 }
 
 export function dadosDaDemanda(d: Demanda): DadosDemanda {
   return {
     unidadeGestoraId: d.unidadeGestora.id,
     ano: d.ano,
+    numeroDfd: d.numeroAno,
     unidadeRequisitante: d.unidadeRequisitante,
-    responsavel: d.responsavel,
+    responsaveis: d.responsaveis.map((r) => ({ ...r })),
     objeto: d.objeto,
     justificativa: d.justificativa,
-    categoriaPca: d.categoriaPca,
     dataDesejada: d.dataDesejada,
     prioridade: d.prioridade,
     contratacaoVigente: d.contratacaoVigente,
+    relacionadas: d.relacionadas.map((r) => r.id),
     itens: d.itens.map((i) => ({ ...i })),
   }
 }
@@ -306,7 +362,7 @@ export function urlPlanilhaDemandas(f: { ano: number | null; situacao: SituacaoD
 }
 
 export function useAcaoDemanda() {
-  return useMudanca(({ id, acao, corpo }: { id: number; acao: 'envio' | 'analise' | 'excluir'; corpo?: unknown }) =>
+  return useMudanca(({ id, acao, corpo }: { id: number; acao: 'envio' | 'analise' | 'acompanhamentos' | 'excluir'; corpo?: unknown }) =>
     acao === 'excluir'
       ? deleteJson(`/pca/demandas/${id}`).then(() => null)
       : postJson<Demanda>(`/pca/demandas/${id}/${acao}`, corpo ?? {}),
@@ -322,6 +378,7 @@ export interface ResumoPca {
   situacao: SituacaoPca
   dataAprovacao: string | null
   atoAprovacao: string | null
+  autoridadeAprovacao: string | null
   pncpSequencial: number | null
   pncpEnviadoEm: string | null
   itens: number
@@ -339,12 +396,14 @@ export interface ItemPca {
   categoria: string
   catalogo: number
   tipo: TipoItem
-  classificacaoSuperiorCodigo: string
-  classificacaoSuperiorNome: string
+  /** A descrição ou, sem ela, o PDM ou a classe. */
+  titulo: string
+  classificacaoSuperiorCodigo: string | null
+  classificacaoSuperiorNome: string | null
   pdmCodigo: string | null
   pdmDescricao: string | null
   codigoItem: string | null
-  descricao: string
+  descricao: string | null
   unidadeFornecimento: string
   quantidade: number
   valorUnitario: number
@@ -359,6 +418,8 @@ export interface ItemPca {
   pncpSituacao: SituacaoPncpItem
   execucao: Execucao
   processos: string[]
+  /** O que falta para o PNCP aceitar o item. */
+  pendencias: string[]
 }
 
 export interface Pca {
@@ -371,18 +432,19 @@ export interface Pca {
   itens: ItemPca[]
   porCategoria: { categoria: number; nome: string; itens: number; valor: number }[]
   porExecucao: Record<Execucao, number>
+  pendencias: string[]
 }
 
 export interface DadosItemPca {
   categoriaPca: number | null
   catalogo: number | null
   tipo: TipoItem
-  classificacaoSuperiorCodigo: string
-  classificacaoSuperiorNome: string
+  classificacaoSuperiorCodigo: string | null
+  classificacaoSuperiorNome: string | null
   pdmCodigo: string | null
   pdmDescricao: string | null
   codigoItem: string | null
-  descricao: string
+  descricao: string | null
   unidadeFornecimento: string
   quantidade: number | null
   valorUnitario: number | null
@@ -398,14 +460,14 @@ export function dadosDoItemPca(i: ItemPca | null, ano: number): DadosItemPca {
   if (!i) {
     return {
       categoriaPca: null,
-      catalogo: 2,
+      catalogo: 1,
       tipo: 'MATERIAL',
-      classificacaoSuperiorCodigo: '',
-      classificacaoSuperiorNome: '',
+      classificacaoSuperiorCodigo: null,
+      classificacaoSuperiorNome: null,
       pdmCodigo: null,
       pdmDescricao: null,
       codigoItem: null,
-      descricao: '',
+      descricao: null,
       unidadeFornecimento: 'Unidade',
       quantidade: null,
       valorUnitario: null,

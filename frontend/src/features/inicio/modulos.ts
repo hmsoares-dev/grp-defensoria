@@ -130,8 +130,8 @@ export const MODULOS: Record<ChaveModulo, Modulo> = {
       {
         titulo: 'Demandas',
         itens: [
-          { id: 'pca.demandas', para: '/pca/demandas', rotulo: 'Demandas das áreas', icone: 'sym_r_assignment' },
-          { id: 'pca.nova-demanda', para: '/pca/demandas/nova', rotulo: 'Nova demanda', icone: 'sym_r_add_circle' },
+          { id: 'pca.demandas', para: '/pca/demandas', rotulo: 'Demandas das áreas (DFD)', icone: 'sym_r_assignment' },
+          { id: 'pca.nova-demanda', para: '/pca/demandas/nova', rotulo: 'Novo DFD', icone: 'sym_r_add_circle' },
         ],
       },
     ],

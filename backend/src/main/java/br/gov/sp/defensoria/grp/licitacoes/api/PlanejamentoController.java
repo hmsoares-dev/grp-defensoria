@@ -1,6 +1,7 @@
 package br.gov.sp.defensoria.grp.licitacoes.api;
 
 import br.gov.sp.defensoria.grp.comum.UnidadeGestora;
+import br.gov.sp.defensoria.grp.licitacoes.aplicacao.CatalogoComprasService;
 import br.gov.sp.defensoria.grp.licitacoes.aplicacao.DominioPncpService;
 import br.gov.sp.defensoria.grp.licitacoes.aplicacao.DominioPncpService.Tabela;
 import br.gov.sp.defensoria.grp.licitacoes.aplicacao.PlanejamentoService;
@@ -18,6 +19,7 @@ import br.gov.sp.defensoria.grp.licitacoes.dominio.Enums.TipoItem;
 import br.gov.sp.defensoria.grp.licitacoes.dominio.ItemDemanda;
 import br.gov.sp.defensoria.grp.licitacoes.dominio.ItemPca;
 import br.gov.sp.defensoria.grp.licitacoes.dominio.Pca;
+import br.gov.sp.defensoria.grp.licitacoes.dominio.ResponsavelDemanda;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -63,28 +65,48 @@ class PlanejamentoController {
 
     // ---------- Demandas ----------
 
-    record ItemDemandaDto(Long id, int numero, TipoItem tipo, String codigoCatalogo, String descricao,
+    record ItemDemandaDto(Long id, int numero, TipoItem tipo, int categoriaPca, String categoria,
+                          String classificacaoSuperiorCodigo, String classificacaoSuperiorNome, String pdmCodigo,
+                          String pdmDescricao, String codigoCatalogo, String descricao,
                           String unidadeFornecimento, BigDecimal quantidade, BigDecimal valorUnitario, BigDecimal valorTotal) {
-        static ItemDemandaDto de(ItemDemanda i) {
-            return new ItemDemandaDto(i.getId(), i.getNumero(), i.getTipo(), i.getCodigoCatalogo(), i.getDescricao(),
+        static ItemDemandaDto de(ItemDemanda i, String categoria) {
+            return new ItemDemandaDto(i.getId(), i.getNumero(), i.getTipo(), i.getCategoriaPca(), categoria,
+                    i.getClassificacaoSuperiorCodigo(), i.getClassificacaoSuperiorNome(), i.getPdmCodigo(),
+                    i.getPdmDescricao(), i.getCodigoCatalogo(), i.getDescricao(),
                     i.getUnidadeFornecimento(), i.getQuantidade(), i.getValorUnitario(), i.valorTotal());
         }
     }
 
-    record DemandaDto(Long id, UgDto unidadeGestora, int ano, int numero, String numeroAno, String unidadeRequisitante,
-                      String responsavel, String objeto, String justificativa, int categoriaPca, String categoria,
-                      LocalDate dataDesejada, Prioridade prioridade, String contratacaoVigente, SituacaoDemanda situacao,
-                      Instant enviadaEm, Instant analisadaEm, String analisadaPor, String parecerAnalise,
-                      BigDecimal valorTotal, List<ItemDemandaDto> itens, String criadoPor, Instant criadoEm) {
+    record AcompanhamentoDto(Instant em, String por, String texto) {
     }
 
-    record DadosDemanda(Long unidadeGestoraId, Integer ano, String unidadeRequisitante, String responsavel,
-                        String objeto, String justificativa, Integer categoriaPca, LocalDate dataDesejada,
-                        Prioridade prioridade, String contratacaoVigente, List<ItemDemanda.Dados> itens) {
-        Demanda.Dados dados() {
-            return new Demanda.Dados(unidadeGestoraId, ano, unidadeRequisitante, responsavel, objeto, justificativa,
-                    categoriaPca, dataDesejada, prioridade, contratacaoVigente);
+    record RelacionamentoDto(Long id, String numeroAno, String objeto) {
+        static RelacionamentoDto de(Demanda d) {
+            return new RelacionamentoDto(d.getId(), d.numeroAno(), d.getObjeto());
         }
+    }
+
+    record DemandaDto(Long id, UgDto unidadeGestora, String uasg, int ano, int anoDocumento, int numero, String numeroAno,
+                      String unidadeRequisitante, List<ResponsavelDemanda> responsaveis, String objeto,
+                      String justificativa, String categoria,
+                      LocalDate dataDesejada, Prioridade prioridade, String contratacaoVigente, SituacaoDemanda situacao,
+                      Instant enviadaEm, Instant analisadaEm, String analisadaPor, String parecerAnalise,
+                      BigDecimal valorTotal, List<ItemDemandaDto> itens, List<AcompanhamentoDto> acompanhamentos,
+                      List<RelacionamentoDto> relacionadas, List<RelacionamentoDto> relacionadaPor, String criadoPor,
+                      Instant criadoEm, String editadoPor) {
+    }
+
+    record DadosDemanda(Long unidadeGestoraId, Integer ano, String numeroDfd, String unidadeRequisitante,
+                        List<ResponsavelDemanda> responsaveis, String objeto, String justificativa,
+                        LocalDate dataDesejada, Prioridade prioridade, String contratacaoVigente,
+                        List<Long> relacionadas, List<ItemDemanda.Dados> itens) {
+        Demanda.Dados dados() {
+            return new Demanda.Dados(unidadeGestoraId, ano, numeroDfd, unidadeRequisitante, responsaveis, objeto,
+                    justificativa, dataDesejada, prioridade, contratacaoVigente, relacionadas);
+        }
+    }
+
+    record AcompanhamentoRequest(String texto) {
     }
 
     record AnaliseRequest(Decisao decisao, String parecer) {
@@ -93,18 +115,18 @@ class PlanejamentoController {
     // ---------- PCA ----------
 
     record ResumoPcaDto(Long id, UgDto unidadeGestora, int ano, SituacaoPca situacao, LocalDate dataAprovacao,
-                        String atoAprovacao, Integer pncpSequencial, Instant pncpEnviadoEm, int itens,
+                        String atoAprovacao, String autoridadeAprovacao, Integer pncpSequencial, Instant pncpEnviadoEm, int itens,
                         BigDecimal valorTotal, BigDecimal valorExercicio, boolean pncpPendente) {
     }
 
     record ItemPcaDto(Long id, int numeroItem, Long demandaId, String demanda, int categoriaPca, String categoria,
-                      int catalogo, TipoItem tipo, String classificacaoSuperiorCodigo, String classificacaoSuperiorNome,
+                      int catalogo, TipoItem tipo, String titulo, String classificacaoSuperiorCodigo, String classificacaoSuperiorNome,
                       String pdmCodigo, String pdmDescricao, String codigoItem, String descricao,
                       String unidadeFornecimento, BigDecimal quantidade, BigDecimal valorUnitario, BigDecimal valorTotal,
                       BigDecimal valorOrcamentoExercicio, LocalDate dataDesejada, String unidadeRequisitante,
                       String grupoContratacaoCodigo, String grupoContratacaoNome, boolean excluido,
                       String justificativaAlteracao, SituacaoPncpItem pncpSituacao, Execucao execucao,
-                      List<String> processos) {
+                      List<String> processos, List<String> pendencias) {
     }
 
     record CategoriaDto(int categoria, String nome, int itens, BigDecimal valor) {
@@ -112,13 +134,13 @@ class PlanejamentoController {
 
     record PcaDto(ResumoPcaDto resumo, String observacao, String aprovadoPor, String motivoReabertura,
                   String reabertoPor, Instant reabertoEm, List<ItemPcaDto> itens,
-                  List<CategoriaDto> porCategoria, Map<Execucao, Integer> porExecucao) {
+                  List<CategoriaDto> porCategoria, Map<Execucao, Integer> porExecucao, List<String> pendencias) {
     }
 
     record NovoPcaRequest(Long unidadeGestoraId, Integer ano) {
     }
 
-    record AprovacaoRequest(LocalDate data, String ato) {
+    record AprovacaoRequest(LocalDate data, String ato, String autoridade) {
     }
 
     record ObservacaoRequest(String observacao) {
@@ -132,26 +154,41 @@ class PlanejamentoController {
     private final PlanejamentoService servico;
     private final DominioPncpService dominio;
     private final PncpService pncp;
+    private final CatalogoComprasService catalogo;
 
-    PlanejamentoController(PlanejamentoService servico, DominioPncpService dominio, PncpService pncp) {
+    PlanejamentoController(PlanejamentoService servico, DominioPncpService dominio, PncpService pncp,
+                           CatalogoComprasService catalogo) {
+        this.catalogo = catalogo;
         this.servico = servico;
         this.dominio = dominio;
         this.pncp = pncp;
     }
 
     private DemandaDto dto(Demanda d) {
-        return new DemandaDto(d.getId(), UgDto.de(d.getUnidadeGestora()), d.getAno(), d.getNumero(), d.numeroAno(),
-                d.getUnidadeRequisitante(), d.getResponsavel(), d.getObjeto(), d.getJustificativa(), d.getCategoriaPca(),
-                dominio.nome(Tabela.CATEGORIA_ITEM_PCA, d.getCategoriaPca()), d.getDataDesejada(), d.getPrioridade(),
+        return dto(d, servico.uasgs());
+    }
+
+    private DemandaDto dto(Demanda d, Map<Long, String> uasgs) {
+        return new DemandaDto(d.getId(), UgDto.de(d.getUnidadeGestora()), uasgs.get(d.getUnidadeGestora().getId()),
+                d.getAno(), d.getAnoDocumento(), d.getNumero(), d.numeroAno(), d.getUnidadeRequisitante(),
+                List.copyOf(d.getResponsaveis()), d.getObjeto(), d.getJustificativa(),
+                d.getItens().stream().map(i -> dominio.nome(Tabela.CATEGORIA_ITEM_PCA, i.getCategoriaPca())).distinct()
+                        .collect(Collectors.joining(", ")), d.getDataDesejada(), d.getPrioridade(),
                 d.getContratacaoVigente(), d.getSituacao(), d.getEnviadaEm(), d.getAnalisadaEm(), d.getAnalisadaPor(),
-                d.getParecerAnalise(), d.valorTotal(), d.getItens().stream().map(ItemDemandaDto::de).toList(),
-                d.getCriadoPor(), d.getCriadoEm());
+                d.getParecerAnalise(), d.valorTotal(), d.getItens().stream()
+                        .map(i -> ItemDemandaDto.de(i, dominio.nome(Tabela.CATEGORIA_ITEM_PCA, i.getCategoriaPca()))).toList(),
+                d.getAcompanhamentos().stream()
+                        .map(a -> new AcompanhamentoDto(a.getCriadoEm(), a.getCriadoPor(), a.getTexto())).toList(),
+                d.getRelacionadas().stream().map(RelacionamentoDto::de).toList(),
+                d.getRelacionadaPor().stream().map(RelacionamentoDto::de).toList(),
+                d.getCriadoPor(), d.getCriadoEm(), d.getAlteradoPor() != null ? d.getAlteradoPor() : d.getCriadoPor());
     }
 
     @GetMapping("/demandas")
     @Transactional(readOnly = true)
     List<DemandaDto> demandas(@RequestParam(required = false) Integer ano) {
-        return servico.demandas(ano).stream().map(this::dto).toList();
+        Map<Long, String> uasgs = servico.uasgs();
+        return servico.demandas(ano).stream().map(d -> dto(d, uasgs)).toList();
     }
 
     private static ResponseEntity<byte[]> xlsx(String nome, byte[] conteudo) {
@@ -220,12 +257,32 @@ class PlanejamentoController {
         return dto(servico.analisarDemanda(id, r.decisao(), r.parecer()));
     }
 
+    /** Anotação no acompanhamento do DFD (em qualquer situação). */
+    @PostMapping("/demandas/{id}/acompanhamentos")
+    DemandaDto acompanhar(@PathVariable Long id, @RequestBody AcompanhamentoRequest r) {
+        return dto(servico.acompanharDemanda(id, r.texto()));
+    }
+
+    // ---------- Classes e grupos do Compras.gov.br ----------
+
+    @GetMapping("/catalogo")
+    @Transactional(readOnly = true)
+    List<CatalogoComprasService.Classe> catalogo() {
+        return catalogo.classes();
+    }
+
+    @PostMapping("/catalogo")
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    Map<TipoItem, Integer> atualizarCatalogo() {
+        return catalogo.atualizar();
+    }
+
     // ---------- PCA ----------
 
     private ResumoPcaDto resumo(Pca p, List<ItemPca> itens) {
         List<ItemPca> ativos = itens.stream().filter(i -> !i.isExcluido()).toList();
         return new ResumoPcaDto(p.getId(), UgDto.de(p.getUnidadeGestora()), p.getAno(), p.getSituacao(),
-                p.getDataAprovacao(), p.getAtoAprovacao(), p.getPncpSequencial(), p.getPncpEnviadoEm(), ativos.size(),
+                p.getDataAprovacao(), p.getAtoAprovacao(), p.getAutoridadeAprovacao(), p.getPncpSequencial(), p.getPncpEnviadoEm(), ativos.size(),
                 ativos.stream().map(ItemPca::getValorTotal).reduce(BigDecimal.ZERO, BigDecimal::add),
                 ativos.stream().map(ItemPca::getValorOrcamentoExercicio).reduce(BigDecimal.ZERO, BigDecimal::add),
                 pncp.pcaPendente(p));
@@ -238,13 +295,14 @@ class PlanejamentoController {
             ExecucaoItem e = exec.get(i.getId());
             return new ItemPcaDto(i.getId(), i.getNumeroItem(), i.getDemanda() == null ? null : i.getDemanda().getId(),
                     i.getDemanda() == null ? null : i.getDemanda().numeroAno(), i.getCategoriaPca(),
-                    dominio.nome(Tabela.CATEGORIA_ITEM_PCA, i.getCategoriaPca()), i.getCatalogo(), i.getTipo(),
+                    dominio.nome(Tabela.CATEGORIA_ITEM_PCA, i.getCategoriaPca()), i.getCatalogo(), i.getTipo(), i.titulo(),
                     i.getClassificacaoSuperiorCodigo(), i.getClassificacaoSuperiorNome(), i.getPdmCodigo(),
                     i.getPdmDescricao(), i.getCodigoItem(), i.getDescricao(), i.getUnidadeFornecimento(),
                     i.getQuantidade(), i.getValorUnitario(), i.getValorTotal(), i.getValorOrcamentoExercicio(),
                     i.getDataDesejada(), i.getUnidadeRequisitante(), i.getGrupoContratacaoCodigo(),
                     i.getGrupoContratacaoNome(), i.isExcluido(), i.getJustificativaAlteracao(), i.getPncpSituacao(),
-                    e == null ? Execucao.NAO_INICIADO : e.execucao(), e == null ? List.of() : e.processos());
+                    e == null ? Execucao.NAO_INICIADO : e.execucao(), e == null ? List.of() : e.processos(),
+                    i.pendencias());
         }).toList();
         Map<Integer, List<ItemPca>> grupos = itens.stream().filter(i -> !i.isExcluido())
                 .collect(Collectors.groupingBy(ItemPca::getCategoriaPca, java.util.TreeMap::new, Collectors.toList()));
@@ -255,7 +313,8 @@ class PlanejamentoController {
         Arrays.stream(Execucao.values()).forEach(x -> porExecucao.put(x, 0));
         lista.stream().filter(i -> !i.excluido()).forEach(i -> porExecucao.merge(i.execucao(), 1, Integer::sum));
         return new PcaDto(resumo(p, itens), p.getObservacao(), p.getAprovadoPor(), p.getMotivoReabertura(),
-                p.getReabertoPor(), p.getReabertoEm(), lista, porCategoria, porExecucao);
+                p.getReabertoPor(), p.getReabertoEm(), lista, porCategoria, porExecucao,
+                servico.pendenciasParaPncp(p, itens));
     }
 
     @GetMapping("/planos")
@@ -309,7 +368,7 @@ class PlanejamentoController {
 
     @PostMapping("/planos/{id}/aprovacao")
     PcaDto aprovar(@PathVariable Long id, @RequestBody AprovacaoRequest r) {
-        return dto(servico.aprovarPca(id, r.data(), r.ato()));
+        return dto(servico.aprovarPca(id, r.data(), r.ato(), r.autoridade()));
     }
 
     @PostMapping("/planos/{id}/reabertura")
@@ -365,7 +424,7 @@ class PlanejamentoController {
                 .filter(i -> exec.get(i.getId()).execucao() == Execucao.NAO_INICIADO
                         || exec.get(i.getId()).execucao() == Execucao.NAO_CONTRATADO)
                 .sorted(java.util.Comparator.comparing((ItemPca i) -> -i.getPca().getAno()).thenComparing(ItemPca::getNumeroItem))
-                .map(i -> new ItemDisponivelDto(i.getId(), i.getPca().getAno(), i.getNumeroItem(), i.getDescricao(), i.getTipo(),
+                .map(i -> new ItemDisponivelDto(i.getId(), i.getPca().getAno(), i.getNumeroItem(), i.titulo(), i.getTipo(),
                         dominio.nome(Tabela.CATEGORIA_ITEM_PCA, i.getCategoriaPca()), i.getQuantidade(),
                         i.getUnidadeFornecimento(), i.getValorTotal(), i.getUnidadeRequisitante(), exec.get(i.getId()).execucao()))
                 .toList();

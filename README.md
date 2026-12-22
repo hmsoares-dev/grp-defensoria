@@ -101,7 +101,8 @@ Cada perfil tem um "grupo no login" para ligá-lo a um grupo do AD. As regras de
 - **PNCP:** o PCA (módulo PCA) e cada processo (módulo Licitações) têm a aba PNCP com a prévia do que será enviado
   e o histórico de envios. O servidor usa `GRP_PNCP_AMBIENTE` (`TREINAMENTO`, padrão, ou `PRODUCAO`),
   `GRP_PNCP_USUARIO` e `GRP_PNCP_SENHA` (usuário de sistema do órgão no PNCP). O CNPJ e o código de cada UG no
-  PNCP ficam em Licitações → Integração com o PNCP.
+  PNCP (a UASG do Compras.gov.br) ficam em Licitações → Integração com o PNCP, onde também se carregam as classes de
+  material e os grupos de serviço do Compras.gov.br (dados abertos), obrigatórios em cada item do PCA.
 
 ## Pendências
 

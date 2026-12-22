@@ -22,6 +22,11 @@ public final class Enums {
             return codigoPncp;
         }
 
+        /** Categoria do item do PCA mais comum para o tipo (1 = Material, 2 = Serviço). */
+        public int categoriaPadrao() {
+            return codigoPncp;
+        }
+
         public String letra() {
             return letra;
         }
