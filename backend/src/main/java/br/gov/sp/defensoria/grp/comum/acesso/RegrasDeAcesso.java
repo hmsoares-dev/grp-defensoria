@@ -122,6 +122,7 @@ public class RegrasDeAcesso implements AuthorizationManager<RequestAuthorization
             // Receita
             regra(GET, fixo(CONSULTA, RECEITA_EXCLUSAO), "/api/v1/arrecadacoes/exclusoes"),
             regra(POST, fixo(COMPLETO, RECEITA_EXCLUSAO), "/api/v1/arrecadacoes/*/exclusao"),
+            regra(GET, fixo(CONSULTA, RECEITA, RECEITA_FECHAMENTO, ORCAMENTO), "/api/v1/meses-receita/**"),
             regra(PUT, fixo(EDICAO, RECEITA_FECHAMENTO), "/api/v1/meses-receita/**"),
             regra(POST, fixo(COMPLETO, RECEITA), "/api/v1/previsoes-receita", "/api/v1/previsoes-receita/**"),
             regra(QUALQUER, modulo(RECEITA, ORCAMENTO), "/api/v1/arrecadacoes/**", "/api/v1/meses-receita/**",

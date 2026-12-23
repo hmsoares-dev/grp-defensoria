@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { renderizar } from '../../test/renderizar'
+import { renderizar, respostaAdministrador } from '../../test/renderizar'
 import PrevisoesPage from './PrevisoesPage.vue'
 
 const ref = (id: number, codigo: string) => ({ id, codigo, descricao: `DESC ${codigo}` })
@@ -39,6 +39,8 @@ describe('PrevisoesPage', () => {
   it('lista as previsões, mostra o histórico e registra uma revisão sem apagar as anteriores', async () => {
     const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
       const u = String(url)
+      const admin = respostaAdministrador(url)
+      if (admin) return admin
       if (u.startsWith('/api/v1/previsoes-receita?')) {
         return new Response(JSON.stringify({ itens: [previsao], totalInicial: 100000, totalAtual: 120000 }))
       }

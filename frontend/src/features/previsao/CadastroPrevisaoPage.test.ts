@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { renderizar } from '../../test/renderizar'
+import { renderizar, respostaAdministrador } from '../../test/renderizar'
 import CadastroPrevisaoPage from './CadastroPrevisaoPage.vue'
 
 const ref = (id: number, codigo: string) => ({ id, codigo, descricao: `DESC ${codigo}` })
@@ -34,6 +34,8 @@ describe('CadastroPrevisaoPage', () => {
   it('cadastra a LOA e em seguida passa a mostrar o histórico para registrar revisões', async () => {
     let salvo = false
     const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+      const admin = respostaAdministrador(url)
+      if (admin) return admin
       const u = String(url)
       if (u === '/api/v1/unidades-gestoras?modulo=receita') return new Response(JSON.stringify([{ id: 2, codigo: '420030', nome: 'FAJ' }]))
       if (u === '/api/v1/naturezas-receita') return new Response(JSON.stringify([ref(2, '1321.00.11')]))
@@ -83,6 +85,6 @@ describe('CadastroPrevisaoPage', () => {
     })
     expect(await screen.findByText('2. LOA e revisões')).toBeInTheDocument()
     expect(await screen.findByText('Previsão inicial (LOA)')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Registrar revisão/ })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /Registrar revisão/ })).toBeInTheDocument()
   })
 })

@@ -1,5 +1,6 @@
 package br.gov.sp.defensoria.grp.receita.aplicacao;
 
+import br.gov.sp.defensoria.grp.comum.ConfirmacaoNecessariaException;
 import br.gov.sp.defensoria.grp.comum.RecursoNaoEncontradoException;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestora;
@@ -15,11 +16,11 @@ import br.gov.sp.defensoria.grp.receita.infra.FonteRecursoRepository;
 import br.gov.sp.defensoria.grp.receita.infra.MesReceitaRepository;
 import br.gov.sp.defensoria.grp.receita.infra.NaturezaFonteRepository;
 import br.gov.sp.defensoria.grp.receita.infra.NaturezaReceitaRepository;
+import br.gov.sp.defensoria.grp.receita.infra.TravaReceita;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,23 +35,26 @@ public class ArrecadacaoService {
     private final FonteRecursoRepository fontes;
     private final NaturezaFonteRepository combinacoes;
     private final MesReceitaRepository meses;
+    private final TravaReceita trava;
     private final Clock relogio;
 
     public ArrecadacaoService(ArrecadacaoRepository arrecadacoes, UnidadeGestoraRepository unidades,
                               NaturezaReceitaRepository naturezas, FonteRecursoRepository fontes,
-                              NaturezaFonteRepository combinacoes, MesReceitaRepository meses) {
+                              NaturezaFonteRepository combinacoes, MesReceitaRepository meses, TravaReceita trava) {
         this.arrecadacoes = arrecadacoes;
         this.unidades = unidades;
         this.naturezas = naturezas;
         this.fontes = fontes;
         this.combinacoes = combinacoes;
         this.meses = meses;
+        this.trava = trava;
         this.relogio = Clock.systemDefaultZone();
     }
 
     public record NovaArrecadacao(Long unidadeGestoraId, LocalDate dataCredito, Integer competencia,
                                   Long naturezaId, Long fonteId, BigDecimal valor,
-                                  TipoDocumento tipoDocumento, String numeroDocumento, String historico) {
+                                  TipoDocumento tipoDocumento, String numeroDocumento, String historico,
+                                  boolean confirmarRepetida) {
     }
 
     public Arrecadacao registrar(NovaArrecadacao n) {
@@ -87,9 +91,17 @@ public class ArrecadacaoService {
         }
 
         String numero = n.numeroDocumento() == null || n.numeroDocumento().isBlank() ? null : n.numeroDocumento().trim();
-        if (numero != null && arrecadacoes.existsByUnidadeGestoraIdAndTipoDocumentoAndNumeroDocumentoAndSituacaoNotIn(
-                ug.getId(), n.tipoDocumento(), numero, List.of(SituacaoArrecadacao.ESTORNADA, SituacaoArrecadacao.EXCLUIDA))) {
-            throw new RegraNegocioException("Já existe receita lançada nesta UG com o documento " + numero + ".");
+        if (numero != null && arrecadacoes.existsByUnidadeGestoraIdAndExercicioAndTipoDocumentoAndNumeroDocumentoAndSituacaoIn(
+                ug.getId(), (short) ano, n.tipoDocumento(), numero, SituacaoArrecadacao.CONTAM_NOS_TOTAIS)) {
+            throw new RegraNegocioException("Já existe receita lançada nesta UG com o documento " + numero + " em " + ano + ".");
+        }
+        if (!n.confirmarRepetida()) {
+            trava.lancamentosDoDia(ug.getId(), n.dataCredito());
+            if (arrecadacoes.existeParecida(ug.getId(), n.dataCredito(), natureza.getId(), fonte.getId(), n.valor(),
+                    numero != null, SituacaoArrecadacao.CONTAM_NOS_TOTAIS)) {
+                throw new ConfirmacaoNecessariaException("Já existe uma receita com a mesma UG, data, natureza, fonte e "
+                        + "valor. Confira se não é o mesmo crédito antes de gravar.");
+            }
         }
 
         String historico = n.historico() == null || n.historico().isBlank() ? null : n.historico().trim();
@@ -104,9 +116,10 @@ public class ArrecadacaoService {
         return a;
     }
 
-    /** Exclusão lógica pelo Administrador (a permissão é conferida na segurança da API). */
+    /** Exclusão lógica, só em mês aberto (a permissão é conferida na segurança da API). */
     public Arrecadacao excluir(Long id, String motivo, String usuario) {
         Arrecadacao a = buscar(id);
+        exigirMesAberto(a.getExercicio(), a.getCompetencia());
         a.excluir(motivo, usuario, Instant.now(relogio));
         return a;
     }
@@ -119,11 +132,12 @@ public class ArrecadacaoService {
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Receita " + id + " não encontrada."));
     }
 
-    /** Mês fechado não recebe lançamento nem estorno; só o Administrador pode reabrir. */
+    /** Mês fechado não recebe lançamento, estorno nem exclusão. A trava impede que ele seja fechado durante a gravação. */
     private void exigirMesAberto(int exercicio, int competencia) {
+        trava.paraGravar(exercicio);
         if (meses.mesesFechados(exercicio).contains(competencia)) {
             throw new RegraNegocioException("O mês de " + ValoresMensais.MESES.get(competencia - 1) + " de " + exercicio
-                    + " está fechado. Só um Administrador pode reabrir.");
+                    + " está fechado. Para mudar, o mês precisa ser reaberto em Fechamento de meses.");
         }
     }
 }

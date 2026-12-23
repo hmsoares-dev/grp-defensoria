@@ -28,6 +28,9 @@ public interface ReceitaParaOrcamento {
 
     List<ReceitaEstimada> receitaEstimadaNaLoa(int exercicio);
 
+    /** Espera as previsões em gravação e segura as próximas até o fim da transação (publicação da LOA). */
+    void travarPrevisoes(int exercicio);
+
     /** Todas as fontes de recurso (para a importação da LOA achar a fonte equivalente). */
     List<Fonte> todasFontes();
 

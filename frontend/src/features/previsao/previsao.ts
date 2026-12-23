@@ -71,6 +71,8 @@ export interface SituacaoMes {
   fechado: boolean
   alteradoPor: string | null
   alteradoEm: string | null
+  /** Motivo da última reabertura (nulo com o mês fechado ou nunca reaberto). */
+  motivoReabertura?: string | null
 }
 
 export interface LinhaMensal {
@@ -181,8 +183,8 @@ export function useMeses(exercicio: MaybeRefOrGetter<number | null>) {
 export function useDefinirMes() {
   const cliente = useQueryClient()
   return useMutation({
-    mutationFn: ({ exercicio, mes, fechado }: { exercicio: number; mes: number; fechado: boolean }) =>
-      putJson<SituacaoMes[]>(`/meses-receita/${exercicio}/${mes}`, { fechado }),
+    mutationFn: ({ exercicio, mes, fechado, motivo }: { exercicio: number; mes: number; fechado: boolean; motivo?: string }) =>
+      putJson<SituacaoMes[]>(`/meses-receita/${exercicio}/${mes}`, motivo ? { fechado, motivo } : { fechado }),
     onSuccess: () => {
       cliente.invalidateQueries({ queryKey: ['meses-receita'] })
       cliente.invalidateQueries({ queryKey: ['previsoes'] })

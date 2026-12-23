@@ -4,6 +4,7 @@ import br.gov.sp.defensoria.grp.receita.ReceitaParaOrcamento;
 import br.gov.sp.defensoria.grp.receita.dominio.FonteRecurso;
 import br.gov.sp.defensoria.grp.receita.infra.FonteRecursoRepository;
 import br.gov.sp.defensoria.grp.receita.infra.PrevisaoReceitaRepository;
+import br.gov.sp.defensoria.grp.receita.infra.TravaReceita;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -16,10 +17,13 @@ class ReceitaParaOrcamentoService implements ReceitaParaOrcamento {
 
     private final FonteRecursoRepository fontes;
     private final PrevisaoReceitaRepository previsoes;
+    private final TravaReceita trava;
 
-    ReceitaParaOrcamentoService(FonteRecursoRepository fontes, PrevisaoReceitaRepository previsoes) {
+    ReceitaParaOrcamentoService(FonteRecursoRepository fontes, PrevisaoReceitaRepository previsoes,
+                                TravaReceita trava) {
         this.fontes = fontes;
         this.previsoes = previsoes;
+        this.trava = trava;
     }
 
     @Override
@@ -41,6 +45,12 @@ class ReceitaParaOrcamentoService implements ReceitaParaOrcamento {
                         p.getNatureza().getCodigo(), p.getNatureza().getDescricao(), de(p.getFonte()),
                         p.getValorInicial()))
                 .toList();
+    }
+
+    @Override
+    @Transactional
+    public void travarPrevisoes(int exercicio) {
+        trava.paraFechar(exercicio);
     }
 
     @Override

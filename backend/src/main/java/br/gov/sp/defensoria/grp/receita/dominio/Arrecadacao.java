@@ -15,7 +15,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 
-/** Receita arrecadada: um registro por crédito (documento) recebido. Correções por estorno; exclusão lógica só pelo Administrador. */
+/** Receita arrecadada: um registro por crédito (documento) recebido. Correções por estorno; exclusão lógica só com a tarefa "Exclusão de lançamentos". */
 @Entity
 @Table(schema = "receita", name = "arrecadacao")
 public class Arrecadacao extends EntidadeAuditavel {
@@ -119,12 +119,16 @@ public class Arrecadacao extends EntidadeAuditavel {
     }
 
     /**
-     * Exclusão lógica, só para o Administrador: o lançamento sai das telas e dos totais, mas os dados originais
+     * Exclusão lógica, só com a tarefa "Exclusão de lançamentos": o lançamento sai das telas e dos totais, mas os dados originais
      * continuam na base, com quem excluiu, quando, o motivo e a situação que tinha antes.
+     * Receita estornada não se exclui: ela já está fora dos totais, e o estorno precisa continuar à vista.
      */
     public void excluir(String motivo, String usuario, Instant quando) {
         if (situacao == SituacaoArrecadacao.EXCLUIDA) {
             throw new RegraNegocioException("Esta receita já foi excluída.");
+        }
+        if (situacao == SituacaoArrecadacao.ESTORNADA) {
+            throw new RegraNegocioException("Esta receita já foi estornada e está fora dos totais. Ela não pode ser excluída.");
         }
         if (motivo == null || motivo.isBlank()) {
             throw new RegraNegocioException("Informe o motivo da exclusão.");

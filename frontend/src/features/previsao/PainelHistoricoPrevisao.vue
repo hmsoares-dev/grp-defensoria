@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { ErroApi } from '../../api/cliente'
 import { validar } from '../../componentes/validacao'
 import { formatarData, formatarMoeda, hojeIso, lerValor, MESES } from '../receita/formato'
+import { useAcesso } from '../inicio/usuario'
 import GradeMeses from './GradeMeses.vue'
 import { useMeses, usePrevisao, useRevisarPrevisao } from './previsao'
 
@@ -12,6 +13,8 @@ const emit = defineEmits<{ revisado: [] }>()
 
 const id = computed(() => props.previsaoId)
 const detalhe = usePrevisao(id)
+/** Revisar exige acesso completo à Receita. */
+const podeRevisar = useAcesso('receita').completo
 const revisar = useRevisarPrevisao()
 
 const esquema = z
@@ -180,7 +183,7 @@ async function salvar() {
           </p>
         </div>
 
-        <div v-if="!revisando" class="q-mt-md">
+        <div v-if="podeRevisar && !revisando" class="q-mt-md">
           <q-btn outline color="primary" icon="sym_r_edit_note" label="Registrar revisão" @click="iniciarRevisao" />
         </div>
 

@@ -4,6 +4,7 @@ import br.gov.sp.defensoria.grp.receita.aplicacao.PrevisaoReceitaService;
 import br.gov.sp.defensoria.grp.receita.aplicacao.PrevisaoReceitaService.SituacaoMes;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import java.util.List;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -14,7 +15,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Fechamento de meses da receita (previsto e arrecadado): consulta (todos), fechar/reabrir (só Administrador). */
+/** Fechamento de meses da receita (previsto e arrecadado): consulta, fechar e reabrir com motivo (tarefa "Fechamento de meses"). */
 @RestController
 @RequestMapping("/api/v1/meses-receita")
 class MesReceitaController {
@@ -25,7 +26,8 @@ class MesReceitaController {
         this.servico = servico;
     }
 
-    record SituacaoRequest(@NotNull(message = "Informe se o mês fica fechado") Boolean fechado) {
+    record SituacaoRequest(@NotNull(message = "Informe se o mês fica fechado") Boolean fechado,
+                           @Size(max = 500, message = "Máximo de 500 caracteres") String motivo) {
     }
 
     @GetMapping
@@ -38,6 +40,6 @@ class MesReceitaController {
     @Transactional
     List<SituacaoMes> definir(@PathVariable int exercicio, @PathVariable int mes,
                               @Valid @RequestBody SituacaoRequest r) {
-        return servico.definirMes(exercicio, mes, r.fechado());
+        return servico.definirMes(exercicio, mes, r.fechado(), r.motivo());
     }
 }

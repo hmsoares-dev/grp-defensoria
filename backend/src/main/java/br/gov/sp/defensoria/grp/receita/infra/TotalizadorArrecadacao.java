@@ -22,9 +22,9 @@ public class TotalizadorArrecadacao {
         var q = cb.createQuery(BigDecimal.class);
         var raiz = q.from(Arrecadacao.class);
         var condicao = filtro.toPredicate(raiz, q, cb);
-        var naoEstornada = cb.not(raiz.get("situacao").in(SituacaoArrecadacao.ESTORNADA, SituacaoArrecadacao.EXCLUIDA));
+        var contaNoTotal = raiz.get("situacao").in(SituacaoArrecadacao.CONTAM_NOS_TOTAIS);
         q.select(cb.coalesce(cb.sum(raiz.<BigDecimal>get("valor")), BigDecimal.ZERO))
-                .where(condicao == null ? naoEstornada : cb.and(condicao, naoEstornada));
+                .where(condicao == null ? contaNoTotal : cb.and(condicao, contaNoTotal));
         return em.createQuery(q).getSingleResult();
     }
 }

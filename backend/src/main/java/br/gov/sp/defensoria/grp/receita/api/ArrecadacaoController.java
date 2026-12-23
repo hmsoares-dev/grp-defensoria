@@ -65,7 +65,8 @@ class ArrecadacaoController {
             @Digits(integer = 13, fraction = 2, message = "Valor com no máximo 2 casas decimais") BigDecimal valor,
             @NotNull(message = "Informe o tipo de documento") TipoDocumento tipoDocumento,
             @Size(max = 60, message = "Máximo de 60 caracteres") String numeroDocumento,
-            @Size(max = 500, message = "Máximo de 500 caracteres") String historico) {
+            @Size(max = 500, message = "Máximo de 500 caracteres") String historico,
+            Boolean confirmarRepetida) {
     }
 
     record EstornoRequest(@NotBlank(message = "Informe o motivo do estorno")
@@ -119,7 +120,7 @@ class ArrecadacaoController {
     ArrecadacaoDto registrar(@Valid @RequestBody ArrecadacaoRequest r) {
         return ArrecadacaoDto.de(servico.registrar(new NovaArrecadacao(r.unidadeGestoraId(), r.dataCredito(),
                 r.competencia(), r.naturezaId(), r.fonteId(), r.valor(), r.tipoDocumento(), r.numeroDocumento(),
-                r.historico())));
+                r.historico(), Boolean.TRUE.equals(r.confirmarRepetida()))));
     }
 
     @PostMapping("/{id}/estorno")
@@ -128,7 +129,7 @@ class ArrecadacaoController {
         return ArrecadacaoDto.de(servico.estornar(id, r.motivo(), usuario == null ? "local" : usuario.getName()));
     }
 
-    /** Só o Administrador (ver SegurancaConfig). O lançamento sai das telas e fica no histórico de exclusões. */
+    /** Tarefa "Exclusão de lançamentos" (ver RegrasDeAcesso). O lançamento sai das telas e fica no histórico de exclusões. */
     @PostMapping("/{id}/exclusao")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Transactional
@@ -136,7 +137,7 @@ class ArrecadacaoController {
         servico.excluir(id, r.motivo(), usuario == null ? "local" : usuario.getName());
     }
 
-    /** Histórico de exclusões, mais recentes primeiro. Só o Administrador. */
+    /** Histórico de exclusões, mais recentes primeiro. */
     @GetMapping("/exclusoes")
     @Transactional(readOnly = true)
     PaginaExclusoesDto exclusoes(@RequestParam(defaultValue = "0") int pagina,
