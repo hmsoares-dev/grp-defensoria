@@ -45,7 +45,7 @@ describe('NovaReceitaPage', () => {
       return new Response(JSON.stringify(respostas[String(url)] ?? []))
     })
     await renderizar(NovaReceitaPage, { rota: '/receitas/nova' })
-    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3))
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(4))
 
     await escolher(/Unidade Gestora/, '420101 - DEFENSORIA GERAL')
     await fireEvent.update(screen.getByLabelText(/Data do crédito/), '2026-11-10')
@@ -67,6 +67,35 @@ describe('NovaReceitaPage', () => {
       tipoDocumento: 'DEPOSITO',
       numeroDocumento: 'D1',
     })
+  })
+
+  it('avisa quando a receita parece repetida e só grava com a confirmação', async () => {
+    const corpos: Record<string, unknown>[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+      if (String(url) === '/api/v1/arrecadacoes' && init?.method === 'POST') {
+        const corpo = JSON.parse(String(init.body))
+        corpos.push(corpo)
+        return corpo.confirmarRepetida
+          ? new Response(JSON.stringify({ id: 9, valor: 10 }), { status: 201 })
+          : new Response(JSON.stringify({ detail: 'Já existe uma receita com a mesma UG.', confirmar: true }), { status: 409 })
+      }
+      return new Response(JSON.stringify(respostas[String(url)] ?? []))
+    })
+    const { router } = await renderizar(NovaReceitaPage, { rota: '/receitas/nova' })
+    await screen.findByLabelText(/Unidade Gestora/)
+    await escolher(/Unidade Gestora/, '420101 - DEFENSORIA GERAL')
+    await fireEvent.update(screen.getByLabelText(/Data do crédito/), '2026-11-10')
+    await escolher(/Natureza de receita/, '1122.01.11 - TAXA FAJ')
+    await escolher(/Fonte de recurso/, '002.001.055 - TX EXTRAJUD')
+    await fireEvent.update(screen.getByLabelText(/Valor/), '10')
+    await fireEvent.click(screen.getByRole('button', { name: /^Salvar$/ }))
+
+    expect(await screen.findByText('Já existe uma receita com a mesma UG.')).toBeInTheDocument()
+    expect(corpos).toHaveLength(1)
+    expect(corpos[0]).not.toHaveProperty('confirmarRepetida')
+    await fireEvent.click(screen.getByRole('button', { name: 'Gravar assim mesmo' }))
+    await waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/receitas?salvo=1'))
+    expect(corpos[1]).toMatchObject({ confirmarRepetida: true, valor: 10 })
   })
 
   it('volta para a lista ao salvar', async () => {

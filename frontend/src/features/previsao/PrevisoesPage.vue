@@ -4,6 +4,7 @@ import { computed, reactive, ref } from 'vue'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
 import { opcoes, useUnidadesGestoras } from '../receita/arrecadacao'
 import { formatarMoeda } from '../receita/formato'
+import { useAcesso } from '../inicio/usuario'
 import DialogoHistoricoPrevisao from './DialogoHistoricoPrevisao.vue'
 import { exercicios, type FiltroPrevisao, type Previsao, usePrevisoes } from './previsao'
 
@@ -16,6 +17,8 @@ const opcoesUg = computed(() => opcoes(unidades.data.value, (u) => u.nome))
 const lista = usePrevisoes(filtro)
 const dados = computed(() => lista.data.value)
 
+/** Cadastrar e revisar previsão exige acesso completo à Receita. */
+const podeCadastrar = useAcesso('receita').completo
 const historicoDe = ref<number | null>(null)
 
 function pesquisar() {
@@ -43,7 +46,7 @@ const colunas = colunasOrdenaveis([
       </div>
       <div class="row q-gutter-sm">
         <q-btn outline color="primary" icon="sym_r_compare_arrows" label="Previsto x realizado" to="/previsoes/comparativo" />
-        <q-btn unelevated color="primary" icon="sym_r_add" label="Previsão de Receita" to="/previsoes/cadastro" />
+        <q-btn v-if="podeCadastrar" unelevated color="primary" icon="sym_r_add" label="Previsão de Receita" to="/previsoes/cadastro" />
       </div>
     </header>
 
@@ -70,7 +73,7 @@ const colunas = colunasOrdenaveis([
       </div>
 
       <p v-if="dados.itens.length === 0" class="vazio">
-        Nenhuma previsão cadastrada para {{ filtro.exercicio }}. Use “Previsão de Receita” para lançar os valores da LOA.
+        Nenhuma previsão cadastrada para {{ filtro.exercicio }}.<template v-if="podeCadastrar"> Use “Previsão de Receita” para lançar os valores da LOA.</template>
       </p>
 
       <q-table

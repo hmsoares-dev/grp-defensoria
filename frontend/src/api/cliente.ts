@@ -2,11 +2,14 @@
 export class ErroApi extends Error {
   readonly status: number
   readonly campos: Record<string, string>
+  /** A operação é permitida, mas parece engano: perguntar à pessoa e repetir o pedido com a confirmação. */
+  readonly confirmar: boolean
 
-  constructor(status: number, mensagem: string, campos: Record<string, string> = {}) {
+  constructor(status: number, mensagem: string, campos: Record<string, string> = {}, confirmar = false) {
     super(mensagem)
     this.status = status
     this.campos = campos
+    this.confirmar = confirmar
   }
 }
 
@@ -14,15 +17,17 @@ async function tratar<T>(resposta: Response, caminho: string): Promise<T> {
   if (!resposta.ok) {
     let mensagem = `Erro ${resposta.status} ao acessar ${caminho}`
     let campos: Record<string, string> = {}
+    let confirmar = false
     try {
       const corpo = await resposta.json()
       if (corpo?.detail) mensagem = corpo.detail
       if (corpo?.campos) campos = corpo.campos
+      confirmar = corpo?.confirmar === true
     } catch {
       // resposta sem corpo JSON
     }
     if (resposta.status === 403) mensagem = 'Seu perfil não permite esta operação.'
-    throw new ErroApi(resposta.status, mensagem, campos)
+    throw new ErroApi(resposta.status, mensagem, campos, confirmar)
   }
   if (resposta.status === 204) return undefined as T
   return (await resposta.json()) as T

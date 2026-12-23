@@ -167,6 +167,20 @@ class OrcamentoLoaApiIT {
         mvc.perform(put("/api/v1/dotacoes/{id}", idDotacao).with(gestor()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"valor\":1}"))
                 .andExpect(status().isUnprocessableContent());
+
+        // Nem a receita estimada: nova previsão inicial só com zero, para depois registrar a revisão
+        String previsao = """
+                {"unidadeGestoraId":3,"exercicio":%d,"naturezaId":2,"fonteId":1,"valoresMensais":[%s,0,0,0,0,0,0,0,0,0,0,0]}
+                """;
+        mvc.perform(post("/api/v1/previsoes-receita").with(gestor()).contentType(MediaType.APPLICATION_JSON)
+                        .content(previsao.formatted(ano, "10")))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.startsWith("A LOA de 2031 já foi publicada")));
+        mvc.perform(post("/api/v1/previsoes-receita").with(gestor()).contentType(MediaType.APPLICATION_JSON)
+                        .content(previsao.formatted(ano, "0")))
+                .andExpect(status().isCreated());
+        mvc.perform(get("/api/v1/loas/{a}/resumo", ano).with(operador()))
+                .andExpect(jsonPath("$.receitaEstimada").value(60000.00));
     }
 
     @Test

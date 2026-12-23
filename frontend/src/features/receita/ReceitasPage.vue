@@ -40,6 +40,8 @@ const filtro = ref<Filtro>(filtroInicial())
 const estornando = ref<Arrecadacao | null>(null)
 const excluindo = ref<Arrecadacao | null>(null)
 const excluidaAgora = ref(false)
+/** Quem só consulta não vê os botões de incluir e estornar. */
+const podeEditar = useAcesso('receita').editar
 /** Excluir lançamento é a tarefa "Exclusão de lançamentos" do perfil de acesso. */
 const podeExcluirLancamento = useAcesso('receita.exclusao').completo
 
@@ -93,7 +95,7 @@ const colunas = colunasOrdenaveis([
       </div>
       <div class="row q-gutter-sm">
         <q-btn outline color="primary" icon="sym_r_edit_calendar" label="Previsão de Receita" to="/previsoes/cadastro" />
-        <q-btn unelevated color="primary" icon="sym_r_add" label="Nova receita" to="/receitas/nova" />
+        <q-btn v-if="podeEditar" unelevated color="primary" icon="sym_r_add" label="Nova receita" to="/receitas/nova" />
       </div>
     </header>
 
@@ -141,7 +143,7 @@ const colunas = colunasOrdenaveis([
         </p>
       </div>
 
-      <p v-if="pagina.itens.length === 0" class="vazio">Nenhuma receita no filtro. Use “Nova receita” para lançar.</p>
+      <p v-if="pagina.itens.length === 0" class="vazio">Nenhuma receita no filtro.<template v-if="podeEditar"> Use “Nova receita” para lançar.</template></p>
 
       <q-table
         v-else
@@ -167,7 +169,7 @@ const colunas = colunasOrdenaveis([
             <q-td :title="a.motivoEstorno ? `Motivo: ${a.motivoEstorno}` : undefined">{{ SITUACOES[a.situacao] }}</q-td>
             <q-td class="text-right">
               <q-btn
-                v-if="a.situacao !== 'ESTORNADA'"
+                v-if="podeEditar && a.situacao !== 'ESTORNADA'"
                 flat
                 dense
                 no-caps
@@ -177,7 +179,7 @@ const colunas = colunasOrdenaveis([
                 @click="estornando = a"
               />
               <q-btn
-                v-if="podeExcluirLancamento"
+                v-if="podeExcluirLancamento && a.situacao !== 'ESTORNADA'"
                 flat
                 dense
                 no-caps

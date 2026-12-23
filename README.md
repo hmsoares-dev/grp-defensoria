@@ -67,7 +67,7 @@ cd frontend && npm test          # componentes Vue (Vitest)
 
 | Módulo | Endereço | O que faz |
 |---|---|---|
-| Receita | `/receita` | Receita arrecadada (inclusão, estorno, exclusão lógica pelo Administrador), previsão mensal (LOA + revisões), previsto × realizado, fechamento de meses |
+| Receita | `/receita` | Receita arrecadada (inclusão, estorno, exclusão lógica em mês aberto, aviso de receita repetida), previsão mensal (LOA + revisões), previsto × realizado, fechamento de meses (reabrir exige motivo) |
 | Orçamento | `/orcamento` | LOA (despesa fixada e receita estimada), POS e PLOA com comparação, importação de PDF/Excel, créditos adicionais, remanejamentos e saldo das dotações |
 | Plano de Contratações Anual (PCA) | `/pca` | Demandas das áreas e Unidades (DFD) e o plano anual: em elaboração → aprovado → publicado no PNCP. Aprovado ou publicado, fica fechado para inclusões; o publicado só é reaberto pelo Administrador ou pelo Master, com motivo |
 | Licitações | `/licitacoes` | Processos de contratação com ETP, TR, pesquisa de preços (IN SEGES 65/2021), fases, resultado e publicação no PNCP |

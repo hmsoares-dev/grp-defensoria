@@ -68,7 +68,7 @@ class ArrecadacaoApiIT {
         mvc.perform(post("/api/v1/arrecadacoes").with(operador())
                         .contentType(MediaType.APPLICATION_JSON).content(receita("DOC-1", "10", "2026-11-11")))
                 .andExpect(status().isUnprocessableContent())
-                .andExpect(jsonPath("$.detail").value("Já existe receita lançada nesta UG com o documento DOC-1."));
+                .andExpect(jsonPath("$.detail").value("Já existe receita lançada nesta UG com o documento DOC-1 em 2026."));
 
         mvc.perform(get("/api/v1/arrecadacoes").param("unidadeGestoraId", "1")
                         .param("inicio", "2026-11-01").param("fim", "2026-11-30").with(consulta()))

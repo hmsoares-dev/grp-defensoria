@@ -4,6 +4,7 @@ import br.gov.sp.defensoria.grp.comum.RecursoNaoEncontradoException;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestora;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestoraRepository;
+import br.gov.sp.defensoria.grp.receita.LoaPublicada;
 import br.gov.sp.defensoria.grp.receita.dominio.FonteRecurso;
 import br.gov.sp.defensoria.grp.receita.dominio.MesReceita;
 import br.gov.sp.defensoria.grp.receita.dominio.ValoresMensais;
@@ -16,10 +17,12 @@ import br.gov.sp.defensoria.grp.receita.infra.NaturezaFonteRepository;
 import br.gov.sp.defensoria.grp.receita.infra.NaturezaReceitaRepository;
 import br.gov.sp.defensoria.grp.receita.infra.PrevisaoReceitaRepository;
 import br.gov.sp.defensoria.grp.receita.infra.RealizadoPorClassificacao;
+import br.gov.sp.defensoria.grp.receita.infra.TravaReceita;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -43,12 +46,14 @@ public class PrevisaoReceitaService {
     private final NaturezaFonteRepository combinacoes;
     private final RealizadoPorClassificacao realizado;
     private final MesReceitaRepository meses;
+    private final TravaReceita trava;
+    private final LoaPublicada loa;
     private final Clock relogio;
 
     public PrevisaoReceitaService(PrevisaoReceitaRepository previsoes, UnidadeGestoraRepository unidades,
                                   NaturezaReceitaRepository naturezas, FonteRecursoRepository fontes,
                                   NaturezaFonteRepository combinacoes, RealizadoPorClassificacao realizado,
-                                  MesReceitaRepository meses) {
+                                  MesReceitaRepository meses, TravaReceita trava, LoaPublicada loa) {
         this.previsoes = previsoes;
         this.unidades = unidades;
         this.naturezas = naturezas;
@@ -56,6 +61,8 @@ public class PrevisaoReceitaService {
         this.combinacoes = combinacoes;
         this.realizado = realizado;
         this.meses = meses;
+        this.trava = trava;
+        this.loa = loa;
         this.relogio = Clock.systemDefaultZone();
     }
 
@@ -99,8 +106,15 @@ public class PrevisaoReceitaService {
             throw new RegraNegocioException("Já existe previsão de " + ano + " para esta UG, natureza e fonte. "
                     + "Para mudar o valor, registre uma revisão.");
         }
+        ValoresMensais valores = new ValoresMensais(n.valoresMensais());
+        trava.paraGravar(ano);
+        // Publicada a lei, a receita estimada nela não muda. Valor zero é aceito: abre caminho para as revisões
+        if (valores.total().signum() != 0 && loa.publicada(ano)) {
+            throw new RegraNegocioException("A LOA de " + ano + " já foi publicada e o valor inicial não pode mais ser "
+                    + "incluído. Cadastre com zero em todos os meses e registre o valor em uma revisão.");
+        }
         String ato = n.atoLoa() == null || n.atoLoa().isBlank() ? null : n.atoLoa().trim();
-        return previsoes.save(new PrevisaoReceita(ug, ano, natureza, fonte, new ValoresMensais(n.valoresMensais()),
+        return previsoes.save(new PrevisaoReceita(ug, ano, natureza, fonte, valores,
                 ato, meses.mesesFechados(ano)));
     }
 
@@ -108,6 +122,7 @@ public class PrevisaoReceitaService {
         PrevisaoReceita p = previsoes.buscarParaRevisar(previsaoId)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Previsão " + previsaoId + " não encontrada."));
         String ato = r.ato() == null || r.ato().isBlank() ? null : r.ato().trim();
+        trava.paraGravar(p.getExercicio());
         RevisaoPrevisao revisao = p.revisar(r.dataRevisao(), new ValoresMensais(r.valoresMensais()), ato,
                 r.justificativa(), LocalDate.now(relogio), meses.mesesFechados(p.getExercicio()));
         previsoes.flush();
@@ -196,7 +211,8 @@ public class PrevisaoReceitaService {
     }
 
     /** Situação dos 12 meses do exercício (aberto ou fechado), com quem fechou ou reabriu por último. */
-    public record SituacaoMes(int mes, boolean fechado, String alteradoPor, java.time.Instant alteradoEm) {
+    public record SituacaoMes(int mes, boolean fechado, String alteradoPor, java.time.Instant alteradoEm,
+                              String motivoReabertura) {
     }
 
     @Transactional(readOnly = true)
@@ -205,19 +221,25 @@ public class PrevisaoReceitaService {
         meses.findByExercicioOrderByMes((short) exercicio).forEach(m -> registrados.put((int) m.getMes(), m));
         return IntStream.rangeClosed(1, 12).mapToObj(m -> {
             MesReceita r = registrados.get(m);
-            if (r == null) return new SituacaoMes(m, false, null, null);
+            if (r == null) return new SituacaoMes(m, false, null, null, null);
             String por = r.getAlteradoPor() != null ? r.getAlteradoPor() : r.getCriadoPor();
             var quando = r.getAlteradoEm() != null ? r.getAlteradoEm() : r.getCriadoEm();
-            return new SituacaoMes(m, r.isFechado(), por, quando);
+            return new SituacaoMes(m, r.isFechado(), por, quando, r.getMotivoReabertura());
         }).toList();
     }
 
-    /** Fecha ou reabre um mês da previsão (só Administrador, conforme a configuração de segurança). */
-    public List<SituacaoMes> definirMes(int exercicio, int mes, boolean fechado) {
+    /** Fecha ou reabre um mês, com motivo para reabrir (tarefa "Fechamento de meses"). Repetir a situação atual não muda nada. */
+    public List<SituacaoMes> definirMes(int exercicio, int mes, boolean fechado, String motivo) {
         if (mes < 1 || mes > 12) throw new RegraNegocioException("Mês inválido.");
+        trava.paraFechar(exercicio);
         MesReceita m = meses.findByExercicioAndMes((short) exercicio, (short) mes)
                 .orElseGet(() -> new MesReceita(exercicio, mes));
-        m.definirFechado(fechado);
+        if (m.isFechado() == fechado) return meses(exercicio);
+        if (fechado) {
+            m.fechar(YearMonth.now(relogio));
+        } else {
+            m.reabrir(motivo);
+        }
         meses.saveAndFlush(m);
         return meses(exercicio);
     }

@@ -103,6 +103,8 @@ export interface NovaArrecadacao {
   tipoDocumento: TipoDocumento
   numeroDocumento: string
   historico: string
+  /** A pessoa já viu o aviso de receita parecida e quer gravar assim mesmo. */
+  confirmarRepetida?: boolean
 }
 
 /**

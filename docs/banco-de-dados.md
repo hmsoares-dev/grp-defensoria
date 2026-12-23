@@ -13,6 +13,9 @@ As migrações ficam em `backend/src/main/resources/db/migration` e rodam sozinh
    Duas threads trabalhando em paralelo devem combinar o número antes de abrir o PR.
 4. **Trilha de auditoria:** `comum.evento_auditoria` só aceita inclusão. Desde a V36 o banco recusa `UPDATE`,
    `DELETE` e `TRUNCATE` nela, inclusive os feitos por uma migração.
+5. **Travas da Receita:** `TravaReceita` usa advisory locks do PostgreSQL para que nenhuma receita ou previsão seja
+   gravada enquanto um mês é fechado ou a LOA é publicada. É um recurso próprio do PostgreSQL. Toda operação
+   nova que grave receita deve chamar `paraGravar` antes de ler a situação do mês.
 
 ## Números que não existem
 

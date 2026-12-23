@@ -113,6 +113,7 @@ public class OrcamentoService {
     }
 
     public Loa publicar(int exercicio) {
+        receita.travarPrevisoes(exercicio);
         Loa loa = loa(exercicio);
         loa.publicar(dotacoes.countByLoaIdAndAlteracaoIsNull(loa.getId()), auditor.getCurrentAuditor().orElse("sistema"),
                 Instant.now(relogio));

@@ -1,5 +1,6 @@
 package br.gov.sp.defensoria.grp.comum.api;
 
+import br.gov.sp.defensoria.grp.comum.ConfirmacaoNecessariaException;
 import br.gov.sp.defensoria.grp.comum.RecursoNaoEncontradoException;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
 import java.sql.SQLException;
@@ -37,6 +38,14 @@ class TratamentoErros extends ResponseEntityExceptionHandler {
     @ExceptionHandler(RegraNegocioException.class)
     ProblemDetail regra(RegraNegocioException e) {
         return problema(HttpStatus.UNPROCESSABLE_CONTENT, "Regra de negócio", e.getMessage());
+    }
+
+    /** Parece engano, mas é permitido: a tela pergunta e, se for o caso, repete o pedido confirmado. */
+    @ExceptionHandler(ConfirmacaoNecessariaException.class)
+    ProblemDetail confirmacao(ConfirmacaoNecessariaException e) {
+        ProblemDetail p = problema(HttpStatus.CONFLICT, "Confirmação necessária", e.getMessage());
+        p.setProperty("confirmar", true);
+        return p;
     }
 
     @ExceptionHandler(RecursoNaoEncontradoException.class)

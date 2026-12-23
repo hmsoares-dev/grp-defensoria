@@ -98,4 +98,28 @@ describe('ReceitasPage', () => {
     })
     expect(await screen.findByText(/Lançamento excluído/)).toBeInTheDocument()
   })
+
+  it('quem só consulta não vê Nova receita nem Estornar, e estornada não pode ser excluída', async () => {
+    let perfil = 'CONSULTA'
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      const u = String(url)
+      if (u.startsWith('/api/v1/arrecadacoes?')) {
+        const item = { ...receita, situacao: perfil === 'CONSULTA' ? 'REGISTRADA' : 'ESTORNADA' }
+        return new Response(JSON.stringify({ itens: [item], total: 1, pagina: 0, tamanho: 20, totalValor: 0 }))
+      }
+      if (u === '/api/v1/usuario-atual') return new Response(JSON.stringify(usuarioTeste(perfil, 'u')))
+      return new Response('[]')
+    })
+    const consulta = await renderizar(ReceitasPage, { rota: '/receitas' })
+    expect(await screen.findByText('10/11/2026')).toBeInTheDocument()
+    expect(screen.queryByText('Nova receita')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Estornar/ })).not.toBeInTheDocument()
+    consulta.unmount()
+
+    perfil = 'ADMINISTRADOR'
+    await renderizar(ReceitasPage, { rota: '/receitas' })
+    expect(await screen.findByText('10/11/2026')).toBeInTheDocument()
+    expect(await screen.findByText('Nova receita')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Excluir/ })).not.toBeInTheDocument()
+  })
 })

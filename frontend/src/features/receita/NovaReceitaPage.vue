@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { z } from 'zod'
 import { ErroApi } from '../../api/cliente'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
+import { useAcesso } from '../inicio/usuario'
 import { validar } from '../../componentes/validacao'
 import {
   opcoes,
@@ -42,6 +43,7 @@ const esquema = z
   })
 
 const router = useRouter()
+const podePrever = useAcesso('receita').completo
 const unidades = useUnidadesGestoras('receita')
 const naturezas = useNaturezas()
 const fontes = useFontes()
@@ -63,6 +65,14 @@ const erros = ref<Record<string, string>>({})
 const erroGeral = ref<string | null>(null)
 const salvoAgora = ref<number | null>(null)
 const salvando = ref(false)
+/** Aviso de receita parecida já gravada, à espera da decisão da pessoa. */
+const repetida = ref<{ mensagem: string; continuar: boolean } | null>(null)
+const avisoAberto = computed({
+  get: () => repetida.value !== null,
+  set: (v) => {
+    if (!v) repetida.value = null
+  },
+})
 const campoValor = ref<{ focus: () => void } | null>(null)
 
 const opcoesUg = computed(() => opcoes(unidades.data.value, (u) => u.nome))
@@ -81,7 +91,8 @@ function aoMudarData(valor: string | number | null) {
   if (mes) form.competencia = mes
 }
 
-async function salvar(continuar: boolean) {
+async function salvar(continuar: boolean, confirmarRepetida = false) {
+  repetida.value = null
   erroGeral.value = null
   erros.value = validar(esquema, form)
   if (Object.keys(erros.value).length) return
@@ -97,6 +108,7 @@ async function salvar(continuar: boolean) {
       tipoDocumento: form.tipoDocumento,
       numeroDocumento: form.numeroDocumento,
       historico: form.historico,
+      ...(confirmarRepetida ? { confirmarRepetida } : {}),
     })
     if (continuar) {
       // mantém UG, data, competência, natureza e fonte para agilizar lançamentos em sequência
@@ -111,6 +123,10 @@ async function salvar(continuar: boolean) {
     }
   } catch (e) {
     const erro = e instanceof ErroApi ? e : new ErroApi(0, 'Não foi possível salvar. Tente de novo.')
+    if (erro.confirmar) {
+      repetida.value = { mensagem: erro.message, continuar }
+      return
+    }
     erros.value = { ...erro.campos }
     erroGeral.value = erro.message
   } finally {
@@ -126,7 +142,7 @@ async function salvar(continuar: boolean) {
         <p class="sobretitulo">Execução · Receitas arrecadadas</p>
         <h1 class="titulo-pagina">Nova receita</h1>
       </div>
-      <q-btn outline color="primary" icon="sym_r_edit_calendar" label="Previsão de Receita" to="/previsoes/cadastro" />
+      <q-btn v-if="podePrever" outline color="primary" icon="sym_r_edit_calendar" label="Previsão de Receita" to="/previsoes/cadastro" />
     </header>
 
     <p v-if="salvoAgora !== null" role="status" class="aviso">
@@ -209,7 +225,7 @@ async function salvar(continuar: boolean) {
         label="Número do documento"
         outlined
         dense
-        hint="O mesmo documento não pode ser lançado duas vezes na UG"
+        hint="O mesmo documento não pode ser lançado duas vezes na UG no mesmo ano"
         :error="!!erros.numeroDocumento"
         :error-message="erros.numeroDocumento"
       />
@@ -248,9 +264,25 @@ async function salvar(continuar: boolean) {
         <q-btn flat color="primary" label="Cancelar" to="/receitas" />
       </div>
     </q-form>
+
+    <q-dialog v-model="avisoAberto">
+      <q-card v-if="repetida" class="dialogo" role="dialog" aria-labelledby="titulo-repetida">
+        <q-card-section>
+          <h2 id="titulo-repetida" class="titulo-dialogo">Receita parecida já lançada</h2>
+        </q-card-section>
+        <q-card-section>
+          <p class="q-mb-none">{{ repetida.mensagem }}</p>
+        </q-card-section>
+        <q-card-actions align="right" class="q-pa-md">
+          <q-btn v-close-popup outline color="primary" label="Voltar e conferir" autofocus />
+          <q-btn unelevated color="primary" label="Gravar assim mesmo" @click="salvar(repetida.continuar, true)" />
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
   </section>
 </template>
 
 <style scoped>
 .formulario { max-width: 860px; }
+.dialogo { width: 100%; max-width: 480px; }
 </style>

@@ -254,12 +254,12 @@ class PrevisaoReceitaApiIT {
                                  "tipoDocumento":"PIX","numeroDocumento":"FCH-2"}
                                 """))
                 .andExpect(status().isUnprocessableContent())
-                .andExpect(jsonPath("$.detail").value("O mês de abril de 2025 está fechado. Só um Administrador pode reabrir."));
+                .andExpect(jsonPath("$.detail").value("O mês de abril de 2025 está fechado. Para mudar, o mês precisa ser reaberto em Fechamento de meses."));
         mvc.perform(post("/api/v1/arrecadacoes/" + idCredito + "/estorno").with(operador())
                         .contentType(MediaType.APPLICATION_JSON).content("{\"motivo\":\"Teste\"}"))
                 .andExpect(status().isUnprocessableContent());
         mvc.perform(put("/api/v1/meses-receita/2025/4").with(administrador())
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"fechado\":false}"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"fechado\":false,\"motivo\":\"Ajuste\"}"))
                 .andExpect(status().isOk());
         mvc.perform(post("/api/v1/arrecadacoes/" + idCredito + "/estorno").with(operador())
                         .contentType(MediaType.APPLICATION_JSON).content("{\"motivo\":\"Teste\"}"))
@@ -267,7 +267,7 @@ class PrevisaoReceitaApiIT {
 
         // reabrir janeiro
         mvc.perform(put("/api/v1/meses-receita/2025/1").with(administrador())
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"fechado\":false}"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"fechado\":false,\"motivo\":\"Ajuste\"}"))
                 .andExpect(jsonPath("$[0].fechado").value(false));
         mvc.perform(get("/api/v1/meses-receita").param("exercicio", "2025").with(consulta()))
                 .andExpect(status().isOk())
