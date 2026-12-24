@@ -138,7 +138,7 @@ class EdicaoSimultaneaApiIT {
         String corpoUg = "{\"nome\":\"EDEPE\",\"sigla\":\"%s\",\"ativa\":true,\"usaReceita\":true,\"usaOrcamento\":true,\"usaContratos\":true}";
         conferir("/api/v1/tabelas/unidades-gestoras/3", ug.getFirst(), corpoUg.formatted("EDEP"), corpoUg.formatted("EDEPE"));
 
-        String forn = "{\"tipoPessoa\":\"JURIDICA\",\"documento\":\"11.444.777/0001-61\",\"nome\":\"Papelaria %s\",\"ativo\":true}";
+        String forn = "{\"tipoPessoa\":\"JURIDICA\",\"documento\":\"83916527000198\",\"nome\":\"Papelaria %s\",\"ativo\":true}";
         String f = criar("/api/v1/fornecedores", forn.formatted(s));
         conferir("/api/v1/fornecedores/" + JsonPath.read(f, "$.id"), versao(f), forn.formatted("B"), forn.formatted("A"));
     }
