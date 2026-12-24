@@ -22,6 +22,7 @@ const conta = (campo: keyof DadosUnidade) => (lista.data.value ?? []).filter((u)
 
 const dialogo = ref(false)
 const editando = ref<number | null>(null)
+const editandoVersao = ref<string | null>(null)
 const vazio = (): DadosUnidade => ({
   nome: '',
   sigla: null,
@@ -39,6 +40,7 @@ const aviso = ref<string | null>(null)
 
 function abrir(u: Unidade | null) {
   editando.value = u?.id ?? null
+  editandoVersao.value = u?.versao ?? null
   form.value = u ? { ...u } : vazio()
   erro.value = null
   dialogo.value = true
@@ -47,7 +49,7 @@ function abrir(u: Unidade | null) {
 async function gravar() {
   erro.value = null
   try {
-    const u = await salvar.mutateAsync({ id: editando.value, dados: form.value })
+    const u = await salvar.mutateAsync({ id: editando.value, versao: editandoVersao.value, dados: form.value })
     dialogo.value = false
     aviso.value = `Unidade ${u.nome} salva.`
   } catch (e) {

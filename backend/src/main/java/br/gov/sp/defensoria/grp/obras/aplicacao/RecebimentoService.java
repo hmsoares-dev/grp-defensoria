@@ -1,5 +1,6 @@
 package br.gov.sp.defensoria.grp.obras.aplicacao;
 
+import br.gov.sp.defensoria.grp.comum.EdicaoSimultanea;
 import br.gov.sp.defensoria.grp.comum.RecursoNaoEncontradoException;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
 import br.gov.sp.defensoria.grp.obras.dominio.DominiosAudesp;
@@ -103,7 +104,9 @@ public class RecebimentoService {
                 }
             });
         }
-        Recebimento r = recebimentos.findByObraIdAndTipo(obraId, tipo).orElseGet(() -> new Recebimento(obraId, tipo));
+        Optional<Recebimento> atual = recebimentos.findByObraIdAndTipo(obraId, tipo);
+        EdicaoSimultanea.conferirExistencia(atual.orElse(null));
+        Recebimento r = atual.orElseGet(() -> new Recebimento(obraId, tipo));
         r.alterar(d.dataComunicacao(), d.dataRecebimento(), d.responsaveis(), d.observacao(), d.prazoDefinitivoDias(),
                 d.garantiaAnos());
         r = recebimentos.save(r);

@@ -49,7 +49,9 @@ function vazio(): DadosRecebimento {
 
 const titulo = (t: TipoRecebimento) => (t === 'PROVISORIO' ? 'Recebimento provisório' : 'Recebimento definitivo')
 
+let versao: string | null = null
 function abrir(t: TipoRecebimento, atual: Recebimento | null) {
+  versao = atual?.versao ?? null
   tipo.value = t
   erroDialogo.value = null
   form.value = atual
@@ -72,6 +74,7 @@ async function gravar() {
   try {
     await salvar.mutateAsync({
       tipo: tipo.value,
+      versao,
       dados: {
         ...form.value,
         dataComunicacao: form.value.dataComunicacao || null,

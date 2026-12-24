@@ -15,6 +15,8 @@ export interface UnidadeGestoraCadastro {
   /** Códigos do Audesp (TCE-SP), usados nos arquivos de envio de obras e contratos. */
   audespMunicipio: number | null
   audespEntidade: number | null
+  /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
+  versao: string
 }
 
 export interface DadosUnidadeGestora {
@@ -40,11 +42,11 @@ export function useCadastroUnidadesGestoras() {
 export function useSalvarUnidadeGestora() {
   const cliente = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, dados }: { id: number | null; dados: DadosUnidadeGestora }) => {
+    mutationFn: ({ id, versao, dados }: { id: number | null; dados: DadosUnidadeGestora; versao: string | null }) => {
       const { codigo, ...resto } = dados
       return id == null
         ? postJson<UnidadeGestoraCadastro>('/tabelas/unidades-gestoras', { codigo, ...resto })
-        : putJson<UnidadeGestoraCadastro>(`/tabelas/unidades-gestoras/${id}`, resto)
+        : putJson<UnidadeGestoraCadastro>(`/tabelas/unidades-gestoras/${id}`, resto, versao)
     },
     onSuccess: () => {
       cliente.invalidateQueries({ queryKey: CHAVE })

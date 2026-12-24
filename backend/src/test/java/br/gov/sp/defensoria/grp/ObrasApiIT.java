@@ -546,6 +546,15 @@ class ObrasApiIT {
                         .content("{\"parcelas\":[{\"etapa\":\"9 - Inexistente\",\"mes\":\"2026-10\",\"valor\":1}]}"))
                 .andExpect(status().isUnprocessableContent());
 
+        // Outra pessoa abriu o cronograma antes desta gravação: é avisada, e nada muda
+        String aberta = JsonPath.read(mvc.perform(get(base + "/cronograma").with(consulta()))
+                .andReturn().getResponse().getContentAsString(), "$.versao");
+        mvc.perform(put(base + "/cronograma").with(operador()).contentType(MediaType.APPLICATION_JSON)
+                        .header("X-GRP-Versao", "Cronograma:" + obra + ":0:0").content("{\"parcelas\":[]}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.versaoAtual").value(aberta));
+        mvc.perform(get(base + "/cronograma").with(consulta())).andExpect(jsonPath("$.versao").value(aberta));
+
         // Itens para a medição nova
         String nova = mvc.perform(get(base + "/medicoes/nova").with(consulta()))
                 .andExpect(status().isOk())

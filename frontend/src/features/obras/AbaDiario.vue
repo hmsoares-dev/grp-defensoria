@@ -27,6 +27,7 @@ const excluir = useExcluirRegistroDiario(obraId)
 
 const dialogo = ref(false)
 const editando = ref<number | null>(null)
+const editandoVersao = ref<string | null>(null)
 const vazio = (): DadosRegistroDiario => ({
   data: hojeIso(),
   climaManha: 'BOM',
@@ -57,6 +58,7 @@ const diasImpraticaveis = computed(
 
 function novo() {
   editando.value = null
+  editandoVersao.value = null
   form.value = vazio()
   erroDialogo.value = null
   dialogo.value = true
@@ -64,6 +66,7 @@ function novo() {
 
 function editar(r: RegistroDiario) {
   editando.value = r.id
+  editandoVersao.value = r.versao
   form.value = {
     data: r.data,
     climaManha: r.climaManha,
@@ -83,6 +86,7 @@ async function gravar() {
   try {
     const r = await salvar.mutateAsync({
       id: editando.value,
+      versao: editandoVersao.value,
       dados: { ...form.value, trabalhadores: Number(form.value.trabalhadores) || 0, ocorrencias: form.value.ocorrencias || null, responsavel: form.value.responsavel || null },
     })
     dialogo.value = false

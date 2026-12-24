@@ -1,5 +1,6 @@
 package br.gov.sp.defensoria.grp.obras.api;
 
+import br.gov.sp.defensoria.grp.comum.Versao;
 import br.gov.sp.defensoria.grp.contratos.ContratosParaObras.Contrato;
 import br.gov.sp.defensoria.grp.contratos.ContratosParaObras.Pessoa;
 import br.gov.sp.defensoria.grp.obras.aplicacao.AudespService;
@@ -124,7 +125,7 @@ class ObraController {
                    LocalDate dataInicioObra, Integer prazoExecucaoDias, LocalDate dataPrevistaTermino,
                    String responsavelTecnico, String artRrt, String observacao, List<EnderecoDto> enderecos,
                    List<LicencaDto> licencas, Instant criadoEm, String criadoPor, Instant alteradoEm,
-                   String alteradoPor) {
+                   String alteradoPor, Versao versao) {
     }
 
     private ObraDto dto(Obra o) {
@@ -144,7 +145,7 @@ class ObraController {
                 o.getLicencas().stream().map(l -> new LicencaDto(l.getTipo(), l.getNumero(), l.getDataEmissao(),
                         l.getDataValidade())).toList(),
                 o.getCriadoEm(), o.getCriadoPor(), o.getAlteradoEm() != null ? o.getAlteradoEm() : o.getCriadoEm(),
-                o.getAlteradoPor() != null ? o.getAlteradoPor() : o.getCriadoPor());
+                o.getAlteradoPor() != null ? o.getAlteradoPor() : o.getCriadoPor(), Versao.de(o));
     }
 
     record ObraRequest(Long contratoId,
@@ -360,14 +361,14 @@ class ObraController {
 
     record TermoDto(Long aditivoId, int sequencia, String nome, String tipo, BigDecimal valor, LocalDate dataAssinatura,
                     LocalDate dataFinal, String codigoTermoAudesp, String numeroTermo, boolean alteraFornecedor,
-                    boolean alteraValorUnitario, String fundamentoLegal) {
+                    boolean alteraValorUnitario, String fundamentoLegal, Versao versao) {
         static TermoDto de(AudespService.Termo t) {
             TermoAditivoAudesp d = t.dados();
             return new TermoDto(t.aditivo().id(), t.sequencia(), t.aditivo().nome(), t.aditivo().tipo(),
                     t.aditivo().valor(), t.aditivo().dataAssinatura(), t.aditivo().dataFinal(),
                     d == null ? null : d.getCodigoTermoAudesp(), d == null ? null : d.getNumeroTermo(),
                     d != null && d.isAlteraFornecedor(), d != null && d.isAlteraValorUnitario(),
-                    d == null ? null : d.getFundamentoLegal());
+                    d == null ? null : d.getFundamentoLegal(), Versao.de(d));
         }
     }
 

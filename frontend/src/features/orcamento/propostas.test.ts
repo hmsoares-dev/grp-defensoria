@@ -5,6 +5,7 @@ import { agrupar, formatarVariacao, type LinhaProposta, variacao } from './propo
 const ref = (id: number, codigo: string, descricao = `DESC ${codigo}`) => ({ id, codigo, descricao })
 const linha = (natureza: string, ug: string, pos: number | null, ploa: number | null, loa: number | null): LinhaProposta => ({
   propostaId: 1,
+  versao: 'PropostaOrcamentaria:1:0',
   unidadeGestora: ref(Number(ug), ug, `UG ${ug}`),
   programaTrabalho: '03.092.4800.5600',
   funcao: ref(1, '03'),

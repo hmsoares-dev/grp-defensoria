@@ -17,6 +17,8 @@ export interface ItemClassificacao {
   vigenciaInicio?: string
   vigenciaFim?: string | null
   ativa?: boolean
+  /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
+  versao: string
 }
 
 const CONFIG = {
@@ -66,7 +68,7 @@ const cliente = useQueryClient()
 const gravar = useMutation({
   mutationFn: (corpo: unknown) =>
     props.item
-      ? putJson<{ codigo: string }>(`${config.value.caminho}/${props.item.id}`, corpo)
+      ? putJson<{ codigo: string }>(`${config.value.caminho}/${props.item.id}`, corpo, versao)
       : postJson<{ codigo: string }>(config.value.caminho, corpo),
   // O código e a descrição aparecem em várias telas (receitas, filtros, orçamento): recarrega tudo
   onSuccess: () => cliente.invalidateQueries(),
@@ -74,11 +76,13 @@ const gravar = useMutation({
 
 const vazio = () => ({ codigo: '', descricao: '', analitica: true, ativa: true, vigenciaInicio: hojeIso(), vigenciaFim: '' })
 const form = reactive(vazio())
+let versao: string | null = null
 const erros = ref<Record<string, string>>({})
 const erroGeral = ref<string | null>(null)
 
 function preparar() {
   Object.assign(form, vazio())
+  versao = props.item?.versao ?? null
   if (props.item) {
     const { codigo, descricao, analitica = true, ativa = true, vigenciaInicio = '', vigenciaFim } = props.item
     Object.assign(form, { codigo, descricao, analitica, ativa, vigenciaInicio, vigenciaFim: vigenciaFim ?? '' })

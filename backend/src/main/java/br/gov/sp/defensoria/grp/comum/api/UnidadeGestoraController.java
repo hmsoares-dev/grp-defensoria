@@ -5,6 +5,7 @@ import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestora;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestora.UsoModulo;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestoraRepository;
+import br.gov.sp.defensoria.grp.comum.Versao;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -45,11 +46,11 @@ class UnidadeGestoraController {
 
     record UnidadeGestoraCadastroDto(Long id, String codigo, String nome, String sigla, String cnpj, boolean ativa,
             boolean usaReceita, boolean usaOrcamento, boolean usaContratos, Integer audespMunicipio,
-            Integer audespEntidade) {
+            Integer audespEntidade, Versao versao) {
         static UnidadeGestoraCadastroDto de(UnidadeGestora u) {
             return new UnidadeGestoraCadastroDto(u.getId(), u.getCodigo(), u.getNome(), u.getSigla(), u.getCnpj(),
                     u.isAtiva(), u.isUsaReceita(), u.isUsaOrcamento(), u.isUsaContratos(), u.getAudespMunicipio(),
-                    u.getAudespEntidade());
+                    u.getAudespEntidade(), Versao.de(u));
         }
     }
 

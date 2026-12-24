@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
+import { useRegistroAberto } from '../../api/registroAberto'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
 import { useClassificacoesDespesa } from '../orcamento/orcamento'
 import { opcoes, useUnidadesGestoras } from '../receita/arrecadacao'
@@ -83,20 +84,25 @@ function vazio(): DadosContrato {
 const form = reactive<DadosContrato>(
   props.contrato ? dadosDoContrato(props.contrato) : { ...vazio(), ...(props.inicial ?? {}) },
 )
-const valorTexto = ref(
-  form.valorOriginal != null ? form.valorOriginal.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '',
-)
-const percentualTexto = ref(form.garantiaPercentual != null ? String(form.garantiaPercentual).replace('.', ',') : '')
+const textoValor = () => form.valorOriginal?.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) ?? ''
+const textoPercentual = () => (form.garantiaPercentual != null ? String(form.garantiaPercentual).replace('.', ',') : '')
+const valorTexto = ref(textoValor())
+const percentualTexto = ref(textoPercentual())
 const erros = ref<Record<string, string>>({})
 const erroGeral = ref<string | null>(null)
 const novoFornecedor = ref(false)
 
-watch(
-  () => props.contrato,
-  (c) => {
-    if (c) Object.assign(form, dadosDoContrato(c))
+const aberto = useRegistroAberto({
+  registro: () => props.contrato,
+  versao: (c) => c.versao,
+  dados: dadosDoContrato,
+  preencher: (c) => {
+    Object.assign(form, dadosDoContrato(c))
+    valorTexto.value = textoValor()
+    percentualTexto.value = textoPercentual()
   },
-)
+  estado: () => [form, valorTexto.value, percentualTexto.value],
+})
 
 const dataFinal = computed(() => calcularDataFinal(form.dataInicioVigencia, form.prazoVigencia, form.unidadePrazo))
 
@@ -191,7 +197,8 @@ async function enviar() {
     garantiaPercentual: form.comGarantia ? form.garantiaPercentual : null,
   }
   try {
-    const salvo = await salvar.mutateAsync({ id: props.contrato?.id ?? null, dados })
+    const salvo = await salvar.mutateAsync({ id: props.contrato?.id ?? null, versao: aberto.versao.value, dados })
+    if (props.contrato) aberto.gravado(salvo)
     emit('salvo', salvo)
   } catch (e) {
     erroGeral.value = e instanceof ErroApi ? e.message : 'Não foi possível salvar. Tente novamente.'

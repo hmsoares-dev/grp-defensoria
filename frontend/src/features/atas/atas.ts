@@ -97,6 +97,8 @@ export interface Ata {
   criadoPor: string
   alteradoEm: string | null
   alteradoPor: string | null
+  /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
+  versao: string
 }
 
 export function dadosDaAta(a: Ata): DadosAta {
@@ -190,8 +192,8 @@ export function useVencimentosAtas() {
 export function useSalvarAta() {
   const cliente = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, dados }: { id: number | null; dados: DadosAta }) =>
-      id ? putJson<Ata>(`/atas/${id}`, dados) : postJson<Ata>('/atas', dados),
+    mutationFn: ({ id, versao, dados }: { id: number | null; dados: DadosAta; versao: string | null }) =>
+      id ? putJson<Ata>(`/atas/${id}`, dados, versao) : postJson<Ata>('/atas', dados),
     onSuccess: () => cliente.invalidateQueries({ queryKey: ['atas'] }),
   })
 }
@@ -232,6 +234,8 @@ export interface ItemAta {
   saldo: number
   alteradoEm: string
   alteradoPor: string
+  /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
+  versao: string
 }
 
 export function useItensAta(ataId: MaybeRefOrGetter<number>) {
@@ -245,8 +249,8 @@ export function useItensAta(ataId: MaybeRefOrGetter<number>) {
 export function useSalvarItemAta(ataId: MaybeRefOrGetter<number>) {
   const cliente = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, dados }: { id: number | null; dados: DadosItemAta }) =>
-      id ? putJson<ItemAta>(`/itens-ata/${id}`, dados) : postJson<ItemAta>(`/atas/${toValue(ataId)}/itens`, dados),
+    mutationFn: ({ id, versao, dados }: { id: number | null; dados: DadosItemAta; versao: string | null }) =>
+      id ? putJson<ItemAta>(`/itens-ata/${id}`, dados, versao) : postJson<ItemAta>(`/atas/${toValue(ataId)}/itens`, dados),
     onSuccess: () => cliente.invalidateQueries({ queryKey: ['atas'] }),
   })
 }

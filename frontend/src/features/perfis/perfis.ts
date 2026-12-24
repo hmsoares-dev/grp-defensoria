@@ -25,6 +25,8 @@ export interface Perfil {
   acessos: Record<string, Nivel>
   /** Quantos usuários têm este perfil. */
   usuarios: number
+  /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
+  versao: string
 }
 
 export interface DadosPerfil {
@@ -40,6 +42,8 @@ export interface Usuario {
   nome: string
   ativo: boolean
   perfis: { id: number; nome: string }[]
+  /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
+  versao: string
 }
 
 export interface DadosUsuario {
@@ -82,8 +86,8 @@ function useAtualizar() {
 export function useSalvarPerfil() {
   const atualizar = useAtualizar()
   return useMutation({
-    mutationFn: ({ id, dados }: { id: number | null; dados: DadosPerfil }) =>
-      id == null ? postJson<Perfil>('/perfis', dados) : putJson<Perfil>(`/perfis/${id}`, dados),
+    mutationFn: ({ id, versao, dados }: { id: number | null; dados: DadosPerfil; versao: string | null }) =>
+      id == null ? postJson<Perfil>('/perfis', dados) : putJson<Perfil>(`/perfis/${id}`, dados, versao),
     onSuccess: atualizar,
   })
 }
@@ -96,10 +100,10 @@ export function useExcluirPerfil() {
 export function useSalvarUsuario() {
   const atualizar = useAtualizar()
   return useMutation({
-    mutationFn: ({ id, dados }: { id: number | null; dados: DadosUsuario }) =>
+    mutationFn: ({ id, versao, dados }: { id: number | null; dados: DadosUsuario; versao: string | null }) =>
       id == null
         ? postJson<Usuario>('/usuarios', dados)
-        : putJson<Usuario>(`/usuarios/${id}`, { nome: dados.nome, ativo: dados.ativo, perfis: dados.perfis }),
+        : putJson<Usuario>(`/usuarios/${id}`, { nome: dados.nome, ativo: dados.ativo, perfis: dados.perfis }, versao),
     onSuccess: atualizar,
   })
 }

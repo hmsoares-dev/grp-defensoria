@@ -35,7 +35,7 @@ function abrir() {
 async function gravar() {
   erro.value = null
   try {
-    await salvar.mutateAsync({ base: 'obras', id: null, dados: { obraId: escolhida.value, observacao: observacao.value } })
+    await salvar.mutateAsync({ base: 'obras', id: null, versao: null, dados: { obraId: escolhida.value, observacao: observacao.value } })
     aberto.value = false
   } catch (e) {
     erro.value = e instanceof ErroApi ? e.message : 'Não foi possível ligar a obra.'

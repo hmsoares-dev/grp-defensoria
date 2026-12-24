@@ -1,5 +1,6 @@
 package br.gov.sp.defensoria.grp.contratos.api;
 
+import br.gov.sp.defensoria.grp.comum.Versao;
 import br.gov.sp.defensoria.grp.contratos.aplicacao.ContratosService;
 import br.gov.sp.defensoria.grp.contratos.dominio.Fornecedor;
 import br.gov.sp.defensoria.grp.contratos.dominio.TipoPessoa;
@@ -35,13 +36,13 @@ class FornecedorController {
     record FornecedorDto(Long id, TipoPessoa tipoPessoa, String documento, String nome, String nomeFantasia,
                          String inscricaoEstadual, String inscricaoMunicipal, String email, String telefone,
                          String cep, String logradouro, String numero, String complemento, String bairro,
-                         String municipio, String uf, boolean ativo, Instant alteradoEm, String alteradoPor) {
+                         String municipio, String uf, boolean ativo, Instant alteradoEm, String alteradoPor, Versao versao) {
         static FornecedorDto de(Fornecedor f) {
             return new FornecedorDto(f.getId(), f.getTipoPessoa(), f.getDocumento(), f.getNome(), f.getNomeFantasia(),
                     f.getInscricaoEstadual(), f.getInscricaoMunicipal(), f.getEmail(), f.getTelefone(), f.getCep(),
                     f.getLogradouro(), f.getNumero(), f.getComplemento(), f.getBairro(), f.getMunicipio(), f.getUf(),
                     f.isAtivo(), f.getAlteradoEm() != null ? f.getAlteradoEm() : f.getCriadoEm(),
-                    f.getAlteradoPor() != null ? f.getAlteradoPor() : f.getCriadoPor());
+                    f.getAlteradoPor() != null ? f.getAlteradoPor() : f.getCriadoPor(), Versao.de(f));
         }
     }
 

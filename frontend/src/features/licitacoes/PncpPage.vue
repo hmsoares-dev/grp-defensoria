@@ -22,7 +22,7 @@ const catalogo = useCatalogo()
 const atualizarCatalogo = useAtualizarCatalogo()
 
 const status = computed(() => situacao.data.value?.status ?? null)
-const formUg = reactive<Record<number, { cnpjOrgao: string; codigoUnidade: string }>>({})
+const formUg = reactive<Record<number, { cnpjOrgao: string; codigoUnidade: string; versao: string | null }>>({})
 const erro = ref<string | null>(null)
 
 watch(
@@ -30,7 +30,7 @@ watch(
   ([ugs, s]) => {
     for (const u of ugs ?? []) {
       const c = s?.unidades.find((x) => x.unidadeGestoraId === u.id)
-      formUg[u.id] = { cnpjOrgao: c?.cnpjOrgao ?? '', codigoUnidade: c?.codigoUnidade ?? '' }
+      formUg[u.id] = { cnpjOrgao: c?.cnpjOrgao ?? '', codigoUnidade: c?.codigoUnidade ?? '', versao: c?.versao ?? null }
     }
   },
   { immediate: true },

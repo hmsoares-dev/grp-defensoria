@@ -1,6 +1,7 @@
 package br.gov.sp.defensoria.grp.contratos.api;
 
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
+import br.gov.sp.defensoria.grp.comum.Versao;
 import br.gov.sp.defensoria.grp.contratos.aplicacao.DespesaSemContratoService;
 import br.gov.sp.defensoria.grp.contratos.aplicacao.DespesaSemContratoService.DadosDespesa;
 import br.gov.sp.defensoria.grp.contratos.api.ContratoController.AnexoDto;
@@ -97,14 +98,14 @@ class DespesaSemContratoController {
     record DespesaDto(Long id, UnidadeRef unidadeGestora, String processoAdministrativo, String processoPagamento,
                       SituacaoDespesa situacao, String objeto, String justificativa, Ref classificacao,
                       List<FornecedorRef> fornecedores, List<Ref> centrosCusto, BigDecimal empenhado,
-                      Instant criadoEm, String criadoPor, Instant alteradoEm, String alteradoPor) {
+                      Instant criadoEm, String criadoPor, Instant alteradoEm, String alteradoPor, Versao versao) {
     }
 
     private DespesaDto dto(DespesaSemContrato d) {
         return new DespesaDto(d.getId(), ug(d), d.getProcessoAdministrativo(), d.getProcessoPagamento(),
                 d.getSituacao(), d.getObjeto(), d.getJustificativa(), Ref.de(d.getClassificacao()), fornecedores(d),
                 centros(d), servico.empenhado(d.getId()), d.getCriadoEm(), d.getCriadoPor(), alteradoEm(d),
-                alteradoPor(d));
+                alteradoPor(d), Versao.de(d));
     }
 
     record DespesaRequest(

@@ -37,8 +37,10 @@ const erros = ref<Record<string, string>>({})
 const erroGeral = ref<string | null>(null)
 const pj = computed(() => form.tipoPessoa === 'JURIDICA')
 
+let versao: string | null = null
 function preencher() {
   const f = props.fornecedor
+  versao = f?.versao ?? null
   Object.assign(form, vazio(), f ? { ...f, documento: formatarDocumento(f.documento) } : {})
   erros.value = {}
   erroGeral.value = null
@@ -55,7 +57,7 @@ async function enviar() {
   erros.value = e
   if (Object.keys(e).length) return
   try {
-    const salvo = await salvar.mutateAsync({ id: props.fornecedor?.id ?? null, dados: { ...form, nome: form.nome.trim() } })
+    const salvo = await salvar.mutateAsync({ id: props.fornecedor?.id ?? null, versao, dados: { ...form, nome: form.nome.trim() } })
     emit('salvo', salvo)
     aberto.value = false
   } catch (err) {

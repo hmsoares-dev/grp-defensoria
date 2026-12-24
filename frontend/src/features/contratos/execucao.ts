@@ -65,6 +65,8 @@ export interface Empenho {
   observacao: string | null
   alteradoEm: string
   alteradoPor: string
+  /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
+  versao: string
 }
 
 export interface NotaLancamento {
@@ -81,6 +83,8 @@ export interface NotaLancamento {
   observacao: string | null
   alteradoEm: string
   alteradoPor: string
+  /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
+  versao: string
 }
 
 export interface ProgramacaoDesembolso {
@@ -97,6 +101,8 @@ export interface ProgramacaoDesembolso {
   observacao: string | null
   alteradoEm: string
   alteradoPor: string
+  /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
+  versao: string
 }
 
 export type TipoDocumentoPagamento = 'NOTA_FISCAL' | 'FATURA' | 'OUTROS'
@@ -126,6 +132,8 @@ export interface Pagamento {
   observacao: string | null
   alteradoEm: string
   alteradoPor: string
+  /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
+  versao: string
 }
 
 export interface ResumoExecucao {
@@ -237,8 +245,8 @@ export function useSalvarExecucao<D>(tipo: ItemExecucao) {
   const cliente = useQueryClient()
   return useMutation({
     /** paiId: id do item "pai"; no empenho, o caminho da origem (OrigemExecucao.base). */
-    mutationFn: ({ id, paiId, dados }: { id: number | null; paiId: number | string | null; dados: D }) =>
-      id ? putJson<{ id: number }>(CAMINHOS[tipo].item(id), dados) : postJson<{ id: number }>(CAMINHOS[tipo].pai(paiId!), dados),
+    mutationFn: ({ id, versao, paiId, dados }: { id: number | null; paiId: number | string | null; dados: D; versao: string | null }) =>
+      id ? putJson<{ id: number }>(CAMINHOS[tipo].item(id), dados, versao) : postJson<{ id: number }>(CAMINHOS[tipo].pai(paiId!), dados),
     onSuccess: () => invalidar(cliente),
   })
 }

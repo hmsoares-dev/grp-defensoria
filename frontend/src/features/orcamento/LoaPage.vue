@@ -89,7 +89,7 @@ function editarValor(d: Dotacao) {
       return
     }
     try {
-      await alterarValor.mutateAsync({ id: d.id, valor })
+      await alterarValor.mutateAsync({ id: d.id, versao: d.versao, valor })
       avisar(`Valor alterado para ${formatarMoeda(valor)}.`)
     } catch (e) {
       mostrarErro(e)

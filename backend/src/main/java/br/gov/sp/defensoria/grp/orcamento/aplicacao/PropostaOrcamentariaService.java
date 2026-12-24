@@ -1,9 +1,11 @@
 package br.gov.sp.defensoria.grp.orcamento.aplicacao;
 
+import br.gov.sp.defensoria.grp.comum.EdicaoSimultanea;
 import br.gov.sp.defensoria.grp.comum.RecursoNaoEncontradoException;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestora;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestoraRepository;
+import br.gov.sp.defensoria.grp.comum.Versao;
 import br.gov.sp.defensoria.grp.orcamento.dominio.ClassificacaoDespesa;
 import br.gov.sp.defensoria.grp.orcamento.dominio.DotacaoInicial;
 import br.gov.sp.defensoria.grp.orcamento.dominio.EtapaProposta;
@@ -67,7 +69,7 @@ public class PropostaOrcamentariaService {
     /** Uma dotação nas três etapas. Valor nulo = a etapa não tem a dotação (ou ainda não foi informado). */
     public record Linha(Long propostaId, Item unidadeGestora, String programaTrabalho, Item funcao, Item subfuncao,
                        Item programa, Item acao, Item natureza, Item fonte, BigDecimal pos, BigDecimal ploa,
-                       BigDecimal loa) {
+                       BigDecimal loa, Versao versao) {
     }
 
     public record Comparacao(int exercicio, boolean temLoa, String situacaoLoa, List<Linha> linhas, BigDecimal totalPos,
@@ -94,6 +96,7 @@ public class PropostaOrcamentariaService {
         ClassificacaoDespesa funcao, subfuncao, programa, acao, natureza;
         Long fonteId;
         BigDecimal pos, ploa, loa;
+        Versao versao;
     }
 
     @Transactional(readOnly = true)
@@ -106,6 +109,7 @@ public class PropostaOrcamentariaService {
                     p.getNatureza(), p.getFonteId());
             m.pos = p.getValorPos();
             m.ploa = p.getValorPloa();
+            m.versao = Versao.de(p);
         }
         var loa = loas.findByExercicio((short) exercicio);
         if (loa.isPresent()) {
@@ -131,7 +135,7 @@ public class PropostaOrcamentariaService {
                             + m.acao.getCodigo(),
                     Item.de(m.funcao), Item.de(m.subfuncao), Item.de(m.programa), Item.de(m.acao), Item.de(m.natureza),
                     f == null ? new Item(m.fonteId, "?", "") : new Item(f.id(), f.codigo(), f.descricao()),
-                    m.pos, m.ploa, m.loa));
+                    m.pos, m.ploa, m.loa, m.versao));
         }
         linhas.sort(Comparator.comparing((Linha l) -> l.unidadeGestora().codigo())
                 .thenComparing(Linha::programaTrabalho)
@@ -169,6 +173,7 @@ public class PropostaOrcamentariaService {
                 .findByExercicioAndUnidadeGestoraIdAndFuncaoIdAndSubfuncaoIdAndProgramaIdAndAcaoIdAndNaturezaIdAndFonteId(
                         (short) exercicio, c.unidadeGestoraId(), c.funcaoId(), c.subfuncaoId(), c.programaId(),
                         c.acaoId(), c.naturezaId(), c.fonteId());
+        EdicaoSimultanea.conferirExistencia(existente.orElse(null));
         if (pos == null && ploa == null) {
             existente.ifPresent(propostas::delete);
             return Optional.empty();

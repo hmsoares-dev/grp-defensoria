@@ -10,6 +10,10 @@ public interface ParcelaCronogramaRepository extends JpaRepository<ParcelaCronog
 
     List<ParcelaCronograma> findByObraIdOrderByMesAscEtapaAsc(Long obraId);
 
+    /** Uma gravação do cronograma por vez em cada obra. */
+    @Query(value = "select id from obras.obra where id = :obraId for update", nativeQuery = true)
+    Long travar(Long obraId);
+
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("delete from ParcelaCronograma p where p.obraId = :obraId")
     void excluirDaObra(Long obraId);

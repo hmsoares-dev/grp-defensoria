@@ -1,6 +1,7 @@
 package br.gov.sp.defensoria.grp.licitacoes.api;
 
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
+import br.gov.sp.defensoria.grp.comum.Versao;
 import br.gov.sp.defensoria.grp.licitacoes.aplicacao.PncpService;
 import br.gov.sp.defensoria.grp.licitacoes.dominio.EnvioPncp;
 import br.gov.sp.defensoria.grp.licitacoes.dominio.SituacaoEnvio;
@@ -49,9 +50,9 @@ class PncpController {
         }
     }
 
-    record UnidadeDto(Long unidadeGestoraId, String cnpjOrgao, String codigoUnidade) {
+    record UnidadeDto(Long unidadeGestoraId, String cnpjOrgao, String codigoUnidade, Versao versao) {
         static UnidadeDto de(UnidadePncp u) {
-            return new UnidadeDto(u.getUnidadeGestoraId(), u.getCnpjOrgao(), u.getCodigoUnidade());
+            return new UnidadeDto(u.getUnidadeGestoraId(), u.getCnpjOrgao(), u.getCodigoUnidade(), Versao.de(u));
         }
     }
 

@@ -44,6 +44,8 @@ export interface Despesa {
   criadoPor: string
   alteradoEm: string
   alteradoPor: string
+  /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
+  versao: string
 }
 
 export interface DadosDespesa {
@@ -134,8 +136,8 @@ export function useDespesa(id: MaybeRefOrGetter<number | null>) {
 export function useSalvarDespesa() {
   const cliente = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, dados }: { id: number | null; dados: DadosDespesa }) =>
-      id ? putJson<Despesa>(`/despesas-sem-contrato/${id}`, dados) : postJson<Despesa>('/despesas-sem-contrato', dados),
+    mutationFn: ({ id, versao, dados }: { id: number | null; dados: DadosDespesa; versao: string | null }) =>
+      id ? putJson<Despesa>(`/despesas-sem-contrato/${id}`, dados, versao) : postJson<Despesa>('/despesas-sem-contrato', dados),
     onSuccess: () => cliente.invalidateQueries({ queryKey: ['despesas'] }),
   })
 }

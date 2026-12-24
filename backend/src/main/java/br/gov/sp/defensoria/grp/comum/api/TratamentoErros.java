@@ -1,6 +1,7 @@
 package br.gov.sp.defensoria.grp.comum.api;
 
 import br.gov.sp.defensoria.grp.comum.ConfirmacaoNecessariaException;
+import br.gov.sp.defensoria.grp.comum.EdicaoSimultaneaException;
 import br.gov.sp.defensoria.grp.comum.RecursoNaoEncontradoException;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
 import java.sql.SQLException;
@@ -53,11 +54,26 @@ class TratamentoErros extends ResponseEntityExceptionHandler {
         return problema(HttpStatus.NOT_FOUND, "Não encontrado", e.getMessage());
     }
 
-    /** Duas pessoas salvaram o mesmo registro ao mesmo tempo: vale a primeira. */
+    /** A tela abriu uma versão antiga: ela avisa a pessoa, que decide se grava por cima (com a versão atual). */
+    @ExceptionHandler(EdicaoSimultaneaException.class)
+    ProblemDetail edicaoSimultanea(EdicaoSimultaneaException e) {
+        ProblemDetail p = problema(HttpStatus.CONFLICT, "Registro alterado por outra pessoa", e.getMessage());
+        p.setProperty("versaoAtual", e.getVersaoAtual());
+        p.setProperty("alteradoPor", e.getAlteradoPor());
+        p.setProperty("alteradoEm", e.getAlteradoEm());
+        return p;
+    }
+
+    /**
+     * Duas pessoas salvaram o mesmo registro no mesmo instante: vale a primeira. A tela repete o pedido e aí
+     * recebe o aviso de edição simultânea, com quem alterou.
+     */
     @ExceptionHandler(ConcurrencyFailureException.class)
     ProblemDetail conflito(ConcurrencyFailureException e) {
-        return problema(HttpStatus.CONFLICT, "Registro alterado por outra pessoa",
+        ProblemDetail p = problema(HttpStatus.CONFLICT, "Registro alterado por outra pessoa",
                 "Outra pessoa alterou este registro ao mesmo tempo. Atualize a página e faça a alteração de novo.");
+        p.setProperty("repetir", true);
+        return p;
     }
 
     /** O banco recusou a gravação: registro repetido, em uso, ou dado que as regras das tabelas não aceitam. */

@@ -95,6 +95,7 @@ async function enviar() {
     const pelaDirecao = form.responsavelId === PELA_DIRECAO
     await salvar.mutateAsync({
       id: editando.value?.id ?? null,
+      versao: editando.value?.versao ?? null,
       dados: { ...form, pelaDirecao, responsavelId: pelaDirecao ? null : form.responsavelId },
     })
     aberto.value = false

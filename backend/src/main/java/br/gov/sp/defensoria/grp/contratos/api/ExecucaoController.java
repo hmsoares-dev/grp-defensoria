@@ -1,5 +1,6 @@
 package br.gov.sp.defensoria.grp.contratos.api;
 
+import br.gov.sp.defensoria.grp.comum.Versao;
 import br.gov.sp.defensoria.grp.contratos.aplicacao.ExecucaoService;
 import br.gov.sp.defensoria.grp.contratos.aplicacao.ExecucaoService.DadosEmpenho;
 import br.gov.sp.defensoria.grp.contratos.aplicacao.ExecucaoService.Execucao;
@@ -81,17 +82,17 @@ class ExecucaoController {
                       LocalDate dataEmissao, DotacaoDto dotacao, boolean dotacaoExcedida, Long fornecedorId,
                       String fornecedor, String processo, String notaReserva, BigDecimal valor,
                       Map<Integer, BigDecimal> meses, Map<Integer, BigDecimal> liquidadoPorMes, BigDecimal liquidado,
-                      BigDecimal pago, String observacao, Instant alteradoEm, String alteradoPor) {
+                      BigDecimal pago, String observacao, Instant alteradoEm, String alteradoPor, Versao versao) {
     }
 
     record NotaDto(Long id, Long empenhoId, String empenho, int ano, String numero, String numeroFormatado,
                    LocalDate data, int mesReferencia, BigDecimal valor, BigDecimal programado, String observacao,
-                   Instant alteradoEm, String alteradoPor) {
+                   Instant alteradoEm, String alteradoPor, Versao versao) {
     }
 
     record ProgramacaoDto(Long id, Long notaLancamentoId, String notaLancamento, String empenho, int ano,
                           String numero, String numeroFormatado, LocalDate data, BigDecimal valor, BigDecimal pago,
-                          String observacao, Instant alteradoEm, String alteradoPor) {
+                          String observacao, Instant alteradoEm, String alteradoPor, Versao versao) {
     }
 
     record PagamentoDto(Long id, Long programacaoDesembolsoId, String programacaoDesembolso, String empenho,
@@ -99,7 +100,7 @@ class ExecucaoController {
                         LocalDate dataVencimento, LocalDate dataPagamento, Integer parcela, Integer totalParcelas,
                         BigDecimal valorDocumento, BigDecimal desconto, BigDecimal valorPago,
                         boolean recolhePrevidencia, String ordemBancaria, String observacao, Instant alteradoEm,
-                        String alteradoPor) {
+                        String alteradoPor, Versao versao) {
     }
 
     /** Resumo: do valor atualizado do contrato até o que foi pago. Sem contrato, valorAtual e saldoAEmpenhar vêm nulos. */
@@ -148,20 +149,20 @@ class ExecucaoController {
                     e.getNumero(), e.numeroFormatado(), e.getDataEmissao(), dot, dot != null && dot.saldo().signum() < 0,
                     e.getFornecedor().getId(), e.getFornecedor().getNome(), e.getProcesso(), e.getNotaReserva(),
                     e.getValor(), meses, porMes, soma(nls.stream().map(NotaLancamento::getValor).toList()), pago,
-                    e.getObservacao(), alteradoEm(e), alteradoPor(e));
+                    e.getObservacao(), alteradoEm(e), alteradoPor(e), Versao.de(e));
         }).toList();
 
         List<NotaDto> notas = x.notas().stream().map(n -> new NotaDto(n.getId(), n.getEmpenho().getId(),
                 n.getEmpenho().numeroFormatado(), n.getAno(), n.getNumero(), n.numeroFormatado(), n.getData(),
                 n.getMesReferencia(), n.getValor(),
                 soma(pdsPorNota.getOrDefault(n.getId(), List.of()).stream().map(ProgramacaoDesembolso::getValor).toList()),
-                n.getObservacao(), alteradoEm(n), alteradoPor(n))).toList();
+                n.getObservacao(), alteradoEm(n), alteradoPor(n), Versao.de(n))).toList();
 
         List<ProgramacaoDto> pds = x.programacoes().stream().map(p -> new ProgramacaoDto(p.getId(),
                 p.getNotaLancamento().getId(), p.getNotaLancamento().numeroFormatado(),
                 p.getNotaLancamento().getEmpenho().numeroFormatado(), p.getAno(), p.getNumero(), p.numeroFormatado(),
                 p.getData(), p.getValor(), pagoNoPd.apply(p.getId()), p.getObservacao(), alteradoEm(p),
-                alteradoPor(p))).toList();
+                alteradoPor(p), Versao.de(p))).toList();
 
         List<PagamentoDto> pags = x.pagamentos().stream().map(g -> {
             var p = g.getProgramacaoDesembolso();
@@ -171,7 +172,7 @@ class ExecucaoController {
                     g.getParcela() == null ? null : g.getParcela().intValue(),
                     g.getTotalParcelas() == null ? null : g.getTotalParcelas().intValue(), g.getValorDocumento(),
                     g.getDesconto(), g.getValorPago(), g.isRecolhePrevidencia(), g.getOrdemBancaria(),
-                    g.getObservacao(), alteradoEm(g), alteradoPor(g));
+                    g.getObservacao(), alteradoEm(g), alteradoPor(g), Versao.de(g));
         }).toList();
 
         BigDecimal valorAtual = x.limite();

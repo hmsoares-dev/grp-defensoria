@@ -43,7 +43,7 @@ async function enviar() {
     return
   }
   try {
-    await salvar.mutateAsync({ id: editando.value?.id ?? null, dados: { ...form, fim: form.fim || null } })
+    await salvar.mutateAsync({ id: editando.value?.id ?? null, versao: editando.value?.versao ?? null, dados: { ...form, fim: form.fim || null } })
     aberto.value = false
     $q.notify({ message: 'Assinante salvo.', color: 'primary', icon: 'sym_r_check_circle', timeout: 2000 })
   } catch (e) {

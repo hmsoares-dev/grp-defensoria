@@ -1,5 +1,6 @@
 package br.gov.sp.defensoria.grp.frota.api;
 
+import br.gov.sp.defensoria.grp.comum.Versao;
 import br.gov.sp.defensoria.grp.frota.aplicacao.AtestadoDocx;
 import br.gov.sp.defensoria.grp.frota.aplicacao.AtestadoService;
 import br.gov.sp.defensoria.grp.frota.aplicacao.AtestadoService.Dados;
@@ -77,7 +78,7 @@ class AtestadoController {
                        LocalDate periodoFim, Atestado.Avaliacao avaliacao, String ocorrencias,
                        String responsavelNome, String responsavelCargo, String enviadoPor,
                        List<VeiculoItemDto> veiculos, List<CorridaDto> corridas,
-                       List<AbastecimentoDto> abastecimentos, String criadoPor, Instant criadoEm) {
+                       List<AbastecimentoDto> abastecimentos, String criadoPor, Instant criadoEm, Versao versao) {
     }
 
     record NovoAtestado(TipoAtestado tipo, Long unidadeId, Integer ano, Integer mes, Integer quinzena) {
@@ -134,7 +135,7 @@ class AtestadoController {
                 a.getAbastecimentos().stream().map(b -> new AbastecimentoDto(b.getId(), b.getData(), b.getCupom(),
                         b.getVeiculoId(), v.get(b.getVeiculoId()).getPlaca(), b.getPosto(), b.getHodometro(),
                         b.getCombustivel(), b.getLitros(), b.getValor())).toList(),
-                a.getCriadoPor(), a.getCriadoEm());
+                a.getCriadoPor(), a.getCriadoEm(), Versao.de(a));
     }
 
     @GetMapping

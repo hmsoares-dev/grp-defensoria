@@ -2,6 +2,7 @@ package br.gov.sp.defensoria.grp.tabelas.api;
 
 import br.gov.sp.defensoria.grp.comum.RecursoNaoEncontradoException;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
+import br.gov.sp.defensoria.grp.comum.Versao;
 import br.gov.sp.defensoria.grp.orcamento.OrcamentoParaContratos;
 import br.gov.sp.defensoria.grp.orcamento.OrcamentoParaContratos.NaturezaDespesa;
 import br.gov.sp.defensoria.grp.tabelas.dominio.Conta;
@@ -48,7 +49,7 @@ class ContaController {
 
     record ContaDto(Long id, String codigo, String descricao, Long naturezaDespesaId, String naturezaDespesa,
                     Long tipoContaId, String tipoConta, Long contaSubstituidaId, String contaSubstituida,
-                    LocalDate inicio, boolean ativa, String observacao) {
+                    LocalDate inicio, boolean ativa, String observacao, Versao versao) {
     }
 
     record DadosRequest(
@@ -130,7 +131,7 @@ class ContaController {
                     n == null ? null : n.codigo() + " - " + n.descricao(), c.getTipoContaId(),
                     tipos.get(c.getTipoContaId()), c.getContaSubstituidaId(),
                     c.getContaSubstituidaId() == null ? null : substituidas.get(c.getContaSubstituidaId()),
-                    c.getInicio(), c.isAtiva(), c.getObservacao());
+                    c.getInicio(), c.isAtiva(), c.getObservacao(), Versao.de(c));
         }).toList();
     }
 }

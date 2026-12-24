@@ -64,7 +64,7 @@ function abrir(i: ItemProcesso) {
 async function gravar() {
   erro.value = null
   try {
-    await acao.mutateAsync({ metodo: 'PUT', caminho: `/itens/${item.value!.id}/resultado`, corpo: form })
+    await acao.mutateAsync({ metodo: 'PUT', caminho: `/itens/${item.value!.id}/resultado`, versao: item.value!.versao, corpo: form })
     dialogo.value = false
   } catch (e) {
     erro.value = e instanceof ErroApi ? e.message : 'Não foi possível salvar.'

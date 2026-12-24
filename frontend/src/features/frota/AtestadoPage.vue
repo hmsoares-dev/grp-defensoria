@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { useQuasar } from 'quasar'
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ErroApi } from '../../api/cliente'
+import { useRegistroAberto } from '../../api/registroAberto'
 import { useAcesso } from '../inicio/usuario'
 import { baixarArquivo } from '../obras/obras'
 import { formatarData, formatarMoeda } from '../receita/formato'
@@ -36,9 +37,14 @@ const a = computed(() => consulta.data.value)
 const tipo = computed(() => a.value?.resumo.tipo ?? 'LOCACAO')
 const travado = computed(() => !podeEditar.value || a.value?.resumo.situacao === 'ENVIADO')
 const form = ref<DadosAtestado | null>(null)
-watch(a, (v) => {
-  if (v) form.value = dadosDoAtestado(v)
-}, { immediate: true })
+const aberto = useRegistroAberto({
+  registro: () => a.value,
+  chave: (v) => v.resumo.id,
+  versao: (v) => v.versao,
+  dados: dadosDoAtestado,
+  preencher: (v) => (form.value = dadosDoAtestado(v)),
+  estado: () => form.value,
+})
 
 const erro = ref<string | null>(null)
 const aviso = ref<string | null>(null)
@@ -109,7 +115,7 @@ async function gravar(silencioso = false): Promise<boolean> {
   erro.value = null
   aviso.value = null
   try {
-    await salvar.mutateAsync(limparNumeros(form.value!))
+    aberto.gravado(await salvar.mutateAsync({ versao: aberto.versao.value!, dados: limparNumeros(form.value!) }))
     if (!silencioso) aviso.value = 'Atestado salvo. Ele ainda não foi enviado ao DIM.'
     return true
   } catch (e) {

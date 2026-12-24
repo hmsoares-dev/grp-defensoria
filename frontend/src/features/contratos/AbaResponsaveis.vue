@@ -61,6 +61,7 @@ const acumulos = computed(() => {
 
 const aberto = ref(false)
 const editandoId = ref<number | null>(null)
+const editandoVersao = ref<string | null>(null)
 const form = reactive<DadosResponsavel>({
   papel: 'GESTOR',
   substituto: false,
@@ -77,6 +78,7 @@ const erroGeral = ref<string | null>(null)
 
 function abrir(r: Responsavel | null) {
   editandoId.value = r?.id ?? null
+  editandoVersao.value = r?.versao ?? null
   Object.assign(form, {
     papel: r?.papel ?? 'GESTOR',
     substituto: r?.substituto ?? false,
@@ -101,7 +103,7 @@ async function enviar() {
   erros.value = e
   if (Object.keys(e).length) return
   try {
-    await salvar.mutateAsync({ id: editandoId.value, dados: { ...form, nome: form.nome.trim() } })
+    await salvar.mutateAsync({ id: editandoId.value, versao: editandoVersao.value, dados: { ...form, nome: form.nome.trim() } })
     aberto.value = false
   } catch (err) {
     erroGeral.value = err instanceof ErroApi ? err.message : 'Não foi possível salvar. Tente novamente.'

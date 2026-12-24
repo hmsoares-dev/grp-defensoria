@@ -2,6 +2,7 @@ package br.gov.sp.defensoria.grp.tabelas.api;
 
 import br.gov.sp.defensoria.grp.comum.RecursoNaoEncontradoException;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
+import br.gov.sp.defensoria.grp.comum.Versao;
 import br.gov.sp.defensoria.grp.tabelas.dominio.PeriodoVigencia;
 import br.gov.sp.defensoria.grp.tabelas.dominio.TipoTabela;
 import br.gov.sp.defensoria.grp.tabelas.infra.ItemTabelaRepository;
@@ -43,7 +44,7 @@ class PeriodoVigenciaController {
         this.itens = itens;
     }
 
-    record PeriodoDto(Long id, Long moduloId, String modulo, int diasDe, int diasAte, List<String> emails, boolean ativo) {
+    record PeriodoDto(Long id, Long moduloId, String modulo, int diasDe, int diasAte, List<String> emails, boolean ativo, Versao versao) {
     }
 
     record PeriodoRequest(
@@ -62,7 +63,7 @@ class PeriodoVigenciaController {
                 .collect(Collectors.toMap(i -> i.getId(), i -> i.getDescricao()));
         return periodos.findAll().stream()
                 .map(p -> new PeriodoDto(p.getId(), p.getModuloId(), modulos.get(p.getModuloId()), p.getDiasDe(),
-                        p.getDiasAte(), List.of(p.getEmails().split(",")), p.isAtivo()))
+                        p.getDiasAte(), List.of(p.getEmails().split(",")), p.isAtivo(), Versao.de(p)))
                 .sorted(Comparator.comparing((PeriodoDto p) -> p.modulo() == null ? "" : p.modulo())
                         .thenComparingInt(PeriodoDto::diasDe))
                 .toList();

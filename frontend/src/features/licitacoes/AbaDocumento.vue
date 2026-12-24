@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { useQuasar } from 'quasar'
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
+import { useRegistroAberto } from '../../api/registroAberto'
 import { useAcesso } from '../inicio/usuario'
 import { formatarData } from '../receita/formato'
 import {
@@ -28,20 +29,22 @@ const form = reactive<{ responsavel: string; secoes: Record<string, string> }>({
 const erro = ref<string | null>(null)
 const aviso = ref<string | null>(null)
 
-watch(
-  doc,
-  (d) => {
-    form.responsavel = d?.responsavel ?? ''
-    form.secoes = { ...(d?.secoes ?? {}) }
+const aberto = useRegistroAberto({
+  registro: () => doc.value,
+  versao: (d) => d.versao,
+  dados: (d) => [d.responsavel, d.secoes],
+  preencher: (d) => {
+    form.responsavel = d.responsavel ?? ''
+    form.secoes = { ...d.secoes }
   },
-  { immediate: true },
-)
+  estado: () => form,
+})
 
 const preparatoria = computed(() => props.processo.resumo.fase === 'PREPARATORIA' && props.processo.resumo.situacao === 'EM_ANDAMENTO')
 const editavel = computed(() => pode.editar.value && preparatoria.value && (doc.value?.situacao ?? 'RASCUNHO') === 'RASCUNHO')
 const preenchidas = computed(() => secoes.value.filter((s) => form.secoes[s.chave]?.trim()).length)
 
-async function executar(acaoDoc: 'salvar' | 'conclusao' | 'dispensa' | 'reabertura', corpo?: unknown, sucesso?: string) {
+async function executar(acaoDoc: 'conclusao' | 'dispensa' | 'reabertura', corpo?: unknown, sucesso?: string) {
   erro.value = null
   aviso.value = null
   try {
@@ -52,13 +55,23 @@ async function executar(acaoDoc: 'salvar' | 'conclusao' | 'dispensa' | 'reabertu
   }
 }
 
-async function salvar() {
-  await executar('salvar', form, `${props.tipo} salvo.`)
+async function gravar(sucesso?: string) {
+  erro.value = null
+  aviso.value = null
+  try {
+    aberto.gravado(await acao.mutateAsync({ acao: 'salvar', versao: aberto.versao.value!, corpo: form }))
+    aviso.value = sucesso ?? null
+    return true
+  } catch (e) {
+    erro.value = e instanceof ErroApi ? e.message : 'Não foi possível salvar.'
+    return false
+  }
 }
 
+const salvar = () => gravar(`${props.tipo} salvo.`)
+
 async function concluir() {
-  await executar('salvar', form)
-  if (!erro.value) await executar('conclusao', undefined, `${DOCUMENTOS[props.tipo]} concluído.`)
+  if (await gravar()) await executar('conclusao', undefined, `${DOCUMENTOS[props.tipo]} concluído.`)
 }
 
 function dispensar() {

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { type MaybeRefOrGetter, toValue } from 'vue'
-import { getJson, putJson } from '../../api/cliente'
+import { getJson, putJson, VERSAO_NOVA } from '../../api/cliente'
 import type { Ref } from '../receita/arrecadacao'
 
 /** As três etapas do orçamento, na ordem em que acontecem. */
@@ -26,6 +26,8 @@ export interface LinhaProposta {
   pos: number | null
   ploa: number | null
   loa: number | null
+  /** Nula enquanto não há registro gravado. */
+  versao: string | null
 }
 
 export interface ComparacaoPropostas {
@@ -61,8 +63,8 @@ export function useComparacaoPropostas(exercicio: MaybeRefOrGetter<number | null
 export function useSalvarProposta() {
   const cliente = useQueryClient()
   return useMutation({
-    mutationFn: ({ exercicio, valores }: { exercicio: number; valores: ValoresProposta }) =>
-      putJson<void>(`/propostas-orcamentarias/${exercicio}`, valores),
+    mutationFn: ({ exercicio, versao, valores }: { exercicio: number; versao: string | null; valores: ValoresProposta }) =>
+      putJson<void>(`/propostas-orcamentarias/${exercicio}`, valores, versao ?? VERSAO_NOVA),
     onSuccess: () => cliente.invalidateQueries({ queryKey: ['propostas-orcamentarias'] }),
   })
 }
@@ -76,8 +78,14 @@ export type ChaveDotacao = Omit<ValoresProposta, 'pos' | 'ploa'>
 export function useSalvarEtapa() {
   const cliente = useQueryClient()
   return useMutation({
-    mutationFn: ({ exercicio, etapa, chave, valor }: { exercicio: number; etapa: EtapaCadastro; chave: ChaveDotacao; valor: number | null }) =>
-      putJson<void>(`/propostas-orcamentarias/${exercicio}/${etapa}`, { ...chave, valor }),
+    mutationFn: ({
+      exercicio,
+      etapa,
+      versao,
+      chave,
+      valor,
+    }: { exercicio: number; etapa: EtapaCadastro; versao: string | null; chave: ChaveDotacao; valor: number | null }) =>
+      putJson<void>(`/propostas-orcamentarias/${exercicio}/${etapa}`, { ...chave, valor }, versao ?? VERSAO_NOVA),
     onSuccess: () => cliente.invalidateQueries({ queryKey: ['propostas-orcamentarias'] }),
   })
 }

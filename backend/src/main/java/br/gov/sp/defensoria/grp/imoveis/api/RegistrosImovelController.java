@@ -1,5 +1,6 @@
 package br.gov.sp.defensoria.grp.imoveis.api;
 
+import br.gov.sp.defensoria.grp.comum.Versao;
 import br.gov.sp.defensoria.grp.contratos.ContratosParaImoveis;
 import br.gov.sp.defensoria.grp.contratos.ContratosParaObras.Contrato;
 import br.gov.sp.defensoria.grp.imoveis.aplicacao.ApoioImoveisService;
@@ -38,35 +39,35 @@ class RegistrosImovelController {
 
     record VistoriaDto(Long id, LocalDate dataVistoria, Vistoria.Tipo tipo, String responsavel,
                        Vistoria.Resultado resultado, String descricao, String pendencias, LocalDate proximaVistoria,
-                       String criadoPor) {
+                       String criadoPor, Versao versao) {
         static VistoriaDto de(Vistoria v) {
             return new VistoriaDto(v.getId(), v.getDataVistoria(), v.getTipo(), v.getResponsavel(), v.getResultado(),
-                    v.getDescricao(), v.getPendencias(), v.getProximaVistoria(), v.getCriadoPor());
+                    v.getDescricao(), v.getPendencias(), v.getProximaVistoria(), v.getCriadoPor(), Versao.de(v));
         }
     }
 
     /** situacao: SEM_VALIDADE, VIGENTE, VENCE_EM_BREVE (até 90 dias), VENCIDO; substituido = há um mais novo do mesmo tipo. */
     record DocumentoDto(Long id, Long tipoDocumentoId, String tipoDocumento, String numero, String orgaoEmissor,
                         LocalDate dataEmissao, LocalDate dataValidade, String observacao, String situacao,
-                        boolean substituido) {
+                        boolean substituido, Versao versao) {
     }
 
     record FaturaDto(Long id, int ano, int mes, LocalDate vencimento, BigDecimal valor, BigDecimal consumo,
-                     String numeroDocumento, LocalDate dataPagamento, String observacao) {
+                     String numeroDocumento, LocalDate dataPagamento, String observacao, Versao versao) {
         static FaturaDto de(Fatura f) {
             return new FaturaDto(f.getId(), f.getAno(), f.getMes(), f.getVencimento(), f.getValor(), f.getConsumo(),
-                    f.getNumeroDocumento(), f.getDataPagamento(), f.getObservacao());
+                    f.getNumeroDocumento(), f.getDataPagamento(), f.getObservacao(), Versao.de(f));
         }
     }
 
     record ContaDto(Long id, Long tipoServicoId, String tipoServico, String unidadeConsumo, String fornecedor,
                     String identificador, Long contratoId, String contrato, Short diaVencimento, boolean ativo,
-                    String observacao, List<FaturaDto> faturas) {
+                    String observacao, List<FaturaDto> faturas, Versao versao) {
     }
 
     record GastoDto(Long id, Long categoriaId, String categoria, LocalDate dataGasto, String descricao,
                     BigDecimal valor, String fornecedor, String documento, String processo, Long contratoId,
-                    String contrato, String observacao) {
+                    String contrato, String observacao, Versao versao) {
     }
 
     private final ImoveisService servico;
@@ -128,7 +129,7 @@ class RegistrosImovelController {
             ItemApoioImovel t = a.get(d.getTipoDocumentoId());
             return new DocumentoDto(d.getId(), d.getTipoDocumentoId(), t == null ? null : t.getDescricao(), d.getNumero(),
                     d.getOrgaoEmissor(), d.getDataEmissao(), d.getDataValidade(), d.getObservacao(),
-                    situacao(d.getDataValidade(), hoje), substituido);
+                    situacao(d.getDataValidade(), hoje), substituido, Versao.de(d));
         }).toList();
     }
 
@@ -175,7 +176,7 @@ class RegistrosImovelController {
             return new ContaDto(s.getId(), s.getTipoServicoId(), t == null ? null : t.getDescricao(),
                     t == null ? null : t.getUnidadeMedida(), s.getFornecedor(), s.getIdentificador(), s.getContratoId(),
                     c.get(s.getContratoId()), s.getDiaVencimento(), s.isAtivo(), s.getObservacao(),
-                    faturas.getOrDefault(s.getId(), List.of()).stream().map(FaturaDto::de).toList());
+                    faturas.getOrDefault(s.getId(), List.of()).stream().map(FaturaDto::de).toList(), Versao.de(s));
         }).toList();
     }
 
@@ -226,7 +227,7 @@ class RegistrosImovelController {
         return lista.stream().map(g -> new GastoDto(g.getId(), g.getCategoriaId(),
                 a.containsKey(g.getCategoriaId()) ? a.get(g.getCategoriaId()).getDescricao() : null, g.getDataGasto(),
                 g.getDescricao(), g.getValor(), g.getFornecedor(), g.getDocumento(), g.getProcesso(), g.getContratoId(),
-                c.get(g.getContratoId()), g.getObservacao())).toList();
+                c.get(g.getContratoId()), g.getObservacao(), Versao.de(g))).toList();
     }
 
     @PostMapping("/gastos")

@@ -1,5 +1,6 @@
 package br.gov.sp.defensoria.grp.contratos.fiscalizacao;
 
+import br.gov.sp.defensoria.grp.comum.Versao;
 import br.gov.sp.defensoria.grp.comum.acesso.Area;
 import br.gov.sp.defensoria.grp.comum.acesso.AcessoUsuario;
 import br.gov.sp.defensoria.grp.comum.acesso.Nivel;
@@ -130,14 +131,14 @@ class FiscalizacaoController {
                          boolean prazoVencido,
                          LocalDate dataCiencia, String resposta, LocalDate dataResposta, Ocorrencia.Situacao situacao,
                          LocalDate dataEncerramento, Long processoSancionatorioId, Instant alteradoEm,
-                         String alteradoPor) {
+                         String alteradoPor, Versao versao) {
         static OcorrenciaDto de(Ocorrencia o, LocalDate hoje) {
             return new OcorrenciaDto(o.getId(), o.getNumero(), o.numeroFormatado(), o.getTipo(), o.getGravidade(),
                     o.getDataOcorrencia(), o.getAssunto(), o.getDescricao(), ResponsavelRef.de(o.getResponsavel()),
                     o.getRegistradoPorDirecao(), o.getPrazoRegularizacao(), o.prazoVencido(hoje), o.getDataCiencia(), o.getResposta(),
                     o.getDataResposta(), o.getSituacao(), o.getDataEncerramento(),
                     o.getProcessoSancionatorio() == null ? null : o.getProcessoSancionatorio().getId(),
-                    FiscalizacaoController.alteradoEm(o), FiscalizacaoController.alteradoPor(o));
+                    FiscalizacaoController.alteradoEm(o), FiscalizacaoController.alteradoPor(o), Versao.de(o));
         }
     }
 
@@ -205,16 +206,16 @@ class FiscalizacaoController {
 
     record IndicadorDto(Long id, String nome, String finalidade, String meta, String formaAfericao,
                         String unidadeMedida, boolean ativo, List<FaixaDto> faixas, Instant alteradoEm,
-                        String alteradoPor) {
+                        String alteradoPor, Versao versao) {
         static IndicadorDto de(IndicadorImr i) {
             return new IndicadorDto(i.getId(), i.getNome(), i.getFinalidade(), i.getMeta(), i.getFormaAfericao(),
                     i.getUnidadeMedida(), i.isAtivo(),
                     i.getFaixas().stream().map(f -> new FaixaDto(f.de(), f.ate(), f.percentualGlosa())).toList(),
-                    FiscalizacaoController.alteradoEm(i), FiscalizacaoController.alteradoPor(i));
+                    FiscalizacaoController.alteradoEm(i), FiscalizacaoController.alteradoPor(i), Versao.de(i));
         }
     }
 
-    record ImrDto(BigDecimal glosaMaximaPercentual, boolean descontoMultaFaturamento, List<IndicadorDto> indicadores) {
+    record ImrDto(BigDecimal glosaMaximaPercentual, boolean descontoMultaFaturamento, List<IndicadorDto> indicadores, Versao versao) {
     }
 
     record IndicadorRequest(
@@ -236,7 +237,7 @@ class FiscalizacaoController {
     @Transactional(readOnly = true)
     ImrDto imr(@PathVariable Long id) {
         Contrato c = servico.contrato(id);
-        return new ImrDto(c.getGlosaMaximaPercentual(), c.isDescontoMultaFaturamento(), servico.indicadores(id).stream().map(IndicadorDto::de).toList());
+        return new ImrDto(c.getGlosaMaximaPercentual(), c.isDescontoMultaFaturamento(), servico.indicadores(id).stream().map(IndicadorDto::de).toList(), Versao.de(c));
     }
 
     record GlosaMaximaRequest(@DecimalMin(value = "0.0001", message = "Percentual inválido")
@@ -295,7 +296,7 @@ class FiscalizacaoController {
                      BigDecimal glosaTotal, BigDecimal valorAtestado, BigDecimal valorMultasDescontadas,
                      BigDecimal valorAPagar, ResponsavelRef responsavel, String atestadoPorDirecao, LocalDate dataAteste,
                      Ateste.Situacao situacao, String observacao, List<ResultadoDto> resultados,
-                     List<DescontoDto> descontosMulta, Instant alteradoEm, String alteradoPor) {
+                     List<DescontoDto> descontosMulta, Instant alteradoEm, String alteradoPor, Versao versao) {
         static AtesteDto de(Ateste a) {
             return new AtesteDto(a.getId(), a.getCompetencia(), a.getTipoDocumento(), a.getNumeroDocumento(),
                     a.getDataEmissao(), a.getValorDocumento(), a.getPercentualGlosaImr(), a.getValorGlosaImr(),
@@ -311,7 +312,7 @@ class FiscalizacaoController {
                             .map(d -> new DescontoDto(d.getProcesso().getId(), d.getProcesso().getProcessoAdministrativo(),
                                     d.getProcesso().getValorMulta(), d.getValor()))
                             .sorted(Comparator.comparing(DescontoDto::processoId)).toList(),
-                    FiscalizacaoController.alteradoEm(a), FiscalizacaoController.alteradoPor(a));
+                    FiscalizacaoController.alteradoEm(a), FiscalizacaoController.alteradoPor(a), Versao.de(a));
         }
     }
 
@@ -419,7 +420,7 @@ class FiscalizacaoController {
                        BigDecimal saldoMulta, boolean multaForaDaFaixaLegal, LocalDate dataRegistroCadastro,
                        LocalDate prazoRegistroCadastro, String observacao, ProcessoSancionatorio.Fase fase,
                        String descricaoFase, List<String> pendencias, List<OcorrenciaDto> ocorrencias,
-                       Instant alteradoEm, String alteradoPor) {
+                       Instant alteradoEm, String alteradoPor, Versao versao) {
     }
 
     private ProcessoDto dto(ProcessoSancionatorio p, LocalDate hoje) {
@@ -440,7 +441,7 @@ class FiscalizacaoController {
                 p.getDataRegistroCadastro(), p.prazoRegistroCadastro(), p.getObservacao(), fase, fase.nome(),
                 p.pendencias(hoje, saldo),
                 servico.ocorrenciasDoProcesso(p.getId()).stream().map(o -> OcorrenciaDto.de(o, hoje)).toList(),
-                FiscalizacaoController.alteradoEm(p), FiscalizacaoController.alteradoPor(p));
+                FiscalizacaoController.alteradoEm(p), FiscalizacaoController.alteradoPor(p), Versao.de(p));
     }
 
     record ProcessoRequest(

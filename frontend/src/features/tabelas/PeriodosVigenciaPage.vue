@@ -42,6 +42,7 @@ async function enviar() {
   try {
     await salvar.mutateAsync({
       id: editando.value?.id ?? null,
+      versao: editando.value?.versao ?? null,
       dados: { ...form, diasDe: Number(form.diasDe), diasAte: Number(form.diasAte) },
     })
     aberto.value = false

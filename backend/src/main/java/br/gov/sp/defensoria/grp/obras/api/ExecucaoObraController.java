@@ -1,5 +1,6 @@
 package br.gov.sp.defensoria.grp.obras.api;
 
+import br.gov.sp.defensoria.grp.comum.Versao;
 import br.gov.sp.defensoria.grp.contratos.ContratosParaObras.Contrato;
 import br.gov.sp.defensoria.grp.obras.aplicacao.CronogramaService;
 import br.gov.sp.defensoria.grp.obras.aplicacao.CronogramaService.Cronograma;
@@ -79,12 +80,12 @@ class ExecucaoObraController {
     record MedicaoDto(Long id, int numero, LocalDate periodoInicio, LocalDate periodoFim, String observacao,
                       Medicao.Situacao situacao, BigDecimal valor, BigDecimal valorAcumulado,
                       BigDecimal percentualAcumulado, Instant aprovadaEm, String aprovadaPor, Instant criadoEm,
-                      String criadoPor) {
+                      String criadoPor, Versao versao) {
         static MedicaoDto de(Resumo r) {
             Medicao m = r.medicao();
             return new MedicaoDto(m.getId(), m.getNumero(), m.getPeriodoInicio(), m.getPeriodoFim(),
                     m.getObservacao(), m.getSituacao(), r.valor(), r.valorAcumulado(), r.percentualAcumulado(),
-                    m.getAprovadaEm(), m.getAprovadaPor(), m.getCriadoEm(), m.getCriadoPor());
+                    m.getAprovadaEm(), m.getAprovadaPor(), m.getCriadoEm(), m.getCriadoPor(), Versao.de(m));
         }
     }
 
@@ -189,11 +190,11 @@ class ExecucaoObraController {
 
     record RegistroDto(Long id, LocalDate data, Clima climaManha, Clima climaTarde, int trabalhadores,
                        String atividades, String ocorrencias, String responsavel, Instant criadoEm, String criadoPor,
-                       Instant alteradoEm, String alteradoPor) {
+                       Instant alteradoEm, String alteradoPor, Versao versao) {
         static RegistroDto de(RegistroDiario r) {
             return new RegistroDto(r.getId(), r.getData(), r.getClimaManha(), r.getClimaTarde(), r.getTrabalhadores(),
                     r.getAtividades(), r.getOcorrencias(), r.getResponsavel(), r.getCriadoEm(), r.getCriadoPor(),
-                    r.getAlteradoEm(), r.getAlteradoPor());
+                    r.getAlteradoEm(), r.getAlteradoPor(), Versao.de(r));
         }
     }
 

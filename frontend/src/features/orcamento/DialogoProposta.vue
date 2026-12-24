@@ -75,8 +75,10 @@ const podeApagar = computed(() => {
   return props.etapa ? l[props.etapa] !== null : l.propostaId !== null
 })
 
+let versao: string | null = null
 function preparar() {
   const l = props.linha
+  versao = l?.versao ?? null
   Object.assign(form, {
     unidadeGestoraId: l?.unidadeGestora.id ?? null,
     funcaoId: l?.funcao.id ?? null,
@@ -125,9 +127,9 @@ async function salvar(apagar = false) {
   }
   try {
     if (etapa) {
-      await salvarEtapa.mutateAsync({ exercicio: props.exercicio, etapa, chave, valor: etapa === 'pos' ? pos : ploa })
+      await salvarEtapa.mutateAsync({ exercicio: props.exercicio, etapa, versao, chave, valor: etapa === 'pos' ? pos : ploa })
     } else {
-      await salvarProposta.mutateAsync({ exercicio: props.exercicio, valores: { ...chave, pos, ploa } })
+      await salvarProposta.mutateAsync({ exercicio: props.exercicio, versao, valores: { ...chave, pos, ploa } })
     }
     const l = props.linha
     const descricao = l ? `${l.programaTrabalho} · ${l.natureza.codigo}` : 'Dotação'

@@ -136,6 +136,8 @@ export interface Alteracao extends DadosAlteracao {
   itens: ItemAlteracao[]
   criadoEm: string
   criadoPor: string
+  /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
+  versao: string
 }
 
 export interface NovoItem {
@@ -219,15 +221,15 @@ export const useCriarAlteracao = () =>
     postJson<Alteracao>(`/loas/${exercicio}/alteracoes`, dados),
   )
 export const useSalvarAlteracao = () =>
-  useMutacao(({ id, dados }: { id: number; dados: DadosAlteracao }) => putJson<Alteracao>(`/alteracoes-orcamentarias/${id}`, dados))
+  useMutacao(({ id, versao, dados }: { id: number; dados: DadosAlteracao; versao: string | null }) => putJson<Alteracao>(`/alteracoes-orcamentarias/${id}`, dados, versao))
 export const useExcluirAlteracao = () => useMutacao((id: number) => deleteJson(`/alteracoes-orcamentarias/${id}`))
 export const useEfetivarAlteracao = () =>
   useMutacao((id: number) => postJson<Alteracao>(`/alteracoes-orcamentarias/${id}/efetivacao`, {}))
 export const useIncluirItem = () =>
   useMutacao(({ id, item }: { id: number; item: NovoItem }) => postJson<Alteracao>(`/alteracoes-orcamentarias/${id}/itens`, item))
 export const useAlterarItem = () =>
-  useMutacao(({ id, itemId, valor }: { id: number; itemId: number; valor: number }) =>
-    putJson<Alteracao>(`/alteracoes-orcamentarias/${id}/itens/${itemId}`, { valor }),
+  useMutacao(({ id, versao, itemId, valor }: { id: number; versao: string; itemId: number; valor: number }) =>
+    putJson<Alteracao>(`/alteracoes-orcamentarias/${id}/itens/${itemId}`, { valor }, versao),
   )
 export const useExcluirItem = () =>
   useMutacao(({ id, itemId }: { id: number; itemId: number }) => deleteJson(`/alteracoes-orcamentarias/${id}/itens/${itemId}`))

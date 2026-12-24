@@ -59,7 +59,7 @@ function abrirItem(i: ItemPca | null) {
 async function gravarItem() {
   erro.value = null
   try {
-    await salvarItem.mutateAsync({ id: editando.value?.id ?? null, dados: form })
+    await salvarItem.mutateAsync({ id: editando.value?.id ?? null, versao: editando.value?.versao ?? null, dados: form })
     dialogo.value = false
   } catch (e) {
     erro.value = e instanceof ErroApi ? e.message : 'Não foi possível salvar.'
@@ -86,10 +86,14 @@ function removerItem(i: ItemPca) {
 const aprovando = ref(false)
 const aprovacao = reactive({ data: hojeIso(), ato: '', autoridade: '' })
 
-async function executar(tipo: 'aprovacao' | 'reabertura' | 'reabertura-publicado' | 'observacao', corpo?: unknown) {
+async function executar(tipo: 'aprovacao' | 'reabertura' | 'reabertura-publicado', corpo?: unknown) {
+  await tentar(() => acao.mutateAsync({ tipo, corpo }))
+}
+
+async function tentar(fazer: () => Promise<unknown>) {
   erro.value = null
   try {
-    await acao.mutateAsync({ tipo, corpo })
+    await fazer()
     aprovando.value = false
   } catch (e) {
     erro.value = e instanceof ErroApi ? e.message : 'Não foi possível concluir.'
@@ -116,12 +120,13 @@ async function baixarPlanilha() {
 }
 
 function editarObservacao() {
+  const versao = pca.value!.versao
   $q.dialog({
     title: 'Observação do PCA',
     prompt: { model: pca.value?.observacao ?? '', type: 'textarea', outlined: true },
     cancel: { label: 'Cancelar', outline: true, color: 'primary' },
     ok: { label: 'Salvar', unelevated: true, color: 'primary' },
-  }).onOk((observacao: string) => executar('observacao', { observacao }))
+  }).onOk((observacao: string) => tentar(() => acao.mutateAsync({ tipo: 'observacao', versao, corpo: { observacao } })))
 }
 
 const colunas = [

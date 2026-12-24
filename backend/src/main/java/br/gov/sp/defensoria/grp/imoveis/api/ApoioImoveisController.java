@@ -1,5 +1,6 @@
 package br.gov.sp.defensoria.grp.imoveis.api;
 
+import br.gov.sp.defensoria.grp.comum.Versao;
 import br.gov.sp.defensoria.grp.imoveis.aplicacao.ApoioImoveisService;
 import br.gov.sp.defensoria.grp.imoveis.aplicacao.ApoioImoveisService.DadosItem;
 import br.gov.sp.defensoria.grp.imoveis.dominio.ItemApoioImovel;
@@ -26,10 +27,10 @@ import org.springframework.web.bind.annotation.RestController;
 class ApoioImoveisController {
 
     record ItemDto(Long id, TipoApoio tipo, String codigo, String descricao, TipoResposta tipoResposta,
-                   String unidadeMedida, Ocupacao natureza, boolean ativo) {
+                   String unidadeMedida, Ocupacao natureza, boolean ativo, Versao versao) {
         static ItemDto de(ItemApoioImovel i) {
             return new ItemDto(i.getId(), i.getTipo(), i.getCodigo(), i.getDescricao(), i.getTipoResposta(),
-                    i.getUnidadeMedida(), i.getNatureza(), i.isAtivo());
+                    i.getUnidadeMedida(), i.getNatureza(), i.isAtivo(), Versao.de(i));
         }
     }
 
