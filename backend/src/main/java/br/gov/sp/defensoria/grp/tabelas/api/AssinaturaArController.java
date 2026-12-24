@@ -4,6 +4,7 @@ import br.gov.sp.defensoria.grp.comum.RecursoNaoEncontradoException;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestora;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestoraRepository;
+import br.gov.sp.defensoria.grp.comum.Versao;
 import br.gov.sp.defensoria.grp.tabelas.dominio.AssinanteAr;
 import br.gov.sp.defensoria.grp.tabelas.dominio.SubstituicaoAr;
 import br.gov.sp.defensoria.grp.tabelas.infra.AssinanteArRepository;
@@ -44,11 +45,11 @@ class AssinaturaArController {
     }
 
     record AssinanteDto(Long id, Long unidadeGestoraId, String unidadeGestora, String nome, String cargo,
-                        LocalDate inicio, LocalDate fim) {
+                        LocalDate inicio, LocalDate fim, Versao versao) {
     }
 
     record SubstituicaoDto(Long id, Long assinanteId, String assinante, String unidadeGestora, String nome,
-                           String cargo, LocalDate inicio, LocalDate fim, String motivo) {
+                           String cargo, LocalDate inicio, LocalDate fim, String motivo, Versao versao) {
     }
 
     record AssinanteRequest(
@@ -160,12 +161,12 @@ class AssinaturaArController {
 
     private static AssinanteDto dto(AssinanteAr a, Map<Long, String> nomesUg) {
         return new AssinanteDto(a.getId(), a.getUnidadeGestoraId(), nomesUg.get(a.getUnidadeGestoraId()), a.getNome(),
-                a.getCargo(), a.getInicio(), a.getFim());
+                a.getCargo(), a.getInicio(), a.getFim(), Versao.de(a));
     }
 
     private static SubstituicaoDto dto(SubstituicaoAr s, AssinanteAr titular, Map<Long, String> nomesUg) {
         return new SubstituicaoDto(s.getId(), s.getAssinanteId(), titular == null ? null : titular.getNome(),
                 titular == null ? null : nomesUg.get(titular.getUnidadeGestoraId()), s.getNome(), s.getCargo(),
-                s.getInicio(), s.getFim(), s.getMotivo());
+                s.getInicio(), s.getFim(), s.getMotivo(), Versao.de(s));
     }
 }

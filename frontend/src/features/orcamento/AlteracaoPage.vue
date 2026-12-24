@@ -2,13 +2,15 @@
 import ThOrdenavel from '../../componentes/ThOrdenavel.vue'
 import { criarOrdenacao, ordenarLista } from '../../componentes/ordenacao'
 import { useQuasar } from 'quasar'
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ErroApi } from '../../api/cliente'
+import { useRegistroAberto } from '../../api/registroAberto'
 import { useAcesso } from '../inicio/usuario'
 import { formatarData, formatarMoeda, lerValor } from '../receita/formato'
 import DialogoItemAlteracao from './DialogoItemAlteracao.vue'
 import {
+  type Alteracao,
   type DadosAlteracao,
   descricaoDotacao,
   type ItemAlteracao,
@@ -50,22 +52,23 @@ const form = reactive({
   dataPublicacao: '',
   justificativa: '',
 })
-watch(
-  a,
-  (v) => {
-    if (!v) return
-    Object.assign(form, {
-      tipo: v.tipo,
-      recurso: v.recurso,
-      tipoAto: v.tipoAto,
-      numeroAto: v.numeroAto ?? '',
-      dataAto: v.dataAto ?? '',
-      dataPublicacao: v.dataPublicacao ?? '',
-      justificativa: v.justificativa ?? '',
-    })
-  },
-  { immediate: true },
-)
+const dadosDaLeitura = (v: Alteracao) => ({
+  tipo: v.tipo,
+  recurso: v.recurso,
+  tipoAto: v.tipoAto,
+  numeroAto: v.numeroAto ?? '',
+  dataAto: v.dataAto ?? '',
+  dataPublicacao: v.dataPublicacao ?? '',
+  justificativa: v.justificativa ?? '',
+})
+const aberto = useRegistroAberto({
+  registro: () => a.value,
+  chave: (v) => v.id,
+  versao: (v) => v.versao,
+  dados: dadosDaLeitura,
+  preencher: (v) => Object.assign(form, dadosDaLeitura(v)),
+  estado: () => form,
+})
 
 const opcoesTipo = Object.entries(TIPOS_ALTERACAO).map(([value, t]) => ({ value, label: t.nome }))
 const opcoesRecurso = Object.entries(RECURSOS).map(([value, label]) => ({ value, label }))
@@ -111,7 +114,7 @@ async function gravar() {
   }
   try {
     if (props.id) {
-      await salvar.mutateAsync({ id: props.id, dados: dados() })
+      aberto.gravado(await salvar.mutateAsync({ id: props.id, versao: aberto.versao.value, dados: dados() }))
       avisar('Dados da alteração salvos.')
     } else if (exercicio.value) {
       const nova = await criar.mutateAsync({ exercicio: exercicio.value, dados: dados() })
@@ -184,6 +187,7 @@ const diferenca = computed(() => (a.value ? a.value.totalAcrescimos - a.value.to
 const dotacoesNaAlteracao = computed(() => (a.value?.itens ?? []).map((i) => i.dotacao.id).filter((x): x is number => !!x))
 
 function editarValor(i: ItemAlteracao) {
+  const versao = a.value!.versao
   $q.dialog({
     title: i.operacao === 'ACRESCIMO' ? 'Alterar valor do acréscimo' : 'Alterar valor da redução',
     message: descricaoDotacao(i.dotacao),
@@ -197,7 +201,7 @@ function editarValor(i: ItemAlteracao) {
       return
     }
     try {
-      await alterarItem.mutateAsync({ id: props.id!, itemId: i.id, valor })
+      await alterarItem.mutateAsync({ id: props.id!, versao, itemId: i.id, valor })
       avisar(`Valor alterado para ${formatarMoeda(valor)}.`)
     } catch (e) {
       mostrarErro(e)

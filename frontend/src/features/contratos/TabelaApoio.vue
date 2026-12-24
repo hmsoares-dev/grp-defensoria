@@ -38,7 +38,7 @@ async function salvar() {
   }
   try {
     if (editando.value) {
-      await alterar.mutateAsync({ id: editando.value.id, descricao: descricao.value.trim(), ativo: ativo.value })
+      await alterar.mutateAsync({ id: editando.value.id, versao: editando.value.versao, descricao: descricao.value.trim(), ativo: ativo.value })
     } else {
       await incluir.mutateAsync({ tipo: props.tipo, descricao: descricao.value.trim() })
     }

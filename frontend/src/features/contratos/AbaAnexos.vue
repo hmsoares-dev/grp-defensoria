@@ -73,7 +73,7 @@ async function salvarTitulo() {
     return
   }
   try {
-    await alterarTitulo.mutateAsync({ id: editando.value!.id, titulo: t })
+    await alterarTitulo.mutateAsync({ id: editando.value!.id, versao: editando.value!.versao, titulo: t })
     editando.value = null
   } catch (err) {
     erroTitulo.value = err instanceof ErroApi ? err.message : 'Não foi possível salvar. Tente novamente.'

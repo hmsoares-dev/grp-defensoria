@@ -2,11 +2,13 @@
 import ThOrdenavel from '../../componentes/ThOrdenavel.vue'
 import { useOrdenacao } from '../../componentes/ordenacao'
 import { useQuasar } from 'quasar'
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
+import { useRegistroAberto } from '../../api/registroAberto'
 import { useAcesso } from '../inicio/usuario'
 import { formatarData, formatarMoeda, hojeIso } from '../receita/formato'
 import {
+  type BoletimMedicao,
   type LinhaMedicao,
   type Obra,
   urlBoletimMedicao,
@@ -75,9 +77,7 @@ const passou = (l: LinhaMedicao) => acumulado(l) > l.quantidadeContratada
 const valorNesta = (l: LinhaMedicao) => Math.round((nesta(l) || 0) * l.precoUnitario * 100) / 100
 const totalNesta = computed(() => Math.round(linhas.value.reduce((s, l) => s + valorNesta(l), 0) * 100) / 100)
 
-function preencher() {
-  const b = boletim.data.value
-  if (!b) return
+function preencher(b: { medicao: BoletimMedicao['medicao'] | null; linhas: LinhaMedicao[] }) {
   const q: Record<number, string> = {}
   for (const l of b.linhas) if (l.nesta) q[l.itemId] = numero(l.nesta)
   quantidades.value = q
@@ -89,7 +89,14 @@ function preencher() {
     }
   }
 }
-watch(() => boletim.data.value, preencher)
+const boletimAberto = useRegistroAberto<{ medicao: BoletimMedicao['medicao'] | null; linhas: LinhaMedicao[] }>({
+  registro: () => boletim.data.value,
+  chave: (b) => b.medicao?.id ?? 'nova',
+  versao: (b) => b.medicao?.versao ?? null,
+  dados: (b) => [b.medicao?.periodoInicio, b.medicao?.periodoFim, b.medicao?.observacao, b.linhas.map((l) => [l.itemId, l.nesta])],
+  preencher,
+  estado: () => [form.value, quantidades.value],
+})
 
 function abrirNova() {
   erro.value = null
@@ -104,14 +111,14 @@ function abrirNova() {
   form.value = { periodoInicio: inicio, periodoFim: '', observacao: '' }
   quantidades.value = {}
   aberta.value = 'nova'
-  preencher()
+  boletimAberto.reiniciar()
 }
 
 function abrir(id: number) {
   erro.value = null
   aviso.value = null
   aberta.value = id
-  preencher()
+  boletimAberto.reiniciar()
 }
 
 async function gravar() {
@@ -127,9 +134,11 @@ async function gravar() {
   try {
     const r = await salvar.mutateAsync({
       id: idAberta.value,
+      versao: boletimAberto.versao.value,
       dados: { ...form.value, observacao: form.value.observacao || null, itens },
     })
     aberta.value = r.medicao.id
+    boletimAberto.gravado(r)
     aviso.value = `Medição ${r.medicao.numero} salva: ${formatarMoeda(r.medicao.valor)} no período.`
   } catch (e) {
     erro.value = e instanceof ErroApi ? e.message : 'Não foi possível salvar a medição.'

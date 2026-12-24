@@ -2,6 +2,7 @@ package br.gov.sp.defensoria.grp.tabelas.api;
 
 import br.gov.sp.defensoria.grp.comum.RecursoNaoEncontradoException;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
+import br.gov.sp.defensoria.grp.comum.Versao;
 import br.gov.sp.defensoria.grp.tabelas.dominio.ItemTabela;
 import br.gov.sp.defensoria.grp.tabelas.dominio.TipoTabela;
 import br.gov.sp.defensoria.grp.tabelas.infra.ItemTabelaRepository;
@@ -35,9 +36,9 @@ class ItemTabelaController {
         this.repositorio = repositorio;
     }
 
-    record ItemDto(Long id, TipoTabela tipo, String codigo, String descricao, Long moduloId, boolean ativo) {
+    record ItemDto(Long id, TipoTabela tipo, String codigo, String descricao, Long moduloId, boolean ativo, Versao versao) {
         static ItemDto de(ItemTabela i) {
-            return new ItemDto(i.getId(), i.getTipo(), i.getCodigo(), i.getDescricao(), i.getModuloId(), i.isAtivo());
+            return new ItemDto(i.getId(), i.getTipo(), i.getCodigo(), i.getDescricao(), i.getModuloId(), i.isAtivo(), Versao.de(i));
         }
     }
 

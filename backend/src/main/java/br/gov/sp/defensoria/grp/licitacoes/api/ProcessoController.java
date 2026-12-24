@@ -1,5 +1,6 @@
 package br.gov.sp.defensoria.grp.licitacoes.api;
 
+import br.gov.sp.defensoria.grp.comum.Versao;
 import br.gov.sp.defensoria.grp.contratos.ContratosParaLicitacoes;
 import br.gov.sp.defensoria.grp.contratos.ContratosParaLicitacoes.Instrumento;
 import br.gov.sp.defensoria.grp.contratos.ContratosParaObras.Pessoa;
@@ -68,7 +69,7 @@ class ProcessoController {
 
     record CotacaoDto(Long id, FonteCotacao fonte, String origem, String documento, LocalDate dataCotacao,
                       BigDecimal valorUnitario, String referencia, boolean descartada, String motivoDescarte,
-                      boolean antiga, boolean destoa) {
+                      boolean antiga, boolean destoa, Versao versao) {
     }
 
     record FornecedorDto(Long id, String documento, String nome) {
@@ -80,7 +81,7 @@ class ProcessoController {
                    int criterioJulgamento, int tipoBeneficio, boolean orcamentoSigiloso, SituacaoItem situacao,
                    FornecedorDto fornecedor, Integer porteFornecedor, BigDecimal quantidadeHomologada,
                    BigDecimal valorUnitarioHomologado, BigDecimal valorTotalHomologado, LocalDate dataResultado,
-                   boolean pncpResultadoEnviado, String pendenciaPesquisa, List<CotacaoDto> cotacoes) {
+                   boolean pncpResultadoEnviado, String pendenciaPesquisa, List<CotacaoDto> cotacoes, Versao versao) {
     }
 
     record FaseDto(Long id, Fase fase, String nome, LocalDate inicio, LocalDate fim, String observacao, String registradoPor) {
@@ -99,15 +100,15 @@ class ProcessoController {
                        String autorizacaoAutoridade, String motivoSituacao, Integer pncpAno, Integer pncpSequencial,
                        Instant pncpEnviadoEm, List<OpcaoFase> sequencia, List<OpcaoFase> proximasFases,
                        List<FaseDto> historico, List<Pendencia> pendencias, List<ItemDto> itens,
-                       String criadoPor, Instant criadoEm) {
+                       String criadoPor, Instant criadoEm, Versao versao) {
     }
 
     record DocumentoDto(Long id, TipoDocumento tipo, SituacaoDocumento situacao, String responsavel,
                         String justificativaDispensa, Instant concluidoEm, String concluidoPor,
-                        Map<SecaoDocumento, String> secoes, List<SecaoDocumento> faltando) {
+                        Map<SecaoDocumento, String> secoes, List<SecaoDocumento> faltando, Versao versao) {
         static DocumentoDto de(DocumentoPlanejamento d) {
             return new DocumentoDto(d.getId(), d.getTipo(), d.getSituacao(), d.getResponsavel(), d.getJustificativaDispensa(),
-                    d.getConcluidoEm(), d.getConcluidoPor(), Map.copyOf(d.getSecoes()), d.faltando());
+                    d.getConcluidoEm(), d.getConcluidoPor(), Map.copyOf(d.getSecoes()), d.faltando(), Versao.de(d));
         }
     }
 
@@ -169,7 +170,7 @@ class ProcessoController {
                 c.getDocumento(), c.getDataCotacao(), c.getValorUnitario(), c.getReferencia(), c.isDescartada(),
                 c.getMotivoDescarte(), c.antiga(hoje), !c.isDescartada() && mediana != null && validos.size() >= 3
                 && (c.getValorUnitario().compareTo(mediana.multiply(new BigDecimal("1.5"))) > 0
-                || c.getValorUnitario().compareTo(mediana.multiply(new BigDecimal("0.5"))) < 0))).toList();
+                || c.getValorUnitario().compareTo(mediana.multiply(new BigDecimal("0.5"))) < 0), Versao.de(c))).toList();
         Pessoa f = i.getFornecedorId() == null ? null : fornecedores.get(i.getFornecedorId());
         return new ItemDto(i.getId(), i.getNumeroItem(), i.getItemPca() == null ? null : i.getItemPca().getId(),
                 i.getItemPca() == null ? null : "PCA " + i.getItemPca().getPca().getAno() + ", item " + i.getItemPca().getNumeroItem(),
@@ -178,7 +179,7 @@ class ProcessoController {
                 i.getCriterioJulgamento(), i.getTipoBeneficio(), i.isOrcamentoSigiloso(), i.getSituacao(),
                 f == null ? null : new FornecedorDto(i.getFornecedorId(), f.documento(), f.nome()), i.getPorteFornecedor(),
                 i.getQuantidadeHomologada(), i.getValorUnitarioHomologado(), i.valorTotalHomologado(), i.getDataResultado(),
-                i.isPncpResultadoEnviado(), i.pendenciaPesquisa(), cot);
+                i.isPncpResultadoEnviado(), i.pendenciaPesquisa(), cot, Versao.de(i));
     }
 
     private ProcessoDto dto(ProcessoContratacao p) {
@@ -201,7 +202,7 @@ class ProcessoController {
                 historico.stream().map(f -> new FaseDto(f.getId(), f.getFase(), f.getFase().nome(p.getForma()), f.getInicio(),
                         f.getFim(), f.getObservacao(), f.getCriadoPor())).toList(),
                 servico.pendencias(p.getId()), itens.stream().map(i -> itemDto(i, fornecedores)).toList(),
-                p.getCriadoPor(), p.getCriadoEm());
+                p.getCriadoPor(), p.getCriadoEm(), Versao.de(p));
     }
 
     @GetMapping

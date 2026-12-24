@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { useQuasar } from 'quasar'
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ErroApi } from '../../api/cliente'
+import { useRegistroAberto } from '../../api/registroAberto'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
 import { useAcesso } from '../inicio/usuario'
 import { opcoes, useUnidadesGestoras } from '../receita/arrecadacao'
@@ -47,20 +48,14 @@ const form = reactive<DadosDemanda>(demandaVazia(new Date().getFullYear() + 1))
 const erro = ref<string | null>(null)
 const aviso = ref<string | null>(null)
 
-/** O que está gravado; recarregar o mesmo conteúdo (ex.: após um acompanhamento) não apaga o que está sendo digitado. */
-let gravado = ''
-watch(
-  demanda,
-  (d) => {
-    if (!d) return
-    const dados = dadosDaDemanda(d)
-    const novo = JSON.stringify(dados)
-    if (novo === gravado) return
-    gravado = novo
-    Object.assign(form, dados)
-  },
-  { immediate: true },
-)
+const aberto = useRegistroAberto({
+  registro: () => demanda.value,
+  chave: (d) => d.id,
+  versao: (d) => d.versao,
+  dados: dadosDaDemanda,
+  preencher: (d) => Object.assign(form, dadosDaDemanda(d)),
+  estado: () => form,
+})
 
 const editavel = computed(
   () => demandas.editar.value && (!demanda.value || ['RASCUNHO', 'DEVOLVIDA'].includes(demanda.value.situacao)),
@@ -94,11 +89,12 @@ async function gravar() {
   erro.value = null
   aviso.value = null
   try {
-    const d = await salvar.mutateAsync({ id: demandaId.value, dados: form })
+    const d = await salvar.mutateAsync({ id: demandaId.value, versao: aberto.versao.value, dados: form })
     if (!demandaId.value) {
       router.push(`/pca/demandas/${d.id}`)
       return
     }
+    aberto.gravado(d)
     aviso.value = `DFD ${d.numeroAno} salvo.`
   } catch (e) {
     erro.value = e instanceof ErroApi ? e.message : 'Não foi possível salvar.'
@@ -124,7 +120,7 @@ function enviar() {
     ok: { label: 'Enviar', unelevated: true, color: 'primary' },
   }).onOk(async () => {
     // Vai para análise o que está na tela, não a última versão salva
-    if (JSON.stringify(form) !== gravado) await gravar()
+    if (aberto.alterado()) await gravar()
     if (!erro.value) await executar('envio', undefined, 'DFD enviado para análise do setor de planejamento.')
   })
 }

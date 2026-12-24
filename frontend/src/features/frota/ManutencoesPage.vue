@@ -42,6 +42,7 @@ const totalAno = computed(() => {
 
 const dialogo = ref(false)
 const editando = ref<number | null>(null)
+const editandoVersao = ref<string | null>(null)
 const vazio = (): DadosManutencao => ({
   veiculoId: veiculoId.value,
   tipo: 'REVISAO',
@@ -62,6 +63,7 @@ const erroLista = ref<string | null>(null)
 
 function abrir(m: Manutencao | null) {
   editando.value = m?.id ?? null
+  editandoVersao.value = m?.versao ?? null
   if (m) {
     const { id: _i, veiculo: _v, unidade: _u, criadoPor: _c, ...dados } = m
     form.value = dados
@@ -77,6 +79,7 @@ async function gravar() {
   try {
     await salvar.mutateAsync({
       id: editando.value,
+      versao: editandoVersao.value,
       dados: {
         ...f,
         dataSaida: f.situacao === 'CONCLUIDA' ? f.dataSaida || null : null,

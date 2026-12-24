@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, type MaybeRefOrGetter, toValue } from 'vue'
-import { cabecalhos, deleteJson, ErroApi, getJson, postForm, postJson, putJson } from '../../api/cliente'
+import { cabecalhos, deleteJson, ErroApi, getJson, postForm, postJson, putJson, VERSAO_NOVA } from '../../api/cliente'
 
 /**
  * Módulo de Obras: cadastro da obra (ligada a um contrato), situações e arquivos JSON do Audesp (TCE-SP):
@@ -144,6 +144,8 @@ export interface Obra extends Omit<DadosObra, 'categoria' | 'tipoObraServico' | 
   criadoPor: string
   alteradoEm: string
   alteradoPor: string
+  /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
+  versao: string
 }
 
 export function obraVazia(): DadosObra {
@@ -337,8 +339,8 @@ function invalidarObras(cliente: ReturnType<typeof useQueryClient>) {
 export function useSalvarObra() {
   const cliente = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, contratoId, dados }: { id: number | null; contratoId: number | null; dados: DadosObra }) =>
-      id == null ? postJson<Obra>('/obras', { contratoId, ...dados }) : putJson<Obra>(`/obras/${id}`, dados),
+    mutationFn: ({ id, versao, contratoId, dados }: { id: number | null; contratoId: number | null; dados: DadosObra; versao: string | null }) =>
+      id == null ? postJson<Obra>('/obras', { contratoId, ...dados }) : putJson<Obra>(`/obras/${id}`, dados, versao),
     onSuccess: () => invalidarObras(cliente),
   })
 }
@@ -563,6 +565,8 @@ export interface Termo {
   alteraFornecedor: boolean
   alteraValorUnitario: boolean
   fundamentoLegal: string | null
+  /** Nula enquanto não há registro gravado. */
+  versao: string | null
 }
 
 export interface DadosTermo {
@@ -583,8 +587,8 @@ export function useTermos(obraId: MaybeRefOrGetter<number>) {
 export function useSalvarTermo(obraId: MaybeRefOrGetter<number>) {
   const cliente = useQueryClient()
   return useMutation({
-    mutationFn: ({ aditivoId, dados }: { aditivoId: number; dados: DadosTermo }) =>
-      putJson<Termo>(`/obras/${toValue(obraId)}/termos/${aditivoId}`, dados),
+    mutationFn: ({ aditivoId, versao, dados }: { aditivoId: number; versao: string | null; dados: DadosTermo }) =>
+      putJson<Termo>(`/obras/${toValue(obraId)}/termos/${aditivoId}`, dados, versao ?? VERSAO_NOVA),
     onSuccess: () => invalidarObras(cliente),
   })
 }
@@ -623,6 +627,8 @@ export interface Cronograma {
   realizados: ParcelaCronograma[]
   meses: MesCronograma[]
   avisos: string[]
+  /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
+  versao: string
 }
 
 export function useCronograma(obraId: MaybeRefOrGetter<number>) {
@@ -635,8 +641,8 @@ export function useCronograma(obraId: MaybeRefOrGetter<number>) {
 export function useSalvarCronograma(obraId: MaybeRefOrGetter<number>) {
   const cliente = useQueryClient()
   return useMutation({
-    mutationFn: (parcelas: ParcelaCronograma[]) =>
-      putJson<Cronograma>(`/obras/${toValue(obraId)}/cronograma`, { parcelas }),
+    mutationFn: ({ parcelas, versao }: { parcelas: ParcelaCronograma[]; versao: string }) =>
+      putJson<Cronograma>(`/obras/${toValue(obraId)}/cronograma`, { parcelas }, versao),
     onSuccess: () => invalidarObras(cliente),
   })
 }
@@ -681,6 +687,8 @@ export interface Medicao {
   aprovadaPor: string | null
   criadoEm: string
   criadoPor: string
+  /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
+  versao: string
 }
 
 export interface LinhaMedicao {
@@ -737,10 +745,10 @@ export function useBoletim(obraId: MaybeRefOrGetter<number>, medicaoId: MaybeRef
 export function useSalvarMedicao(obraId: MaybeRefOrGetter<number>) {
   const cliente = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, dados }: { id: number | null; dados: DadosMedicao }) =>
+    mutationFn: ({ id, versao, dados }: { id: number | null; dados: DadosMedicao; versao: string | null }) =>
       id == null
         ? postJson<BoletimMedicao>(`/obras/${toValue(obraId)}/medicoes`, dados)
-        : putJson<BoletimMedicao>(`/obras/${toValue(obraId)}/medicoes/${id}`, dados),
+        : putJson<BoletimMedicao>(`/obras/${toValue(obraId)}/medicoes/${id}`, dados, versao),
     onSuccess: () => invalidarObras(cliente),
   })
 }
@@ -787,6 +795,8 @@ export interface RegistroDiario extends DadosRegistroDiario {
   criadoPor: string
   alteradoEm: string | null
   alteradoPor: string | null
+  /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
+  versao: string
 }
 
 export function useDiario(obraId: MaybeRefOrGetter<number>) {
@@ -799,10 +809,10 @@ export function useDiario(obraId: MaybeRefOrGetter<number>) {
 export function useSalvarRegistroDiario(obraId: MaybeRefOrGetter<number>) {
   const cliente = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, dados }: { id: number | null; dados: DadosRegistroDiario }) =>
+    mutationFn: ({ id, versao, dados }: { id: number | null; dados: DadosRegistroDiario; versao: string | null }) =>
       id == null
         ? postJson<RegistroDiario>(`/obras/${toValue(obraId)}/diario`, dados)
-        : putJson<RegistroDiario>(`/obras/${toValue(obraId)}/diario/${id}`, dados),
+        : putJson<RegistroDiario>(`/obras/${toValue(obraId)}/diario/${id}`, dados, versao),
     onSuccess: () => invalidarObras(cliente),
   })
 }
@@ -831,6 +841,8 @@ export interface Recebimento {
   garantiaAte: string | null
   criadoEm: string
   criadoPor: string
+  /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
+  versao: string
 }
 
 export interface SituacaoRecebimento {
@@ -861,8 +873,8 @@ export function useRecebimento(obraId: MaybeRefOrGetter<number>) {
 export function useSalvarRecebimento(obraId: MaybeRefOrGetter<number>) {
   const cliente = useQueryClient()
   return useMutation({
-    mutationFn: ({ tipo, dados }: { tipo: TipoRecebimento; dados: DadosRecebimento }) =>
-      putJson<SituacaoRecebimento>(`/obras/${toValue(obraId)}/recebimento/${caminhoTipo(tipo)}`, dados),
+    mutationFn: ({ tipo, versao, dados }: { tipo: TipoRecebimento; versao: string | null; dados: DadosRecebimento }) =>
+      putJson<SituacaoRecebimento>(`/obras/${toValue(obraId)}/recebimento/${caminhoTipo(tipo)}`, dados, versao ?? VERSAO_NOVA),
     onSuccess: () => invalidarObras(cliente),
   })
 }

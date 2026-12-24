@@ -2,6 +2,7 @@ package br.gov.sp.defensoria.grp.receita.api;
 
 import br.gov.sp.defensoria.grp.comum.RecursoNaoEncontradoException;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
+import br.gov.sp.defensoria.grp.comum.Versao;
 import br.gov.sp.defensoria.grp.receita.dominio.FiltroReceita;
 import br.gov.sp.defensoria.grp.receita.dominio.FonteRecurso;
 import br.gov.sp.defensoria.grp.receita.dominio.NaturezaReceita;
@@ -52,7 +53,7 @@ class FiltroReceitaController {
                   Long naturezaId, String naturezaCodigo, String naturezaDescricao) {
     }
 
-    record FiltroDto(Long id, String nome, boolean ativo, List<ParDto> pares) {
+    record FiltroDto(Long id, String nome, boolean ativo, List<ParDto> pares, Versao versao) {
     }
 
     record ParRequest(@NotNull(message = "Informe a fonte") Long fonteId,
@@ -129,6 +130,6 @@ class FiltroReceitaController {
                             p.naturezaId(), na.getCodigo(), na.getDescricao());
                 })
                 .sorted(Comparator.comparing(ParDto::fonteCodigo).thenComparing(ParDto::naturezaCodigo))
-                .toList())).toList();
+                .toList(), Versao.de(f))).toList();
     }
 }

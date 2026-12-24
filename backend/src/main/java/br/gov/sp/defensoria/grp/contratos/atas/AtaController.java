@@ -1,6 +1,7 @@
 package br.gov.sp.defensoria.grp.contratos.atas;
 
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
+import br.gov.sp.defensoria.grp.comum.Versao;
 import br.gov.sp.defensoria.grp.contratos.atas.AtasService.DadosAta;
 import br.gov.sp.defensoria.grp.contratos.atas.AtasService.DadosItem;
 import br.gov.sp.defensoria.grp.contratos.atas.AtasService.DadosPedido;
@@ -161,7 +162,7 @@ class AtaController {
                   LocalDate dataPublicacao, LocalDate dataInicioVigencia, int prazoVigencia,
                   UnidadePrazo unidadePrazo, LocalDate dataFinal, long diasParaVencimento, AlertaVencimento alerta,
                   boolean vigenteHoje, List<FornecedorRef> fornecedores, BigDecimal valorRegistrado,
-                  BigDecimal valorPedido, Instant criadoEm, String criadoPor, Instant alteradoEm, String alteradoPor) {
+                  BigDecimal valorPedido, Instant criadoEm, String criadoPor, Instant alteradoEm, String alteradoPor, Versao versao) {
     }
 
     private AtaDto dto(AtaRegistroPreco a) {
@@ -178,7 +179,7 @@ class AtaController {
                 a.getId() == null ? BigDecimal.ZERO : valorRegistrado(servico.itensPorAta(List.of(a.getId())).get(a.getId())),
                 a.getId() == null ? BigDecimal.ZERO : servico.valorPedido(List.of(a.getId()))
                         .getOrDefault(a.getId(), BigDecimal.ZERO).setScale(2, java.math.RoundingMode.HALF_UP),
-                a.getCriadoEm(), a.getCriadoPor(), a.getAlteradoEm(), a.getAlteradoPor());
+                a.getCriadoEm(), a.getCriadoPor(), a.getAlteradoEm(), a.getAlteradoPor(), Versao.de(a));
     }
 
     record AtaRequest(
@@ -245,7 +246,7 @@ class AtaController {
     record ItemDto(Long id, FornecedorRef fornecedor, String codigoSiafisico, String descricao, String especificacao,
                    Ref unidadeFornecimento, String marca, BigDecimal quantidade, BigDecimal valorUnitario,
                    BigDecimal valorTotal, BigDecimal quantidadePedida, BigDecimal saldo, Instant alteradoEm,
-                   String alteradoPor) {
+                   String alteradoPor, Versao versao) {
     }
 
     private static ItemDto itemDto(ItemAta i, Map<Long, BigDecimal> consumido) {
@@ -254,7 +255,7 @@ class AtaController {
                 i.getEspecificacao(), Ref.de(i.getUnidadeFornecimento()), i.getMarca(), i.getQuantidade(),
                 i.getValorUnitario(), i.valorTotal(), pedida, i.getQuantidade().subtract(pedida),
                 i.getAlteradoEm() != null ? i.getAlteradoEm() : i.getCriadoEm(),
-                i.getAlteradoPor() != null ? i.getAlteradoPor() : i.getCriadoPor());
+                i.getAlteradoPor() != null ? i.getAlteradoPor() : i.getCriadoPor(), Versao.de(i));
     }
 
     record ItemRequest(

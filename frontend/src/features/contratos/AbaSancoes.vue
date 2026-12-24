@@ -37,7 +37,8 @@ const salvarDesconto = useSalvarDescontoMulta(() => props.contrato.id)
 /** Previsão contratual de desconto da multa no faturamento (cláusula do contrato). */
 const descontoPrevisto = computed(() => imr.data.value?.descontoMultaFaturamento ?? false)
 function alterarPrevisao(previsto: boolean) {
-  salvarDesconto.mutate(previsto, {
+  if (!imr.data.value) return
+  salvarDesconto.mutate({ previsto, versao: imr.data.value.versao }, {
     onError: (err) => $q.notify({ type: 'negative', message: err instanceof ErroApi ? err.message : 'Não foi possível salvar.' }),
   })
 }
@@ -126,6 +127,7 @@ async function enviar() {
   try {
     await salvar.mutateAsync({
       id: editando.value?.id ?? null,
+      versao: editando.value?.versao ?? null,
       dados: { ...form, processoAdministrativo: form.processoAdministrativo || null, valorMulta: multa },
     })
     aberto.value = false

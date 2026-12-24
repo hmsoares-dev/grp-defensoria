@@ -49,6 +49,7 @@ const prontos = computed(() => (conferencia.data.value ?? []).filter((d) => d.pe
 const termoAberto = ref(false)
 const termoId = ref<number | null>(null)
 const termoTitulo = ref('')
+let termoVersao: string | null = null
 const formTermo = reactive<DadosTermo>({
   codigoTermoAudesp: null,
   numeroTermo: null,
@@ -62,6 +63,7 @@ function abrirTermo(d: DocumentoConferencia) {
   const t = (termos.data.value ?? []).find((x) => String(x.aditivoId) === d.referencia)
   termoId.value = Number(d.referencia)
   termoTitulo.value = d.titulo
+  termoVersao = t?.versao ?? null
   Object.assign(formTermo, {
     codigoTermoAudesp: t?.codigoTermoAudesp ?? null,
     numeroTermo: t?.numeroTermo ?? (t ? String(t.sequencia) : null),
@@ -76,7 +78,7 @@ function abrirTermo(d: DocumentoConferencia) {
 async function salvarDadosTermo() {
   if (termoId.value == null) return
   try {
-    await salvarTermo.mutateAsync({ aditivoId: termoId.value, dados: { ...formTermo } })
+    await salvarTermo.mutateAsync({ aditivoId: termoId.value, versao: termoVersao, dados: { ...formTermo } })
     termoAberto.value = false
   } catch (e) {
     erroTermo.value = e instanceof ErroApi ? e.message : 'Não foi possível salvar.'

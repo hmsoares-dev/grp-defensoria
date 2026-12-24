@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import { ErroApi } from '../../api/cliente'
+import { useRegistroAberto } from '../../api/registroAberto'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
 import { useAcesso } from '../inicio/usuario'
 import { opcoes, useUnidadesGestoras } from '../receita/arrecadacao'
@@ -26,6 +27,13 @@ const dominios = useDominios()
 const salvar = useSalvarProcesso()
 const pode = useAcesso('licitacoes')
 const form = reactive<DadosProcesso>(props.processo ? dadosDoProcesso(props.processo) : processoVazio())
+const aberto = useRegistroAberto({
+  registro: () => props.processo,
+  versao: (r) => r.versao,
+  dados: dadosDoProcesso,
+  preencher: (r) => Object.assign(form, dadosDoProcesso(r)),
+  estado: () => form,
+})
 const erro = ref<string | null>(null)
 
 const editavel = computed(
@@ -51,7 +59,9 @@ watch(
 async function gravar() {
   erro.value = null
   try {
-    emit('salvo', await salvar.mutateAsync({ id: props.processo?.resumo.id ?? null, dados: form }))
+    const salvo = await salvar.mutateAsync({ id: props.processo?.resumo.id ?? null, versao: aberto.versao.value, dados: form })
+    if (props.processo) aberto.gravado(salvo)
+    emit('salvo', salvo)
   } catch (e) {
     erro.value = e instanceof ErroApi ? e.message : 'Não foi possível salvar.'
   }

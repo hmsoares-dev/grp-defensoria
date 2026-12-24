@@ -40,6 +40,8 @@ export interface ItemApoio {
   tipo: TipoItemApoio
   descricao: string
   ativo: boolean
+  /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
+  versao: string
 }
 
 export interface RefApoio {
@@ -72,8 +74,8 @@ export function useIncluirItemApoio() {
 export function useAlterarItemApoio() {
   const cliente = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, descricao, ativo }: { id: number; descricao: string; ativo: boolean }) =>
-      putJson<ItemApoio>(`/apoio-contratos/${id}`, { descricao, ativo }),
+    mutationFn: ({ id, versao, descricao, ativo }: { id: number; versao: string; descricao: string; ativo: boolean }) =>
+      putJson<ItemApoio>(`/apoio-contratos/${id}`, { descricao, ativo }, versao),
     onSuccess: () => cliente.invalidateQueries({ queryKey: ['apoio-contratos'] }),
   })
 }
@@ -113,6 +115,8 @@ export interface Fornecedor extends DadosFornecedor {
   id: number
   alteradoEm: string
   alteradoPor: string
+  /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
+  versao: string
 }
 
 /** Processo administrativo: ano com 4 dígitos, barra e número com 7 dígitos (2026/0014587). */
@@ -170,8 +174,8 @@ export function useFornecedores(termo: MaybeRefOrGetter<string>, somenteAtivos =
 export function useSalvarFornecedor() {
   const cliente = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, dados }: { id: number | null; dados: DadosFornecedor }) =>
-      id ? putJson<Fornecedor>(`/fornecedores/${id}`, dados) : postJson<Fornecedor>('/fornecedores', dados),
+    mutationFn: ({ id, versao, dados }: { id: number | null; dados: DadosFornecedor; versao: string | null }) =>
+      id ? putJson<Fornecedor>(`/fornecedores/${id}`, dados, versao) : postJson<Fornecedor>('/fornecedores', dados),
     onSuccess: () => {
       cliente.invalidateQueries({ queryKey: ['fornecedores'] })
       cliente.invalidateQueries({ queryKey: ['contratos'] })
@@ -335,6 +339,8 @@ export interface Contrato {
   criadoPor: string
   alteradoEm: string | null
   alteradoPor: string | null
+  /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
+  versao: string
 }
 
 /** Converte o contrato da API para os dados do formulário. */
@@ -470,8 +476,8 @@ export function useVencimentos() {
 export function useSalvarContrato() {
   const cliente = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, dados }: { id: number | null; dados: DadosContrato }) =>
-      id ? putJson<Contrato>(`/contratos/${id}`, dados) : postJson<Contrato>('/contratos', dados),
+    mutationFn: ({ id, versao, dados }: { id: number | null; dados: DadosContrato; versao: string | null }) =>
+      id ? putJson<Contrato>(`/contratos/${id}`, dados, versao) : postJson<Contrato>('/contratos', dados),
     onSuccess: () => cliente.invalidateQueries({ queryKey: ['contratos'] }),
   })
 }
@@ -525,6 +531,8 @@ export interface Aditivo {
   observacao: string | null
   alteradoEm: string
   alteradoPor: string
+  /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
+  versao: string
 }
 
 export interface Aditivos {
@@ -555,9 +563,9 @@ export function useAditivos(contratoId: MaybeRefOrGetter<number>) {
 export function useSalvarAditivo(contratoId: MaybeRefOrGetter<number>) {
   const cliente = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, dados }: { id: number | null; dados: DadosAditivo }) =>
+    mutationFn: ({ id, versao, dados }: { id: number | null; dados: DadosAditivo; versao: string | null }) =>
       id
-        ? putJson<Aditivo>(`/aditivos/${id}`, dados)
+        ? putJson<Aditivo>(`/aditivos/${id}`, dados, versao)
         : postJson<Aditivo>(`/contratos/${toValue(contratoId)}/aditivos`, dados),
     onSuccess: () => cliente.invalidateQueries({ queryKey: ['contratos'] }),
   })
@@ -629,6 +637,8 @@ export interface Responsavel {
   vigente: boolean
   alteradoEm: string
   alteradoPor: string
+  /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
+  versao: string
 }
 
 export function useResponsaveis(contratoId: MaybeRefOrGetter<number>) {
@@ -641,9 +651,9 @@ export function useResponsaveis(contratoId: MaybeRefOrGetter<number>) {
 export function useSalvarResponsavel(contratoId: MaybeRefOrGetter<number>) {
   const cliente = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, dados }: { id: number | null; dados: DadosResponsavel }) =>
+    mutationFn: ({ id, versao, dados }: { id: number | null; dados: DadosResponsavel; versao: string | null }) =>
       id
-        ? putJson<Responsavel>(`/responsaveis/${id}`, dados)
+        ? putJson<Responsavel>(`/responsaveis/${id}`, dados, versao)
         : postJson<Responsavel>(`/contratos/${toValue(contratoId)}/responsaveis`, dados),
     onSuccess: () => cliente.invalidateQueries({ queryKey: ['contratos', toValue(contratoId)] }),
   })
@@ -671,6 +681,8 @@ export interface Anexo {
   criadoPor: string
   desativadoEm: string | null
   desativadoPor: string | null
+  /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
+  versao: string
 }
 
 export const TAMANHO_MAXIMO_ANEXO = 20 * 1024 * 1024
@@ -706,7 +718,7 @@ export function useIncluirAnexo(base: MaybeRefOrGetter<string>) {
 export function useAlterarTituloAnexo(base: MaybeRefOrGetter<string>) {
   const cliente = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, titulo }: { id: number; titulo: string }) => putJson<Anexo>(`/anexos/${id}`, { titulo }),
+    mutationFn: ({ id, versao, titulo }: { id: number; versao: string; titulo: string }) => putJson<Anexo>(`/anexos/${id}`, { titulo }, versao),
     onSuccess: () => cliente.invalidateQueries({ queryKey: ['anexos', toValue(base)] }),
   })
 }

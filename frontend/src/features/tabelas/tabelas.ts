@@ -72,6 +72,8 @@ export interface ItemTabela {
   descricao: string
   moduloId: number | null
   ativo: boolean
+  /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
+  versao: string
 }
 
 export interface DadosItemTabela {
@@ -91,10 +93,10 @@ export function useItensTabela(tipo: MaybeRefOrGetter<TipoTabela>) {
 export function useSalvarItemTabela() {
   const cliente = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, tipo, dados }: { id: number | null; tipo: TipoTabela; dados: DadosItemTabela }) =>
+    mutationFn: ({ id, versao, tipo, dados }: { id: number | null; tipo: TipoTabela; dados: DadosItemTabela; versao: string | null }) =>
       id == null
         ? postJson<ItemTabela>('/tabelas/itens', { tipo, codigo: dados.codigo, descricao: dados.descricao, moduloId: dados.moduloId })
-        : putJson<ItemTabela>(`/tabelas/itens/${id}`, dados),
+        : putJson<ItemTabela>(`/tabelas/itens/${id}`, dados, versao),
     onSuccess: () => cliente.invalidateQueries({ queryKey: ['tabelas', 'itens'] }),
   })
 }
@@ -109,8 +111,8 @@ function cadastro<T, D>(caminho: string) {
     useSalvar: () => {
       const cliente = useQueryClient()
       return useMutation({
-        mutationFn: ({ id, dados }: { id: number | null; dados: D }) =>
-          id == null ? postJson<T>(`/tabelas/${caminho}`, dados) : putJson<T>(`/tabelas/${caminho}/${id}`, dados),
+        mutationFn: ({ id, versao, dados }: { id: number | null; dados: D; versao: string | null }) =>
+          id == null ? postJson<T>(`/tabelas/${caminho}`, dados) : putJson<T>(`/tabelas/${caminho}/${id}`, dados, versao),
         onSuccess: () => cliente.invalidateQueries({ queryKey: ['tabelas'] }),
       })
     },
@@ -130,6 +132,8 @@ export interface Conta {
   inicio: string
   ativa: boolean
   observacao: string | null
+  /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
+  versao: string
 }
 
 export interface DadosConta {
@@ -154,6 +158,8 @@ export interface PeriodoVigencia {
   diasAte: number
   emails: string[]
   ativo: boolean
+  /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
+  versao: string
 }
 
 export interface DadosPeriodo {
@@ -176,6 +182,8 @@ export interface AssinanteAr {
   cargo: string
   inicio: string
   fim: string | null
+  /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
+  versao: string
 }
 
 export interface DadosAssinante {
@@ -200,6 +208,8 @@ export interface SubstituicaoAr {
   inicio: string
   fim: string
   motivo: string | null
+  /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
+  versao: string
 }
 
 export interface DadosSubstituicao {
@@ -229,6 +239,8 @@ export interface FiltroReceita {
   nome: string
   ativo: boolean
   pares: ParFiltro[]
+  /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
+  versao: string
 }
 
 export interface DadosFiltro {

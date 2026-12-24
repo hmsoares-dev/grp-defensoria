@@ -1,5 +1,6 @@
 package br.gov.sp.defensoria.grp.contratos.api;
 
+import br.gov.sp.defensoria.grp.comum.Versao;
 import br.gov.sp.defensoria.grp.contratos.aplicacao.ContratosService;
 import br.gov.sp.defensoria.grp.contratos.dominio.ItemApoio;
 import br.gov.sp.defensoria.grp.contratos.dominio.TipoItemApoio;
@@ -32,9 +33,9 @@ class ApoioContratosController {
         this.servico = servico;
     }
 
-    record ItemApoioDto(Long id, TipoItemApoio tipo, String descricao, boolean ativo) {
+    record ItemApoioDto(Long id, TipoItemApoio tipo, String descricao, boolean ativo, Versao versao) {
         static ItemApoioDto de(ItemApoio i) {
-            return new ItemApoioDto(i.getId(), i.getTipo(), i.getDescricao(), i.isAtivo());
+            return new ItemApoioDto(i.getId(), i.getTipo(), i.getDescricao(), i.isAtivo(), Versao.de(i));
         }
     }
 

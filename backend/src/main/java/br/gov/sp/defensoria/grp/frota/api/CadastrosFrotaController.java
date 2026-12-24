@@ -1,5 +1,6 @@
 package br.gov.sp.defensoria.grp.frota.api;
 
+import br.gov.sp.defensoria.grp.comum.Versao;
 import br.gov.sp.defensoria.grp.frota.aplicacao.CadastrosFrotaService;
 import br.gov.sp.defensoria.grp.frota.aplicacao.CadastrosFrotaService.DadosEmpresa;
 import br.gov.sp.defensoria.grp.frota.aplicacao.CadastrosFrotaService.DadosUnidade;
@@ -40,18 +41,18 @@ class CadastrosFrotaController {
 
     record UnidadeDto(Long id, String nome, String sigla, String regional, String endereco, boolean ativa,
                       boolean usaVeiculoProprio, boolean usaLocacao, boolean usaAplicativo, boolean usaCombustivel,
-                      long veiculos) {
+                      long veiculos, Versao versao) {
         static UnidadeDto de(Unidade u, long veiculos) {
             return new UnidadeDto(u.getId(), u.getNome(), u.getSigla(), u.getRegional(), u.getEndereco(), u.isAtiva(),
-                    u.isUsaVeiculoProprio(), u.isUsaLocacao(), u.isUsaAplicativo(), u.isUsaCombustivel(), veiculos);
+                    u.isUsaVeiculoProprio(), u.isUsaLocacao(), u.isUsaAplicativo(), u.isUsaCombustivel(), veiculos, Versao.de(u));
         }
     }
 
     record EmpresaDto(Long id, Servico servico, String servicoDescricao, String nome, String cnpj,
-                      String numeroContrato, LocalDate vigenciaFim, boolean ativa) {
+                      String numeroContrato, LocalDate vigenciaFim, boolean ativa, Versao versao) {
         static EmpresaDto de(Empresa e) {
             return new EmpresaDto(e.getId(), e.getServico(), e.getServico().descricao(), e.getNome(), e.getCnpj(),
-                    e.getNumeroContrato(), e.getVigenciaFim(), e.isAtiva());
+                    e.getNumeroContrato(), e.getVigenciaFim(), e.isAtiva(), Versao.de(e));
         }
     }
 
@@ -59,7 +60,7 @@ class CadastrosFrotaController {
                       Short anoFabricacao, Short anoModelo, String cor, Veiculo.Combustivel combustivel,
                       String renavam, Long unidadeId, String unidade, Long locadoraId, String locadora,
                       BigDecimal valorMensal, boolean comMotorista, String cartaoCombustivel, Integer kmAtual,
-                      boolean ativo, String observacao) {
+                      boolean ativo, String observacao, Versao versao) {
     }
 
     private VeiculoDto dto(Veiculo v, Map<Long, Unidade> unidades, Map<Long, Empresa> empresas) {
@@ -69,7 +70,7 @@ class CadastrosFrotaController {
                 v.getAnoFabricacao(), v.getAnoModelo(), v.getCor(), v.getCombustivel(), v.getRenavam(),
                 v.getUnidadeId(), u == null ? null : u.getNome(), v.getLocadoraId(), e == null ? null : e.getNome(),
                 v.getValorMensal(), v.isComMotorista(), v.getCartaoCombustivel(), v.getKmAtual(), v.isAtivo(),
-                v.getObservacao());
+                v.getObservacao(), Versao.de(v));
     }
 
     private Map<Long, Unidade> unidades() {

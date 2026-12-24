@@ -88,6 +88,7 @@ async function gravarConta() {
     await salvar.mutateAsync({
       base: 'contas',
       id: contaEditando.value?.id ?? null,
+      versao: contaEditando.value?.versao ?? null,
       dados: { ...formConta, diaVencimento: formConta.diaVencimento || null },
     })
     dlgConta.value = false
@@ -149,6 +150,7 @@ async function gravarFatura() {
     await salvar.mutateAsync({
       base: `contas/${contaDaFatura.value!.id}/faturas`,
       id: faturaEditando.value?.id ?? null,
+      versao: faturaEditando.value?.versao ?? null,
       dados: { ...formFatura, consumo: formFatura.consumo === ('' as unknown) ? null : formFatura.consumo },
     })
     dlgFatura.value = false

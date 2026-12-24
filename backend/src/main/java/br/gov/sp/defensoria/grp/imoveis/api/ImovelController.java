@@ -1,5 +1,6 @@
 package br.gov.sp.defensoria.grp.imoveis.api;
 
+import br.gov.sp.defensoria.grp.comum.Versao;
 import br.gov.sp.defensoria.grp.contratos.ContratosParaImoveis;
 import br.gov.sp.defensoria.grp.contratos.ContratosParaImoveis.Alteracao;
 import br.gov.sp.defensoria.grp.contratos.ContratosParaImoveis.Reajuste;
@@ -73,7 +74,7 @@ class ImovelController {
                      BigDecimal areaConstruida, Short pisos, Short elevadores, Short vagasServidores,
                      Short vagasVisitantes, Short vagasPcd, Short acessosEntrada, String observacao,
                      Map<Long, String> caracteristicas, String criadoPor, Instant criadoEm, String alteradoPor,
-                     Instant alteradoEm) {
+                     Instant alteradoEm, Versao versao) {
     }
 
     record ContratoDto(Long id, int numero, int ano, String numeroAno, String processo, String situacao, String objeto,
@@ -88,7 +89,7 @@ class ImovelController {
     record VinculoContratoDto(Long id, Long tipoContratoId, String tipoContrato, boolean locacao,
                               BigDecimal percentualRateio, String observacao, ContratoDto contrato, boolean comReajuste,
                               String indiceReajuste, LocalDate dataBaseReajuste, LocalDate proximoReajuste,
-                              List<Alteracao> alteracoes) {
+                              List<Alteracao> alteracoes, Versao versao) {
     }
 
     record ObraDto(Long vinculoId, Long obraId, String nome, String observacao, Integer situacaoCodigo,
@@ -129,7 +130,7 @@ class ImovelController {
                 i.getDataDesocupacao(), i.getValorImovel(), i.getAreaTerreno(), i.getAreaConstruida(), i.getPisos(),
                 i.getElevadores(), i.getVagasServidores(), i.getVagasVisitantes(), i.getVagasPcd(),
                 i.getAcessosEntrada(), i.getObservacao(), i.getCaracteristicas(), i.getCriadoPor(), i.getCriadoEm(),
-                i.getAlteradoPor(), i.getAlteradoEm());
+                i.getAlteradoPor(), i.getAlteradoEm(), Versao.de(i));
     }
 
     @GetMapping
@@ -190,7 +191,7 @@ class ImovelController {
                     tipo != null && "LOCACAO".equals(tipo.getCodigo()), v.getPercentualRateio(), v.getObservacao(),
                     ContratoDto.de(porId.get(v.getContratoId())), r != null && r.comReajuste(),
                     r == null ? null : r.indice(), r == null ? null : r.dataBase(), CustoImovelService.proximoReajuste(r),
-                    contratos.alteracoes(v.getContratoId()));
+                    contratos.alteracoes(v.getContratoId()), Versao.de(v));
         }).toList();
     }
 

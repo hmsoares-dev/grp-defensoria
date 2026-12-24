@@ -120,6 +120,8 @@ export interface ItemApoio {
   unidadeMedida: string | null
   natureza: Ocupacao | null
   ativo: boolean
+  /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
+  versao: string
 }
 
 export interface DadosItemApoio {
@@ -174,6 +176,8 @@ export interface Imovel extends DadosImovel {
   criadoEm: string
   alteradoPor: string | null
   alteradoEm: string | null
+  /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
+  versao: string
 }
 
 export interface ImovelResumo {
@@ -231,6 +235,8 @@ export interface VinculoContrato {
   dataBaseReajuste: string | null
   proximoReajuste: string | null
   alteracoes: Alteracao[]
+  /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
+  versao: string
 }
 
 export interface ObraDoImovel {
@@ -265,6 +271,8 @@ export interface DadosVistoria {
 export interface Vistoria extends DadosVistoria {
   id: number
   criadoPor: string
+  /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
+  versao: string
 }
 
 export interface DadosDocumento {
@@ -281,6 +289,8 @@ export interface DocumentoImovel extends DadosDocumento {
   tipoDocumento: string
   situacao: 'VIGENTE' | 'VENCE_EM_BREVE' | 'VENCIDO' | 'SEM_VALIDADE'
   substituido: boolean
+  /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
+  versao: string
 }
 
 export interface DadosFatura {
@@ -297,6 +307,8 @@ export interface DadosFatura {
 export interface Fatura extends DadosFatura {
   id: number
   valor: number
+  /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
+  versao: string
 }
 
 export interface DadosConta {
@@ -315,6 +327,8 @@ export interface Conta extends DadosConta {
   unidadeConsumo: string | null
   contrato: string | null
   faturas: Fatura[]
+  /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
+  versao: string
 }
 
 export interface DadosGasto {
@@ -334,6 +348,8 @@ export interface GastoImovel extends DadosGasto {
   categoria: string
   valor: number
   contrato: string | null
+  /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
+  versao: string
 }
 
 export interface Alerta {
@@ -469,8 +485,8 @@ function useAlteracao<V>(fn: (v: V) => Promise<unknown>) {
 export function useSalvarImovel() {
   const cliente = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, dados }: { id: number | null; dados: DadosImovel }) =>
-      id == null ? postJson<Imovel>('/imoveis', dados) : putJson<Imovel>(`/imoveis/${id}`, dados),
+    mutationFn: ({ id, versao, dados }: { id: number | null; dados: DadosImovel; versao: string | null }) =>
+      id == null ? postJson<Imovel>('/imoveis', dados) : putJson<Imovel>(`/imoveis/${id}`, dados, versao),
     onSuccess: () => cliente.invalidateQueries({ queryKey: ['imoveis'] }),
   })
 }
@@ -479,9 +495,9 @@ export const useExcluirImovel = () => useAlteracao((id: number) => deleteJson(`/
 
 /** Inclui (sem id) ou altera um registro do imóvel; base = "contratos", "vistorias", "contas/12/faturas"... */
 export function useSalvarRegistro(imovelId: MaybeRefOrGetter<number>) {
-  return useAlteracao(({ base, id, dados }: { base: string; id: number | null; dados: unknown }) => {
+  return useAlteracao(({ base, id, versao, dados }: { base: string; id: number | null; dados: unknown; versao: string | null }) => {
     const url = `/imoveis/${toValue(imovelId)}/${base}`
-    return id == null ? postJson(url, dados) : putJson(`${url}/${id}`, dados)
+    return id == null ? postJson(url, dados) : putJson(`${url}/${id}`, dados, versao)
   })
 }
 
@@ -490,8 +506,8 @@ export function useExcluirRegistro(imovelId: MaybeRefOrGetter<number>) {
 }
 
 export function useSalvarApoio() {
-  return useAlteracao(({ tipo, id, dados }: { tipo: TipoApoio; id: number | null; dados: DadosItemApoio }) =>
-    id == null ? postJson(`/apoio-imoveis/${tipo}`, dados) : putJson(`/apoio-imoveis/${tipo}/${id}`, dados),
+  return useAlteracao(({ tipo, id, versao, dados }: { tipo: TipoApoio; id: number | null; dados: DadosItemApoio; versao: string | null }) =>
+    id == null ? postJson(`/apoio-imoveis/${tipo}`, dados) : putJson(`/apoio-imoveis/${tipo}/${id}`, dados, versao),
   )
 }
 

@@ -1,5 +1,6 @@
 package br.gov.sp.defensoria.grp.licitacoes.aplicacao;
 
+import br.gov.sp.defensoria.grp.comum.EdicaoSimultanea;
 import br.gov.sp.defensoria.grp.comum.RecursoNaoEncontradoException;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
 import br.gov.sp.defensoria.grp.contratos.ContratosParaLicitacoes;
@@ -30,6 +31,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
@@ -120,7 +122,9 @@ public class PncpService {
     @Transactional
     public UnidadePncp salvarUnidade(Long ugId, String cnpj, String codigo) {
         planejamento.unidade(ugId, ugId);
-        UnidadePncp u = unidades.findByUnidadeGestoraId(ugId).orElseGet(() -> new UnidadePncp(ugId));
+        Optional<UnidadePncp> atual = unidades.findByUnidadeGestoraId(ugId);
+        EdicaoSimultanea.conferirExistencia(atual.orElse(null));
+        UnidadePncp u = atual.orElseGet(() -> new UnidadePncp(ugId));
         u.alterar(cnpj, codigo);
         return unidades.save(u);
     }

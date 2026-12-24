@@ -18,7 +18,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
  * Base de todas as entidades do GRP: identificador, trilha de quem criou e alterou, e controle de concorrência.
  */
 @MappedSuperclass
-@EntityListeners(AuditingEntityListener.class)
+@EntityListeners({AuditingEntityListener.class, EdicaoSimultanea.class})
 public abstract class EntidadeAuditavel {
 
     @Id
@@ -67,5 +67,10 @@ public abstract class EntidadeAuditavel {
 
     public long getVersao() {
         return versao;
+    }
+
+    /** Faz o registro contar como alterado mesmo que só as listas dele tenham mudado. */
+    void marcarAlteracao() {
+        this.alteradoEm = Instant.now();
     }
 }

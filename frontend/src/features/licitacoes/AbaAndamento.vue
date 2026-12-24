@@ -2,6 +2,7 @@
 import { useQuasar } from 'quasar'
 import { computed, reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
+import { useRegistroAberto } from '../../api/registroAberto'
 import { useAcesso } from '../inicio/usuario'
 import { formatarData, hojeIso } from '../receita/formato'
 import { type Fase, PARECERES, type Processo, rotulos, SITUACOES_PROCESSO, type SituacaoProcesso, useAcaoProcesso } from './licitacoes'
@@ -21,10 +22,14 @@ const editavel = computed(() => pode.editar.value && emAndamento.value)
 const bloqueios = computed(() => p.value.pendencias.filter((x) => x.bloqueia))
 
 async function executar(caminho: string, corpo?: unknown, sucesso?: string) {
+  return tentar(() => acao.mutateAsync({ metodo: 'POST', caminho, corpo }), sucesso)
+}
+
+async function tentar(fazer: () => Promise<unknown>, sucesso?: string) {
   erro.value = null
   aviso.value = null
   try {
-    await acao.mutateAsync({ metodo: caminho === '/preparatoria' ? 'PUT' : 'POST', caminho, corpo })
+    await fazer()
     aviso.value = sucesso ?? null
     return true
   } catch (e) {
@@ -34,14 +39,28 @@ async function executar(caminho: string, corpo?: unknown, sucesso?: string) {
 }
 
 // ---------- Preparatória ----------
-const prep = reactive({
-  parecerJuridicoData: p.value.parecerJuridicoData,
-  parecerJuridicoConclusao: p.value.parecerJuridicoConclusao,
-  parecerJuridicoObservacao: p.value.parecerJuridicoObservacao,
-  disponibilidadeOrcamentaria: p.value.disponibilidadeOrcamentaria,
-  autorizacaoData: p.value.autorizacaoData,
-  autorizacaoAutoridade: p.value.autorizacaoAutoridade,
+const dadosPreparatoria = (x: Processo) => ({
+  parecerJuridicoData: x.parecerJuridicoData,
+  parecerJuridicoConclusao: x.parecerJuridicoConclusao,
+  parecerJuridicoObservacao: x.parecerJuridicoObservacao,
+  disponibilidadeOrcamentaria: x.disponibilidadeOrcamentaria,
+  autorizacaoData: x.autorizacaoData,
+  autorizacaoAutoridade: x.autorizacaoAutoridade,
 })
+const prep = reactive(dadosPreparatoria(p.value))
+const aberto = useRegistroAberto({
+  registro: () => props.processo,
+  chave: (x) => x.resumo.id,
+  versao: (x) => x.versao,
+  dados: dadosPreparatoria,
+  preencher: (x) => Object.assign(prep, dadosPreparatoria(x)),
+  estado: () => prep,
+})
+const salvarPreparatoria = () =>
+  tentar(async () => {
+    const salvo = await acao.mutateAsync({ metodo: 'PUT', caminho: '/preparatoria', versao: aberto.versao.value!, corpo: prep })
+    if (salvo) aberto.gravado(salvo)
+  }, 'Dados da fase preparatória salvos.')
 
 // ---------- Fases ----------
 const proxima = reactive<{ fase: Fase | null; data: string; observacao: string }>({
@@ -168,7 +187,7 @@ async function encerrar() {
         </div>
       </fieldset>
       <div v-if="editavel" class="row justify-end q-mt-sm">
-        <q-btn outline color="primary" icon="sym_r_save" label="Salvar fase preparatória" @click="executar('/preparatoria', prep, 'Dados da fase preparatória salvos.')" />
+        <q-btn outline color="primary" icon="sym_r_save" label="Salvar fase preparatória" @click="salvarPreparatoria" />
       </div>
     </div>
 

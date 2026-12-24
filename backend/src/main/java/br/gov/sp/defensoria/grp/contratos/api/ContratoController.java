@@ -1,5 +1,6 @@
 package br.gov.sp.defensoria.grp.contratos.api;
 
+import br.gov.sp.defensoria.grp.comum.Versao;
 import br.gov.sp.defensoria.grp.contratos.aplicacao.ContratosService;
 import br.gov.sp.defensoria.grp.contratos.aplicacao.ContratosService.DadosContrato;
 import br.gov.sp.defensoria.grp.contratos.aplicacao.ContratosService.DadosResponsavel;
@@ -170,7 +171,7 @@ class ContratoController {
                        LocalDate dataReajuste, boolean comGarantia, BigDecimal garantiaPercentual,
                        Ref garantiaModalidade, LocalDate garantiaDataRecebimento, LocalDate garantiaDataDevolucao,
                        List<FornecedorRef> fornecedores, List<Ref> centrosCusto, Instant criadoEm, String criadoPor,
-                       Instant alteradoEm, String alteradoPor) {
+                       Instant alteradoEm, String alteradoPor, Versao versao) {
     }
 
     private ContratoDto dto(Contrato c) {
@@ -192,7 +193,7 @@ class ContratoController {
                 c.getGarantiaDataRecebimento(), c.getGarantiaDataDevolucao(),
                 c.getFornecedores().stream().map(FornecedorRef::de).sorted(Comparator.comparing(FornecedorRef::nome)).toList(),
                 c.getCentrosCusto().stream().map(Ref::de).sorted(Comparator.comparing(Ref::descricao)).toList(),
-                c.getCriadoEm(), c.getCriadoPor(), c.getAlteradoEm(), c.getAlteradoPor());
+                c.getCriadoEm(), c.getCriadoPor(), c.getAlteradoEm(), c.getAlteradoPor(), Versao.de(c));
     }
 
     record ContratoRequest(
@@ -278,7 +279,7 @@ class ContratoController {
                       Integer prazoVigencia, UnidadePrazo unidadePrazo, LocalDate dataFinal, boolean comGarantia,
                       BigDecimal garantiaPercentual, BigDecimal garantiaValor, Ref garantiaModalidade,
                       LocalDate garantiaDataRecebimento, LocalDate garantiaDataDevolucao, String observacao,
-                      Instant alteradoEm, String alteradoPor) {
+                      Instant alteradoEm, String alteradoPor, Versao versao) {
     }
 
     private static BigDecimal percentual(BigDecimal valor, BigDecimal base) {
@@ -294,7 +295,7 @@ class ContratoController {
                 a.getDataFinal(), a.isComGarantia(), a.getGarantiaPercentual(), a.getGarantiaValor(),
                 Ref.de(a.getGarantiaModalidade()), a.getGarantiaDataRecebimento(), a.getGarantiaDataDevolucao(),
                 a.getObservacao(), a.getAlteradoEm() != null ? a.getAlteradoEm() : a.getCriadoEm(),
-                a.getAlteradoPor() != null ? a.getAlteradoPor() : a.getCriadoPor());
+                a.getAlteradoPor() != null ? a.getAlteradoPor() : a.getCriadoPor(), Versao.de(a));
     }
 
     /**
@@ -389,13 +390,13 @@ class ContratoController {
     record ResponsavelDto(Long id, PapelResponsavel papel, String descricaoPapel, boolean substituto, String nome,
                           String identificacao, Ref centroCusto, String atoDesignacao, LocalDate dataInicio,
                           LocalDate dataPublicacao, LocalDate dataFim, boolean vigente, Instant alteradoEm,
-                          String alteradoPor) {
+                          String alteradoPor, Versao versao) {
         static ResponsavelDto de(Responsavel r, LocalDate hoje) {
             return new ResponsavelDto(r.getId(), r.getPapel(), r.descricaoPapel(), r.isSubstituto(), r.getNome(),
                     r.getIdentificacao(), Ref.de(r.getCentroCusto()), r.getAtoDesignacao(), r.getDataInicio(),
                     r.getDataPublicacao(), r.getDataFim(), r.vigenteEm(hoje),
                     r.getAlteradoEm() != null ? r.getAlteradoEm() : r.getCriadoEm(),
-                    r.getAlteradoPor() != null ? r.getAlteradoPor() : r.getCriadoPor());
+                    r.getAlteradoPor() != null ? r.getAlteradoPor() : r.getCriadoPor(), Versao.de(r));
         }
     }
 
@@ -445,11 +446,11 @@ class ContratoController {
     // ---------- Anexos ----------
 
     record AnexoDto(Long id, String titulo, Ref tipoAnexo, String nomeArquivo, String tipoConteudo, long tamanho,
-                    boolean ativo, Instant criadoEm, String criadoPor, Instant desativadoEm, String desativadoPor) {
+                    boolean ativo, Instant criadoEm, String criadoPor, Instant desativadoEm, String desativadoPor, Versao versao) {
         static AnexoDto de(Anexo a) {
             return new AnexoDto(a.getId(), a.getTitulo(), Ref.de(a.getTipoAnexo()), a.getNomeArquivo(),
                     a.getTipoConteudo(), a.getTamanho(), a.isAtivo(), a.getCriadoEm(), a.getCriadoPor(),
-                    a.getDesativadoEm(), a.getDesativadoPor());
+                    a.getDesativadoEm(), a.getDesativadoPor(), Versao.de(a));
         }
     }
 

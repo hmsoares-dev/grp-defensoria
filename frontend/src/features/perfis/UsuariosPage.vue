@@ -48,6 +48,7 @@ async function enviar() {
   try {
     await salvar.mutateAsync({
       id: editando.value?.id ?? null,
+      versao: editando.value?.versao ?? null,
       dados: { login: form.login.trim(), nome: form.nome.trim(), ativo: form.ativo, perfis: form.perfis },
     })
     aberto.value = false

@@ -52,6 +52,8 @@ export interface Loa {
   despesaFixada: number
   criadoEm: string
   criadoPor: string
+  /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
+  versao: string
 }
 
 export interface DadosLei {
@@ -76,6 +78,8 @@ export interface Dotacao {
   criadoPor: string
   alteradoEm: string | null
   alteradoPor: string | null
+  /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
+  versao: string
 }
 
 export interface NovaDotacao {
@@ -164,12 +168,14 @@ function useMutacaoLoa<A, R>(fn: (a: A) => Promise<R>) {
 
 export const useCriarLoa = () => useMutacaoLoa((d: DadosLei & { exercicio: number }) => postJson<Loa>('/loas', d))
 export const useAlterarLoa = () =>
-  useMutacaoLoa(({ exercicio, dados }: { exercicio: number; dados: DadosLei }) => putJson<Loa>(`/loas/${exercicio}`, dados))
+  useMutacaoLoa(({ exercicio, versao, dados }: { exercicio: number; versao: string; dados: DadosLei }) =>
+    putJson<Loa>(`/loas/${exercicio}`, dados, versao))
 export const usePublicarLoa = () => useMutacaoLoa((exercicio: number) => postJson<Loa>(`/loas/${exercicio}/publicacao`, {}))
 export const useIncluirDotacao = () =>
   useMutacaoLoa(({ exercicio, nova }: { exercicio: number; nova: NovaDotacao }) =>
     postJson<Dotacao>(`/loas/${exercicio}/dotacoes`, nova),
   )
 export const useAlterarValorDotacao = () =>
-  useMutacaoLoa(({ id, valor }: { id: number; valor: number }) => putJson<Dotacao>(`/dotacoes/${id}`, { valor }))
+  useMutacaoLoa(({ id, versao, valor }: { id: number; versao: string; valor: number }) =>
+    putJson<Dotacao>(`/dotacoes/${id}`, { valor }, versao))
 export const useExcluirDotacao = () => useMutacaoLoa((id: number) => deleteJson(`/dotacoes/${id}`))

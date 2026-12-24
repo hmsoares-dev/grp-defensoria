@@ -107,6 +107,8 @@ export interface Ocorrencia extends Omit<DadosOcorrencia, 'responsavelId' | 'pel
   processoSancionatorioId: number | null
   alteradoEm: string
   alteradoPor: string
+  /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
+  versao: string
 }
 
 export function useOcorrencias(contratoId: MaybeRefOrGetter<number>) {
@@ -119,8 +121,8 @@ export function useOcorrencias(contratoId: MaybeRefOrGetter<number>) {
 export function useSalvarOcorrencia(contratoId: MaybeRefOrGetter<number>) {
   const cliente = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, dados }: { id: number | null; dados: DadosOcorrencia }) =>
-      id ? putJson<Ocorrencia>(`/ocorrencias/${id}`, dados) : postJson<Ocorrencia>(`/contratos/${toValue(contratoId)}/ocorrencias`, dados),
+    mutationFn: ({ id, versao, dados }: { id: number | null; dados: DadosOcorrencia; versao: string | null }) =>
+      id ? putJson<Ocorrencia>(`/ocorrencias/${id}`, dados, versao) : postJson<Ocorrencia>(`/contratos/${toValue(contratoId)}/ocorrencias`, dados),
     onSuccess: () => invalidar(cliente, contratoId),
   })
 }
@@ -155,6 +157,8 @@ export interface Indicador extends DadosIndicador {
   id: number
   alteradoEm: string
   alteradoPor: string
+  /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
+  versao: string
 }
 
 export interface Imr {
@@ -162,6 +166,8 @@ export interface Imr {
   /** O contrato prevê desconto da multa no faturamento. */
   descontoMultaFaturamento: boolean
   indicadores: Indicador[]
+  /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
+  versao: string
 }
 
 /** "de 90 até 94,9999" / "a partir de 95" / "até 89,9999". */
@@ -189,8 +195,8 @@ export function useImr(contratoId: MaybeRefOrGetter<number>) {
 export function useSalvarIndicador(contratoId: MaybeRefOrGetter<number>) {
   const cliente = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, dados }: { id: number | null; dados: DadosIndicador }) =>
-      id ? putJson<Indicador>(`/indicadores-imr/${id}`, dados) : postJson<Indicador>(`/contratos/${toValue(contratoId)}/indicadores-imr`, dados),
+    mutationFn: ({ id, versao, dados }: { id: number | null; dados: DadosIndicador; versao: string | null }) =>
+      id ? putJson<Indicador>(`/indicadores-imr/${id}`, dados, versao) : postJson<Indicador>(`/contratos/${toValue(contratoId)}/indicadores-imr`, dados),
     onSuccess: () => invalidar(cliente, contratoId),
   })
 }
@@ -206,7 +212,8 @@ export function useExcluirIndicador(contratoId: MaybeRefOrGetter<number>) {
 export function useSalvarGlosaMaxima(contratoId: MaybeRefOrGetter<number>) {
   const cliente = useQueryClient()
   return useMutation({
-    mutationFn: (glosaMaximaPercentual: number | null) => putJson<Imr>(`/contratos/${toValue(contratoId)}/imr`, { glosaMaximaPercentual }),
+    mutationFn: ({ glosaMaximaPercentual, versao }: { glosaMaximaPercentual: number | null; versao: string }) =>
+      putJson<Imr>(`/contratos/${toValue(contratoId)}/imr`, { glosaMaximaPercentual }, versao),
     onSuccess: () => invalidar(cliente, contratoId),
   })
 }
@@ -214,7 +221,8 @@ export function useSalvarGlosaMaxima(contratoId: MaybeRefOrGetter<number>) {
 export function useSalvarDescontoMulta(contratoId: MaybeRefOrGetter<number>) {
   const cliente = useQueryClient()
   return useMutation({
-    mutationFn: (previsto: boolean) => putJson<Imr>(`/contratos/${toValue(contratoId)}/desconto-multa`, { previsto }),
+    mutationFn: ({ previsto, versao }: { previsto: boolean; versao: string }) =>
+      putJson<Imr>(`/contratos/${toValue(contratoId)}/desconto-multa`, { previsto }, versao),
     onSuccess: () => invalidar(cliente, contratoId),
   })
 }
@@ -291,6 +299,8 @@ export interface Ateste {
   descontosMulta: DescontoMulta[]
   alteradoEm: string
   alteradoPor: string
+  /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
+  versao: string
 }
 
 export function useAtestes(contratoId: MaybeRefOrGetter<number>) {
@@ -303,8 +313,8 @@ export function useAtestes(contratoId: MaybeRefOrGetter<number>) {
 export function useSalvarAteste(contratoId: MaybeRefOrGetter<number>) {
   const cliente = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, dados }: { id: number | null; dados: DadosAteste }) =>
-      id ? putJson<Ateste>(`/atestes/${id}`, dados) : postJson<Ateste>(`/contratos/${toValue(contratoId)}/atestes`, dados),
+    mutationFn: ({ id, versao, dados }: { id: number | null; dados: DadosAteste; versao: string | null }) =>
+      id ? putJson<Ateste>(`/atestes/${id}`, dados, versao) : postJson<Ateste>(`/contratos/${toValue(contratoId)}/atestes`, dados),
     onSuccess: () => invalidar(cliente, contratoId),
   })
 }
@@ -440,6 +450,8 @@ export interface Processo extends Omit<DadosProcesso, 'fornecedorId' | 'ocorrenc
   ocorrencias: Ocorrencia[]
   alteradoEm: string
   alteradoPor: string
+  /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
+  versao: string
 }
 
 export function useProcessos(contratoId: MaybeRefOrGetter<number>) {
@@ -452,9 +464,9 @@ export function useProcessos(contratoId: MaybeRefOrGetter<number>) {
 export function useSalvarProcesso(contratoId: MaybeRefOrGetter<number>) {
   const cliente = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, dados }: { id: number | null; dados: DadosProcesso }) =>
+    mutationFn: ({ id, versao, dados }: { id: number | null; dados: DadosProcesso; versao: string | null }) =>
       id
-        ? putJson<Processo>(`/processos-sancionatorios/${id}`, dados)
+        ? putJson<Processo>(`/processos-sancionatorios/${id}`, dados, versao)
         : postJson<Processo>(`/contratos/${toValue(contratoId)}/processos-sancionatorios`, dados),
     onSuccess: () => invalidar(cliente, contratoId),
   })

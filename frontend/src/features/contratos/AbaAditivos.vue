@@ -208,7 +208,7 @@ async function enviar() {
     garantiaModalidadeId: form.comGarantia ? form.garantiaModalidadeId : null,
   }
   try {
-    await salvar.mutateAsync({ id: editando.value?.id ?? null, dados })
+    await salvar.mutateAsync({ id: editando.value?.id ?? null, versao: editando.value?.versao ?? null, dados })
     aberto.value = false
   } catch (err) {
     erroGeral.value = err instanceof ErroApi ? err.message : 'Não foi possível salvar. Tente novamente.'

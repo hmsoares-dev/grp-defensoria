@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
+import { useRegistroAberto } from '../../api/registroAberto'
 import { useAcesso } from '../inicio/usuario'
 import { formatarMoeda, hojeIso, lerValor } from '../receita/formato'
 import GraficoCurvaS from './GraficoCurvaS.vue'
@@ -53,7 +54,13 @@ function carregar(c: Cronograma) {
   valores.value = v
 }
 
-watch(() => cronograma.data.value, (c) => c && carregar(c), { immediate: true })
+const aberto = useRegistroAberto({
+  registro: () => cronograma.data.value,
+  versao: (c) => c.versao,
+  dados: (c) => [c.parcelas, c.realizados],
+  preencher: carregar,
+  estado: () => [primeiroMes.value, quantidade.value, valores.value],
+})
 
 /** "10/2026" na tela, "2026-10" por dentro. */
 const primeiroMesTexto = computed({
@@ -121,7 +128,7 @@ async function gravar() {
     }
   }
   try {
-    await salvar.mutateAsync(parcelas)
+    aberto.gravado(await salvar.mutateAsync({ parcelas, versao: aberto.versao.value! }))
     aviso.value = 'Cronograma salvo.'
   } catch (e) {
     erro.value = e instanceof ErroApi ? e.message : 'Não foi possível salvar o cronograma.'

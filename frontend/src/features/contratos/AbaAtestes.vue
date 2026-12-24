@@ -42,6 +42,7 @@ const indicadoresAtivos = computed(() => (imr.data.value?.indicadores ?? []).fil
 // ---- Formulário ----
 const aberto = ref(false)
 const editandoId = ref<number | null>(null)
+const editandoVersao = ref<string | null>(null)
 const form = reactive({
   competencia: '' as string,
   tipoDocumento: 'NOTA_FISCAL' as TipoDocumentoPagamento,
@@ -87,6 +88,7 @@ const processo = (id: number) => processos.data.value?.find((p) => p.id === id)
 function abrir(a: Ateste | null) {
   editando.value = a
   editandoId.value = a?.id ?? null
+  editandoVersao.value = a?.versao ?? null
   Object.assign(form, {
     competencia: a ? `${a.competencia.slice(5, 7)}/${a.competencia.slice(0, 4)}` : mesAnterior(),
     tipoDocumento: a?.tipoDocumento ?? 'NOTA_FISCAL',
@@ -194,6 +196,7 @@ async function enviar(atestarDepois: boolean) {
   try {
     const salvo = await salvar.mutateAsync({
       id: editandoId.value,
+      versao: editandoVersao.value,
       dados: {
         competencia: competenciaIso(form.competencia),
         tipoDocumento: form.tipoDocumento,
@@ -217,6 +220,7 @@ async function enviar(atestarDepois: boolean) {
       },
     })
     editandoId.value = salvo.id
+    editandoVersao.value = salvo.versao
     if (atestarDepois) await acao.mutateAsync({ id: salvo.id, acao: 'atestado' })
     aberto.value = false
   } catch (err) {

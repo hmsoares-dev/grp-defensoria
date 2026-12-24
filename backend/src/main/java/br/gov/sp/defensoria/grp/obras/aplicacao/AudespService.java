@@ -1,5 +1,6 @@
 package br.gov.sp.defensoria.grp.obras.aplicacao;
 
+import br.gov.sp.defensoria.grp.comum.EdicaoSimultanea;
 import br.gov.sp.defensoria.grp.comum.RecursoNaoEncontradoException;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
 import br.gov.sp.defensoria.grp.contratos.ContratosParaObras;
@@ -310,8 +311,9 @@ public class AudespService {
         if (!doContrato) {
             throw new RecursoNaoEncontradoException("Termo aditivo não encontrado no contrato desta obra.");
         }
-        TermoAditivoAudesp t = termos.findByAditivoId(aditivoId)
-                .orElseGet(() -> new TermoAditivoAudesp(obraId, aditivoId));
+        Optional<TermoAditivoAudesp> atual = termos.findByAditivoId(aditivoId);
+        EdicaoSimultanea.conferirExistencia(atual.orElse(null));
+        TermoAditivoAudesp t = atual.orElseGet(() -> new TermoAditivoAudesp(obraId, aditivoId));
         t.alterar(codigoTermo, numeroTermo, alteraFornecedor, alteraValorUnitario, fundamentoLegal);
         return termos.save(t);
     }

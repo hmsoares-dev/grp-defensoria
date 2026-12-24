@@ -62,7 +62,7 @@ function abrir(i: ItemApoio | null) {
 async function gravar() {
   erro.value = null
   try {
-    await salvar.mutateAsync({ tipo: props.tipo, id: editando.value?.id ?? null, dados: { ...form } })
+    await salvar.mutateAsync({ tipo: props.tipo, id: editando.value?.id ?? null, versao: editando.value?.versao ?? null, dados: { ...form } })
     aberto.value = false
     $q.notify({ message: 'Salvo.', color: 'primary', icon: 'sym_r_check_circle', timeout: 2000 })
   } catch (e) {

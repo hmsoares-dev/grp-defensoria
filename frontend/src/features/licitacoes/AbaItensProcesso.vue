@@ -36,10 +36,15 @@ const editavel = computed(
 )
 const erro = ref<string | null>(null)
 
-async function executar(metodo: 'POST' | 'PUT' | 'DELETE', caminho: string, corpo?: unknown) {
+/** Alteração: "versao" é a do item ou preço que a pessoa estava vendo. */
+const alterar = (caminho: string, versao: string, corpo: unknown) => tentar(() => acao.mutateAsync({ metodo: 'PUT', caminho, versao, corpo }))
+
+const executar = (metodo: 'POST' | 'DELETE', caminho: string, corpo?: unknown) => tentar(() => acao.mutateAsync({ metodo, caminho, corpo }))
+
+async function tentar(fazer: () => Promise<unknown>) {
   erro.value = null
   try {
-    await acao.mutateAsync({ metodo, caminho, corpo })
+    await fazer()
     return true
   } catch (e) {
     erro.value = e instanceof ErroApi ? e.message : 'Não foi possível concluir.'
@@ -93,7 +98,7 @@ function abrirItem(i: ItemProcesso | null) {
 
 async function gravarItem() {
   const ok = itemEditado.value
-    ? await executar('PUT', `/itens/${itemEditado.value.id}`, formItem)
+    ? await alterar(`/itens/${itemEditado.value.id}`, itemEditado.value.versao, formItem)
     : await executar('POST', '/itens', formItem)
   if (ok) dialogoItem.value = false
 }
@@ -141,7 +146,7 @@ function abrirCotacao(item: ItemProcesso, c: Cotacao | null) {
 async function gravarCotacao() {
   const base = `/itens/${itemCotacao.value!.id}/cotacoes`
   const ok = cotacaoEditada.value
-    ? await executar('PUT', `${base}/${cotacaoEditada.value.id}`, formCot)
+    ? await alterar(`${base}/${cotacaoEditada.value.id}`, cotacaoEditada.value.versao, formCot)
     : await executar('POST', base, formCot)
   if (ok) dialogoCotacao.value = false
 }
@@ -156,7 +161,7 @@ function excluirCotacao(item: ItemProcesso, c: Cotacao) {
 }
 
 function mudarMetodo(item: ItemProcesso, metodo: MetodoCalculo) {
-  executar('PUT', `/itens/${item.id}/calculo`, { metodo, justificativa: item.justificativaPesquisa })
+  alterar(`/itens/${item.id}/calculo`, item.versao, { metodo, justificativa: item.justificativaPesquisa })
 }
 
 function justificar(item: ItemProcesso) {
@@ -166,7 +171,7 @@ function justificar(item: ItemProcesso) {
     prompt: { model: item.justificativaPesquisa ?? '', type: 'textarea', outlined: true },
     cancel: { label: 'Cancelar', outline: true, color: 'primary' },
     ok: { label: 'Salvar', unelevated: true, color: 'primary' },
-  }).onOk((j: string) => executar('PUT', `/itens/${item.id}/calculo`, { metodo: item.metodoCalculo, justificativa: j || null }))
+  }).onOk((j: string) => alterar(`/itens/${item.id}/calculo`, item.versao, { metodo: item.metodoCalculo, justificativa: j || null }))
 }
 
 const total = computed(() => props.processo.itens.reduce((s, i) => s + (i.valorTotalEstimado ?? 0), 0))

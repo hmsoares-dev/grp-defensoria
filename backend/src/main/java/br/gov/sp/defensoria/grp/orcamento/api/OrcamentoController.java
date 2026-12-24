@@ -1,5 +1,6 @@
 package br.gov.sp.defensoria.grp.orcamento.api;
 
+import br.gov.sp.defensoria.grp.comum.Versao;
 import br.gov.sp.defensoria.grp.orcamento.aplicacao.OrcamentoService;
 import br.gov.sp.defensoria.grp.orcamento.aplicacao.OrcamentoService.DadosLei;
 import br.gov.sp.defensoria.grp.orcamento.aplicacao.OrcamentoService.DotacaoComFonte;
@@ -95,13 +96,13 @@ class OrcamentoController {
 
     record LoaDto(Long id, int exercicio, String numeroLei, LocalDate dataLei, LocalDate dataPublicacao,
                   String observacao, SituacaoLoa situacao, Instant publicadaEm, String publicadaPor,
-                  long quantidadeDotacoes, BigDecimal despesaFixada, Instant criadoEm, String criadoPor) {
+                  long quantidadeDotacoes, BigDecimal despesaFixada, Instant criadoEm, String criadoPor, Versao versao) {
     }
 
     private LoaDto dto(Loa l) {
         return new LoaDto(l.getId(), l.getExercicio(), l.getNumeroLei(), l.getDataLei(), l.getDataPublicacao(),
                 l.getObservacao(), l.getSituacao(), l.getPublicadaEm(), l.getPublicadaPor(),
-                servico.quantidadeDotacoes(l), servico.totalDespesa(l), l.getCriadoEm(), l.getCriadoPor());
+                servico.quantidadeDotacoes(l), servico.totalDespesa(l), l.getCriadoEm(), l.getCriadoPor(), Versao.de(l));
     }
 
     @GetMapping("/loas")
@@ -153,7 +154,7 @@ class OrcamentoController {
 
     record DotacaoDto(Long id, Ref unidadeGestora, String programaTrabalho, Ref funcao, Ref subfuncao, Ref programa,
                       Ref acao, Ref natureza, Ref fonte, BigDecimal valor, Instant criadoEm, String criadoPor,
-                      Instant alteradoEm, String alteradoPor) {
+                      Instant alteradoEm, String alteradoPor, Versao versao) {
         static DotacaoDto de(DotacaoComFonte c) {
             DotacaoInicial d = c.dotacao();
             var u = d.getUnidadeGestora();
@@ -162,7 +163,7 @@ class OrcamentoController {
                     Ref.de(d.getFuncao()), Ref.de(d.getSubfuncao()), Ref.de(d.getPrograma()), Ref.de(d.getAcao()),
                     Ref.de(d.getNatureza()),
                     f == null ? new Ref(d.getFonteId(), "?", "") : new Ref(f.id(), f.codigo(), f.descricao()),
-                    d.getValor(), d.getCriadoEm(), d.getCriadoPor(), d.getAlteradoEm(), d.getAlteradoPor());
+                    d.getValor(), d.getCriadoEm(), d.getCriadoPor(), d.getAlteradoEm(), d.getAlteradoPor(), Versao.de(d));
         }
     }
 

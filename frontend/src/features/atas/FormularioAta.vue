@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
+import { useRegistroAberto } from '../../api/registroAberto'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
 import {
   calcularDataFinal,
@@ -63,6 +64,13 @@ function vazio(): DadosAta {
 }
 
 const form = reactive<DadosAta>(props.ata ? dadosDaAta(props.ata) : vazio())
+const aberto = useRegistroAberto({
+  registro: () => props.ata,
+  versao: (r) => r.versao,
+  dados: dadosDaAta,
+  preencher: (r) => Object.assign(form, dadosDaAta(r)),
+  estado: () => form,
+})
 const erros = ref<Record<string, string>>({})
 const erroGeral = ref<string | null>(null)
 const novoFornecedor = ref(false)
@@ -126,7 +134,9 @@ async function enviar() {
   }
   const dados: DadosAta = { ...form, processoAdministrativo: form.processoAdministrativo.trim(), objeto: form.objeto.trim() }
   try {
-    emit('salvo', await salvar.mutateAsync({ id: props.ata?.id ?? null, dados }))
+    const salva = await salvar.mutateAsync({ id: props.ata?.id ?? null, versao: aberto.versao.value, dados })
+    if (props.ata) aberto.gravado(salva)
+    emit('salvo', salva)
   } catch (e) {
     erroGeral.value = e instanceof ErroApi ? e.message : 'Não foi possível salvar. Tente novamente.'
     if (e instanceof ErroApi) erros.value = { ...e.campos }

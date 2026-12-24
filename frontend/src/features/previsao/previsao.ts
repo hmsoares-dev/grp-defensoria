@@ -184,7 +184,7 @@ export function useDefinirMes() {
   const cliente = useQueryClient()
   return useMutation({
     mutationFn: ({ exercicio, mes, fechado, motivo }: { exercicio: number; mes: number; fechado: boolean; motivo?: string }) =>
-      putJson<SituacaoMes[]>(`/meses-receita/${exercicio}/${mes}`, motivo ? { fechado, motivo } : { fechado }),
+      putJson<SituacaoMes[]>(`/meses-receita/${exercicio}/${mes}`, motivo ? { fechado, motivo } : { fechado }, null),
     onSuccess: () => {
       cliente.invalidateQueries({ queryKey: ['meses-receita'] })
       cliente.invalidateQueries({ queryKey: ['previsoes'] })

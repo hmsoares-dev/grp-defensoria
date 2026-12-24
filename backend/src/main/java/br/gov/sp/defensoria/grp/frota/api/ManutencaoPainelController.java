@@ -1,5 +1,6 @@
 package br.gov.sp.defensoria.grp.frota.api;
 
+import br.gov.sp.defensoria.grp.comum.Versao;
 import br.gov.sp.defensoria.grp.frota.aplicacao.AtestadoService;
 import br.gov.sp.defensoria.grp.frota.aplicacao.CadastrosFrotaService;
 import br.gov.sp.defensoria.grp.frota.aplicacao.ManutencaoService;
@@ -46,7 +47,7 @@ class ManutencaoPainelController {
     record ManutencaoDto(Long id, Long veiculoId, String veiculo, String unidade, Manutencao.Tipo tipo,
                          Manutencao.Situacao situacao, LocalDate dataEntrada, LocalDate dataSaida, Integer km,
                          String oficina, String descricao, String documento, BigDecimal valor,
-                         LocalDate proximaRevisaoData, Integer proximaRevisaoKm, String criadoPor, Instant criadoEm) {
+                         LocalDate proximaRevisaoData, Integer proximaRevisaoKm, String criadoPor, Instant criadoEm, Versao versao) {
     }
 
     private ManutencaoDto dto(Manutencao m, Map<Long, Veiculo> veiculos) {
@@ -55,7 +56,7 @@ class ManutencaoPainelController {
         return new ManutencaoDto(m.getId(), m.getVeiculoId(), v == null ? null : v.descricao(), unidade, m.getTipo(),
                 m.getSituacao(), m.getDataEntrada(), m.getDataSaida(), m.getKm(), m.getOficina(), m.getDescricao(),
                 m.getDocumento(), m.getValor(), m.getProximaRevisaoData(), m.getProximaRevisaoKm(), m.getCriadoPor(),
-                m.getCriadoEm());
+                m.getCriadoEm(), Versao.de(m));
     }
 
     private Map<Long, Veiculo> veiculos() {

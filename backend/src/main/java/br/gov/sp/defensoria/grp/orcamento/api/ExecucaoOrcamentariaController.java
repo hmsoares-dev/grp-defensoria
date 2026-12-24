@@ -1,5 +1,6 @@
 package br.gov.sp.defensoria.grp.orcamento.api;
 
+import br.gov.sp.defensoria.grp.comum.Versao;
 import br.gov.sp.defensoria.grp.orcamento.ExecucaoDaDespesa.EmpenhoDaDotacao;
 import br.gov.sp.defensoria.grp.orcamento.aplicacao.AlteracaoOrcamentariaService;
 import br.gov.sp.defensoria.grp.orcamento.aplicacao.AlteracaoOrcamentariaService.NovoItem;
@@ -166,7 +167,7 @@ class ExecucaoOrcamentariaController {
                         String tipoAto, String numeroAto, LocalDate dataAto, LocalDate dataPublicacao,
                         String justificativa, SituacaoAlteracao situacao, Instant efetivadaEm, String efetivadaPor,
                         BigDecimal totalAcrescimos, BigDecimal totalReducoes, List<ItemDto> itens,
-                        Instant criadoEm, String criadoPor) {
+                        Instant criadoEm, String criadoPor, Versao versao) {
     }
 
     private AlteracaoDto dto(AlteracaoOrcamentaria a, boolean comItens) {
@@ -184,7 +185,7 @@ class ExecucaoOrcamentariaController {
         return new AlteracaoDto(a.getId(), a.getLoa().getExercicio(), a.getNumero(), a.getTipo(), a.getRecurso(),
                 a.getTipoAto(), a.getNumeroAto(), a.getDataAto(), a.getDataPublicacao(), a.getJustificativa(),
                 a.getSituacao(), a.getEfetivadaEm(), a.getEfetivadaPor(), a.total(OperacaoAlteracao.ACRESCIMO),
-                a.total(OperacaoAlteracao.REDUCAO), itens, a.getCriadoEm(), a.getCriadoPor());
+                a.total(OperacaoAlteracao.REDUCAO), itens, a.getCriadoEm(), a.getCriadoPor(), Versao.de(a));
     }
 
     private static DotacaoResumo resumoItem(ItemAlteracao i, Fonte f) {

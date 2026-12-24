@@ -1,6 +1,7 @@
 package br.gov.sp.defensoria.grp.licitacoes.api;
 
 import br.gov.sp.defensoria.grp.comum.UnidadeGestora;
+import br.gov.sp.defensoria.grp.comum.Versao;
 import br.gov.sp.defensoria.grp.licitacoes.aplicacao.CatalogoComprasService;
 import br.gov.sp.defensoria.grp.licitacoes.aplicacao.DominioPncpService;
 import br.gov.sp.defensoria.grp.licitacoes.aplicacao.DominioPncpService.Tabela;
@@ -93,7 +94,7 @@ class PlanejamentoController {
                       Instant enviadaEm, Instant analisadaEm, String analisadaPor, String parecerAnalise,
                       BigDecimal valorTotal, List<ItemDemandaDto> itens, List<AcompanhamentoDto> acompanhamentos,
                       List<RelacionamentoDto> relacionadas, List<RelacionamentoDto> relacionadaPor, String criadoPor,
-                      Instant criadoEm, String editadoPor) {
+                      Instant criadoEm, String editadoPor, Versao versao) {
     }
 
     record DadosDemanda(Long unidadeGestoraId, Integer ano, String numeroDfd, String unidadeRequisitante,
@@ -126,7 +127,7 @@ class PlanejamentoController {
                       BigDecimal valorOrcamentoExercicio, LocalDate dataDesejada, String unidadeRequisitante,
                       String grupoContratacaoCodigo, String grupoContratacaoNome, boolean excluido,
                       String justificativaAlteracao, SituacaoPncpItem pncpSituacao, Execucao execucao,
-                      List<String> processos, List<String> pendencias) {
+                      List<String> processos, List<String> pendencias, Versao versao) {
     }
 
     record CategoriaDto(int categoria, String nome, int itens, BigDecimal valor) {
@@ -134,7 +135,7 @@ class PlanejamentoController {
 
     record PcaDto(ResumoPcaDto resumo, String observacao, String aprovadoPor, String motivoReabertura,
                   String reabertoPor, Instant reabertoEm, List<ItemPcaDto> itens,
-                  List<CategoriaDto> porCategoria, Map<Execucao, Integer> porExecucao, List<String> pendencias) {
+                  List<CategoriaDto> porCategoria, Map<Execucao, Integer> porExecucao, List<String> pendencias, Versao versao) {
     }
 
     record NovoPcaRequest(Long unidadeGestoraId, Integer ano) {
@@ -181,7 +182,7 @@ class PlanejamentoController {
                         .map(a -> new AcompanhamentoDto(a.getCriadoEm(), a.getCriadoPor(), a.getTexto())).toList(),
                 d.getRelacionadas().stream().map(RelacionamentoDto::de).toList(),
                 d.getRelacionadaPor().stream().map(RelacionamentoDto::de).toList(),
-                d.getCriadoPor(), d.getCriadoEm(), d.getAlteradoPor() != null ? d.getAlteradoPor() : d.getCriadoPor());
+                d.getCriadoPor(), d.getCriadoEm(), d.getAlteradoPor() != null ? d.getAlteradoPor() : d.getCriadoPor(), Versao.de(d));
     }
 
     @GetMapping("/demandas")
@@ -302,7 +303,7 @@ class PlanejamentoController {
                     i.getDataDesejada(), i.getUnidadeRequisitante(), i.getGrupoContratacaoCodigo(),
                     i.getGrupoContratacaoNome(), i.isExcluido(), i.getJustificativaAlteracao(), i.getPncpSituacao(),
                     e == null ? Execucao.NAO_INICIADO : e.execucao(), e == null ? List.of() : e.processos(),
-                    i.pendencias());
+                    i.pendencias(), Versao.de(i));
         }).toList();
         Map<Integer, List<ItemPca>> grupos = itens.stream().filter(i -> !i.isExcluido())
                 .collect(Collectors.groupingBy(ItemPca::getCategoriaPca, java.util.TreeMap::new, Collectors.toList()));
@@ -314,7 +315,7 @@ class PlanejamentoController {
         lista.stream().filter(i -> !i.excluido()).forEach(i -> porExecucao.merge(i.execucao(), 1, Integer::sum));
         return new PcaDto(resumo(p, itens), p.getObservacao(), p.getAprovadoPor(), p.getMotivoReabertura(),
                 p.getReabertoPor(), p.getReabertoEm(), lista, porCategoria, porExecucao,
-                servico.pendenciasParaPncp(p, itens));
+                servico.pendenciasParaPncp(p, itens), Versao.de(p));
     }
 
     @GetMapping("/planos")

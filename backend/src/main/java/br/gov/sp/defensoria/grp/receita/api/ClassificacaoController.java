@@ -1,5 +1,6 @@
 package br.gov.sp.defensoria.grp.receita.api;
 
+import br.gov.sp.defensoria.grp.comum.Versao;
 import br.gov.sp.defensoria.grp.receita.aplicacao.CadastroClassificacaoService;
 import br.gov.sp.defensoria.grp.receita.dominio.FonteRecurso;
 import br.gov.sp.defensoria.grp.receita.dominio.NaturezaReceita;
@@ -116,16 +117,16 @@ class ClassificacaoController {
     }
 
     record NaturezaReceitaDto(Long id, String codigo, String descricao, boolean analitica,
-                              LocalDate vigenciaInicio, LocalDate vigenciaFim) {
+                              LocalDate vigenciaInicio, LocalDate vigenciaFim, Versao versao) {
         static NaturezaReceitaDto de(NaturezaReceita n) {
             return new NaturezaReceitaDto(n.getId(), n.getCodigo(), n.getDescricao(), n.isAnalitica(),
-                    n.getVigenciaInicio(), n.getVigenciaFim());
+                    n.getVigenciaInicio(), n.getVigenciaFim(), Versao.de(n));
         }
     }
 
-    record FonteRecursoDto(Long id, String codigo, String descricao, boolean ativa) {
+    record FonteRecursoDto(Long id, String codigo, String descricao, boolean ativa, Versao versao) {
         static FonteRecursoDto de(FonteRecurso f) {
-            return new FonteRecursoDto(f.getId(), f.getCodigo(), f.getDescricao(), f.isAtiva());
+            return new FonteRecursoDto(f.getId(), f.getCodigo(), f.getDescricao(), f.isAtiva(), Versao.de(f));
         }
     }
 }

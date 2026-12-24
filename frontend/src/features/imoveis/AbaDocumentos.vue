@@ -49,7 +49,7 @@ function abrir(d: DocumentoImovel | null, renovar = false) {
 async function gravar() {
   erro.value = null
   try {
-    await salvar.mutateAsync({ base: 'documentos', id: editando.value?.id ?? null, dados: { ...form } })
+    await salvar.mutateAsync({ base: 'documentos', id: editando.value?.id ?? null, versao: editando.value?.versao ?? null, dados: { ...form } })
     aberto.value = false
   } catch (e) {
     erro.value = e instanceof ErroApi ? e.message : 'Não foi possível salvar.'

@@ -71,6 +71,7 @@ async function enviar() {
   try {
     await salvar.mutateAsync({
       id: editando.value?.id ?? null,
+      versao: editando.value?.versao ?? null,
       tipo: props.tipo,
       dados: { ...form, codigo: form.codigo.trim(), descricao: form.descricao.trim() },
     })

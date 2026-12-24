@@ -55,6 +55,7 @@ npm run dev
 - **Tabelas ordenáveis pelo cabeçalho:** toda tabela de registros, existente ou nova, ordena ao clicar no
   título da coluna (crescente, decrescente, ordem original). Use `colunasOrdenaveis` nas `q-table` e
   `ThOrdenavel` + `useOrdenacao` nas tabelas montadas à mão. Detalhes e exceções em `docs/padrao-tabelas.md`.
+- Edição simultânea: toda resposta de registro editável traz `versao` (`Versao.de(entidade)`), e a tela a devolve em `putJson(caminho, dados, versao)`. Se outra pessoa gravou nesse meio-tempo, a API responde 409 e o GRP pergunta antes de gravar por cima. Guarde a versão junto com os dados ao abrir o formulário; em formulário que fica aberto na página, use `useRegistroAberto`.
 
 ## Testes
 

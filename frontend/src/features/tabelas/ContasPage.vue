@@ -73,7 +73,7 @@ async function enviar() {
   try {
     const dados = { ...form, descricao: form.descricao.trim() }
     await salvar.mutateAsync(
-      editando.value ? { id: editando.value.id, dados } : { id: null, dados: { codigo: codigo.value.trim(), dados } },
+      editando.value ? { id: editando.value.id, versao: editando.value.versao, dados } : { id: null, versao: null, dados: { codigo: codigo.value.trim(), dados } },
     )
     aberto.value = false
     $q.notify({ message: 'Conta salva.', color: 'primary', icon: 'sym_r_check_circle', timeout: 2000 })

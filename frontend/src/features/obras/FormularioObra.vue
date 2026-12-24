@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import { ErroApi } from '../../api/cliente'
+import { useRegistroAberto } from '../../api/registroAberto'
 import { formatarDocumento } from '../contratos/contratos'
 import { formatarData, formatarMoeda } from '../receita/formato'
 import {
@@ -30,16 +31,6 @@ const form = reactive<DadosObra>(props.obra ? dadosDaObra(props.obra) : obraVazi
 const contrato = ref<ContratoObra | null>(props.obra?.contrato ?? null)
 const erros = ref<Record<string, string>>({})
 const erroGeral = ref<string | null>(null)
-
-watch(
-  () => props.obra,
-  (o) => {
-    if (o) {
-      Object.assign(form, dadosDaObra(o))
-      contrato.value = o.contrato
-    }
-  },
-)
 
 // ---------- Escolha do contrato (só na inclusão) ----------
 const termoContrato = ref('')
@@ -79,6 +70,17 @@ watch(
 )
 
 const temSubcontratada = ref(!!form.subcontratadaNome)
+const aberto = useRegistroAberto({
+  registro: () => props.obra,
+  versao: (o) => o.versao,
+  dados: dadosDaObra,
+  preencher: (o) => {
+    Object.assign(form, dadosDaObra(o))
+    contrato.value = o.contrato
+    temSubcontratada.value = !!form.subcontratadaNome
+  },
+  estado: () => form,
+})
 watch(temSubcontratada, (v) => {
   if (!v) {
     form.subcontratadaTipoPessoa = null
@@ -203,7 +205,8 @@ async function enviar() {
     licencas: form.licencaAmbiental ? form.licencas : [],
   }
   try {
-    const salva = await salvar.mutateAsync({ id: props.obra?.id ?? null, contratoId: contrato.value?.id ?? null, dados })
+    const salva = await salvar.mutateAsync({ id: props.obra?.id ?? null, versao: aberto.versao.value, contratoId: contrato.value?.id ?? null, dados })
+    if (props.obra) aberto.gravado(salva)
     emit('salvo', salva)
   } catch (e) {
     if (e instanceof ErroApi) {

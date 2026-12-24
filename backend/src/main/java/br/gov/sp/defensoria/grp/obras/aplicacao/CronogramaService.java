@@ -1,6 +1,8 @@
 package br.gov.sp.defensoria.grp.obras.aplicacao;
 
+import br.gov.sp.defensoria.grp.comum.EdicaoSimultanea;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
+import br.gov.sp.defensoria.grp.comum.Versao;
 import br.gov.sp.defensoria.grp.obras.dominio.ItemMedicao;
 import br.gov.sp.defensoria.grp.obras.dominio.ItemPlanilha;
 import br.gov.sp.defensoria.grp.obras.dominio.Medicao;
@@ -46,7 +48,7 @@ public class CronogramaService {
     }
 
     public record Cronograma(BigDecimal valorTotal, List<Etapa> etapas, List<Parcela> parcelas,
-                             List<Realizado> realizados, List<Mes> meses, List<String> avisos) {
+                             List<Realizado> realizados, List<Mes> meses, List<String> avisos, Versao versao) {
     }
 
     private final ObrasService obras;
@@ -70,6 +72,17 @@ public class CronogramaService {
         return m;
     }
 
+    private List<Parcela> previstas(Long obraId) {
+        return parcelas.findByObraIdOrderByMesAscEtapaAsc(obraId).stream()
+                .map(p -> new Parcela(p.getEtapa(), YearMonth.from(p.getMes()), p.getValor())).toList();
+    }
+
+    /** O cronograma é trocado inteiro a cada gravação, então a versão dele vem do conteúdo. */
+    private static Versao versao(Long obraId, List<Parcela> previstas) {
+        return Versao.doConteudo("Cronograma:" + obraId, previstas.stream()
+                .map(p -> p.etapa() + "|" + p.mes() + "|" + p.valor().stripTrailingZeros().toPlainString()).toArray());
+    }
+
     @Transactional(readOnly = true)
     public Cronograma consultar(Long obraId) {
         obras.obra(obraId);
@@ -79,8 +92,7 @@ public class CronogramaService {
         Map<Long, ItemPlanilha> porId = new HashMap<>();
         planilha.forEach(i -> porId.put(i.getId(), i));
 
-        List<Parcela> previstas = parcelas.findByObraIdOrderByMesAscEtapaAsc(obraId).stream()
-                .map(p -> new Parcela(p.getEtapa(), YearMonth.from(p.getMes()), p.getValor())).toList();
+        List<Parcela> previstas = previstas(obraId);
 
         Map<String, Map<YearMonth, BigDecimal>> realizado = new LinkedHashMap<>();
         for (Medicao m : medicoes.medicoes(obraId)) {
@@ -138,7 +150,7 @@ public class CronogramaService {
                         MedicaoService.percentual(realAcu, total)));
             }
         }
-        return new Cronograma(total, listaEtapas, previstas, realizados, meses, avisos);
+        return new Cronograma(total, listaEtapas, previstas, realizados, meses, avisos, versao(obraId, previstas));
     }
 
     /** Troca o cronograma inteiro (valores zero ficam de fora). */
@@ -168,6 +180,8 @@ public class CronogramaService {
                         p.valor().setScale(2, java.math.RoundingMode.HALF_UP)));
             }
         }
+        parcelas.travar(obraId);
+        EdicaoSimultanea.conferirConteudo(versao(obraId, previstas(obraId)));
         parcelas.excluirDaObra(obraId);
         parcelas.saveAll(gravar);
         return consultar(obraId);

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
+import { useRegistroAberto } from '../../api/registroAberto'
 import { useAcesso } from '../inicio/usuario'
 import {
   dadosDoImovel,
@@ -23,6 +24,13 @@ const caracteristicas = useApoioImoveis('CARACTERISTICA')
 const salvar = useSalvarImovel()
 
 const form = reactive<DadosImovel>(props.imovel ? dadosDoImovel(props.imovel) : imovelVazio())
+const aberto = useRegistroAberto({
+  registro: () => props.imovel,
+  versao: (r) => r.versao,
+  dados: dadosDoImovel,
+  preencher: (r) => Object.assign(form, dadosDoImovel(r)),
+  estado: () => form,
+})
 const erro = ref<string | null>(null)
 
 const opcoesRegional = computed(() => opcoesApoio(regionais.data.value, props.imovel?.regionalId))
@@ -63,7 +71,9 @@ async function gravar() {
     if (v != null && String(v).trim() !== '') dados.caracteristicas[id] = String(v)
   }
   try {
-    emit('salvo', await salvar.mutateAsync({ id: props.imovel?.id ?? null, dados }))
+    const salvo = await salvar.mutateAsync({ id: props.imovel?.id ?? null, versao: aberto.versao.value, dados })
+    if (props.imovel) aberto.gravado(salvo)
+    emit('salvo', salvo)
   } catch (e) {
     erro.value = e instanceof ErroApi ? e.message : 'Não foi possível salvar.'
   }

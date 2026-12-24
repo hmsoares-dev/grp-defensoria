@@ -16,12 +16,14 @@ const opcoesServico = (Object.keys(SERVICOS) as Servico[]).map((s) => ({ value: 
 
 const dialogo = ref(false)
 const editando = ref<number | null>(null)
+const editandoVersao = ref<string | null>(null)
 const vazio = (): DadosEmpresa => ({ servico: 'LOCACAO', nome: '', cnpj: null, numeroContrato: null, vigenciaFim: null, ativa: true })
 const form = ref<DadosEmpresa>(vazio())
 const erro = ref<string | null>(null)
 
 function abrir(e: Empresa | null) {
   editando.value = e?.id ?? null
+  editandoVersao.value = e?.versao ?? null
   form.value = e
     ? { servico: e.servico, nome: e.nome, cnpj: e.cnpj, numeroContrato: e.numeroContrato, vigenciaFim: e.vigenciaFim, ativa: e.ativa }
     : vazio()
@@ -32,7 +34,7 @@ function abrir(e: Empresa | null) {
 async function gravar() {
   erro.value = null
   try {
-    await salvar.mutateAsync({ id: editando.value, dados: { ...form.value, vigenciaFim: form.value.vigenciaFim || null } })
+    await salvar.mutateAsync({ id: editando.value, versao: editandoVersao.value, dados: { ...form.value, vigenciaFim: form.value.vigenciaFim || null } })
     dialogo.value = false
   } catch (e) {
     erro.value = e instanceof ErroApi ? e.message : 'Não foi possível salvar.'

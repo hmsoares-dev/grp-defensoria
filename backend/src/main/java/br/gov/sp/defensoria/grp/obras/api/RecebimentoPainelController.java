@@ -1,5 +1,6 @@
 package br.gov.sp.defensoria.grp.obras.api;
 
+import br.gov.sp.defensoria.grp.comum.Versao;
 import br.gov.sp.defensoria.grp.contratos.ContratosParaObras.Contrato;
 import br.gov.sp.defensoria.grp.contratos.ContratosParaObras.Pessoa;
 import br.gov.sp.defensoria.grp.obras.aplicacao.ObrasService;
@@ -48,11 +49,11 @@ class RecebimentoPainelController {
 
     record RecebimentoDto(Tipo tipo, LocalDate dataComunicacao, LocalDate dataRecebimento, String responsaveis,
                           String observacao, Integer prazoDefinitivoDias, LocalDate prazoDefinitivo,
-                          Integer garantiaAnos, LocalDate garantiaAte, Instant criadoEm, String criadoPor) {
+                          Integer garantiaAnos, LocalDate garantiaAte, Instant criadoEm, String criadoPor, Versao versao) {
         static RecebimentoDto de(Recebimento r) {
             return r == null ? null : new RecebimentoDto(r.getTipo(), r.getDataComunicacao(), r.getDataRecebimento(),
                     r.getResponsaveis(), r.getObservacao(), r.getPrazoDefinitivoDias(), r.prazoDefinitivo(),
-                    r.getGarantiaAnos(), r.garantiaAte(), r.getCriadoEm(), r.getCriadoPor());
+                    r.getGarantiaAnos(), r.garantiaAte(), r.getCriadoEm(), r.getCriadoPor(), Versao.de(r));
         }
     }
 

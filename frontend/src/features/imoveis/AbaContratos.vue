@@ -74,6 +74,7 @@ async function gravar() {
     await salvar.mutateAsync({
       base: 'contratos',
       id: editando.value?.id ?? null,
+      versao: editando.value?.versao ?? null,
       dados: { contratoId: escolhido.value.id, ...form },
     })
     aberto.value = false

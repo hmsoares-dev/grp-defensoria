@@ -35,7 +35,7 @@ function abrir(v: Vistoria | null) {
 async function gravar() {
   erro.value = null
   try {
-    await salvar.mutateAsync({ base: 'vistorias', id: editando.value?.id ?? null, dados: { ...form } })
+    await salvar.mutateAsync({ base: 'vistorias', id: editando.value?.id ?? null, versao: editando.value?.versao ?? null, dados: { ...form } })
     aberto.value = false
   } catch (e) {
     erro.value = e instanceof ErroApi ? e.message : 'Não foi possível salvar.'

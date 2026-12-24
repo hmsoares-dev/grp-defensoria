@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { useQuasar } from 'quasar'
-import { reactive, ref, watch } from 'vue'
+import { reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
+import { useRegistroAberto } from '../../api/registroAberto'
 import { useAcesso } from '../inicio/usuario'
 import {
   type DadosIndicador,
@@ -27,20 +28,23 @@ const salvarMaxima = useSalvarGlosaMaxima(() => props.contratoId)
 // ---- Glosa máxima ----
 const maximaTexto = ref('')
 const erroMaxima = ref<string | null>(null)
-watch(
-  () => imr.data.value?.glosaMaximaPercentual,
-  (v) => (maximaTexto.value = v === null || v === undefined ? '' : String(v).replace('.', ',')),
-  { immediate: true },
-)
+const maximaAberta = useRegistroAberto({
+  registro: () => imr.data.value,
+  versao: (i) => i.versao,
+  dados: (i) => i.glosaMaximaPercentual,
+  preencher: (i) => (maximaTexto.value = i.glosaMaximaPercentual === null ? '' : String(i.glosaMaximaPercentual).replace('.', ',')),
+  estado: () => maximaTexto.value,
+})
 async function gravarMaxima() {
   erroMaxima.value = null
+  if (!maximaAberta.versao.value) return
   const v = maximaTexto.value.trim() ? lerNumero(maximaTexto.value) : null
   if (v !== null && (Number.isNaN(v) || v <= 0 || v > 100)) {
     erroMaxima.value = 'Informe um percentual entre 0 e 100, ou deixe vazio para não limitar.'
     return
   }
   try {
-    await salvarMaxima.mutateAsync(v)
+    maximaAberta.gravado(await salvarMaxima.mutateAsync({ glosaMaximaPercentual: v, versao: maximaAberta.versao.value }))
     $q.notify({ type: 'positive', message: 'Glosa máxima salva.' })
   } catch (err) {
     erroMaxima.value = err instanceof ErroApi ? err.message : 'Não foi possível salvar.'
@@ -51,6 +55,7 @@ async function gravarMaxima() {
 interface FaixaTexto { de: string; ate: string; glosa: string }
 const aberto = ref(false)
 const editandoId = ref<number | null>(null)
+const editandoVersao = ref<string | null>(null)
 const form = reactive<Omit<DadosIndicador, 'faixas'>>({
   nome: '', finalidade: null, meta: '', formaAfericao: null, unidadeMedida: null, ativo: true,
 })
@@ -62,6 +67,7 @@ const num = (v: number | null) => (v === null ? '' : String(v).replace('.', ',')
 
 function abrir(i: Indicador | null) {
   editandoId.value = i?.id ?? null
+  editandoVersao.value = i?.versao ?? null
   Object.assign(form, {
     nome: i?.nome ?? '', finalidade: i?.finalidade ?? null, meta: i?.meta ?? '', formaAfericao: i?.formaAfericao ?? null,
     unidadeMedida: i?.unidadeMedida ?? '%', ativo: i?.ativo ?? true,
@@ -96,6 +102,7 @@ async function enviar() {
   try {
     await salvar.mutateAsync({
       id: editandoId.value,
+      versao: editandoVersao.value,
       dados: { ...form, nome: form.nome.trim(), meta: form.meta.trim(), faixas: convertidas },
     })
     aberto.value = false

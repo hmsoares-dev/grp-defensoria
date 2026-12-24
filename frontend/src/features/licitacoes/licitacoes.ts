@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, type MaybeRefOrGetter, toValue } from 'vue'
-import { deleteJson, getJson, postForm, postJson, putJson } from '../../api/cliente'
+import { deleteJson, getJson, postForm, postJson, putJson, VERSAO_NOVA } from '../../api/cliente'
 
 // ---------- Listas fixas ----------
 
@@ -233,6 +233,8 @@ export interface Demanda {
   criadoPor: string
   criadoEm: string
   editadoPor: string
+  /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
+  versao: string
 }
 
 export interface DadosDemanda {
@@ -328,8 +330,8 @@ function useMudanca<A, R>(fn: (a: A) => Promise<R>) {
 }
 
 export function useSalvarDemanda() {
-  return useMudanca(({ id, dados }: { id: number | null; dados: DadosDemanda }) =>
-    id ? putJson<Demanda>(`/pca/demandas/${id}`, dados) : postJson<Demanda>('/pca/demandas', dados),
+  return useMudanca(({ id, versao, dados }: { id: number | null; dados: DadosDemanda; versao: string | null }) =>
+    id ? putJson<Demanda>(`/pca/demandas/${id}`, dados, versao) : postJson<Demanda>('/pca/demandas', dados),
   )
 }
 
@@ -420,6 +422,8 @@ export interface ItemPca {
   processos: string[]
   /** O que falta para o PNCP aceitar o item. */
   pendencias: string[]
+  /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
+  versao: string
 }
 
 export interface Pca {
@@ -433,6 +437,8 @@ export interface Pca {
   porCategoria: { categoria: number; nome: string; itens: number; valor: number }[]
   porExecucao: Record<Execucao, number>
   pendencias: string[]
+  /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
+  versao: string
 }
 
 export interface DadosItemPca {
@@ -499,15 +505,15 @@ export function useCriarPca() {
 
 export function useAcaoPca(pcaId: MaybeRefOrGetter<number>) {
   const base = () => `/pca/planos/${toValue(pcaId)}`
-  return useMudanca((a: { tipo: 'observacao' | 'aprovacao' | 'reabertura' | 'reabertura-publicado'; corpo?: unknown }) =>
-    a.tipo === 'observacao' ? putJson<Pca>(base(), a.corpo) : postJson<Pca>(`${base()}/${a.tipo}`, a.corpo ?? {}),
+  return useMudanca((a: { tipo: 'aprovacao' | 'reabertura' | 'reabertura-publicado'; corpo?: unknown } | { tipo: 'observacao'; versao: string; corpo: unknown }) =>
+    a.tipo === 'observacao' ? putJson<Pca>(base(), a.corpo, a.versao) : postJson<Pca>(`${base()}/${a.tipo}`, a.corpo ?? {}),
   )
 }
 
 export function useSalvarItemPca(pcaId: MaybeRefOrGetter<number>) {
-  return useMudanca(({ id, dados }: { id: number | null; dados: DadosItemPca }) =>
+  return useMudanca(({ id, versao, dados }: { id: number | null; dados: DadosItemPca; versao: string | null }) =>
     id
-      ? putJson<Pca>(`/pca/planos/${toValue(pcaId)}/itens/${id}`, dados)
+      ? putJson<Pca>(`/pca/planos/${toValue(pcaId)}/itens/${id}`, dados, versao)
       : postJson<Pca>(`/pca/planos/${toValue(pcaId)}/itens`, dados),
   )
 }
@@ -575,6 +581,8 @@ export interface Cotacao {
   motivoDescarte: string | null
   antiga: boolean
   destoa: boolean
+  /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
+  versao: string
 }
 
 export interface DadosCotacao {
@@ -615,6 +623,8 @@ export interface ItemProcesso {
   pncpResultadoEnviado: boolean
   pendenciaPesquisa: string | null
   cotacoes: Cotacao[]
+  /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
+  versao: string
 }
 
 export interface DadosItemProcesso {
@@ -677,6 +687,8 @@ export interface Processo {
   itens: ItemProcesso[]
   criadoPor: string
   criadoEm: string
+  /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
+  versao: string
 }
 
 export interface DadosProcesso {
@@ -775,17 +787,18 @@ export function useProcesso(id: MaybeRefOrGetter<number | null>) {
 }
 
 export function useSalvarProcesso() {
-  return useMudanca(({ id, dados }: { id: number | null; dados: DadosProcesso }) =>
-    id ? putJson<Processo>(`/licitacoes/processos/${id}`, dados) : postJson<Processo>('/licitacoes/processos', dados),
+  return useMudanca(({ id, versao, dados }: { id: number | null; dados: DadosProcesso; versao: string | null }) =>
+    id ? putJson<Processo>(`/licitacoes/processos/${id}`, dados, versao) : postJson<Processo>('/licitacoes/processos', dados),
   )
 }
 
 /** Chamadas que mudam o processo e devolvem o processo atualizado. */
 export function useAcaoProcesso(id: MaybeRefOrGetter<number>) {
-  return useMudanca(({ metodo, caminho, corpo }: { metodo: 'POST' | 'PUT' | 'DELETE'; caminho: string; corpo?: unknown }) => {
+  return useMudanca((a: { metodo: 'POST' | 'DELETE'; caminho: string; corpo?: unknown } | { metodo: 'PUT'; caminho: string; versao: string; corpo?: unknown }) => {
+    const { metodo, caminho, corpo } = a
     const url = `/licitacoes/processos/${toValue(id)}${caminho}`
     if (metodo === 'DELETE') return deleteJson(url).then(() => null)
-    return metodo === 'PUT' ? putJson<Processo>(url, corpo ?? {}) : postJson<Processo>(url, corpo ?? {})
+    return a.metodo === 'PUT' ? putJson<Processo>(url, corpo ?? {}, a.versao) : postJson<Processo>(url, corpo ?? {})
   })
 }
 
@@ -803,6 +816,8 @@ export interface Documento {
   concluidoPor: string | null
   secoes: Record<string, string>
   faltando: string[]
+  /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
+  versao: string
 }
 
 export function useDocumento(processoId: MaybeRefOrGetter<number>, tipo: TipoDocumento) {
@@ -813,9 +828,11 @@ export function useDocumento(processoId: MaybeRefOrGetter<number>, tipo: TipoDoc
 }
 
 export function useAcaoDocumento(processoId: MaybeRefOrGetter<number>, tipo: TipoDocumento) {
-  return useMudanca(({ acao, corpo }: { acao: 'salvar' | 'conclusao' | 'dispensa' | 'reabertura'; corpo?: unknown }) => {
+  return useMudanca((a: { acao: 'conclusao' | 'dispensa' | 'reabertura'; corpo?: unknown } | { acao: 'salvar'; versao: string; corpo: unknown }) => {
     const base = `/licitacoes/processos/${toValue(processoId)}/documentos/${tipo}`
-    return acao === 'salvar' ? putJson<Documento>(base, corpo) : postJson<Documento>(`${base}/${acao}`, corpo ?? {})
+    return a.acao === 'salvar'
+      ? putJson<Documento>(base, a.corpo, a.versao)
+      : postJson<Documento>(`${base}/${a.acao}`, a.corpo ?? {})
   })
 }
 
@@ -918,7 +935,7 @@ export interface Envio {
 
 export interface SituacaoPncp {
   status: { ambiente: string; enderecoBase: string; configurado: boolean }
-  unidades: { unidadeGestoraId: number; cnpjOrgao: string; codigoUnidade: string }[]
+  unidades: { unidadeGestoraId: number; cnpjOrgao: string; codigoUnidade: string; versao: string }[]
 }
 
 export function useSituacaoPncp() {
@@ -956,8 +973,8 @@ export function useConferirEnvio(base: MaybeRefOrGetter<string>) {
 }
 
 export function useSalvarUnidadePncp() {
-  return useMudanca((d: { ugId: number; cnpjOrgao: string; codigoUnidade: string }) =>
-    putJson(`/licitacoes/pncp/unidades/${d.ugId}`, { cnpjOrgao: d.cnpjOrgao, codigoUnidade: d.codigoUnidade }),
+  return useMudanca((d: { ugId: number; versao: string | null; cnpjOrgao: string; codigoUnidade: string }) =>
+    putJson(`/licitacoes/pncp/unidades/${d.ugId}`, { cnpjOrgao: d.cnpjOrgao, codigoUnidade: d.codigoUnidade }, d.versao ?? VERSAO_NOVA),
   )
 }
 

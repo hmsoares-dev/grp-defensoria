@@ -2,6 +2,7 @@ package br.gov.sp.defensoria.grp.comum.acesso;
 
 import br.gov.sp.defensoria.grp.comum.RecursoNaoEncontradoException;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
+import br.gov.sp.defensoria.grp.comum.Versao;
 import br.gov.sp.defensoria.grp.comum.auditoria.EventoAuditoria.Alteracao;
 import br.gov.sp.defensoria.grp.comum.auditoria.RegistroAuditoria;
 import br.gov.sp.defensoria.grp.comum.auditoria.TipoEvento;
@@ -67,7 +68,7 @@ class PerfilController {
     // ---------- perfis ----------
 
     record PerfilDto(Long id, String nome, String descricao, String codigo, boolean acessoTotal,
-            Map<String, Nivel> acessos, long usuarios, long versao) {
+            Map<String, Nivel> acessos, long usuarios, Versao versao) {
     }
 
     private static final String CODIGO = "^[A-Za-z0-9_]{0,40}$";
@@ -174,7 +175,7 @@ class PerfilController {
                 .sorted(Map.Entry.comparingByKey())
                 .forEach(e -> acessos.put(e.getKey().chave(), e.getValue()));
         return new PerfilDto(p.getId(), p.getNome(), p.getDescricao(), p.getCodigo(), p.isAcessoTotal(), acessos,
-                usuarios.contarComPerfil(p.getId()), p.getVersao());
+                usuarios.contarComPerfil(p.getId()), Versao.de(p));
     }
 
     // ---------- usuários ----------
@@ -182,7 +183,7 @@ class PerfilController {
     record PerfilResumoDto(Long id, String nome) {
     }
 
-    record UsuarioDto(Long id, String login, String nome, boolean ativo, List<PerfilResumoDto> perfis) {
+    record UsuarioDto(Long id, String login, String nome, boolean ativo, List<PerfilResumoDto> perfis, Versao versao) {
     }
 
     private static final String LOGIN = "^[A-Za-z0-9._@-]{2,100}$";
@@ -319,6 +320,6 @@ class PerfilController {
                 .map(p -> new PerfilResumoDto(p.getId(), p.getNome()))
                 .sorted(Comparator.comparing(PerfilResumoDto::nome, String.CASE_INSENSITIVE_ORDER))
                 .toList();
-        return new UsuarioDto(u.getId(), u.getLogin(), u.getNome(), u.isAtivo(), lista);
+        return new UsuarioDto(u.getId(), u.getLogin(), u.getNome(), u.isAtivo(), lista, Versao.de(u));
     }
 }

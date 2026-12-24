@@ -61,7 +61,7 @@ export function moduloDaBase(base: string): 'contratos' | 'atas' | 'despesas' {
 export function useSalvarTelaInicial() {
   const cliente = useQueryClient()
   return useMutation({
-    mutationFn: (tela: { cartoes: string[]; atalhos: string[] }) => putJson<UsuarioAtual>('/usuario-atual/tela-inicial', tela),
+    mutationFn: (tela: { cartoes: string[]; atalhos: string[] }) => putJson<UsuarioAtual>('/usuario-atual/tela-inicial', tela, null),
     onSuccess: (usuario) => cliente.setQueryData(CHAVE, usuario),
   })
 }

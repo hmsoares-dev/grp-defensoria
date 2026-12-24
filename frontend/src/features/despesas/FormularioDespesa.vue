@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
+import { useRegistroAberto } from '../../api/registroAberto'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
 import { formatarDocumento, opcoesApoio, useFornecedores, useItensApoio } from '../contratos/contratos'
 import DialogoFornecedor from '../contratos/DialogoFornecedor.vue'
@@ -43,12 +44,13 @@ const erros = ref<Record<string, string>>({})
 const erroGeral = ref<string | null>(null)
 const novoFornecedor = ref(false)
 
-watch(
-  () => props.despesa,
-  (d) => {
-    if (d) Object.assign(form, dadosDaDespesa(d))
-  },
-)
+const aberto = useRegistroAberto({
+  registro: () => props.despesa,
+  versao: (r) => r.versao,
+  dados: dadosDaDespesa,
+  preencher: (r) => Object.assign(form, dadosDaDespesa(r)),
+  estado: () => form,
+})
 
 /** UGs liberadas para Contratos (valem também para despesa sem contrato); na alteração, a atual continua na lista. */
 const opcoesUg = computed(() => {
@@ -103,7 +105,8 @@ async function enviar() {
     objeto: form.objeto.trim(),
   }
   try {
-    const salvo = await salvar.mutateAsync({ id: props.despesa?.id ?? null, dados })
+    const salvo = await salvar.mutateAsync({ id: props.despesa?.id ?? null, versao: aberto.versao.value, dados })
+    if (props.despesa) aberto.gravado(salvo)
     emit('salvo', salvo)
   } catch (e) {
     erroGeral.value = e instanceof ErroApi ? e.message : 'Não foi possível salvar. Tente novamente.'

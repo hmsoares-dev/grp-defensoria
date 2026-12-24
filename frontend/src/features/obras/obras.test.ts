@@ -67,6 +67,7 @@ const situacao = {
 
 const obra: Obra = {
   id: 7,
+  versao: 'Obra:7:0',
   nome: 'Reforma da Unidade Santana',
   contrato,
   situacaoAtual: situacao as Obra['situacaoAtual'],

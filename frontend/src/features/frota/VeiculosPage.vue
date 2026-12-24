@@ -44,11 +44,13 @@ const custoMensal = computed(() =>
 
 const dialogo = ref(false)
 const editando = ref<number | null>(null)
+const editandoVersao = ref<string | null>(null)
 const form = ref<DadosVeiculo>(veiculoVazio())
 const erro = ref<string | null>(null)
 
 function abrir(v: Veiculo | null) {
   editando.value = v?.id ?? null
+  editandoVersao.value = v?.versao ?? null
   if (v) {
     const { id: _i, unidade: _u, locadora: _l, ...dados } = v
     form.value = dados
@@ -67,6 +69,7 @@ async function gravar() {
   try {
     await salvar.mutateAsync({
       id: editando.value,
+      versao: editandoVersao.value,
       dados: {
         ...f,
         anoFabricacao: n(f.anoFabricacao),

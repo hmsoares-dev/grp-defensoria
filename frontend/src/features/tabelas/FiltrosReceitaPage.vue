@@ -100,7 +100,7 @@ async function enviar() {
     return
   }
   try {
-    await salvar.mutateAsync({ id: editando.value?.id ?? null, dados: { nome: nome.value.trim(), ativo: ativo.value, pares: pares.value } })
+    await salvar.mutateAsync({ id: editando.value?.id ?? null, versao: editando.value?.versao ?? null, dados: { nome: nome.value.trim(), ativo: ativo.value, pares: pares.value } })
     aberto.value = false
     $q.notify({ message: 'Filtro salvo.', color: 'primary', icon: 'sym_r_check_circle', timeout: 2000 })
   } catch (e) {

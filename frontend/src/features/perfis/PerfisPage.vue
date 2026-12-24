@@ -59,7 +59,7 @@ async function enviar() {
   if (erroNome.value || erro.value) return
   const dados: DadosPerfil = { nome: form.nome.trim(), descricao: form.descricao.trim(), codigo: form.codigo.trim(), acessos }
   try {
-    await salvar.mutateAsync({ id: editando.value?.id ?? null, dados })
+    await salvar.mutateAsync({ id: editando.value?.id ?? null, versao: editando.value?.versao ?? null, dados })
     aberto.value = false
     $q.notify({ type: 'positive', message: `Perfil ${dados.nome} salvo.` })
   } catch (e) {

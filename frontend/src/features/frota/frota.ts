@@ -101,6 +101,8 @@ export interface DadosUnidade {
 export interface Unidade extends DadosUnidade {
   id: number
   veiculos: number
+  /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
+  versao: string
 }
 
 export interface DadosEmpresa {
@@ -115,6 +117,8 @@ export interface DadosEmpresa {
 export interface Empresa extends DadosEmpresa {
   id: number
   servicoDescricao: string
+  /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
+  versao: string
 }
 
 export interface DadosVeiculo {
@@ -141,6 +145,8 @@ export interface Veiculo extends DadosVeiculo {
   id: number
   unidade: string
   locadora: string | null
+  /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
+  versao: string
 }
 
 export function veiculoVazio(): DadosVeiculo {
@@ -185,8 +191,8 @@ function salvarCadastro<D, R>(caminho: string) {
   return () => {
     const cliente = useQueryClient()
     return useMutation({
-      mutationFn: ({ id, dados }: { id: number | null; dados: D }) =>
-        id == null ? postJson<R>(`/frota/${caminho}`, dados) : putJson<R>(`/frota/${caminho}/${id}`, dados),
+      mutationFn: ({ id, versao, dados }: { id: number | null; dados: D; versao: string | null }) =>
+        id == null ? postJson<R>(`/frota/${caminho}`, dados) : putJson<R>(`/frota/${caminho}/${id}`, dados, versao),
       onSuccess: () => invalidar(cliente),
     })
   }
@@ -289,6 +295,8 @@ export interface Atestado {
   abastecimentos: (ItemAbastecimento & { id: number; placa: string })[]
   criadoPor: string
   criadoEm: string
+  /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
+  versao: string
 }
 
 export function dadosDoAtestado(a: Atestado): DadosAtestado {
@@ -353,7 +361,8 @@ export function useCriarAtestado() {
 export function useSalvarAtestado(id: MaybeRefOrGetter<number>) {
   const cliente = useQueryClient()
   return useMutation({
-    mutationFn: (d: DadosAtestado) => putJson<Atestado>(`/frota/atestados/${toValue(id)}`, d),
+    mutationFn: ({ versao, dados }: { versao: string; dados: DadosAtestado }) =>
+      putJson<Atestado>(`/frota/atestados/${toValue(id)}`, dados, versao),
     onSuccess: () => invalidar(cliente),
   })
 }
@@ -404,6 +413,8 @@ export interface Manutencao extends DadosManutencao {
   veiculo: string
   unidade: string
   criadoPor: string
+  /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
+  versao: string
 }
 
 export function useManutencoes() {

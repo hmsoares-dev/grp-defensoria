@@ -15,11 +15,13 @@ const editando = computed(() => !!props.loa)
 const salvando = computed(() => criar.isPending.value || alterar.isPending.value)
 
 const form = reactive({ exercicio: new Date().getFullYear() + 1, numeroLei: '', dataLei: '', dataPublicacao: '', observacao: '' })
+let versao: string | null = null
 const erros = ref<Record<string, string>>({})
 const erroGeral = ref<string | null>(null)
 
 function preencher() {
   const l = props.loa
+  versao = l?.versao ?? null
   Object.assign(form, {
     exercicio: l?.exercicio ?? new Date().getFullYear() + 1,
     numeroLei: l?.numeroLei ?? '',
@@ -46,7 +48,7 @@ async function salvar() {
   }
   try {
     const salva = props.loa
-      ? await alterar.mutateAsync({ exercicio: props.loa.exercicio, dados })
+      ? await alterar.mutateAsync({ exercicio: props.loa.exercicio, versao: versao!, dados })
       : await criar.mutateAsync({ exercicio: form.exercicio, ...dados })
     emit('salvo', salva)
     aberto.value = false
