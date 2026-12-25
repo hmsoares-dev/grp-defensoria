@@ -6,12 +6,13 @@ import { ErroApi } from '../../api/cliente'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
 import { formatarDocumento, useFornecedores } from '../contratos/contratos'
 import DialogoFornecedor from '../contratos/DialogoFornecedor.vue'
-import { useAcesso } from '../inicio/usuario'
+import { useAcesso, useAdministradorGeral } from '../inicio/usuario'
 import { formatarData, formatarMoeda, hojeIso } from '../receita/formato'
 import {
   type ItemProcesso,
   percentualEconomia,
   PORTES,
+  encerrado,
   type Processo,
   rotulos,
   SITUACOES_ITEM,
@@ -23,10 +24,15 @@ import {
 const props = defineProps<{ processo: Processo }>()
 const acao = useAcaoProcesso(() => props.processo.resumo.id)
 const pode = useAcesso('licitacoes')
+const geral = useAdministradorGeral()
 const fornecedores = useFornecedores('', true)
 
 const fases = ['PREPARATORIA', 'DIVULGACAO']
-const liberado = computed(() => !fases.includes(props.processo.resumo.fase) && props.processo.resumo.situacao === 'EM_ANDAMENTO')
+const liberado = computed(
+  () =>
+    !fases.includes(props.processo.resumo.fase) &&
+    (props.processo.resumo.situacao === 'EM_ANDAMENTO' || (geral.value && encerrado(props.processo))),
+)
 const editavel = computed(() => pode.editar.value && liberado.value)
 
 const dialogo = ref(false)

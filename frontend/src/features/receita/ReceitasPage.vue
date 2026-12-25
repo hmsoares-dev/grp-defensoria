@@ -3,6 +3,7 @@ import { colunasOrdenaveis } from '../../componentes/ordenacao'
 import { computed, reactive, ref } from 'vue'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
 import { useAcesso, useAdministradorGeral } from '../inicio/usuario'
+import DialogoAlteracao from './DialogoAlteracao.vue'
 import DialogoEstorno from './DialogoEstorno.vue'
 import DialogoExclusao from './DialogoExclusao.vue'
 import {
@@ -39,6 +40,8 @@ const rascunho = reactive<Filtro>(filtroInicial())
 const filtro = ref<Filtro>(filtroInicial())
 const estornando = ref<Arrecadacao | null>(null)
 const excluindo = ref<Arrecadacao | null>(null)
+const alterando = ref<Arrecadacao | null>(null)
+const alteradaAgora = ref(false)
 const excluidaAgora = ref(false)
 /** Quem só consulta não vê os botões de incluir e estornar. */
 const podeEditar = useAcesso('receita').editar
@@ -101,6 +104,7 @@ const colunas = colunasOrdenaveis([
     </header>
 
     <p v-if="salvo" role="status" class="aviso"><q-icon name="sym_r_check_circle" class="icone-interface" />Receita salva.</p>
+    <p v-if="alteradaAgora" role="status" class="aviso"><q-icon name="sym_r_check_circle" class="icone-interface" />Receita alterada.</p>
     <p v-if="excluidaAgora" role="status" class="aviso">
       <q-icon name="sym_r_check_circle" class="icone-interface" />Lançamento excluído. Ele continua no
       <router-link to="/receitas/exclusoes">Histórico de exclusões</router-link>.
@@ -170,6 +174,16 @@ const colunas = colunasOrdenaveis([
             <q-td :title="a.motivoEstorno ? `Motivo: ${a.motivoEstorno}` : undefined">{{ SITUACOES[a.situacao] }}</q-td>
             <q-td class="text-right">
               <q-btn
+                v-if="geral && a.situacao !== 'ESTORNADA'"
+                flat
+                dense
+                no-caps
+                color="primary"
+                icon="sym_r_edit"
+                label="Alterar"
+                @click="alterando = a"
+              />
+              <q-btn
                 v-if="podeEditar && a.situacao !== 'ESTORNADA'"
                 flat
                 dense
@@ -199,6 +213,7 @@ const colunas = colunasOrdenaveis([
       </nav>
     </template>
 
+    <DialogoAlteracao :receita="alterando" @fechar="alterando = null" @alterada="alteradaAgora = true" />
     <DialogoEstorno :receita="estornando" @fechar="estornando = null" />
     <DialogoExclusao :receita="excluindo" @fechar="excluindo = null" @excluida="excluidaAgora = true" />
   </section>

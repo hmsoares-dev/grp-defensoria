@@ -4,18 +4,32 @@ import { z } from 'zod'
 import { ErroApi } from '../../api/cliente'
 import { validar } from '../../componentes/validacao'
 import { formatarData, formatarMoeda, hojeIso, lerValor, MESES } from '../receita/formato'
-import { useAcesso } from '../inicio/usuario'
+import { useAcesso, useAdministradorGeral } from '../inicio/usuario'
 import GradeMeses from './GradeMeses.vue'
-import { useMeses, usePrevisao, useRevisarPrevisao } from './previsao'
+import { useExcluirPrevisao, useMeses, usePrevisao, useRevisarPrevisao } from './previsao'
 
 const props = defineProps<{ previsaoId: number; mostrarResumo?: boolean }>()
-const emit = defineEmits<{ revisado: [] }>()
+const emit = defineEmits<{ revisado: []; excluida: [] }>()
 
 const id = computed(() => props.previsaoId)
 const detalhe = usePrevisao(id)
 /** Revisar exige acesso completo à Receita. */
 const podeRevisar = useAcesso('receita').completo
 const revisar = useRevisarPrevisao()
+const geral = useAdministradorGeral()
+const excluir = useExcluirPrevisao()
+const erroExclusao = ref<string | null>(null)
+
+/** A própria API explica a consequência e a tela pede a justificativa antes de excluir. */
+async function excluirPrevisao() {
+  erroExclusao.value = null
+  try {
+    await excluir.mutateAsync(props.previsaoId)
+    emit('excluida')
+  } catch (e) {
+    erroExclusao.value = e instanceof ErroApi ? e.message : 'Não foi possível excluir. Tente novamente.'
+  }
+}
 
 const esquema = z
   .object({
@@ -183,9 +197,19 @@ async function salvar() {
           </p>
         </div>
 
-        <div v-if="podeRevisar && !revisando" class="q-mt-md">
+        <div v-if="podeRevisar && !revisando" class="q-mt-md row q-gutter-sm">
           <q-btn outline color="primary" icon="sym_r_edit_note" label="Registrar revisão" @click="iniciarRevisao" />
+          <q-btn
+            v-if="geral"
+            flat
+            color="negative"
+            icon="sym_r_delete"
+            label="Excluir previsão"
+            :loading="excluir.isPending.value"
+            @click="excluirPrevisao"
+          />
         </div>
+        <p v-if="erroExclusao" role="alert" class="aviso aviso--alerta q-mt-md q-mb-none"><q-icon name="sym_r_error" />{{ erroExclusao }}</p>
 
         <q-form v-if="revisando" novalidate class="revisao bg-creme q-mt-md q-pa-md" @submit.prevent="salvar">
           <h3 class="titulo-secao">Nova revisão</h3>

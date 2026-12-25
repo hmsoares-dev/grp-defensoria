@@ -318,6 +318,44 @@ class AdministradorGeralApiIT {
     }
 
     @Test
+    void corrigeReceitaLancada() throws Exception {
+        String receita = """
+                {"unidadeGestoraId":1,"dataCredito":"%s","naturezaId":1,"fonteId":2,"valor":%s,"tipoDocumento":"DEPOSITO","numeroDocumento":"%s"}
+                """;
+        long a = criar("/api/v1/arrecadacoes", receita.formatted("2013-03-10", "40", "R-1"));
+        criar("/api/v1/arrecadacoes", receita.formatted("2013-03-11", "50", "R-2"));
+        String url = "/api/v1/arrecadacoes/" + a;
+        soComJustificativa(() -> put(url), receita.formatted("2013-04-15", "45.50", "R-1"), "RECEITA_LANCADA", "Auditoria")
+                .andExpect(jsonPath("$.valor").value(45.5)).andExpect(jsonPath("$.competencia").value(4));
+        assertThat(jdbc.queryForObject("SELECT motivo FROM comum.evento_auditoria WHERE tipo = 'ALTERACAO' ORDER BY id DESC LIMIT 1", String.class))
+                .isEqualTo(MOTIVO);
+        // as conferências do lançamento continuam valendo
+        enviar(liberado(put(url), "RECEITA_LANCADA"), geral(), receita.formatted("2013-04-15", "45.50", "R-2"))
+                .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.detail").value(containsString("R-2")));
+        // sair de mês fechado é outra regra
+        enviar(put("/api/v1/meses-receita/2013/4"), administrador(), "{\"fechado\":true}").andExpect(status().isOk());
+        enviar(liberado(put(url), "RECEITA_LANCADA"), geral(), receita.formatted("2013-05-15", "45.50", "R-1"))
+                .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.liberar").value("MES_FECHADO"));
+        enviar(liberado(put(url), "RECEITA_LANCADA", "MES_FECHADO"), geral(), receita.formatted("2013-05-15", "45.50", "R-1"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.competencia").value(5));
+        // tela aberta antes da última mudança: avisa em vez de gravar por cima
+        enviar(liberado(put(url), "RECEITA_LANCADA").header("X-GRP-Versao", "Arrecadacao:" + a + ":0"), geral(),
+                receita.formatted("2013-05-15", "1", "R-1")).andExpect(status().isConflict());
+    }
+
+    @Test
+    void excluiPrevisaoComRevisoes() throws Exception {
+        String zeros = "0,0,0,0,0,0,0,0,0,0,0";
+        long p = criar("/api/v1/previsoes-receita", "{\"unidadeGestoraId\":1,\"exercicio\":2013,\"naturezaId\":1,\"fonteId\":2,\"valoresMensais\":[100," + zeros + "]}");
+        String url = "/api/v1/previsoes-receita/" + p;
+        enviar(post(url + "/revisoes"), administrador(), "{\"dataRevisao\":\"2013-02-01\",\"justificativa\":\"x\",\"valoresMensais\":[150," + zeros + "]}")
+                .andExpect(status().isCreated());
+        soComJustificativa(() -> delete(url), "", "EXCLUSAO_PREVISAO", "com a revisão dela");
+        enviar(get(url), administrador(), "").andExpect(status().isNotFound());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM receita.revisao_previsao WHERE previsao_id = ?", Integer.class, p)).isZero();
+    }
+
+    @Test
     void receitaDeMesFechadoEEstornada() throws Exception {
         String receita = """
                 {"unidadeGestoraId":1,"dataCredito":"2016-01-10","naturezaId":1,"fonteId":2,"valor":%s,"tipoDocumento":"DEPOSITO","numeroDocumento":"%s"}

@@ -404,6 +404,27 @@ class ProcessoController {
         return pncp.enviarContratacao(id);
     }
 
+    /** Só o Administrador Geral: exclui a contratação do PNCP. */
+    @PostMapping("/{id}/pncp/exclusao")
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    PncpService.Resultado excluirDoPncp(@PathVariable Long id) {
+        return pncp.excluirContratacao(id);
+    }
+
+    /** Só o Administrador Geral: exclui um documento já publicado, do PNCP e do GRP. */
+    @PostMapping("/{id}/pncp/arquivos/{arquivoId}/exclusao")
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    PncpService.Resultado excluirArquivoDoPncp(@PathVariable Long id, @PathVariable Long arquivoId) {
+        return pncp.excluirArquivo(id, arquivoId);
+    }
+
+    /** Só o Administrador Geral: acerta o que o GRP guarda sobre a publicação, sem enviar nada. */
+    @PostMapping("/{id}/pncp/correcao")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void corrigirPncp(@PathVariable Long id, @RequestBody PncpController.CorrecaoRequest r) {
+        pncp.corrigirContratacao(id, r.ano(), r.numero());
+    }
+
     /** Resultado da conferência no portal de um envio que ficou sem confirmação. */
     @PostMapping("/{id}/pncp/envios/{envioId}/conferencia")
     PncpController.EnvioDto conferirEnvio(@PathVariable Long id, @PathVariable Long envioId,

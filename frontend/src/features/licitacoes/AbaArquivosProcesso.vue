@@ -3,9 +3,9 @@ import { useQuasar } from 'quasar'
 import { computed, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
 import { ARQUIVOS_ACEITOS, DICA_ARQUIVOS, ERRO_TIPO_ARQUIVO } from '../../componentes/arquivos'
-import { useAcesso } from '../inicio/usuario'
+import { useAcesso, useAdministradorGeral } from '../inicio/usuario'
 import { formatarData } from '../receita/formato'
-import { opcoesPncp, type Processo, useAcaoProcesso, useArquivos, useDominios, useEnviarArquivo } from './licitacoes'
+import { opcoesPncp, type Processo, useAcaoProcesso, useArquivos, useDominios, useEnviarArquivo, useExcluirDoPncp } from './licitacoes'
 
 /** Edital, aviso, atas, termo de homologação etc. Os do tipo do PNCP vão junto na publicação. */
 const props = defineProps<{ processo: Processo }>()
@@ -15,7 +15,9 @@ const lista = useArquivos(id)
 const dominios = useDominios()
 const enviar = useEnviarArquivo(id)
 const acao = useAcaoProcesso(id)
+const excluirDoPncp = useExcluirDoPncp(() => `/licitacoes/processos/${id.value}`)
 const pode = useAcesso('licitacoes')
+const geral = useAdministradorGeral()
 
 const arquivo = ref<File | null>(null)
 const titulo = ref('')
@@ -50,6 +52,16 @@ function excluir(arquivoId: number, nome: string) {
       $q.notify({ type: 'negative', message: e instanceof ErroApi ? e.message : 'Não foi possível excluir.' })
     }
   })
+}
+
+/** Documento publicado: sai do portal e do GRP. A justificativa é pedida pela liberação. */
+async function excluirPublicado(arquivoId: number) {
+  try {
+    const r = await excluirDoPncp.mutateAsync(`/pncp/arquivos/${arquivoId}/exclusao`)
+    $q.notify({ type: r.sucesso ? 'positive' : 'negative', message: r.mensagem })
+  } catch (e) {
+    $q.notify({ type: 'negative', message: e instanceof ErroApi ? e.message : 'Não foi possível excluir.' })
+  }
 }
 
 function tamanho(bytes: number) {
@@ -97,7 +109,19 @@ function tamanho(bytes: number) {
         <q-item-section side>
           <q-badge v-if="a.pncpSequencial" color="primary" :label="`no PNCP (nº ${a.pncpSequencial})`" />
           <q-btn
-            v-else-if="pode.editar.value"
+            v-if="a.pncpSequencial && geral"
+            flat
+            dense
+            no-caps
+            size="sm"
+            color="negative"
+            icon="sym_r_delete"
+            label="Excluir do PNCP"
+            :loading="excluirDoPncp.isPending.value"
+            @click="excluirPublicado(a.id)"
+          />
+          <q-btn
+            v-if="!a.pncpSequencial && pode.editar.value"
             flat
             dense
             round

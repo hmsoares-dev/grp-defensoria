@@ -63,7 +63,7 @@ public class PrevisaoReceita extends EntidadeAuditavel {
     @Column(name = "valor", nullable = false, precision = 15, scale = 2)
     private Map<Short, BigDecimal> meses = new TreeMap<>();
 
-    @OneToMany(mappedBy = "previsao", cascade = CascadeType.PERSIST)
+    @OneToMany(mappedBy = "previsao", cascade = {CascadeType.PERSIST, CascadeType.REMOVE})
     @OrderBy("numero ASC")
     private List<RevisaoPrevisao> revisoes = new ArrayList<>();
 

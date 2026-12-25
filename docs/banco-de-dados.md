@@ -35,6 +35,10 @@ As migrações ficam em `backend/src/main/resources/db/migration` e rodam sozinh
    liberação fica em `comum.evento_auditoria` (tipo `LIBERACAO`), na mesma transação. O perfil não tem código, para não
    ser ganho por grupo do login: só outro Administrador Geral dá, ou a propriedade `grp.acesso.administradores-gerais`
    (logins separados por vírgula), usada para o primeiro.
+   Também são liberáveis: alterar ou reabrir licitação encerrada, alterar itens, ETP, TR e preços fora da preparatória,
+   excluir licitação, excluir ou corrigir publicação no PNCP, alterar receita lançada (`PUT /arrecadacoes/{id}`) e excluir
+   previsão de receita (`DELETE /previsoes-receita/{id}`). A exclusão no PNCP leva a justificativa ao portal (até 255
+   caracteres). `processo_item.pncp_*` guarda o que o PNCP já tem de cada item, para retificar em vez de incluir de novo.
 
 ## Números que não existem
 

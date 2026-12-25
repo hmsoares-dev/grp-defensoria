@@ -69,6 +69,11 @@ public class ArquivoProcesso extends EntidadeAuditavel {
         this.pncpEnviadoEm = Instant.now();
     }
 
+    public void retiradoDoPncp() {
+        this.pncpSequencial = null;
+        this.pncpEnviadoEm = null;
+    }
+
     public boolean enviado() {
         return pncpEnviadoEm != null;
     }

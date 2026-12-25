@@ -3,7 +3,7 @@ import { useQuasar } from 'quasar'
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ErroApi } from '../../api/cliente'
-import { useAcesso } from '../inicio/usuario'
+import { useAcesso, useAdministradorGeral } from '../inicio/usuario'
 import { formatarData, formatarMoeda } from '../receita/formato'
 import AbaAndamento from './AbaAndamento.vue'
 import AbaArquivosProcesso from './AbaArquivosProcesso.vue'
@@ -12,7 +12,7 @@ import AbaInstrumentos from './AbaInstrumentos.vue'
 import AbaItensProcesso from './AbaItensProcesso.vue'
 import AbaResultado from './AbaResultado.vue'
 import FormularioProcesso from './FormularioProcesso.vue'
-import { FORMAS, type Processo, SITUACOES_PROCESSO, useExcluirProcesso, useProcesso } from './licitacoes'
+import { encerrado, FORMAS, type Processo, SITUACOES_PROCESSO, useExcluirProcesso, useProcesso } from './licitacoes'
 import PublicacaoPncp from './PublicacaoPncp.vue'
 
 type Aba = 'dados' | 'itens' | 'etp' | 'tr' | 'andamento' | 'resultado' | 'arquivos' | 'contratos' | 'pncp'
@@ -25,6 +25,7 @@ const consulta = useProcesso(processoId)
 const processo = computed(() => consulta.data.value ?? null)
 const excluir = useExcluirProcesso()
 const pode = useAcesso('licitacoes')
+const geral = useAdministradorGeral()
 const aba = ref<Aba>(props.id ? 'andamento' : 'dados')
 const abaPedida = router.currentRoute.value.query.aba
 const aviso = ref<string | null>(null)
@@ -50,7 +51,7 @@ function confirmarExclusao() {
   if (!processo.value) return
   $q.dialog({
     title: 'Excluir processo?',
-    message: `O processo ${processo.value.resumo.numeroAno} será apagado. Só é possível na fase preparatória e antes de publicar no PNCP.`,
+    message: `O processo ${processo.value.resumo.numeroAno} será apagado. ${geral.value ? 'Se ele já foi publicado no PNCP, exclua primeiro a publicação, na aba PNCP.' : 'Só é possível na fase preparatória e antes de publicar no PNCP.'}`,
     cancel: { label: 'Cancelar', outline: true, color: 'primary' },
     ok: { label: 'Excluir', unelevated: true, color: 'negative' },
   }).onOk(async () => {
@@ -72,7 +73,7 @@ function confirmarExclusao() {
       <div class="row items-center justify-between">
         <h1 class="titulo-pagina">{{ processo ? `Processo ${processo.resumo.numeroAno}` : id ? 'Processo' : 'Novo processo de contratação' }}</h1>
         <q-btn
-          v-if="processo && pode.completo.value && processo.resumo.fase === 'PREPARATORIA'"
+          v-if="processo && pode.completo.value && (geral || processo.resumo.fase === 'PREPARATORIA')"
           flat
           no-caps
           color="primary"
@@ -107,6 +108,10 @@ function confirmarExclusao() {
         <div class="linha"><span class="texto-secundario">Objeto</span> {{ processo.resumo.objeto }}</div>
       </div>
 
+      <p v-if="processo && geral && encerrado(processo)" class="texto-secundario">
+        Processo encerrado. Como Administrador Geral, você pode corrigir os dados ou reabrir o processo na aba Fases. O GRP pede a
+        justificativa ao gravar.
+      </p>
       <p v-if="aviso" role="status" class="aviso"><q-icon name="sym_r_check_circle" />{{ aviso }}</p>
 
       <q-tabs v-model="aba" align="left" no-caps active-color="primary" indicator-color="primary" class="abas" outside-arrows mobile-arrows>

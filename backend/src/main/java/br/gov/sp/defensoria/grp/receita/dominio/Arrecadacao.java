@@ -103,6 +103,22 @@ public class Arrecadacao extends EntidadeAuditavel {
         this.historico = historico;
     }
 
+    /** Corrige os dados da receita já lançada (só o Administrador Geral; os valores antigos ficam na trilha de auditoria). */
+    public void alterar(UnidadeGestora unidadeGestora, LocalDate dataCredito, int competencia, NaturezaReceita natureza,
+                        FonteRecurso fonte, BigDecimal valor, TipoDocumento tipoDocumento, String numeroDocumento,
+                        String historico) {
+        this.unidadeGestora = unidadeGestora;
+        this.dataCredito = dataCredito;
+        this.exercicio = (short) dataCredito.getYear();
+        this.competencia = (short) competencia;
+        this.natureza = natureza;
+        this.fonte = fonte;
+        this.valor = valor;
+        this.tipoDocumento = tipoDocumento;
+        this.numeroDocumento = numeroDocumento;
+        this.historico = historico;
+    }
+
     /** Estorna o lançamento. O registro continua na base, marcado como estornado, para auditoria. */
     public void estornar(String motivo, String usuario, Instant quando) {
         if (situacao == SituacaoArrecadacao.EXCLUIDA) {

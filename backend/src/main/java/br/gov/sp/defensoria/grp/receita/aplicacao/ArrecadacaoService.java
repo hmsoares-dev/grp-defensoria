@@ -23,6 +23,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Objects;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -60,14 +61,30 @@ public class ArrecadacaoService {
     }
 
     public Arrecadacao registrar(NovaArrecadacao n) {
+        return gravar(null, n);
+    }
+
+    /** Altera a receita já lançada: só o Administrador Geral, com justificativa. Quem não é estorna e lança de novo. */
+    public Arrecadacao alterar(Long id, NovaArrecadacao n) {
+        Arrecadacao a = buscar(id);
+        Liberacao.exigir(Trava.RECEITA_LANCADA, Trava.RECEITA_LANCADA.area(),
+                "Receita já lançada não pode ser alterada. Estorne e lance de novo.",
+                "Esta receita já foi lançada. Os totais mudam para o valor, o mês e a classificação novos, e os dados antigos "
+                        + "ficam na Auditoria.");
+        exigirMesAberto(a.getExercicio(), a.getCompetencia());
+        return gravar(a, n);
+    }
+
+    /** Confere e grava: inclui quando não há receita atual, altera quando há. O que não mudou pode estar desativado. */
+    private Arrecadacao gravar(Arrecadacao atual, NovaArrecadacao n) {
         UnidadeGestora ug = unidades.findById(n.unidadeGestoraId())
-                .filter(u -> u.disponivelEm(UnidadeGestora.UsoModulo.RECEITA))
+                .filter(u -> u.disponivelEm(UnidadeGestora.UsoModulo.RECEITA) || atual != null && u.getId().equals(atual.getUnidadeGestora().getId()))
                 .orElseThrow(() -> new RegraNegocioException(
                         "Unidade Gestora inexistente, inativa ou não liberada para o módulo Receita."));
         NaturezaReceita natureza = naturezas.findById(n.naturezaId())
                 .orElseThrow(() -> new RegraNegocioException("Natureza de receita inexistente."));
         FonteRecurso fonte = fontes.findById(n.fonteId())
-                .filter(FonteRecurso::isAtiva)
+                .filter(f -> f.isAtiva() || atual != null && f.getId().equals(atual.getFonte().getId()))
                 .orElseThrow(() -> new RegraNegocioException("Fonte de recurso inexistente ou inativa."));
 
         if (!natureza.isAnalitica()) {
@@ -93,11 +110,14 @@ public class ArrecadacaoService {
         }
 
         String numero = n.numeroDocumento() == null || n.numeroDocumento().isBlank() ? null : n.numeroDocumento().trim();
-        if (numero != null && arrecadacoes.existsByUnidadeGestoraIdAndExercicioAndTipoDocumentoAndNumeroDocumentoAndSituacaoIn(
+        boolean mesmoDocumento = atual != null && atual.getUnidadeGestora().getId().equals(ug.getId())
+                && atual.getExercicio() == ano && atual.getTipoDocumento() == n.tipoDocumento()
+                && Objects.equals(atual.getNumeroDocumento(), numero);
+        if (numero != null && !mesmoDocumento && arrecadacoes.existsByUnidadeGestoraIdAndExercicioAndTipoDocumentoAndNumeroDocumentoAndSituacaoIn(
                 ug.getId(), (short) ano, n.tipoDocumento(), numero, SituacaoArrecadacao.CONTAM_NOS_TOTAIS)) {
             throw new RegraNegocioException("Já existe receita lançada nesta UG com o documento " + numero + " em " + ano + ".");
         }
-        if (!n.confirmarRepetida()) {
+        if (atual == null && !n.confirmarRepetida()) {
             trava.lancamentosDoDia(ug.getId(), n.dataCredito());
             if (arrecadacoes.existeParecida(ug.getId(), n.dataCredito(), natureza.getId(), fonte.getId(), n.valor(),
                     numero != null, SituacaoArrecadacao.CONTAM_NOS_TOTAIS)) {
@@ -107,6 +127,10 @@ public class ArrecadacaoService {
         }
 
         String historico = n.historico() == null || n.historico().isBlank() ? null : n.historico().trim();
+        if (atual != null) {
+            atual.alterar(ug, n.dataCredito(), competencia, natureza, fonte, n.valor(), n.tipoDocumento(), numero, historico);
+            return atual;
+        }
         return arrecadacoes.save(new Arrecadacao(ug, n.dataCredito(), competencia, natureza, fonte,
                 n.valor(), n.tipoDocumento(), numero, historico));
     }

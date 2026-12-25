@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, type MaybeRefOrGetter, toValue } from 'vue'
-import { getJson, postJson } from '../../api/cliente'
+import { getJson, postJson, putJson } from '../../api/cliente'
 
 export interface Ref {
   id: number
@@ -57,6 +57,8 @@ export interface Arrecadacao {
   motivoEstorno: string | null
   criadoEm: string
   criadoPor: string
+  /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
+  versao: string
 }
 
 export interface Pagina {
@@ -154,6 +156,16 @@ export function useRegistrarArrecadacao() {
   const cliente = useQueryClient()
   return useMutation({
     mutationFn: (nova: NovaArrecadacao) => postJson<Arrecadacao>('/arrecadacoes', nova),
+    onSuccess: () => cliente.invalidateQueries({ queryKey: ['arrecadacoes'] }),
+  })
+}
+
+/** Correção de receita já lançada: a API só aceita do Administrador Geral, com justificativa. */
+export function useAlterarArrecadacao() {
+  const cliente = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, versao, dados }: { id: number; versao: string; dados: NovaArrecadacao }) =>
+      putJson<Arrecadacao>(`/arrecadacoes/${id}`, dados, versao),
     onSuccess: () => cliente.invalidateQueries({ queryKey: ['arrecadacoes'] }),
   })
 }

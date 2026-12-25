@@ -89,6 +89,8 @@ interface EnvioPncpRepository extends JpaRepository<EnvioPncp, Long> {
 
     List<EnvioPncp> findAllByOrderByIdDesc(Pageable p);
 
+    Optional<EnvioPncp> findFirstByProcessoIdAndAlvoAndSituacaoOrderByIdDesc(Long processoId, String alvo, SituacaoEnvio situacao);
+
     List<EnvioPncp> findAllByPcaIdOrderByIdDesc(Long pcaId);
 
     List<EnvioPncp> findAllByProcessoIdOrderByIdDesc(Long processoId);

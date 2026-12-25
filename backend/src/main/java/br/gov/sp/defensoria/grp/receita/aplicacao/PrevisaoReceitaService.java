@@ -133,6 +133,26 @@ public class PrevisaoReceitaService {
         return revisao;
     }
 
+    /** Exclui a previsão com todas as revisões: só o Administrador Geral. Os dados ficam na trilha de auditoria. */
+    public void excluir(Long id) {
+        PrevisaoReceita p = buscar(id);
+        int ano = p.getExercicio();
+        trava.paraGravar(ano);
+        ValoresMensais atuais = p.getMesesAtuais();
+        ValoresMensais iniciais = p.getMesesIniciais();
+        boolean mesFechado = meses.mesesFechados(ano).stream()
+                .anyMatch(m -> atuais.mes(m).signum() != 0 || iniciais.mes(m).signum() != 0);
+        int revisoes = p.getRevisoes().size();
+        Liberacao.exigir(Trava.EXCLUSAO_PREVISAO, Trava.EXCLUSAO_PREVISAO.area(),
+                "Previsão de receita não pode ser excluída. Para mudar o valor, registre uma revisão.",
+                "A previsão de " + ano + " da natureza " + p.getNatureza().getCodigo() + ", fonte " + p.getFonte().getCodigo()
+                        + ", será excluída" + (revisoes == 0 ? "" : revisoes == 1 ? " com a revisão dela" : " com as " + revisoes + " revisões dela")
+                        + " e sai do Previsto x realizado."
+                        + (loa.publicada(ano) ? " A LOA de " + ano + " já foi publicada." : "")
+                        + (mesFechado ? " Há valor em mês fechado, que também sai." : ""));
+        previsoes.delete(p);
+    }
+
     @Transactional(readOnly = true)
     public PrevisaoReceita buscar(Long id) {
         return previsoes.findById(id)
