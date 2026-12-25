@@ -14,7 +14,7 @@ public enum Trava {
     PROCESSO_DECIDIDO("Exclusão de processo sancionatório decidido", Area.CONTRATOS),
     EXCLUSAO_CONTRATO("Exclusão de contrato ou de despesa sem contrato", Area.CONTRATOS),
     MES_FECHADO("Lançamento em mês fechado", Area.RECEITA),
-    RECEITA_ESTORNADA("Exclusão de receita estornada", Area.RECEITA),
+    RECEITA_ESTORNADA("Exclusão de receita com estorno, restituição ou dedução", Area.RECEITA),
     RECEITA_LANCADA("Alteração de receita já lançada", Area.RECEITA),
     EXCLUSAO_PREVISAO("Exclusão de previsão de receita", Area.RECEITA),
     LOA_PUBLICADA("Alteração de LOA publicada", Area.ORCAMENTO),

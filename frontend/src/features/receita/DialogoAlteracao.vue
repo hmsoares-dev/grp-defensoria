@@ -39,6 +39,8 @@ const erroGeral = ref<string | null>(null)
 /** Aviso de receita parecida já gravada, à espera da decisão da pessoa. */
 const repetida = ref<string | null>(null)
 
+const transferencia = computed(() => props.receita?.tipo === 'TRANSFERENCIA_TESOURO')
+
 const aberto = computed({
   get: () => props.receita !== null,
   set: (v) => {
@@ -56,7 +58,7 @@ watch(
       unidadeGestoraId: r.unidadeGestora.id,
       dataCredito: r.dataCredito,
       competencia: r.competencia,
-      naturezaId: r.natureza.id,
+      naturezaId: r.natureza?.id ?? null,
       fonteId: r.fonte.id,
       valor: r.valor.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
       tipoDocumento: r.tipoDocumento,
@@ -78,7 +80,7 @@ function conferir(): Record<string, string> {
   const valor = lerValor(form.valor)
   if (!form.unidadeGestoraId) e.unidadeGestoraId = 'Informe a Unidade Gestora'
   if (!form.dataCredito) e.dataCredito = 'Informe a data do crédito'
-  if (!form.naturezaId) e.naturezaId = 'Informe a natureza de receita'
+  if (!transferencia.value && !form.naturezaId) e.naturezaId = 'Informe a natureza de receita'
   if (!form.fonteId) e.fonteId = 'Informe a fonte de recurso'
   if (Number.isNaN(valor) || valor <= 0) e.valor = 'Valor inválido. Use o formato 1.234,56'
   return e
@@ -97,7 +99,8 @@ async function salvar(confirmarRepetida = false) {
       dados: {
         ...form,
         unidadeGestoraId: form.unidadeGestoraId!,
-        naturezaId: form.naturezaId!,
+        tipo: props.receita.tipo,
+        naturezaId: form.naturezaId,
         fonteId: form.fonteId!,
         valor: lerValor(form.valor),
         ...(confirmarRepetida ? { confirmarRepetida } : {}),
@@ -123,7 +126,7 @@ async function salvar(confirmarRepetida = false) {
       <q-form novalidate @submit.prevent="salvar()">
         <q-card-section>
           <p class="sobretitulo">Administrador Geral</p>
-          <h2 id="titulo-alteracao" class="titulo-dialogo">Alterar receita lançada</h2>
+          <h2 id="titulo-alteracao" class="titulo-dialogo">{{ transferencia ? 'Alterar transferência lançada' : 'Alterar receita lançada' }}</h2>
         </q-card-section>
         <q-card-section class="row q-col-gutter-md q-pt-none">
           <SelectPesquisavel
@@ -170,6 +173,7 @@ async function salvar(confirmarRepetida = false) {
             :error-message="erros.valor"
           />
           <SelectPesquisavel
+            v-if="!transferencia"
             v-model="form.naturezaId"
             class="col-12"
             rotulo="Natureza de receita *"

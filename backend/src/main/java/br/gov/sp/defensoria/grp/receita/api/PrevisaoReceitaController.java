@@ -117,11 +117,14 @@ class PrevisaoReceitaController {
 
     record ComparativoDto(int exercicio, LocalDate ate, List<LinhaComparativoDto> linhas,
                           BigDecimal totalPrevistoInicial, BigDecimal totalPrevistoAtualizado,
-                          BigDecimal totalRealizado, BigDecimal totalDiferenca, BigDecimal percentualRealizado) {
+                          BigDecimal totalRealizado, BigDecimal totalDiferenca, BigDecimal percentualRealizado,
+                          BigDecimal totalBruto, BigDecimal totalRestituicoes, BigDecimal totalDeducoes,
+                          BigDecimal totalTransferencias) {
         static ComparativoDto de(Comparativo c) {
             return new ComparativoDto(c.exercicio(), c.ate(), c.linhas().stream().map(LinhaComparativoDto::de).toList(),
                     c.totalPrevistoInicial(), c.totalPrevistoAtualizado(), c.totalRealizado(), c.totalDiferenca(),
-                    c.percentualRealizado());
+                    c.percentualRealizado(), c.totalBruto(), c.totalRestituicoes(), c.totalDeducoes(),
+                    c.totalTransferencias());
         }
     }
 

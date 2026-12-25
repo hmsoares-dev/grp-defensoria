@@ -52,6 +52,8 @@ npm run dev
 
 ## Padrões de tela
 
+- **Regras ajustáveis:** toda regra de negócio nova que possa mudar entra em Tabelas → Regras do sistema, com data de
+  início, data de fim e histórico (enum `RegraSistema`; veja a regra 9 de `docs/banco-de-dados.md`).
 - **Tabelas ordenáveis pelo cabeçalho:** toda tabela de registros, existente ou nova, ordena ao clicar no
   título da coluna (crescente, decrescente, ordem original). Use `colunasOrdenaveis` nas `q-table` e
   `ThOrdenavel` + `useOrdenacao` nas tabelas montadas à mão. Detalhes e exceções em `docs/padrao-tabelas.md`.
@@ -68,7 +70,7 @@ cd frontend && npm test          # componentes Vue (Vitest)
 
 | Módulo | Endereço | O que faz |
 |---|---|---|
-| Receita | `/receita` | Receita arrecadada (inclusão, estorno, exclusão lógica em mês aberto, aviso de receita repetida), previsão mensal (LOA + revisões), previsto × realizado, fechamento de meses (reabrir exige motivo) |
+| Receita | `/receita` | Receita arrecadada (inclusão, estorno, restituição e dedução em lançamento próprio, exclusão lógica em mês aberto, aviso de receita repetida), transferências do Tesouro à parte, previsão mensal (LOA + revisões), previsto × realizado, fechamento de meses (reabrir exige motivo) |
 | Orçamento | `/orcamento` | LOA (despesa fixada e receita estimada), POS e PLOA com comparação, importação de PDF/Excel, créditos adicionais, remanejamentos e saldo das dotações |
 | Plano de Contratações Anual (PCA) | `/pca` | Demandas das áreas e Unidades (DFD) e o plano anual: em elaboração → aprovado → publicado no PNCP. Aprovado ou publicado, fica fechado para inclusões; o publicado só é reaberto pelo Administrador ou pelo Master, com motivo |
 | Licitações | `/licitacoes` | Processos de contratação com ETP, TR, pesquisa de preços (IN SEGES 65/2021), fases, resultado e publicação no PNCP |
@@ -78,7 +80,7 @@ cd frontend && npm test          # componentes Vue (Vitest)
 | Obras | `/obras` | Cadastro no padrão TCE-SP, FARO, termo aditivo, cronograma, medições, diário, recebimento e arquivos JSON do Audesp |
 | Frota | `/frota` | Atestados das Unidades, veículos, revisões e reparos, painel do DIM |
 | Imóveis e Unidades | `/imoveis` | Locações, contas, AVCB/alvarás, vistorias, gastos de adaptação e custo por Unidade |
-| Tabelas | `/tabelas` | Unidades Gestoras, naturezas, fontes, classificações do orçamento e listas de apoio |
+| Tabelas | `/tabelas` | Unidades Gestoras, naturezas, fontes, classificações do orçamento, listas de apoio e regras do sistema |
 | Perfis | `/perfis` | Perfis de acesso e usuários |
 | Auditoria | `/auditoria` | Trilha de alterações, estornos, exclusões e mudanças de perfil de todos os módulos |
 

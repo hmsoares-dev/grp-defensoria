@@ -52,6 +52,10 @@ class ArrecadacaoApiIT {
                 """.formatted(data, valor, documento);
     }
 
+    static String estorno(String data, String valor, String motivo) {
+        return "{\"tipo\":\"ESTORNO\",\"data\":\"%s\",\"valor\":%s,\"motivo\":\"%s\"}".formatted(data, valor, motivo);
+    }
+
     @Test
     void cadastraPesquisaEEstorna() throws Exception {
         String resposta = mvc.perform(post("/api/v1/arrecadacoes").with(operador())
@@ -77,13 +81,14 @@ class ArrecadacaoApiIT {
                 .andExpect(jsonPath("$.totalValor").value(1500.75))
                 .andExpect(jsonPath("$.itens[0].natureza.codigo").value("1122.01.11"));
 
-        mvc.perform(post("/api/v1/arrecadacoes/" + id + "/estorno").with(operador())
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"motivo\":\"Lançado em duplicidade\"}"))
-                .andExpect(status().isOk())
+        mvc.perform(post("/api/v1/arrecadacoes/" + id + "/movimentos").with(operador())
+                        .contentType(MediaType.APPLICATION_JSON).content(estorno("2026-11-12", "1500.75", "Lançado em duplicidade")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.valorLiquido").value(0))
                 .andExpect(jsonPath("$.situacao").value("ESTORNADA"))
                 .andExpect(jsonPath("$.estornadoPor").value("operador.teste"));
 
-        // estornada não entra no total e libera o documento
+        // o estorno, do mesmo mês, zera o total e libera o documento
         mvc.perform(get("/api/v1/arrecadacoes").param("inicio", "2026-11-01").param("fim", "2026-11-30").with(consulta()))
                 .andExpect(jsonPath("$.totalValor").value(0));
         mvc.perform(post("/api/v1/arrecadacoes").with(operador())
@@ -144,8 +149,8 @@ class ArrecadacaoApiIT {
         mvc.perform(post("/api/v1/arrecadacoes/" + id + "/exclusao").with(administrador())
                         .contentType(MediaType.APPLICATION_JSON).content(motivo))
                 .andExpect(status().isNotFound());
-        mvc.perform(post("/api/v1/arrecadacoes/" + id + "/estorno").with(operador())
-                        .contentType(MediaType.APPLICATION_JSON).content(motivo))
+        mvc.perform(post("/api/v1/arrecadacoes/" + id + "/movimentos").with(operador())
+                        .contentType(MediaType.APPLICATION_JSON).content(estorno("2026-10-06", "321.00", "x")))
                 .andExpect(status().isNotFound());
         mvc.perform(post("/api/v1/arrecadacoes").with(operador())
                         .contentType(MediaType.APPLICATION_JSON).content(receita("DOC-EX", "321.00", "2026-10-05")))

@@ -72,6 +72,13 @@ public class RegrasDeAcesso implements AuthorizationManager<RequestAuthorization
         }
     }
 
+    /** Só quem tem acesso completo a tudo. */
+    private record Administrador() implements Requisito {
+        public boolean atendido(AcessoUsuario acesso, HttpMethod metodo) {
+            return acesso.administrador();
+        }
+    }
+
     /** Nível fixo em uma das áreas. */
     private record Fixo(Nivel nivel, List<Area> areas) implements Requisito {
         public boolean atendido(AcessoUsuario acesso, HttpMethod metodo) {
@@ -116,6 +123,9 @@ public class RegrasDeAcesso implements AuthorizationManager<RequestAuthorization
                     "/api/v1/classificacoes-despesa/**", "/api/v1/apoio-contratos/**"),
             // Tabelas do módulo de Imóveis (regionais, características...): quem usa Imóveis consulta
             regra(QUALQUER, modulo(List.of(TABELAS), List.of(IMOVEIS)), "/api/v1/apoio-imoveis/**"),
+            // Regras do sistema: todos consultam; mudar é só do Administrador (nem o acesso completo a Tabelas basta)
+            regra(GET, new Catalogo(), "/api/v1/regras-sistema"),
+            regra(QUALQUER, new Administrador(), "/api/v1/regras-sistema/**"),
             regra(QUALQUER, modulo(TABELAS), "/api/v1/tabelas/**", "/api/v1/naturezas-receita/**", "/api/v1/fontes-recurso/**",
                     "/api/v1/classificacoes-despesa/**", "/api/v1/apoio-contratos/**"),
 
@@ -210,7 +220,7 @@ public class RegrasDeAcesso implements AuthorizationManager<RequestAuthorization
             }
         }
         // Endereço sem regra: só quem tem acesso completo a tudo (Administrador)
-        return Arrays.stream(Area.values()).allMatch(a -> acesso.pode(a, COMPLETO));
+        return acesso.administrador();
     }
 
     static Nivel nivelDaOperacao(HttpMethod metodo) {

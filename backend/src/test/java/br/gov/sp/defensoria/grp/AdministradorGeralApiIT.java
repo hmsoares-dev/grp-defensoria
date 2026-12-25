@@ -344,6 +344,34 @@ class AdministradorGeralApiIT {
     }
 
     @Test
+    void correcaoRespeitaOQueJaFoiRestituido() throws Exception {
+        String receita = """
+                {%s"unidadeGestoraId":1,"dataCredito":"%s","fonteId":2,"valor":%s,"tipoDocumento":"DEPOSITO"}
+                """;
+        String natureza = "\"naturezaId\":1,";
+        String url = "/api/v1/arrecadacoes/" + criar("/api/v1/arrecadacoes", receita.formatted(natureza, "2012-03-10", "100"));
+        enviar(post(url + "/movimentos"), administrador(), "{\"tipo\":\"RESTITUICAO\",\"data\":\"2012-05-10\",\"valor\":30,\"motivo\":\"x\"}")
+                .andExpect(status().isCreated());
+        // valor abaixo do restituído, data depois da restituição, outro ano e troca de tipo: nem com liberação
+        for (String corpo : List.of(receita.formatted(natureza, "2012-03-10", "29.99"), receita.formatted(natureza, "2012-06-10", "100"),
+                receita.formatted(natureza, "2011-12-10", "100"),
+                receita.formatted("\"tipo\":\"TRANSFERENCIA_TESOURO\",", "2012-03-10", "100"))) {
+            enviar(liberado(put(url), "RECEITA_LANCADA", "MES_FECHADO"), geral(), corpo).andExpect(status().isUnprocessableContent())
+                    .andExpect(jsonPath("$.liberar").doesNotExist());
+        }
+        soComJustificativa(() -> put(url), receita.formatted(natureza, "2012-04-10", "80"), "RECEITA_LANCADA", "Auditoria")
+                .andExpect(jsonPath("$.valorLiquido").value(50.0));
+        // o mês da restituição também muda: fechado, precisa da sua liberação, e só o geral exclui
+        enviar(put("/api/v1/meses-receita/2012/5"), administrador(), "{\"fechado\":true}").andExpect(status().isOk());
+        enviar(liberado(put(url), "RECEITA_LANCADA"), geral(), receita.formatted(natureza, "2012-04-10", "70"))
+                .andExpect(jsonPath("$.liberar").value("MES_FECHADO"));
+        enviar(put("/api/v1/meses-receita/2012/5"), administrador(), "{\"fechado\":false,\"motivo\":\"x\"}").andExpect(status().isOk());
+        soComJustificativa(() -> post(url + "/exclusao"), "{\"motivo\":\"x\"}", "RECEITA_ESTORNADA", "junto com");
+        mvc.perform(get("/api/v1/previsoes-receita/comparativo").param("exercicio", "2012").param("unidadeGestoraId", "1").with(administrador()))
+                .andExpect(jsonPath("$.totalRealizado").value(0));
+    }
+
+    @Test
     void excluiPrevisaoComRevisoes() throws Exception {
         String zeros = "0,0,0,0,0,0,0,0,0,0,0";
         long p = criar("/api/v1/previsoes-receita", "{\"unidadeGestoraId\":1,\"exercicio\":2013,\"naturezaId\":1,\"fonteId\":2,\"valoresMensais\":[100," + zeros + "]}");
@@ -363,7 +391,8 @@ class AdministradorGeralApiIT {
         long a = criar("/api/v1/arrecadacoes", receita.formatted("40", "G-1"));
         enviar(put("/api/v1/meses-receita/2016/1"), administrador(), "{\"fechado\":true}").andExpect(status().isOk());
         soComJustificativa(() -> post("/api/v1/arrecadacoes"), receita.formatted("60", "G-2"), "MES_FECHADO", "fechado");
-        soComJustificativa(() -> post("/api/v1/arrecadacoes/" + a + "/estorno"), "{\"motivo\":\"x\"}", "MES_FECHADO", "fechado");
+        soComJustificativa(() -> post("/api/v1/arrecadacoes/" + a + "/movimentos"),
+                ArrecadacaoApiIT.estorno("2016-01-11", "40", "x"), "MES_FECHADO", "fechado");
 
         // esta exclusão esbarra em duas regras: cada uma é perguntada
         String excluir = "/api/v1/arrecadacoes/" + a + "/exclusao";

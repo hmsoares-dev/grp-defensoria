@@ -28,17 +28,29 @@ As migrações ficam em `backend/src/main/resources/db/migration` e rodam sozinh
    quando o Administrador Geral exclui o documento inteiro. `empenho.valor`, `empenho_mes.valor`, `nota_lancamento.valor`, `programacao_desembolso.valor` e
    `pagamento.valor_pago` guardam o valor **vigente**, já com os movimentos: as somas podem usar essas colunas direto.
    O valor original é o vigente menos os reforços mais as anulações, estornos e cancelamentos.
-8. **Travas que o Administrador Geral libera (V42):** toda regra que recusa por situação (mês fechado, falta de ateste,
-   documento com movimento...) e que não seja conta entre documentos deve usar `Liberacao.exigir(Trava.X, ...)` em vez de
-   lançar `RegraNegocioException`. Para os outros perfis o efeito é o mesmo. Para o Administrador Geral, a API responde
-   422 com `liberar`, a tela pede a justificativa e repete o pedido com `X-GRP-Liberar` e `X-GRP-Justificativa`; a
-   liberação fica em `comum.evento_auditoria` (tipo `LIBERACAO`), na mesma transação. O perfil não tem código, para não
-   ser ganho por grupo do login: só outro Administrador Geral dá, ou a propriedade `grp.acesso.administradores-gerais`
-   (logins separados por vírgula), usada para o primeiro.
-   Também são liberáveis: alterar ou reabrir licitação encerrada, alterar itens, ETP, TR e preços fora da preparatória,
-   excluir licitação, excluir ou corrigir publicação no PNCP, alterar receita lançada (`PUT /arrecadacoes/{id}`) e excluir
-   previsão de receita (`DELETE /previsoes-receita/{id}`). A exclusão no PNCP leva a justificativa ao portal (até 255
-   caracteres). `processo_item.pncp_*` guarda o que o PNCP já tem de cada item, para retificar em vez de incluir de novo.
+8. **Receita recebida e devolvida:** aqui é o contrário da regra 7. `receita.arrecadacao.valor` não muda com a devolução (só com
+   a correção feita pelo Administrador Geral), e cada
+   estorno, restituição ou dedução é uma linha em `receita.movimento_receita`, com data e competência próprias. Toda
+   soma de receita precisa descontar os movimentos **pela data ou competência deles** (`RealizadoPorClassificacao` e
+   `TotalizadorArrecadacao` já fazem isso), para que um mês fechado não mude. `valor_devolvido` serve só para mostrar o
+   que resta de cada lançamento e para o banco impedir que se devolva mais do que entrou. As linhas com
+   `tipo = 'TRANSFERENCIA_TESOURO'` não têm natureza e nunca entram no Previsto x realizado.
+   Em receita de ano anterior, `data_efeito` e `diminui_receita` guardam o resultado da regra 9 no dia do lançamento.
+9. **Regra ajustável:** regra de negócio que pode mudar não fica fixa no código. Ela é um item do enum `RegraSistema`,
+   com as opções, e uma linha em `comum.regra_vigencia` (início, fim, motivo e autor). Quem aplica chama
+   `RegrasDoSistema.valor(regra, dataDoFato)` e grava o resultado no registro, para que uma mudança futura não altere
+   o passado. A tela é Tabelas → Regras do sistema, e só Administrador e Administrador Geral mudam.
+10. **Travas que o Administrador Geral libera (V42):** toda regra que recusa por situação (mês fechado, falta de ateste,
+    documento com movimento...) e que não seja conta entre documentos deve usar `Liberacao.exigir(Trava.X, ...)` em vez de
+    lançar `RegraNegocioException`. Para os outros perfis o efeito é o mesmo. Para o Administrador Geral, a API responde
+    422 com `liberar`, a tela pede a justificativa e repete o pedido com `X-GRP-Liberar` e `X-GRP-Justificativa`; a
+    liberação fica em `comum.evento_auditoria` (tipo `LIBERACAO`), na mesma transação. O perfil não tem código, para não
+    ser ganho por grupo do login: só outro Administrador Geral dá, ou a propriedade `grp.acesso.administradores-gerais`
+    (logins separados por vírgula), usada para o primeiro.
+    Também são liberáveis: alterar ou reabrir licitação encerrada, alterar itens, ETP, TR e preços fora da preparatória,
+    excluir licitação, excluir ou corrigir publicação no PNCP, alterar receita lançada (`PUT /arrecadacoes/{id}`) e excluir
+    previsão de receita (`DELETE /previsoes-receita/{id}`). A exclusão no PNCP leva a justificativa ao portal (até 255
+    caracteres). `processo_item.pncp_*` guarda o que o PNCP já tem de cada item, para retificar em vez de incluir de novo.
 
 ## Números que não existem
 

@@ -9,6 +9,8 @@ import { validar } from '../../componentes/validacao'
 import {
   opcoes,
   TIPOS_DOCUMENTO,
+  TIPOS_LANCAMENTO,
+  type TipoLancamento,
   type TipoDocumento,
   fontesAtivas,
   useFontes,
@@ -22,10 +24,11 @@ const obrigatorio = (msg: string) => z.number({ error: msg }).nullable().refine(
 
 const esquema = z
   .object({
+    tipo: z.string(),
     unidadeGestoraId: obrigatorio('Informe a Unidade Gestora'),
     dataCredito: z.string().min(1, 'Informe a data do crédito'),
     competencia: obrigatorio('Informe o mês de competência'),
-    naturezaId: obrigatorio('Informe a natureza de receita'),
+    naturezaId: z.number().nullable(),
     fonteId: obrigatorio('Informe a fonte de recurso'),
     valor: z.string().min(1, 'Informe o valor'),
     tipoDocumento: z.string().min(1, 'Informe o tipo de documento'),
@@ -33,6 +36,9 @@ const esquema = z
     historico: z.string().max(500, 'Máximo de 500 caracteres'),
   })
   .superRefine((d, ctx) => {
+    if (d.tipo === 'RECEITA' && d.naturezaId === null) {
+      ctx.addIssue({ code: 'custom', path: ['naturezaId'], message: 'Informe a natureza de receita' })
+    }
     const valor = lerValor(d.valor)
     if (d.valor && (Number.isNaN(valor) || valor <= 0)) {
       ctx.addIssue({ code: 'custom', path: ['valor'], message: 'Valor inválido. Use o formato 1.234,56' })
@@ -51,6 +57,7 @@ const registrar = useRegistrarArrecadacao()
 const hoje = hojeIso()
 
 const form = reactive({
+  tipo: 'RECEITA' as TipoLancamento,
   unidadeGestoraId: null as number | null,
   dataCredito: hoje,
   competencia: Number(hoje.slice(5, 7)) as number | null,
@@ -79,6 +86,8 @@ const opcoesUg = computed(() => opcoes(unidades.data.value, (u) => u.nome))
 const opcoesNatureza = computed(() => opcoes(naturezas.data.value, (n) => n.descricao))
 const opcoesFonte = computed(() => opcoes(fontesAtivas(fontes.data.value), (f) => f.descricao))
 const opcoesMes = MESES.map((label, i) => ({ value: i + 1, label }))
+const transferencia = computed(() => form.tipo === 'TRANSFERENCIA_TESOURO')
+const opcoesLancamento = Object.entries(TIPOS_LANCAMENTO).map(([value, label]) => ({ value, label }))
 const opcoesTipo = Object.entries(TIPOS_DOCUMENTO).map(([value, label]) => ({ value, label }))
 
 const valorDigitado = computed(() => lerValor(form.valor ?? ''))
@@ -99,10 +108,11 @@ async function salvar(continuar: boolean, confirmarRepetida = false) {
   salvando.value = true
   try {
     const salva = await registrar.mutateAsync({
+      tipo: form.tipo,
       unidadeGestoraId: form.unidadeGestoraId!,
       dataCredito: form.dataCredito,
       competencia: form.competencia!,
-      naturezaId: form.naturezaId!,
+      naturezaId: transferencia.value ? null : form.naturezaId,
       fonteId: form.fonteId!,
       valor: lerValor(form.valor),
       tipoDocumento: form.tipoDocumento,
@@ -146,11 +156,22 @@ async function salvar(continuar: boolean, confirmarRepetida = false) {
     </header>
 
     <p v-if="salvoAgora !== null" role="status" class="aviso">
-      <q-icon name="sym_r_check_circle" class="icone-interface" />Receita de {{ formatarMoeda(salvoAgora) }} salva. Preencha a próxima.
+      <q-icon name="sym_r_check_circle" class="icone-interface" />Lançamento de {{ formatarMoeda(salvoAgora) }} salvo. Preencha a próxima.
     </p>
     <p v-if="erroGeral" role="alert" class="aviso aviso--alerta"><q-icon name="sym_r_error" />{{ erroGeral }}</p>
 
     <q-form novalidate class="row q-col-gutter-md" @submit.prevent="salvar(false)">
+      <div class="col-12">
+        <q-option-group v-model="form.tipo" :options="opcoesLancamento" inline color="primary" aria-label="Tipo de lançamento" />
+        <p v-if="transferencia" class="aviso q-mb-none">
+          <q-icon name="sym_r_info" />
+          <span>
+            Repasse do Estado. Não tem natureza de receita e não entra no Previsto x realizado: aparece em um total à
+            parte.
+          </span>
+        </p>
+      </div>
+
       <SelectPesquisavel
         v-model="form.unidadeGestoraId"
         class="col-12"
@@ -189,6 +210,7 @@ async function salvar(continuar: boolean, confirmarRepetida = false) {
       />
 
       <SelectPesquisavel
+        v-if="!transferencia"
         v-model="form.naturezaId"
         class="col-12"
         rotulo="Natureza de receita *"
@@ -268,7 +290,7 @@ async function salvar(continuar: boolean, confirmarRepetida = false) {
     <q-dialog v-model="avisoAberto">
       <q-card v-if="repetida" class="dialogo" role="dialog" aria-labelledby="titulo-repetida">
         <q-card-section>
-          <h2 id="titulo-repetida" class="titulo-dialogo">Receita parecida já lançada</h2>
+          <h2 id="titulo-repetida" class="titulo-dialogo">{{ transferencia ? 'Transferência' : 'Receita' }} parecida já lançada</h2>
         </q-card-section>
         <q-card-section>
           <p class="q-mb-none">{{ repetida.mensagem }}</p>

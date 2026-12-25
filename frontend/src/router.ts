@@ -282,6 +282,7 @@ rotas.push(
   { path: '/tabelas/filtros-receita', component: () => import('./features/tabelas/FiltrosReceitaPage.vue') },
   { path: '/tabelas/plano-contas', component: () => import('./features/tabelas/ContasPage.vue') },
   { path: '/tabelas/periodos-vigencia', component: () => import('./features/tabelas/PeriodosVigenciaPage.vue') },
+  { path: '/tabelas/regras-sistema', component: () => import('./features/tabelas/RegrasSistemaPage.vue') },
   { path: '/tabelas/assinatura-ar', component: () => import('./features/tabelas/AssinantesArPage.vue') },
   { path: '/tabelas/substituicao-ar', component: () => import('./features/tabelas/SubstituicoesArPage.vue') },
   ...(Object.entries(TIPOS_TABELA) as [TipoTabela, (typeof TIPOS_TABELA)[TipoTabela]][]).map(([tipo, c]) => ({

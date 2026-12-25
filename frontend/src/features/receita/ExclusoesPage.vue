@@ -2,7 +2,7 @@
 import { colunasOrdenaveis } from '../../componentes/ordenacao'
 import { computed, ref } from 'vue'
 import { useAcesso, useUsuarioAtual } from '../inicio/usuario'
-import { type Exclusao, SITUACOES, TIPOS_DOCUMENTO, useExclusoes } from './arrecadacao'
+import { type Exclusao, SITUACOES, textoNatureza, TIPOS_DOCUMENTO, useExclusoes } from './arrecadacao'
 import { formatarData, formatarMoeda } from './formato'
 
 const usuario = useUsuarioAtual()
@@ -27,7 +27,7 @@ const colunas = colunasOrdenaveis([
   { name: 'motivo', label: 'Motivo', field: 'motivo', align: 'left' as const },
   { name: 'credito', label: 'Crédito', field: (e: Exclusao) => e.lancamento.dataCredito, align: 'left' as const },
   { name: 'ug', label: 'UG', field: (e: Exclusao) => e.lancamento.unidadeGestora.codigo, align: 'left' as const },
-  { name: 'natureza', label: 'Natureza', field: (e: Exclusao) => e.lancamento.natureza.codigo, align: 'left' as const },
+  { name: 'natureza', label: 'Natureza', field: (e: Exclusao) => textoNatureza(e.lancamento), align: 'left' as const },
   { name: 'fonte', label: 'Fonte', field: (e: Exclusao) => e.lancamento.fonte.codigo, align: 'left' as const },
   { name: 'documento', label: 'Documento', field: (e: Exclusao) => e.lancamento.numeroDocumento, align: 'left' as const },
   { name: 'valor', label: 'Valor', field: (e: Exclusao) => e.lancamento.valor, align: 'right' as const },
@@ -78,7 +78,7 @@ const colunas = colunasOrdenaveis([
               <q-td class="motivo">{{ e.motivo }}</q-td>
               <q-td class="text-no-wrap">{{ formatarData(e.lancamento.dataCredito) }}</q-td>
               <q-td class="codigo" :title="e.lancamento.unidadeGestora.descricao">{{ e.lancamento.unidadeGestora.codigo }}</q-td>
-              <q-td class="codigo" :title="e.lancamento.natureza.descricao">{{ e.lancamento.natureza.codigo }}</q-td>
+              <q-td class="codigo" :title="e.lancamento.natureza?.descricao">{{ textoNatureza(e.lancamento) }}</q-td>
               <q-td class="codigo" :title="e.lancamento.fonte.descricao">{{ e.lancamento.fonte.codigo }}</q-td>
               <q-td>
                 {{ TIPOS_DOCUMENTO[e.lancamento.tipoDocumento] }}{{ e.lancamento.numeroDocumento ? ` ${e.lancamento.numeroDocumento}` : '' }}

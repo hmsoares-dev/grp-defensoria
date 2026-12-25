@@ -46,6 +46,9 @@ class OuvinteAuditoria implements PostInsertEventListener, PostUpdateEventListen
     /** Classes que não entram na trilha automática. */
     private static final Set<String> IGNORADAS = Set.of("PreferenciaTelaInicial", "Perfil", "Usuario");
 
+    /** Lançamentos que mudam o valor de outro registro, com motivo. */
+    private static final Set<String> MOVIMENTOS = Set.of("MovimentoExecucao", "MovimentoReceita");
+    private static final Set<String> MOVIMENTOS_DE_ESTORNO = Set.of("ESTORNO", "ANULACAO", "CANCELAMENTO");
     private static final Set<String> DATAS_DE_ESTORNO = Set.of("estornadoEm", "anuladoEm");
     private static final Set<String> DATAS_DE_EXCLUSAO = Set.of("excluidoEm", "desativadoEm");
 
@@ -81,8 +84,8 @@ class OuvinteAuditoria implements PostInsertEventListener, PostUpdateEventListen
                 campos.add(new EventoAuditoria.Alteracao(Descricoes.campo(nomes[i]), null, Descricoes.texto(estado[i])));
             }
         }
-        boolean movimento = classe.getSimpleName().equals("MovimentoExecucao");
-        TipoEvento tipo = movimento && !"REFORCO".equals(String.valueOf(Descricoes.valor(nomes, estado, "tipo")))
+        boolean movimento = MOVIMENTOS.contains(classe.getSimpleName());
+        TipoEvento tipo = movimento && MOVIMENTOS_DE_ESTORNO.contains(String.valueOf(Descricoes.valor(nomes, estado, "tipo")))
                 ? TipoEvento.ESTORNO : TipoEvento.INCLUSAO;
         String motivo = movimento ? (String) Descricoes.valor(nomes, estado, "motivo") : null;
         gravar(e.getSession(), classe, e.getPersister(), e.getId(), tipo, nomes, estado, motivo, campos);

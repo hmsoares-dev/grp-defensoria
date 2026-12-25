@@ -255,15 +255,15 @@ class PrevisaoReceitaApiIT {
                                 """))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.detail").value("O mês de abril de 2025 está fechado. Para mudar, o mês precisa ser reaberto em Fechamento de meses."));
-        mvc.perform(post("/api/v1/arrecadacoes/" + idCredito + "/estorno").with(operador())
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"motivo\":\"Teste\"}"))
+        mvc.perform(post("/api/v1/arrecadacoes/" + idCredito + "/movimentos").with(operador())
+                        .contentType(MediaType.APPLICATION_JSON).content(ArrecadacaoApiIT.estorno("2025-04-20", "50", "Teste")))
                 .andExpect(status().isUnprocessableContent());
         mvc.perform(put("/api/v1/meses-receita/2025/4").with(administrador())
                         .contentType(MediaType.APPLICATION_JSON).content("{\"fechado\":false,\"motivo\":\"Ajuste\"}"))
                 .andExpect(status().isOk());
-        mvc.perform(post("/api/v1/arrecadacoes/" + idCredito + "/estorno").with(operador())
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"motivo\":\"Teste\"}"))
-                .andExpect(status().isOk());
+        mvc.perform(post("/api/v1/arrecadacoes/" + idCredito + "/movimentos").with(operador())
+                        .contentType(MediaType.APPLICATION_JSON).content(ArrecadacaoApiIT.estorno("2025-04-20", "50", "Teste")))
+                .andExpect(status().isCreated());
 
         // reabrir janeiro
         mvc.perform(put("/api/v1/meses-receita/2025/1").with(administrador())

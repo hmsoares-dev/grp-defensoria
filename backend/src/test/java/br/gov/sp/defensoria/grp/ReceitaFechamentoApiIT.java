@@ -94,13 +94,14 @@ class ReceitaFechamentoApiIT {
         int excluida = lancada("2019-01-11", "100", "TOT-2");
         int estornada = lancada("2019-01-12", "20", "TOT-3");
         enviar(post("/api/v1/arrecadacoes/{id}/exclusao", excluida), "{\"motivo\":\"x\"}").andExpect(status().isNoContent());
-        enviar(post("/api/v1/arrecadacoes/{id}/estorno", estornada), "{\"motivo\":\"x\"}").andExpect(status().isOk());
+        enviar(post("/api/v1/arrecadacoes/{id}/movimentos", estornada), ArrecadacaoApiIT.estorno("2019-01-13", "20", "x"))
+                .andExpect(status().isCreated());
         conferirTotais(2019, 40);
 
         // estornada não pode mais ser excluída; as que foram, antes desta regra, também ficam fora dos totais
         enviar(post("/api/v1/arrecadacoes/{id}/exclusao", estornada), "{\"motivo\":\"x\"}")
                 .andExpect(status().isUnprocessableContent())
-                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("já foi estornada")));
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("não pode ser excluída")));
         jdbc.update("""
                 UPDATE receita.arrecadacao SET situacao_anterior_exclusao = situacao, situacao = 'EXCLUIDA',
                        excluido_por = 'x', excluido_em = now(), motivo_exclusao = 'x' WHERE id = ?""", estornada);
@@ -183,7 +184,7 @@ class ReceitaFechamentoApiIT {
     }
 
     private static NovaArrecadacao nova(String data, String documento) {
-        return new NovaArrecadacao(1L, LocalDate.parse(data), null, 1L, 2L, new BigDecimal("55"), TipoDocumento.DEPOSITO,
+        return new NovaArrecadacao(null, 1L, LocalDate.parse(data), null, 1L, 2L, new BigDecimal("55"), TipoDocumento.DEPOSITO,
                 documento, null, false);
     }
 

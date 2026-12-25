@@ -20,6 +20,7 @@ import br.gov.sp.defensoria.grp.receita.infra.NaturezaFonteRepository;
 import br.gov.sp.defensoria.grp.receita.infra.NaturezaReceitaRepository;
 import br.gov.sp.defensoria.grp.receita.infra.PrevisaoReceitaRepository;
 import br.gov.sp.defensoria.grp.receita.infra.RealizadoPorClassificacao;
+import br.gov.sp.defensoria.grp.receita.infra.RealizadoPorClassificacao.Valores;
 import br.gov.sp.defensoria.grp.receita.infra.TravaReceita;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -170,14 +171,21 @@ public class PrevisaoReceitaService {
                                    BigDecimal diferenca, BigDecimal percentualRealizado) {
     }
 
+    /**
+     * totalRealizado = totalBruto (já sem os estornos) - totalRestituicoes - totalDeducoes. As transferências do
+     * Tesouro não são receita e ficam fora de tudo isso.
+     */
     public record Comparativo(int exercicio, LocalDate ate, List<LinhaComparativo> linhas,
                               BigDecimal totalPrevistoInicial, BigDecimal totalPrevistoAtualizado,
-                              BigDecimal totalRealizado, BigDecimal totalDiferenca, BigDecimal percentualRealizado) {
+                              BigDecimal totalRealizado, BigDecimal totalDiferenca, BigDecimal percentualRealizado,
+                              BigDecimal totalBruto, BigDecimal totalRestituicoes, BigDecimal totalDeducoes,
+                              BigDecimal totalTransferencias) {
     }
 
     /**
      * Previsto x realizado do exercício, na posição de uma data (padrão: hoje, ou 31/12 para anos passados).
-     * A previsão atualizada considera só as revisões feitas até essa data; o realizado, só os créditos até ela.
+     * A previsão atualizada considera só as revisões feitas até essa data; o realizado, só os créditos,
+     * estornos, restituições e deduções até ela.
      */
     @Transactional(readOnly = true)
     public Comparativo comparativo(int exercicio, Long unidadeGestoraId, LocalDate ate) {
@@ -191,19 +199,20 @@ public class PrevisaoReceitaService {
         for (PrevisaoReceita p : previsoes.doExercicio((short) exercicio, unidadeGestoraId)) {
             previstas.put(new Chave(p.getUnidadeGestora().getId(), p.getNatureza().getId(), p.getFonte().getId()), p);
         }
-        Map<Chave, BigDecimal> realizados = new HashMap<>();
+        Map<Chave, Valores> realizados = new HashMap<>();
         for (var l : realizado.somar((short) exercicio, unidadeGestoraId, posicao)) {
-            realizados.put(new Chave(l.unidadeGestoraId(), l.naturezaId(), l.fonteId()), l.valor());
+            realizados.merge(new Chave(l.unidadeGestoraId(), l.naturezaId(), l.fonteId()), l.valores(), Valores::mais);
         }
 
         List<LinhaComparativo> linhas = new ArrayList<>();
         previstas.forEach((k, p) -> linhas.add(linha(p.getUnidadeGestora(), p.getNatureza(), p.getFonte(),
-                p.getValorInicial(), p.valorEm(posicao), realizados.getOrDefault(k, BigDecimal.ZERO))));
+                p.getValorInicial(), p.valorEm(posicao), realizados.getOrDefault(k, Valores.ZERO).liquido())));
         // Receita arrecadada sem previsão também aparece (previsto zero), para nada ficar de fora
-        realizados.forEach((k, valor) -> {
-            if (!previstas.containsKey(k)) {
+        // (menos a que só teve lançamentos estornados por inteiro)
+        realizados.forEach((k, v) -> {
+            if (!previstas.containsKey(k) && (v.bruto().signum() != 0 || v.liquido().signum() != 0)) {
                 linhas.add(linha(unidades.getReferenceById(k.ug()), naturezas.getReferenceById(k.natureza()),
-                        fontes.getReferenceById(k.fonte()), BigDecimal.ZERO, BigDecimal.ZERO, valor));
+                        fontes.getReferenceById(k.fonte()), BigDecimal.ZERO, BigDecimal.ZERO, v.liquido()));
             }
         });
         linhas.sort(Comparator.comparing((LinhaComparativo l) -> l.unidadeGestora().getCodigo())
@@ -213,8 +222,10 @@ public class PrevisaoReceitaService {
         BigDecimal inicial = soma(linhas, LinhaComparativo::previstoInicial);
         BigDecimal atualizado = soma(linhas, LinhaComparativo::previstoAtualizado);
         BigDecimal total = soma(linhas, LinhaComparativo::realizado);
+        Valores geral = realizados.values().stream().reduce(Valores.ZERO, Valores::mais);
         return new Comparativo(exercicio, posicao, linhas, inicial, atualizado, total,
-                total.subtract(atualizado), percentual(total, atualizado));
+                total.subtract(atualizado), percentual(total, atualizado), geral.bruto(), geral.restituicoes(),
+                geral.deducoes(), realizado.transferencias((short) exercicio, unidadeGestoraId, posicao));
     }
 
     private static LinhaComparativo linha(UnidadeGestora ug, NaturezaReceita n, FonteRecurso f, BigDecimal inicial,

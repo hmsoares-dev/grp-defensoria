@@ -42,6 +42,7 @@ describe('ComparativoPage', () => {
             totalRealizado: 33500,
             totalDiferenca: -76500,
             percentualRealizado: 30.45,
+            totalBruto: 33500, totalRestituicoes: 0, totalDeducoes: 0, totalTransferencias: 0,
           }),
         )
       }

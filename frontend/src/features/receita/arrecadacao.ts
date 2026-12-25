@@ -1,6 +1,7 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
+import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, type MaybeRefOrGetter, toValue } from 'vue'
 import { getJson, postJson, putJson } from '../../api/cliente'
+import { MESES } from './formato'
 
 export interface Ref {
   id: number
@@ -38,15 +39,66 @@ export const SITUACOES: Record<Situacao, string> = {
   EXCLUIDA: 'Excluída',
 }
 
+export type TipoLancamento = 'RECEITA' | 'TRANSFERENCIA_TESOURO'
+
+export const TIPOS_LANCAMENTO: Record<TipoLancamento, string> = {
+  RECEITA: 'Receita arrecadada',
+  TRANSFERENCIA_TESOURO: 'Transferência do Tesouro',
+}
+
+/** Lançamento que diminui uma receita ou transferência, com data e competência próprias. */
+export type TipoMovimento = 'ESTORNO' | 'RESTITUICAO' | 'DEDUCAO'
+
+export function nomeMovimento(tipo: TipoMovimento, lancamento: TipoLancamento) {
+  if (tipo === 'RESTITUICAO') return lancamento === 'TRANSFERENCIA_TESOURO' ? 'Devolução ao Tesouro' : 'Restituição'
+  return tipo === 'ESTORNO' ? 'Estorno' : 'Dedução'
+}
+
+export interface Movimento {
+  id: number
+  tipo: TipoMovimento
+  data: string
+  exercicio: number
+  competencia: number
+  /** Falso quando a regra do sistema mandou só registrar, sem mexer nos totais. */
+  diminuiReceita: boolean
+  valor: number
+  numeroDocumento: string | null
+  motivo: string
+  registradoPor: string
+  registradoEm: string
+}
+
+export interface NovoMovimento {
+  tipo: TipoMovimento
+  data: string
+  competencia: number
+  valor: number
+  numeroDocumento: string | null
+  motivo: string
+}
+
+export interface PaginaMovimentos {
+  itens: { movimento: Movimento; lancamento: Arrecadacao }[]
+  total: number
+  pagina: number
+  tamanho: number
+}
+
 export interface Arrecadacao {
   id: number
+  tipo: TipoLancamento
   unidadeGestora: Ref
   exercicio: number
   competencia: number
   dataCredito: string
-  natureza: Ref
+  /** Nula na transferência do Tesouro. */
+  natureza: Ref | null
   fonte: Ref
+  /** Valor recebido; nunca muda. */
   valor: number
+  valorDevolvido: number
+  valorLiquido: number
   tipoDocumento: TipoDocumento
   numeroDocumento: string | null
   historico: string | null
@@ -66,7 +118,12 @@ export interface Pagina {
   total: number
   pagina: number
   tamanho: number
+  /** Receita líquida: recebido menos devolvido. */
   totalValor: number
+  totalRecebido: number
+  totalDevolvido: number
+  /** Transferências do Tesouro, já sem estornos e devoluções. Não fazem parte da receita. */
+  totalTransferencias: number
 }
 
 /** Item do histórico de exclusões: o lançamento como estava e quem o excluiu. */
@@ -86,6 +143,7 @@ export interface PaginaExclusoes {
 }
 
 export interface Filtro {
+  tipo?: TipoLancamento | null
   unidadeGestoraId?: number | null
   inicio?: string | null
   fim?: string | null
@@ -96,10 +154,11 @@ export interface Filtro {
 }
 
 export interface NovaArrecadacao {
+  tipo: TipoLancamento
   unidadeGestoraId: number
   dataCredito: string
   competencia: number
-  naturezaId: number
+  naturezaId: number | null
   fonteId: number
   valor: number
   tipoDocumento: TipoDocumento
@@ -144,6 +203,24 @@ export function parametrosPesquisa(filtro: Filtro): string {
   return params.toString()
 }
 
+/** Estornos, restituições e deduções pela data deles, com o mesmo filtro da pesquisa. */
+export function usePesquisaMovimentos(filtro: MaybeRefOrGetter<Filtro>, ativo: MaybeRefOrGetter<boolean>) {
+  const params = computed(() => parametrosPesquisa(toValue(filtro)))
+  return useQuery({
+    queryKey: ['arrecadacoes', 'movimentos', params],
+    queryFn: () => getJson<PaginaMovimentos>(`/arrecadacoes/movimentos?${params.value}`),
+    enabled: () => toValue(ativo),
+  })
+}
+
+export function useMovimentosDe(id: MaybeRefOrGetter<number | null>) {
+  return useQuery({
+    queryKey: ['arrecadacoes', 'movimentos-de', id],
+    queryFn: () => getJson<Movimento[]>(`/arrecadacoes/${toValue(id)}/movimentos`),
+    enabled: () => toValue(id) !== null,
+  })
+}
+
 export function usePesquisaArrecadacoes(filtro: MaybeRefOrGetter<Filtro>) {
   const params = computed(() => parametrosPesquisa(toValue(filtro)))
   return useQuery({
@@ -152,11 +229,17 @@ export function usePesquisaArrecadacoes(filtro: MaybeRefOrGetter<Filtro>) {
   })
 }
 
+/** O Previsto x realizado também muda quando a receita muda. */
+function atualizarReceitas(cliente: QueryClient) {
+  cliente.invalidateQueries({ queryKey: ['arrecadacoes'] })
+  cliente.invalidateQueries({ queryKey: ['previsoes'] })
+}
+
 export function useRegistrarArrecadacao() {
   const cliente = useQueryClient()
   return useMutation({
     mutationFn: (nova: NovaArrecadacao) => postJson<Arrecadacao>('/arrecadacoes', nova),
-    onSuccess: () => cliente.invalidateQueries({ queryKey: ['arrecadacoes'] }),
+    onSuccess: () => atualizarReceitas(cliente),
   })
 }
 
@@ -166,16 +249,16 @@ export function useAlterarArrecadacao() {
   return useMutation({
     mutationFn: ({ id, versao, dados }: { id: number; versao: string; dados: NovaArrecadacao }) =>
       putJson<Arrecadacao>(`/arrecadacoes/${id}`, dados, versao),
-    onSuccess: () => cliente.invalidateQueries({ queryKey: ['arrecadacoes'] }),
+    onSuccess: () => atualizarReceitas(cliente),
   })
 }
 
-export function useEstornarArrecadacao() {
+export function useMovimentarArrecadacao() {
   const cliente = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, motivo }: { id: number; motivo: string }) =>
-      postJson<Arrecadacao>(`/arrecadacoes/${id}/estorno`, { motivo }),
-    onSuccess: () => cliente.invalidateQueries({ queryKey: ['arrecadacoes'] }),
+    mutationFn: ({ id, dados }: { id: number; dados: NovoMovimento }) =>
+      postJson<Arrecadacao>(`/arrecadacoes/${id}/movimentos`, dados),
+    onSuccess: () => atualizarReceitas(cliente),
   })
 }
 
@@ -185,7 +268,7 @@ export function useExcluirArrecadacao() {
     mutationFn: ({ id, motivo }: { id: number; motivo: string }) =>
       postJson<void>(`/arrecadacoes/${id}/exclusao`, { motivo }),
     onSuccess: () => {
-      cliente.invalidateQueries({ queryKey: ['arrecadacoes'] })
+      atualizarReceitas(cliente)
       cliente.invalidateQueries({ queryKey: ['exclusoes'] })
     },
   })
@@ -196,6 +279,18 @@ export function useExclusoes(pagina: MaybeRefOrGetter<number>) {
     queryKey: ['exclusoes', pagina],
     queryFn: () => getJson<PaginaExclusoes>(`/arrecadacoes/exclusoes?pagina=${toValue(pagina)}&tamanho=20`),
   })
+}
+
+/** Código da natureza ou, na transferência do Tesouro, o nome dela. */
+export function textoNatureza(a: Arrecadacao) {
+  return a.natureza?.codigo ?? 'Transferência do Tesouro'
+}
+
+/** Mês em que conta nos totais; com o ano, quando não é o da data. */
+export function competenciaMovimento(m: Movimento) {
+  if (!m.diminuiReceita) return 'Não conta'
+  const mes = MESES[m.competencia - 1]?.slice(0, 3) ?? ''
+  return Number(m.data.slice(0, 4)) === m.exercicio ? mes : `${mes}/${m.exercicio}`
 }
 
 /** Opção de q-select a partir de um registro de classificação. */

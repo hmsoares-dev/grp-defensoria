@@ -116,4 +116,25 @@ describe('NovaReceitaPage', () => {
 
     await waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/receitas?salvo=1'))
   })
+
+  it('transferência do Tesouro não pede natureza', async () => {
+    let corpo: Record<string, unknown> = {}
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+      if (String(url) === '/api/v1/arrecadacoes' && init?.method === 'POST') {
+        corpo = JSON.parse(String(init.body))
+        return new Response(JSON.stringify({ id: 9, valor: 10 }), { status: 201 })
+      }
+      return new Response(JSON.stringify(respostas[String(url)] ?? []))
+    })
+    const { router } = await renderizar(NovaReceitaPage, { rota: '/receitas/nova' })
+    await fireEvent.click(await screen.findByRole('radio', { name: 'Transferência do Tesouro' }))
+    await waitFor(() => expect(screen.queryByLabelText(/Natureza de receita/)).not.toBeInTheDocument())
+    expect(screen.getByText(/não entra no Previsto x realizado/)).toBeInTheDocument()
+    await escolher(/Unidade Gestora/, '420101 - DEFENSORIA GERAL')
+    await escolher(/Fonte de recurso/, '002.001.055 - TX EXTRAJUD')
+    await fireEvent.update(screen.getByLabelText(/Valor/), '10')
+    await fireEvent.click(screen.getByRole('button', { name: /^Salvar$/ }))
+    await waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/receitas?salvo=1'))
+    expect(corpo).toMatchObject({ tipo: 'TRANSFERENCIA_TESOURO', naturezaId: null, fonteId: 2, valor: 10 })
+  })
 })

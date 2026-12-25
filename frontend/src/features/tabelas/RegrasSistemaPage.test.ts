@@ -1,0 +1,67 @@
+import { fireEvent, screen, waitFor } from '@testing-library/vue'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { renderizar } from '../../test/renderizar'
+import RegrasSistemaPage from './RegrasSistemaPage.vue'
+
+const regra = (vigencias: unknown[]) => ({
+  codigo: 'RECEITA_RESTITUICAO_ANO_ANTERIOR',
+  modulo: 'Receita',
+  nome: 'Restituição de receita de ano anterior',
+  descricao: 'Em que ano conta.',
+  opcoes: [
+    { valor: 'ANO_DO_LANCAMENTO', nome: 'Ano da restituição', explicacao: 'O ano anterior não muda.' },
+    { valor: 'NAO_DIMINUI', nome: 'Nenhum ano', explicacao: 'Só fica registrada.' },
+  ],
+  vigencias,
+})
+const inicial = { id: 1, valor: 'ANO_DO_LANCAMENTO', inicio: '2000-01-01', fim: null, motivo: 'Inicial', registradoPor: 'migracao', registradoEm: '2026-12-25T10:00:00Z' }
+
+function simular(podeAlterar: boolean, vigencias: unknown[]) {
+  return vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+    if (init?.method === 'DELETE') return new Response(null, { status: 204 })
+    if (init?.method === 'POST') return new Response(JSON.stringify(inicial), { status: 201 })
+    return new Response(JSON.stringify({ podeAlterar, regras: [regra(vigencias)] }))
+  })
+}
+
+describe('RegrasSistemaPage', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('mostra a regra em vigor e deixa o administrador mudar, com data e motivo', async () => {
+    const fetch = simular(true, [inicial])
+    await renderizar(RegrasSistemaPage)
+    expect((await screen.findAllByText('Ano da restituição')).length).toBeGreaterThan(0)
+    expect(screen.getByText(/desde 01\/01\/2000/)).toBeInTheDocument()
+
+    await fireEvent.click(screen.getByRole('button', { name: /Mudar regra/ }))
+    await fireEvent.click(await screen.findByRole('radio', { name: 'Nenhum ano' }))
+    await fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
+    expect(await screen.findByText('Informe a data de início e o motivo.')).toBeInTheDocument()
+    await fireEvent.update(screen.getByLabelText(/Vale a partir de/), '2099-01-01')
+    await fireEvent.update(screen.getByLabelText(/Motivo \*/), 'Orientação da Contadoria')
+    await fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
+    await waitFor(() => {
+      const envio = fetch.mock.calls.find(([, init]) => init?.method === 'POST')
+      expect(String(envio?.[0])).toBe('/api/v1/regras-sistema/RECEITA_RESTITUICAO_ANO_ANTERIOR/vigencias')
+      expect(JSON.parse(String(envio?.[1]?.body))).toEqual({ valor: 'NAO_DIMINUI', inicio: '2099-01-01', motivo: 'Orientação da Contadoria' })
+    })
+  })
+
+  it('mostra a mudança marcada, que pode ser cancelada, sem trocar a regra em vigor', async () => {
+    const marcada = { ...inicial, id: 2, valor: 'NAO_DIMINUI', inicio: '2099-01-01' }
+    const fetch = simular(true, [marcada, { ...inicial, fim: '2098-12-31' }])
+    await renderizar(RegrasSistemaPage)
+    expect(await screen.findByText(/A partir de 01\/01\/2099/)).toBeInTheDocument()
+    expect(screen.getByText(/desde 01\/01\/2000/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Mudar regra/ })).not.toBeInTheDocument()
+    await fireEvent.click(screen.getByRole('button', { name: 'Cancelar mudança' }))
+    await waitFor(() => expect(fetch.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(true))
+  })
+
+  it('quem não é administrador só consulta', async () => {
+    simular(false, [inicial])
+    await renderizar(RegrasSistemaPage)
+    expect(await screen.findByText(/Só o Administrador e o Administrador Geral podem mudar/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Mudar regra/ })).not.toBeInTheDocument()
+  })
+})

@@ -64,6 +64,12 @@ export interface Comparativo {
   totalRealizado: number
   totalDiferenca: number
   percentualRealizado: number | null
+  /** Arrecadação já sem os estornos. Menos restituições e deduções, dá o realizado. */
+  totalBruto: number
+  totalRestituicoes: number
+  totalDeducoes: number
+  /** Repasses do Tesouro: não são receita e ficam fora do realizado. */
+  totalTransferencias: number
 }
 
 export interface SituacaoMes {

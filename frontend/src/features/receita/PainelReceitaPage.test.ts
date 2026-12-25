@@ -26,6 +26,7 @@ function api(linhas: unknown[]) {
       return new Response(JSON.stringify({
         ...totais, linhas, totalPrevistoInicial: 1200, totalPrevistoAtualizado: 1200, totalRealizado: 270,
         totalDiferenca: -930, percentualRealizado: 22.5,
+        totalBruto: 300, totalRestituicoes: 20, totalDeducoes: 10, totalTransferencias: linhas.length ? 5000 : 0,
       }))
     }
     if (u.includes('/arrecadacoes?')) return new Response(JSON.stringify({ itens: [], total: 0, pagina: 0, tamanho: 20, totalValor: 0 }))
@@ -46,6 +47,8 @@ describe('PainelReceitaPage', () => {
 
     expect(await screen.findByText('Arrecadado até 10/04/2026')).toBeInTheDocument()
     expect(screen.getByText('22,5% da previsão do ano')).toBeInTheDocument()
+    expect(screen.getByText(/300,00 bruto, menos .*20,00 de restituições, menos .*10,00 de deduções/)).toBeInTheDocument()
+    expect(screen.getByText('Transferências do Tesouro').parentElement).toHaveTextContent('5.000,00')
     expect(screen.getByText('Previsto até abril')).toBeInTheDocument()
     expect(screen.getByText(/130,00 abaixo do previsto/)).toBeInTheDocument()
     // janeiro está fechado e abril ainda não terminou
