@@ -3,7 +3,7 @@ import { useQuasar } from 'quasar'
 import { computed, reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
 import { useRegistroAberto } from '../../api/registroAberto'
-import { useAcesso } from '../inicio/usuario'
+import { useAcesso, useAdministradorGeral } from '../inicio/usuario'
 import { formatarData } from '../receita/formato'
 import {
   DOCUMENTOS,
@@ -23,6 +23,7 @@ const doc = computed(() => consulta.data.value ?? null)
 const dominios = useDominios()
 const acao = useAcaoDocumento(() => props.processo.resumo.id, props.tipo)
 const pode = useAcesso('licitacoes')
+const geral = useAdministradorGeral()
 
 const secoes = computed(() => (dominios.data.value?.secoes ?? []).filter((s) => s.tipo === props.tipo))
 const form = reactive<{ responsavel: string; secoes: Record<string, string> }>({ responsavel: '', secoes: {} })
@@ -40,7 +41,11 @@ const aberto = useRegistroAberto({
   estado: () => form,
 })
 
-const preparatoria = computed(() => props.processo.resumo.fase === 'PREPARATORIA' && props.processo.resumo.situacao === 'EM_ANDAMENTO')
+const preparatoria = computed(() =>
+  geral.value
+    ? props.processo.resumo.situacao !== 'SUSPENSA'
+    : props.processo.resumo.fase === 'PREPARATORIA' && props.processo.resumo.situacao === 'EM_ANDAMENTO',
+)
 const editavel = computed(() => pode.editar.value && preparatoria.value && (doc.value?.situacao ?? 'RASCUNHO') === 'RASCUNHO')
 const preenchidas = computed(() => secoes.value.filter((s) => form.secoes[s.chave]?.trim()).length)
 

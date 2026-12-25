@@ -4,7 +4,7 @@ import { useQuasar } from 'quasar'
 import { computed, reactive, ref, watch } from 'vue'
 import { ErroApi } from '../../api/cliente'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
-import { moduloDaBase, useAcesso } from '../inicio/usuario'
+import { moduloDaBase, useAcesso, useAdministradorGeral } from '../inicio/usuario'
 import { formatarData, formatarMoeda, MESES } from '../receita/formato'
 import MovimentosDocumento from './MovimentosDocumento.vue'
 import {
@@ -23,6 +23,7 @@ import {
 const props = defineProps<{ origem: OrigemExecucao; execucao: Execucao }>()
 const $q = useQuasar()
 const podeExcluir = useAcesso(() => moduloDaBase(props.origem.base)).completo
+const geral = useAdministradorGeral()
 const salvar = useSalvarExecucao<DadosNota>('nota')
 const excluir = useExcluirExecucao('nota')
 
@@ -92,7 +93,7 @@ async function enviar() {
 function confirmarExclusao(n: NotaLancamento) {
   $q.dialog({
     title: `Excluir a nota ${n.numeroFormatado}?`,
-    message: 'Só é possível excluir nota sem programação de desembolso.',
+    message: geral.value ? 'Se houver documentos ligados a este, eles também serão excluídos, depois da sua justificativa.' : 'Só é possível excluir nota sem programação de desembolso.',
     cancel: { label: 'Cancelar', outline: true, color: 'primary' },
     ok: { label: 'Excluir', unelevated: true, color: 'negative' },
   }).onOk(() => excluir.mutate(n.id, { onError: (err) => $q.notify({ type: 'negative', message: err.message }) }))
@@ -138,8 +139,8 @@ const colunas = colunasOrdenaveis([
               :saldo="n.valor - n.programado"
               aviso-saldo="Para devolver mais, cancele antes a programação de desembolso."
             />
-            <q-btn v-if="!n.movimentos.length" flat dense round color="primary" icon="sym_r_edit" :aria-label="`Alterar ${n.numeroFormatado}`" @click="abrir(n)"><q-tooltip>Alterar</q-tooltip></q-btn>
-            <q-btn v-if="podeExcluir && !n.movimentos.length" flat dense round color="primary" icon="sym_r_delete" :aria-label="`Excluir ${n.numeroFormatado}`" @click="confirmarExclusao(n)"><q-tooltip>Excluir</q-tooltip></q-btn>
+            <q-btn v-if="geral || !n.movimentos.length" flat dense round color="primary" icon="sym_r_edit" :aria-label="`Alterar ${n.numeroFormatado}`" @click="abrir(n)"><q-tooltip>Alterar</q-tooltip></q-btn>
+            <q-btn v-if="podeExcluir && (geral || !n.movimentos.length)" flat dense round color="primary" icon="sym_r_delete" :aria-label="`Excluir ${n.numeroFormatado}`" @click="confirmarExclusao(n)"><q-tooltip>Excluir</q-tooltip></q-btn>
           </q-td>
         </q-tr>
       </template>

@@ -24,7 +24,7 @@ const aberto = computed({
         <q-btn v-close-popup flat round dense icon="sym_r_close" aria-label="Fechar" />
       </q-card-section>
       <q-card-section v-if="previsaoId !== null" class="q-pt-none">
-        <PainelHistoricoPrevisao :previsao-id="previsaoId" mostrar-resumo />
+        <PainelHistoricoPrevisao :previsao-id="previsaoId" mostrar-resumo @excluida="emit('fechar')" />
       </q-card-section>
     </q-card>
   </q-dialog>

@@ -426,6 +426,122 @@ class LicitacoesApiIT {
 
         // Consulta só lê
         enviar(post("/api/v1/licitacoes/processos"), consulta(), dados).andExpect(status().isForbidden());
+
+        administradorGeralMexeNoEncerrado(proc, itemId, "/v1/orgaos/08036157000189/compras/2026/" + seqCompra);
+        administradorGeralMexeNoPcaPublicado(pcaId);
+    }
+
+    // ---------- Administrador Geral ----------
+
+    private static RequestPostProcessor geral() {
+        return jwt().jwt(j -> j.subject("geral.licitacoes"));
+    }
+
+    /** Quem não é geral é recusado; o geral é avisado; com a justificativa, passa. */
+    private ResultActions liberando(java.util.function.Supplier<MockHttpServletRequestBuilder> r, String corpo, String... travas) throws Exception {
+        enviar(r.get(), gestor(), corpo).andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.liberar").doesNotExist());
+        enviar(r.get(), geral(), corpo).andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.liberar").value(travas[0]));
+        return enviar(r.get().header("X-GRP-Liberar", String.join(",", travas)).header("X-GRP-Justificativa", "Erro%20de%20registro%20no%20processo"),
+                geral(), corpo).andExpect(status().is2xxSuccessful());
+    }
+
+    private List<Chamada> sincronizar(String base) throws Exception {
+        pncp.chamadas.clear();
+        enviar(post(base + "/pncp"), gestor(), "").andExpect(jsonPath("$.sucesso").value(true));
+        return List.copyOf(pncp.chamadas);
+    }
+
+    private void administradorGeralMexeNoEncerrado(long proc, long itemId, String compra) throws Exception {
+        jdbc.update("INSERT INTO comum.usuario (login, nome) VALUES ('geral.licitacoes', 'Geral') ON CONFLICT DO NOTHING");
+        jdbc.update("""
+                INSERT INTO comum.usuario_perfil (usuario_id, perfil_id)
+                SELECT u.id, p.id FROM comum.usuario u, comum.perfil p WHERE u.login = 'geral.licitacoes' AND p.administrador_geral
+                ON CONFLICT DO NOTHING""");
+        String base = "/api/v1/licitacoes/processos/" + proc;
+        assertThat(sincronizar(base)).isEmpty();
+
+        // Item e resultado do processo homologado: o PNCP recebe a retificação, não um segundo resultado
+        String item = "{\"tipo\":\"MATERIAL\",\"descricao\":\"Cadeira giratória corrigida\",\"unidadeMedida\":\"Unidade\",\"quantidade\":%s}";
+        String recusado = json(enviar(put(base + "/itens/" + itemId).header("X-GRP-Liberar", "LICITACAO_ENCERRADA")
+                .header("X-GRP-Justificativa", "Erro%20de%20registro"), geral(), item.formatted("10")).andExpect(status().isUnprocessableContent()));
+        assertThat((String) JsonPath.read(recusado, "$.detail")).contains("menor que a homologada");
+        liberando(() -> put(base + "/itens/" + itemId), item.formatted("60"), "LICITACAO_ENCERRADA")
+                .andExpect(jsonPath("$.resumo.situacao").value("HOMOLOGADA")).andExpect(jsonPath("$.resumo.pncpPendente").value(true));
+        long fornecedor = jdbc.queryForObject("SELECT fornecedor_id FROM licitacoes.processo_item WHERE id = ?", Long.class, itemId);
+        String resultado = "{\"situacao\":\"HOMOLOGADO\",\"fornecedorId\":" + fornecedor + ",\"porteFornecedor\":3,\"quantidadeHomologada\":55,"
+                + "\"valorUnitarioHomologado\":800,\"dataResultado\":\"" + LocalDate.now() + "\"}";
+        liberando(() -> put(base + "/itens/" + itemId + "/resultado"), resultado, "LICITACAO_ENCERRADA");
+        List<Chamada> c = sincronizar(base);
+        assertThat(c).extracting(x -> x.metodo() + " " + x.caminho()).containsExactly("PATCH " + compra + "/itens/1",
+                "PUT " + compra + "/itens/1/resultados/1");
+        assertThat(c.get(0).corpo()).contains("corrigida", "\"justificativa\"").doesNotContain("situacaoCompraItemId");
+        assertThat(c.get(1).corpo()).contains("\"quantidadeHomologada\":55", "\"situacaoCompraItemResultadoId\":1");
+        assertThat(sincronizar(base)).isEmpty();
+
+        // Reabre: fica em andamento na fase escolhida; desfazer o vencedor cancela o resultado no PNCP
+        liberando(() -> post(base + "/fase/volta"), "{\"fase\":\"HOMOLOGACAO\",\"observacao\":\"Recurso provido\"}", "LICITACAO_ENCERRADA")
+                .andExpect(jsonPath("$.resumo.situacao").value("EM_ANDAMENTO")).andExpect(jsonPath("$.resumo.fase").value("HOMOLOGACAO"));
+        enviar(put(base + "/itens/" + itemId + "/resultado"), operador(), "{\"situacao\":\"FRACASSADO\",\"dataResultado\":\"" + LocalDate.now() + "\"}")
+                .andExpect(status().isOk());
+        // Item novo depois da preparatória também vai para a contratação já publicada
+        liberando(() -> post(base + "/itens"), item.formatted("3"), "LICITACAO_FORA_DA_PREPARATORIA");
+        long novo = jdbc.queryForObject("SELECT max(id) FROM licitacoes.processo_item WHERE processo_id = ?", Long.class, proc);
+        c = sincronizar(base);
+        assertThat(c).extracting(x -> x.metodo() + " " + x.caminho()).containsExactly("PATCH " + compra,
+                "PUT " + compra + "/itens/1/resultados/1", "PATCH " + compra + "/itens/1", "POST " + compra + "/itens");
+        assertThat(c.get(1).corpo()).contains("\"niFornecedor\":\"45678901000175\"", "\"situacaoCompraItemResultadoId\":2", "\"dataCancelamento\"");
+        assertThat(c.get(3).corpo()).startsWith("[{\"numeroItem\":2");
+        String naoSai = json(enviar(delete(base + "/itens/" + novo).header("X-GRP-Liberar", "LICITACAO_FORA_DA_PREPARATORIA")
+                .header("X-GRP-Justificativa", "Erro%20de%20registro"), geral(), "").andExpect(status().isUnprocessableContent()));
+        assertThat((String) JsonPath.read(naoSai, "$.detail")).contains("não exclui item");
+
+        // Documento publicado: sai do portal e do GRP. Se o PNCP recusar, nada muda aqui
+        mvc.perform(multipart(base + "/arquivos").file(new MockMultipartFile("arquivo", "ata.pdf", "application/pdf", "%PDF-1.4 ata".getBytes()))
+                .param("titulo", "Ata errada").param("tipoDocumento", "2").with(operador())).andExpect(status().isCreated());
+        sincronizar(base);
+        long arquivo = jdbc.queryForObject("SELECT id FROM licitacoes.arquivo WHERE processo_id = ? AND titulo = 'Ata errada'", Long.class, proc);
+        recusa(delete(base + "/arquivos/" + arquivo), gestor(), "", "já foi publicado");
+        pncp.proxima = () -> new ClientePncp.Resposta(422, "{\"message\":\"Documento em uso\"}", null);
+        liberando(() -> post(base + "/pncp/arquivos/" + arquivo + "/exclusao"), "", "PNCP_PUBLICADO").andExpect(jsonPath("$.sucesso").value(false));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM licitacoes.arquivo WHERE id = ?", Integer.class, arquivo)).isEqualTo(1);
+        pncp.chamadas.clear();
+        liberando(() -> post(base + "/pncp/arquivos/" + arquivo + "/exclusao"), "", "PNCP_PUBLICADO").andExpect(jsonPath("$.sucesso").value(true));
+        assertThat(pncp.chamadas).containsExactly(new Chamada("DELETE", compra + "/arquivos/2", "{\"justificativa\":\"Erro de registro no processo\"}"));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM licitacoes.arquivo WHERE id = ?", Integer.class, arquivo)).isZero();
+
+        // Publicado não se exclui do GRP; primeiro a publicação sai do PNCP, e o que era dela volta a ser inédito
+        recusa(delete(base), geral(), "", "Exclua primeiro a publicação");
+        pncp.chamadas.clear();
+        liberando(() -> post(base + "/pncp/exclusao"), "", "PNCP_PUBLICADO").andExpect(jsonPath("$.sucesso").value(true));
+        assertThat(pncp.chamadas).extracting(x -> x.metodo() + " " + x.caminho()).containsExactly("DELETE " + compra);
+        mvc.perform(get(base).with(consulta())).andExpect(jsonPath("$.resumo.publicadoPncp").value(false));
+
+        // Correção só do registro, sem envio
+        pncp.chamadas.clear();
+        liberando(() -> post(base + "/pncp/correcao"), "{\"ano\":2026,\"numero\":777}", "PNCP_PUBLICADO");
+        mvc.perform(get(base).with(consulta())).andExpect(jsonPath("$.pncpSequencial").value(777));
+        liberando(() -> post(base + "/pncp/correcao"), "{}", "PNCP_PUBLICADO");
+        assertThat(pncp.chamadas).isEmpty();
+
+        liberando(() -> delete(base), "", "EXCLUSAO_LICITACAO");
+        mvc.perform(get(base).with(consulta())).andExpect(status().isNotFound());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM comum.evento_auditoria WHERE tipo = 'LIBERACAO' AND usuario = 'geral.licitacoes'",
+                Integer.class)).isGreaterThanOrEqualTo(10);
+    }
+
+    private void administradorGeralMexeNoPcaPublicado(long pca) throws Exception {
+        String base = "/api/v1/pca/planos/" + pca;
+        int numero = jdbc.queryForObject("SELECT pncp_sequencial FROM licitacoes.pca WHERE id = ?", Integer.class, pca);
+        pncp.chamadas.clear();
+        liberando(() -> post(base + "/pncp/exclusao"), "", "PNCP_PUBLICADO").andExpect(jsonPath("$.sucesso").value(true));
+        assertThat(pncp.chamadas).hasSize(1);
+        assertThat(pncp.chamadas.getFirst().metodo()).isEqualTo("DELETE");
+        assertThat(pncp.chamadas.getFirst().caminho()).endsWith("/pca/" + LocalDate.now().getYear() + "/" + numero);
+        mvc.perform(get(base).with(consulta())).andExpect(jsonPath("$.resumo.pncpSequencial").doesNotExist())
+                .andExpect(jsonPath("$.resumo.situacao").value("APROVADO"));
+        liberando(() -> post(base + "/pncp/correcao"), "{\"numero\":" + numero + "}", "PNCP_PUBLICADO");
+        mvc.perform(get(base).with(consulta())).andExpect(jsonPath("$.resumo.pncpSequencial").value(numero))
+                .andExpect(jsonPath("$.resumo.situacao").value("PUBLICADO"));
     }
 
     /** Cria um PCA aprovado com um item, pronto para publicar. */

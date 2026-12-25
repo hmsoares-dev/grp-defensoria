@@ -1,7 +1,9 @@
 package br.gov.sp.defensoria.grp.contratos.dominio;
 
 import br.gov.sp.defensoria.grp.comum.EntidadeAuditavel;
+import br.gov.sp.defensoria.grp.comum.Liberacao;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
+import br.gov.sp.defensoria.grp.comum.Trava;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestora;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -203,13 +205,15 @@ public class Contrato extends EntidadeAuditavel implements ProcessoFinanceiro {
     /** Aditivo e reajuste só em contrato vigente (aguardando ordem de serviço ou em execução). */
     public void exigirVigente() {
         if (!situacao.vigente()) {
-            throw new RegraNegocioException("Contrato encerrado ou rescindido não recebe aditivo nem reajuste.");
+            Liberacao.exigir(Trava.CONTRATO_ENCERRADO, "Contrato encerrado ou rescindido não recebe aditivo nem reajuste.");
         }
     }
 
     @Override
     public void exigirAbertoParaEmpenho() {
-        exigirVigente();
+        if (!situacao.vigente()) {
+            Liberacao.exigir(Trava.CONTRATO_ENCERRADO, "Contrato encerrado ou rescindido não recebe empenho nem reforço.");
+        }
     }
 
     @Override

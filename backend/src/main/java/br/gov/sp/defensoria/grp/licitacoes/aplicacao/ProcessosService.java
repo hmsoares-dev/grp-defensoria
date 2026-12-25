@@ -1,8 +1,10 @@
 package br.gov.sp.defensoria.grp.licitacoes.aplicacao;
 
 import br.gov.sp.defensoria.grp.comum.ArquivoRecebido;
+import br.gov.sp.defensoria.grp.comum.Liberacao;
 import br.gov.sp.defensoria.grp.comum.RecursoNaoEncontradoException;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
+import br.gov.sp.defensoria.grp.comum.Trava;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestora;
 import br.gov.sp.defensoria.grp.contratos.ContratosParaLicitacoes;
 import br.gov.sp.defensoria.grp.licitacoes.aplicacao.DominioPncpService.Tabela;
@@ -112,8 +114,16 @@ public class ProcessosService {
     public void excluir(Long id) {
         ProcessoContratacao p = processo(id);
         if (p.getFase() != Fase.PREPARATORIA || p.publicado()) {
-            throw new RegraNegocioException("Só um processo na fase preparatória, ainda não publicado, pode ser excluído. Depois disso, revogue ou anule.");
+            if (p.publicado() && Liberacao.administradorGeral()) {
+                throw new RegraNegocioException("A contratação está publicada no PNCP. Exclua primeiro a publicação, na aba PNCP; "
+                        + "depois o processo pode ser excluído.");
+            }
+            Liberacao.exigir(Trava.EXCLUSAO_LICITACAO, Trava.EXCLUSAO_LICITACAO.area(),
+                    "Só um processo na fase preparatória, ainda não publicado, pode ser excluído. Depois disso, revogue ou anule.",
+                    "O processo " + p.numeroAno() + " já saiu da fase preparatória. Ele será apagado com itens, preços, ETP, TR, "
+                            + "resultado, fases e arquivos, e só a Auditoria guarda o registro. Não dá para desfazer.");
         }
+        enviosEmAberto.exigirNenhumDoProcesso(id);
         processos.delete(p);
     }
 
@@ -187,7 +197,12 @@ public class ProcessosService {
 
     public void excluirItem(Long processoId, Long itemId) {
         processo(processoId).exigirPreparatoria();
-        itens.delete(item(processoId, itemId));
+        ItemProcesso i = item(processoId, itemId);
+        if (i.isPncpEnviado()) {
+            throw new RegraNegocioException("O item " + i.getNumeroItem() + " está publicado, e o PNCP não exclui item de "
+                    + "contratação. Registre o resultado dele como cancelado, ou exclua antes a publicação na aba PNCP.");
+        }
+        itens.delete(i);
     }
 
     // ---------- Pesquisa de preços ----------
@@ -405,7 +420,7 @@ public class ProcessosService {
 
     public ItemProcesso registrarResultado(Long processoId, Long itemId, ItemProcesso.DadosResultado d) {
         ProcessoContratacao p = processo(processoId);
-        p.exigirEmAndamento();
+        p.exigirAlteravel();
         if (p.getFase() == Fase.PREPARATORIA || p.getFase() == Fase.DIVULGACAO) {
             throw new RegraNegocioException("O resultado dos itens é registrado depois das propostas.");
         }
@@ -439,6 +454,11 @@ public class ProcessosService {
         dominio.exigir(Tabela.TIPO_DOCUMENTO, tipoDocumento, null);
         ArquivoRecebido a = ArquivoRecebido.conferir(nome, conteudo);
         return arquivos.save(new ArquivoProcesso(processoId, tipoDocumento, titulo, a.nome(), a.tipoConteudo(), a.conteudo()));
+    }
+
+    /** Só depois que o arquivo saiu do PNCP (ou se o GRP não sabe o número dele lá). */
+    void apagarArquivo(ArquivoProcesso a) {
+        arquivos.delete(a);
     }
 
     public void excluirArquivo(Long processoId, Long arquivoId) {

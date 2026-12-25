@@ -4,7 +4,7 @@ import { useQuasar } from 'quasar'
 import { computed, reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
-import { moduloDaBase, useAcesso } from '../inicio/usuario'
+import { moduloDaBase, useAcesso, useAdministradorGeral } from '../inicio/usuario'
 import { formatarData, formatarMoeda } from '../receita/formato'
 import { formatarCompetencia } from './fiscalizacao'
 import MovimentosDocumento from './MovimentosDocumento.vue'
@@ -24,11 +24,12 @@ import {
 
 /**
  * Pagamentos: documento (nota fiscal, fatura) pago por uma programação de desembolso.
- * Só entra fatura atestada: tipo, número e emissão vêm do ateste.
+ * Só entra fatura atestada: tipo, número e emissão vêm do ateste. O Administrador Geral pode pagar sem ateste.
  */
 const props = defineProps<{ origem: OrigemExecucao; execucao: Execucao }>()
 const $q = useQuasar()
 const podeExcluir = useAcesso(() => moduloDaBase(props.origem.base)).completo
+const geral = useAdministradorGeral()
 const salvar = useSalvarExecucao<DadosPagamento>('pagamento')
 const excluir = useExcluirExecucao('pagamento')
 
@@ -38,6 +39,8 @@ const pdId = ref<number | null>(null)
 const form = reactive<DadosPagamento>(vazio())
 const valorTexto = ref('')
 const descontoTexto = ref('')
+/** Pagamento sem fatura atestada: o documento é digitado (só o Administrador Geral). */
+const pagarSemAteste = ref(false)
 const erros = ref<Record<string, string>>({})
 const erroGeral = ref<string | null>(null)
 
@@ -53,6 +56,7 @@ const opcoesPd = computed(() =>
   props.execucao.programacoes.filter((p) => p.valor > p.pago).map((p) => ({ value: p.id, label: `${p.numeroFormatado} (${p.empenho}) · saldo ${formatarMoeda(p.valor - p.pago)}` })),
 )
 
+const opcoesTipo = Object.entries(TIPOS_DOCUMENTO_PAGAMENTO).map(([value, label]) => ({ value, label }))
 const nomeFatura = (f: FaturaParaPagar) => `${TIPOS_DOCUMENTO_PAGAMENTO[f.tipoDocumento]} ${f.numeroDocumento}`
 /** Saldo da fatura sem contar o pagamento que está sendo alterado. */
 const saldoFatura = (f: FaturaParaPagar) =>
@@ -78,6 +82,10 @@ function escolherFatura(id: number | null) {
   valorTexto.value = textoValor(parcial ? f.saldo : f.valorDocumento)
   descontoTexto.value = parcial ? '' : textoValor(Math.round((f.valorDocumento - f.valorAPagar) * 100) / 100)
 }
+function mudarSemAteste(sem: boolean) {
+  pagarSemAteste.value = sem
+  form.atesteId = null
+}
 const valorPago = computed(() => {
   const v = lerNumeroOuNulo(valorTexto.value)
   const d = lerNumeroOuNulo(descontoTexto.value) ?? 0
@@ -86,6 +94,7 @@ const valorPago = computed(() => {
 
 function abrir(g: Pagamento | null) {
   editando.value = g
+  pagarSemAteste.value = geral.value && !!g && !g.atesteId
   valorTexto.value = textoValor(g?.valorDocumento)
   descontoTexto.value = textoValor(g?.desconto)
   pdId.value = g?.programacaoDesembolsoId ?? null
@@ -103,9 +112,11 @@ function abrir(g: Pagamento | null) {
 async function enviar() {
   const e: Record<string, string> = {}
   if (!pdId.value) e.pd = 'Escolha a programação de desembolso'
-  if (!form.atesteId) e.fatura = 'Escolha a fatura atestada'
+  if (pagarSemAteste.value) {
+    if (!form.numeroDocumento.trim()) e.numeroDocumento = 'Informe o número'
+  } else if (!form.atesteId) e.fatura = 'Escolha a fatura atestada'
   if (!form.dataPagamento) e.dataPagamento = 'Informe a data do pagamento'
-  else if (fatura.value?.dataAteste && form.dataPagamento < fatura.value.dataAteste)
+  else if (!geral.value && fatura.value?.dataAteste && form.dataPagamento < fatura.value.dataAteste)
     e.dataPagamento = `Ateste em ${formatarData(fatura.value.dataAteste)}`
   const v = lerNumeroOuNulo(valorTexto.value)
   if (v == null || Number.isNaN(v) || v <= 0) e.valorDocumento = 'Informe o valor'
@@ -192,8 +203,8 @@ const colunas = colunasOrdenaveis([
               :movimentos="g.movimentos"
               :saldo="g.valorPago"
             />
-            <q-btn v-if="!g.movimentos.length" flat dense round color="primary" icon="sym_r_edit" :aria-label="`Alterar pagamento ${g.numeroDocumento}`" @click="abrir(g)"><q-tooltip>Alterar</q-tooltip></q-btn>
-            <q-btn v-if="podeExcluir && !g.movimentos.length" flat dense round color="primary" icon="sym_r_delete" :aria-label="`Excluir pagamento ${g.numeroDocumento}`" @click="confirmarExclusao(g)"><q-tooltip>Excluir</q-tooltip></q-btn>
+            <q-btn v-if="geral || !g.movimentos.length" flat dense round color="primary" icon="sym_r_edit" :aria-label="`Alterar pagamento ${g.numeroDocumento}`" @click="abrir(g)"><q-tooltip>Alterar</q-tooltip></q-btn>
+            <q-btn v-if="podeExcluir && (geral || !g.movimentos.length)" flat dense round color="primary" icon="sym_r_delete" :aria-label="`Excluir pagamento ${g.numeroDocumento}`" @click="confirmarExclusao(g)"><q-tooltip>Excluir</q-tooltip></q-btn>
           </q-td>
         </q-tr>
       </template>
@@ -212,12 +223,23 @@ const colunas = colunasOrdenaveis([
               <p v-if="erros.pd" class="texto-alerta erro-campo">{{ erros.pd }}</p>
             </div>
             <div class="col-12">
-              <SelectPesquisavel :model-value="form.atesteId" :opcoes="opcoesFatura" rotulo="Fatura atestada *" @update:model-value="(v) => escolherFatura(v as number | null)" />
+              <q-checkbox
+                v-if="geral"
+                :model-value="pagarSemAteste"
+                class="q-mb-sm"
+                label="Pagar sem ateste (será pedida a sua justificativa)"
+                @update:model-value="mudarSemAteste"
+              />
+              <div v-if="pagarSemAteste" class="row q-col-gutter-md">
+                <q-select v-model="form.tipoDocumento" class="col-6" label="Documento *" outlined dense emit-value map-options :options="opcoesTipo" />
+                <q-input v-model="form.numeroDocumento" class="col-6" label="Número *" outlined dense maxlength="30" :error="!!erros.numeroDocumento" :error-message="erros.numeroDocumento" />
+              </div>
+              <SelectPesquisavel v-else :model-value="form.atesteId" :opcoes="opcoesFatura" rotulo="Fatura atestada *" @update:model-value="(v) => escolherFatura(v as number | null)" />
               <p v-if="erros.fatura" class="texto-alerta erro-campo">{{ erros.fatura }}</p>
               <p v-if="fatura" class="texto-secundario q-mt-xs q-mb-none">
                 Atestada em {{ formatarData(fatura.dataAteste!) }}. Valor liberado: {{ formatarMoeda(fatura.valorAPagar) }}<template v-if="fatura.pago">, já pago {{ formatarMoeda(fatura.pago) }}</template>.
               </p>
-              <p v-else-if="opcoesFatura.length === 0" class="aviso q-mt-sm q-mb-none">
+              <p v-else-if="!pagarSemAteste && opcoesFatura.length === 0" class="aviso q-mt-sm q-mb-none">
                 <q-icon name="sym_r_info" /><span>Nenhuma fatura atestada com valor a pagar. Conclua o ateste na aba Ateste de faturas antes de registrar o pagamento.</span>
               </p>
             </div>

@@ -400,6 +400,20 @@ class PlanejamentoController {
         return pncp.enviarPca(id);
     }
 
+    /** Só o Administrador Geral: exclui o PCA do PNCP. */
+    @PostMapping("/planos/{id}/pncp/exclusao")
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    PncpService.Resultado excluirDoPncp(@PathVariable Long id) {
+        return pncp.excluirPca(id);
+    }
+
+    /** Só o Administrador Geral: acerta o que o GRP guarda sobre a publicação, sem enviar nada. */
+    @PostMapping("/planos/{id}/pncp/correcao")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void corrigirPncp(@PathVariable Long id, @RequestBody PncpController.CorrecaoRequest r) {
+        pncp.corrigirPca(id, r.numero());
+    }
+
     /** Resultado da conferência no portal de um envio que ficou sem confirmação. */
     @PostMapping("/planos/{id}/pncp/envios/{envioId}/conferencia")
     PncpController.EnvioDto conferirEnvio(@PathVariable Long id, @PathVariable Long envioId,

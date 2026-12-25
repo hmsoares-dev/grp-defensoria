@@ -10,11 +10,11 @@ public interface MovimentoExecucaoRepository extends JpaRepository<MovimentoExec
 
     List<MovimentoExecucao> findAllByDespesaIdOrderByDataAscIdAsc(Long despesaId);
 
-    boolean existsByEmpenhoId(Long empenhoId);
+    List<MovimentoExecucao> findAllByEmpenhoId(Long empenhoId);
 
-    boolean existsByNotaLancamentoId(Long notaLancamentoId);
+    List<MovimentoExecucao> findAllByNotaLancamentoId(Long notaLancamentoId);
 
-    boolean existsByProgramacaoDesembolsoId(Long programacaoDesembolsoId);
+    List<MovimentoExecucao> findAllByProgramacaoDesembolsoId(Long programacaoDesembolsoId);
 
-    boolean existsByPagamentoId(Long pagamentoId);
+    List<MovimentoExecucao> findAllByPagamentoId(Long pagamentoId);
 }

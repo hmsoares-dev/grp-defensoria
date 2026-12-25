@@ -4,7 +4,7 @@ import { useQuasar } from 'quasar'
 import { computed, reactive, ref, watch } from 'vue'
 import { ErroApi } from '../../api/cliente'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
-import { useAcesso } from '../inicio/usuario'
+import { useAcesso, useAdministradorGeral } from '../inicio/usuario'
 import { formatarData, formatarMoeda, lerValor } from '../receita/formato'
 import {
   type Aditivo,
@@ -34,6 +34,7 @@ const garantias = useItensApoio('MODALIDADE_GARANTIA')
 const salvar = useSalvarAditivo(() => props.contrato.id)
 const excluir = useExcluirAditivo()
 const podeExcluir = useAcesso('contratos').completo
+const geral = useAdministradorGeral()
 const vigente = computed(() => props.contrato.situacao === 'AGUARDANDO_ORDEM_SERVICO' || props.contrato.situacao === 'EM_EXECUCAO')
 
 type Efeito = 'NENHUM' | 'ACRESCIMO' | 'SUPRESSAO'
@@ -243,12 +244,12 @@ const colunas = colunasOrdenaveis([
       <p class="texto-secundario q-mb-none">
         Termos aditivos (acréscimo, supressão, prorrogação) e reajustes do contrato.
       </p>
-      <div v-if="vigente" class="row q-gutter-sm">
+      <div v-if="vigente || geral" class="row q-gutter-sm">
         <q-btn outline color="primary" icon="sym_r_trending_up" label="Incluir reajuste" @click="abrir(null, 'REAJUSTE')" />
         <q-btn unelevated color="primary" icon="sym_r_add" label="Incluir aditivo" @click="abrir(null, 'ADITIVO')" />
       </div>
     </div>
-    <p v-if="!vigente" class="aviso">
+    <p v-if="!vigente && !geral" class="aviso">
       <q-icon name="sym_r_info" />Contrato encerrado ou rescindido: não recebe novos aditivos nem reajustes.
     </p>
 

@@ -26,6 +26,9 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>os grupos/papéis do login cujo nome é o "código" de um perfil (ex.: ADMINISTRADOR);</li>
  *   <li>a lista grp.acesso.administradores (primeiros administradores, para ninguém ficar trancado do lado de fora).</li>
  * </ol>
+ * O Administrador Geral é o mais restrito: não vem de grupo do login, só do cadastro do usuário (item 1) ou da
+ * lista grp.acesso.administradores-gerais.
+ * <p>
  * Usuário marcado como inativo não acessa nada.
  */
 @Service
@@ -42,15 +45,23 @@ public class ServicoAcesso {
     private final PerfilRepository perfis;
     private final UsuarioRepository usuarios;
     private final Set<String> administradores;
+    private final Set<String> administradoresGerais;
     private final boolean local;
 
     ServicoAcesso(PerfilRepository perfis, UsuarioRepository usuarios, Environment ambiente,
-            @Value("${grp.acesso.administradores:}") List<String> administradores) {
+            @Value("${grp.acesso.administradores:}") List<String> administradores,
+            @Value("${grp.acesso.administradores-gerais:}") List<String> administradoresGerais) {
         this.perfis = perfis;
         this.usuarios = usuarios;
         this.local = ambiente.acceptsProfiles(Profiles.of("local"));
-        this.administradores = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
-        administradores.stream().filter(s -> !s.isBlank()).map(String::strip).forEach(this.administradores::add);
+        this.administradores = logins(administradores);
+        this.administradoresGerais = logins(administradoresGerais);
+    }
+
+    private static Set<String> logins(List<String> lista) {
+        Set<String> logins = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        lista.stream().filter(s -> !s.isBlank()).map(String::strip).forEach(logins::add);
+        return logins;
     }
 
     /** Se dá para simular perfis (só no ambiente local, sem login). */
@@ -83,12 +94,12 @@ public class ServicoAcesso {
             return montar(LOGIN_LOCAL, perfis.findByCodigo("ADMINISTRADOR").stream().toList(), null);
         }
         if (semLogin(autenticacao)) {
-            return new AcessoUsuario(null, List.of(), Map.of(), null);
+            return new AcessoUsuario(null, List.of(), Map.of(), false, null);
         }
         String login = autenticacao.getName();
         Optional<Usuario> cadastro = usuarios.buscarPorLogin(login);
         if (cadastro.isPresent() && !cadastro.get().isAtivo()) {
-            return new AcessoUsuario(login, List.of(), Map.of(), null);
+            return new AcessoUsuario(login, List.of(), Map.of(), false, null);
         }
         Set<String> codigos = new TreeSet<>(papeis(autenticacao));
         if (administradores.contains(login)) {
@@ -98,6 +109,9 @@ public class ServicoAcesso {
         cadastro.ifPresent(u -> dele.addAll(u.getPerfis()));
         if (!codigos.isEmpty()) {
             dele.addAll(perfis.findByCodigoIn(codigos));
+        }
+        if (administradoresGerais.contains(login)) {
+            perfis.findByAdministradorGeralTrue().ifPresent(dele::add);
         }
         return montar(login, dele, null);
     }
@@ -110,7 +124,8 @@ public class ServicoAcesso {
             p.niveis().forEach((area, nivel) -> niveis.merge(area, nivel, Nivel::maior));
         }
         nomes.sort(String.CASE_INSENSITIVE_ORDER);
-        return new AcessoUsuario(login, List.copyOf(nomes), Map.copyOf(niveis), simulacao);
+        return new AcessoUsuario(login, List.copyOf(nomes), Map.copyOf(niveis),
+                lista.stream().anyMatch(Perfil::isAdministradorGeral), simulacao);
     }
 
     private static boolean semLogin(Authentication a) {

@@ -113,6 +113,18 @@ public class ItemProcesso extends EntidadeAuditavel {
     @Column(name = "pncp_resultado_enviado", nullable = false)
     private boolean pncpResultadoEnviado;
 
+    /** Se o item já está na contratação publicada no PNCP. */
+    @Column(name = "pncp_enviado", nullable = false)
+    private boolean pncpEnviado;
+
+    /** Se os dados do item mudaram depois de publicados. */
+    @Column(name = "pncp_dados_pendentes", nullable = false)
+    private boolean pncpDadosPendentes;
+
+    /** Número do resultado no PNCP: sem ele o resultado é incluído; com ele, retificado ou cancelado. */
+    @Column(name = "pncp_resultado_sequencial")
+    private Integer pncpResultadoSequencial;
+
     @OneToMany(mappedBy = "item", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("dataCotacao, id")
     private List<Cotacao> cotacoes = new ArrayList<>();
@@ -136,7 +148,11 @@ public class ItemProcesso extends EntidadeAuditavel {
         this.criterioJulgamento = d.criterioJulgamento() == null ? processo.getCriterioJulgamento() : d.criterioJulgamento();
         this.tipoBeneficio = d.tipoBeneficio() == null ? 4 : d.tipoBeneficio();
         this.orcamentoSigiloso = Boolean.TRUE.equals(d.orcamentoSigiloso());
+        if (quantidadeHomologada != null && quantidadeHomologada.compareTo(quantidade) > 0) {
+            throw new RegraNegocioException(rotulo + "a quantidade não pode ser menor que a homologada. Altere antes o resultado.");
+        }
         recalcular();
+        dadosMudaram();
     }
 
     // ---------- Pesquisa de preços ----------
@@ -176,6 +192,15 @@ public class ItemProcesso extends EntidadeAuditavel {
 
     /** Preço de referência pelo método escolhido; sem cotações válidas, fica vazio. */
     public void recalcular() {
+        BigDecimal antes = valorUnitarioEstimado;
+        calcularEstimado();
+        if (antes == null ? valorUnitarioEstimado != null
+                : valorUnitarioEstimado == null || antes.compareTo(valorUnitarioEstimado) != 0) {
+            dadosMudaram();
+        }
+    }
+
+    private void calcularEstimado() {
         List<BigDecimal> p = precosValidos();
         if (p.isEmpty()) {
             valorUnitarioEstimado = null;
@@ -239,10 +264,66 @@ public class ItemProcesso extends EntidadeAuditavel {
         }
         this.situacao = nova;
         this.pncpResultadoEnviado = false;
+        if (nova == SituacaoItem.EM_ANDAMENTO) {
+            dadosMudaram();
+        }
+    }
+
+    // ---------- PNCP ----------
+
+    private void dadosMudaram() {
+        if (pncpEnviado) {
+            pncpDadosPendentes = true;
+        }
+    }
+
+    /** O PNCP tem o item com os dados atuais. */
+    public void dadosEnviados() {
+        this.pncpEnviado = true;
+        this.pncpDadosPendentes = false;
+    }
+
+    public void dadosAlteradosDuranteEnvio() {
+        this.pncpDadosPendentes = true;
     }
 
     public void resultadoEnviado() {
         this.pncpResultadoEnviado = true;
+    }
+
+    /**
+     * O PNCP guardou um vencedor para o item. Cada item tem um resultado por vez: sem número na resposta, é o que já
+     * estava lá ou o primeiro.
+     *
+     * @param sequencial número que o PNCP deu ao resultado, se veio na resposta
+     */
+    public void resultadoNoPncp(Integer sequencial) {
+        this.pncpResultadoSequencial = sequencial != null ? sequencial
+                : pncpResultadoSequencial != null ? pncpResultadoSequencial : Integer.valueOf(1);
+    }
+
+    public void resultadoCancelado() {
+        this.pncpResultadoSequencial = null;
+        this.pncpResultadoEnviado = false;
+    }
+
+    /** O PNCP ainda mostra um vencedor que o GRP já desfez. */
+    public boolean resultadoACancelar() {
+        return pncpResultadoSequencial != null && situacao != SituacaoItem.HOMOLOGADO;
+    }
+
+    /** A contratação não está mais no PNCP. */
+    public void retiradoDoPncp() {
+        this.pncpEnviado = false;
+        this.pncpDadosPendentes = false;
+        this.pncpResultadoEnviado = false;
+        this.pncpResultadoSequencial = null;
+    }
+
+    /** Se há algo do item a enviar para uma contratação já publicada. */
+    public boolean pendenteNoPncp() {
+        return !pncpEnviado || pncpDadosPendentes || resultadoACancelar()
+                || situacao != SituacaoItem.EM_ANDAMENTO && !pncpResultadoEnviado;
     }
 
     public BigDecimal valorTotalHomologado() {
@@ -338,6 +419,18 @@ public class ItemProcesso extends EntidadeAuditavel {
 
     public LocalDate getDataResultado() {
         return dataResultado;
+    }
+
+    public boolean isPncpEnviado() {
+        return pncpEnviado;
+    }
+
+    public boolean isPncpDadosPendentes() {
+        return pncpDadosPendentes;
+    }
+
+    public Integer getPncpResultadoSequencial() {
+        return pncpResultadoSequencial;
     }
 
     public boolean isPncpResultadoEnviado() {

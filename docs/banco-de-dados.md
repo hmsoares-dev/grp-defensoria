@@ -22,11 +22,23 @@ As migrações ficam em `backend/src/main/resources/db/migration` e rodam sozinh
    depois dotações. Na execução financeira use `TravaExecucao`; em outro módulo que gaste dotação,
    `OrcamentoParaContratos.travarDotacao`.
    O pagamento também gasta o saldo do ateste (`pagamento.ateste_id`): o contrato ou a despesa fica travado enquanto se
-   paga e enquanto se reabre o ateste. O campo só é vazio em pagamentos anteriores à V40.
-7. **Reforço, anulação e estorno:** cada ato é uma linha em `contratos.movimento_execucao`, que nunca se altera nem se
-   exclui. `empenho.valor`, `empenho_mes.valor`, `nota_lancamento.valor`, `programacao_desembolso.valor` e
+   paga e enquanto se reabre o ateste. O campo só é vazio em pagamentos anteriores à V40 e nos que o
+   Administrador Geral liberou antes do ateste (ao atestar a fatura, eles se ligam a ela).
+7. **Reforço, anulação e estorno:** cada ato é uma linha em `contratos.movimento_execucao`, que nunca se altera; só sai
+   quando o Administrador Geral exclui o documento inteiro. `empenho.valor`, `empenho_mes.valor`, `nota_lancamento.valor`, `programacao_desembolso.valor` e
    `pagamento.valor_pago` guardam o valor **vigente**, já com os movimentos: as somas podem usar essas colunas direto.
    O valor original é o vigente menos os reforços mais as anulações, estornos e cancelamentos.
+8. **Travas que o Administrador Geral libera (V42):** toda regra que recusa por situação (mês fechado, falta de ateste,
+   documento com movimento...) e que não seja conta entre documentos deve usar `Liberacao.exigir(Trava.X, ...)` em vez de
+   lançar `RegraNegocioException`. Para os outros perfis o efeito é o mesmo. Para o Administrador Geral, a API responde
+   422 com `liberar`, a tela pede a justificativa e repete o pedido com `X-GRP-Liberar` e `X-GRP-Justificativa`; a
+   liberação fica em `comum.evento_auditoria` (tipo `LIBERACAO`), na mesma transação. O perfil não tem código, para não
+   ser ganho por grupo do login: só outro Administrador Geral dá, ou a propriedade `grp.acesso.administradores-gerais`
+   (logins separados por vírgula), usada para o primeiro.
+   Também são liberáveis: alterar ou reabrir licitação encerrada, alterar itens, ETP, TR e preços fora da preparatória,
+   excluir licitação, excluir ou corrigir publicação no PNCP, alterar receita lançada (`PUT /arrecadacoes/{id}`) e excluir
+   previsão de receita (`DELETE /previsoes-receita/{id}`). A exclusão no PNCP leva a justificativa ao portal (até 255
+   caracteres). `processo_item.pncp_*` guarda o que o PNCP já tem de cada item, para retificar em vez de incluir de novo.
 
 ## Números que não existem
 

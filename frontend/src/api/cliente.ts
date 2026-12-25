@@ -1,4 +1,5 @@
 import { type Conflito, perguntarEdicaoSimultanea, recarregar } from './edicaoSimultanea'
+import { pedirLiberacao } from './liberacao'
 
 /** Erro devolvido pela API (Problem Details), com a mensagem para o usuário e os campos inválidos. */
 export class ErroApi extends Error {
@@ -10,6 +11,8 @@ export class ErroApi extends Error {
   readonly conflito: Conflito | null
   /** Duas gravações no mesmo instante: repetir o pedido traz o aviso completo. */
   readonly repetir: boolean
+  /** Regra que o Administrador Geral pode liberar com justificativa (código para repetir o pedido e nome). */
+  readonly liberar: { codigo: string; regra: string } | null
 
   constructor(
     status: number,
@@ -18,6 +21,7 @@ export class ErroApi extends Error {
     confirmar = false,
     conflito: Conflito | null = null,
     repetir = false,
+    liberar: { codigo: string; regra: string } | null = null,
   ) {
     super(mensagem)
     this.status = status
@@ -25,6 +29,7 @@ export class ErroApi extends Error {
     this.confirmar = confirmar
     this.conflito = conflito
     this.repetir = repetir
+    this.liberar = liberar
   }
 }
 
@@ -35,12 +40,14 @@ async function tratar<T>(resposta: Response, caminho: string): Promise<T> {
     let confirmar = false
     let conflito: Conflito | null = null
     let repetir = false
+    let liberar: ErroApi['liberar'] = null
     try {
       const corpo = await resposta.json()
       if (corpo?.detail) mensagem = corpo.detail
       if (corpo?.campos) campos = corpo.campos
       confirmar = corpo?.confirmar === true
       repetir = corpo?.repetir === true
+      if (corpo?.liberar) liberar = { codigo: corpo.liberar, regra: corpo.regra ?? '' }
       if (corpo?.versaoAtual) {
         conflito = {
           mensagem,
@@ -53,7 +60,7 @@ async function tratar<T>(resposta: Response, caminho: string): Promise<T> {
       // resposta sem corpo JSON
     }
     if (resposta.status === 403) mensagem = 'Seu perfil não permite esta operação.'
-    throw new ErroApi(resposta.status, mensagem, campos, confirmar, conflito, repetir)
+    throw new ErroApi(resposta.status, mensagem, campos, confirmar, conflito, repetir, liberar)
   }
   if (resposta.status === 204) return undefined as T
   return (await resposta.json()) as T
@@ -85,22 +92,47 @@ export async function getJson<T>(caminho: string): Promise<T> {
   return tratar<T>(resposta, caminho)
 }
 
-export async function postJson<T>(caminho: string, corpo: unknown): Promise<T> {
-  const resposta = await fetch(`/api/v1${caminho}`, {
-    method: 'POST',
-    headers: cabecalhos({ 'Content-Type': 'application/json' }),
-    body: JSON.stringify(corpo),
+/**
+ * Toda gravação passa por aqui. Para o Administrador Geral, a API devolve o que uma regra impediria e a pessoa decide
+ * se libera, com justificativa; o mesmo pedido é então repetido. Uma gravação pode esbarrar em mais de uma regra: cada
+ * uma é perguntada. Para os outros perfis a API só recusa.
+ */
+async function comLiberacao<T>(enviar: (extra: Record<string, string>) => Promise<T>): Promise<T> {
+  const liberadas: string[] = []
+  let justificativa = ''
+  for (;;) {
+    try {
+      return await enviar(
+        liberadas.length ? { 'X-GRP-Liberar': liberadas.join(','), 'X-GRP-Justificativa': encodeURIComponent(justificativa) } : {},
+      )
+    } catch (e) {
+      if (!(e instanceof ErroApi) || !e.liberar || liberadas.includes(e.liberar.codigo)) throw e
+      const resposta = await pedirLiberacao({ regra: e.liberar.regra, mensagem: e.message, justificativa })
+      if (resposta === null) throw new ErroApi(e.status, 'Nada foi gravado: você não liberou a regra.')
+      liberadas.push(e.liberar.codigo)
+      justificativa = resposta
+    }
+  }
+}
+
+export function postJson<T>(caminho: string, corpo: unknown): Promise<T> {
+  return comLiberacao(async (extra) => {
+    const resposta = await fetch(`/api/v1${caminho}`, {
+      method: 'POST',
+      headers: cabecalhos({ 'Content-Type': 'application/json', ...extra }),
+      body: JSON.stringify(corpo),
+    })
+    return tratar<T>(resposta, caminho)
   })
-  return tratar<T>(resposta, caminho)
 }
 
 /** Versão a mandar quando a tela abriu um cadastro que ainda não existia e o PUT inclui ou altera. */
 export const VERSAO_NOVA = 'novo'
 
-async function put<T>(caminho: string, corpo: unknown, versao: string | null): Promise<T> {
-  const extra: Record<string, string> = { 'Content-Type': 'application/json' }
-  if (versao) extra['X-GRP-Versao'] = versao
-  const resposta = await fetch(`/api/v1${caminho}`, { method: 'PUT', headers: cabecalhos(extra), body: JSON.stringify(corpo) })
+async function put<T>(caminho: string, corpo: unknown, versao: string | null, extra: Record<string, string>): Promise<T> {
+  const proprios: Record<string, string> = { 'Content-Type': 'application/json', ...extra }
+  if (versao) proprios['X-GRP-Versao'] = versao
+  const resposta = await fetch(`/api/v1${caminho}`, { method: 'PUT', headers: cabecalhos(proprios), body: JSON.stringify(corpo) })
   return tratar<T>(resposta, caminho)
 }
 
@@ -115,7 +147,7 @@ export async function putJson<T>(caminho: string, corpo: unknown, versao: string
   let repetiu = false
   for (;;) {
     try {
-      return await put<T>(caminho, corpo, atual)
+      return await comLiberacao((extra) => put<T>(caminho, corpo, atual, extra))
     } catch (e) {
       if (!(e instanceof ErroApi) || !atual) throw e
       if (e.repetir && !repetiu) {
@@ -134,13 +166,17 @@ export async function putJson<T>(caminho: string, corpo: unknown, versao: string
   }
 }
 
-export async function deleteJson(caminho: string): Promise<void> {
-  const resposta = await fetch(`/api/v1${caminho}`, { method: 'DELETE', headers: cabecalhos() })
-  return tratar<void>(resposta, caminho)
+export function deleteJson(caminho: string): Promise<void> {
+  return comLiberacao(async (extra) => {
+    const resposta = await fetch(`/api/v1${caminho}`, { method: 'DELETE', headers: cabecalhos(extra) })
+    return tratar<void>(resposta, caminho)
+  })
 }
 
 /** Envio de arquivo (multipart). O navegador monta o Content-Type com o boundary. */
-export async function postForm<T>(caminho: string, corpo: FormData): Promise<T> {
-  const resposta = await fetch(`/api/v1${caminho}`, { method: 'POST', headers: cabecalhos(), body: corpo })
-  return tratar<T>(resposta, caminho)
+export function postForm<T>(caminho: string, corpo: FormData): Promise<T> {
+  return comLiberacao(async (extra) => {
+    const resposta = await fetch(`/api/v1${caminho}`, { method: 'POST', headers: cabecalhos(extra), body: corpo })
+    return tratar<T>(resposta, caminho)
+  })
 }

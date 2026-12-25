@@ -3,9 +3,9 @@ import { useQuasar } from 'quasar'
 import { computed, reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
 import { useRegistroAberto } from '../../api/registroAberto'
-import { useAcesso } from '../inicio/usuario'
+import { useAcesso, useAdministradorGeral } from '../inicio/usuario'
 import { formatarData, hojeIso } from '../receita/formato'
-import { type Fase, PARECERES, type Processo, rotulos, SITUACOES_PROCESSO, type SituacaoProcesso, useAcaoProcesso } from './licitacoes'
+import { encerrado, type Fase, PARECERES, type Processo, rotulos, SITUACOES_PROCESSO, type SituacaoProcesso, useAcaoProcesso } from './licitacoes'
 
 /** Fase preparatória (parecer, orçamento, autorização), andamento das fases e encerramento. */
 const props = defineProps<{ processo: Processo }>()
@@ -13,12 +13,17 @@ const emit = defineEmits<{ irPara: [aba: string] }>()
 const $q = useQuasar()
 const acao = useAcaoProcesso(() => props.processo.resumo.id)
 const pode = useAcesso('licitacoes')
+const geral = useAdministradorGeral()
 const erro = ref<string | null>(null)
 const aviso = ref<string | null>(null)
 
 const p = computed(() => props.processo)
 const emAndamento = computed(() => p.value.resumo.situacao === 'EM_ANDAMENTO')
 const editavel = computed(() => pode.editar.value && emAndamento.value)
+/** O Administrador Geral corrige a preparatória em qualquer fase; suspenso, só depois de retomar. */
+const preparatoriaEditavel = computed(
+  () => pode.editar.value && (geral.value ? p.value.resumo.situacao !== 'SUSPENSA' : emAndamento.value),
+)
 const bloqueios = computed(() => p.value.pendencias.filter((x) => x.bloqueia))
 
 async function executar(caminho: string, corpo?: unknown, sucesso?: string) {
@@ -90,6 +95,19 @@ function voltar() {
   }).onOk((observacao: string) => executar('/fase/volta', { fase: anterior.fase, observacao }, 'Fase desfeita.'))
 }
 
+/** Só o Administrador Geral: o processo encerrado volta a andar a partir da fase escolhida. */
+const reabrindo = ref(false)
+const reabertura = reactive<{ fase: Fase | null; observacao: string }>({ fase: null, observacao: '' })
+function abrirReabertura() {
+  const seq = p.value.sequencia.filter((s) => s.fase !== 'ENCERRADA')
+  Object.assign(reabertura, { fase: seq[seq.length - 1]?.fase ?? null, observacao: '' })
+  erro.value = null
+  reabrindo.value = true
+}
+async function reabrir() {
+  if (await executar('/fase/volta', reabertura, 'Processo reaberto.')) reabrindo.value = false
+}
+
 function suspender() {
   $q.dialog({
     title: 'Suspender o processo?',
@@ -145,6 +163,16 @@ async function encerrar() {
         label="Retomar"
         @click="executar('/retomada', undefined, 'Processo retomado.')"
       />
+      <q-btn
+        v-if="geral && encerrado(p)"
+        class="q-ml-md"
+        outline
+        dense
+        color="primary"
+        icon="sym_r_lock_open"
+        label="Reabrir processo"
+        @click="abrirReabertura"
+      />
     </div>
 
     <!-- Pendências -->
@@ -158,9 +186,9 @@ async function encerrar() {
     </div>
 
     <!-- Preparatória -->
-    <div v-if="p.resumo.fase === 'PREPARATORIA'" class="bloco">
+    <div v-if="p.resumo.fase === 'PREPARATORIA' || geral" class="bloco">
       <h3 class="subtitulo">Fase preparatória (Lei 14.133, arts. 18, 53 e 72)</h3>
-      <fieldset :disabled="!editavel" class="campos">
+      <fieldset :disabled="!preparatoriaEditavel" class="campos">
         <div class="row q-col-gutter-md">
           <q-input v-model="prep.parecerJuridicoData" class="col-6 col-md-3" type="date" stack-label label="Parecer jurídico em" outlined dense />
           <q-select
@@ -186,7 +214,7 @@ async function encerrar() {
           <q-input v-model="prep.autorizacaoAutoridade" class="col-6 col-md-9" label="Autoridade que autorizou" outlined dense />
         </div>
       </fieldset>
-      <div v-if="editavel" class="row justify-end q-mt-sm">
+      <div v-if="preparatoriaEditavel" class="row justify-end q-mt-sm">
         <q-btn outline color="primary" icon="sym_r_save" label="Salvar fase preparatória" @click="salvarPreparatoria" />
       </div>
     </div>
@@ -246,6 +274,36 @@ async function encerrar() {
         </q-timeline-entry>
       </q-timeline>
     </div>
+
+    <q-dialog v-model="reabrindo">
+      <q-card style="width: 480px">
+        <q-card-section><div class="text-h6">Reabrir o processo</div></q-card-section>
+        <q-card-section class="q-gutter-y-md">
+          <q-select
+            v-model="reabertura.fase"
+            :options="p.sequencia.filter((s) => s.fase !== 'ENCERRADA').map((s) => ({ value: s.fase, label: s.nome }))"
+            label="Voltar para a fase"
+            emit-value
+            map-options
+            outlined
+            dense
+          />
+          <q-input v-model="reabertura.observacao" type="textarea" autogrow label="Motivo *" outlined />
+          <p v-if="erro" role="alert" class="texto-alerta q-mb-none">{{ erro }}</p>
+        </q-card-section>
+        <q-card-actions align="right">
+          <q-btn v-close-popup outline color="primary" label="Cancelar" />
+          <q-btn
+            unelevated
+            color="primary"
+            label="Reabrir"
+            :disable="!reabertura.fase || !reabertura.observacao.trim()"
+            :loading="acao.isPending.value"
+            @click="reabrir"
+          />
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
 
     <q-dialog v-model="encerrando">
       <q-card style="min-width: 460px">

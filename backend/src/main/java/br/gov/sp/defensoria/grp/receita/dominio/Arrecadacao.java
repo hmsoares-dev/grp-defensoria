@@ -1,7 +1,9 @@
 package br.gov.sp.defensoria.grp.receita.dominio;
 
 import br.gov.sp.defensoria.grp.comum.EntidadeAuditavel;
+import br.gov.sp.defensoria.grp.comum.Liberacao;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
+import br.gov.sp.defensoria.grp.comum.Trava;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestora;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -101,6 +103,22 @@ public class Arrecadacao extends EntidadeAuditavel {
         this.historico = historico;
     }
 
+    /** Corrige os dados da receita já lançada (só o Administrador Geral; os valores antigos ficam na trilha de auditoria). */
+    public void alterar(UnidadeGestora unidadeGestora, LocalDate dataCredito, int competencia, NaturezaReceita natureza,
+                        FonteRecurso fonte, BigDecimal valor, TipoDocumento tipoDocumento, String numeroDocumento,
+                        String historico) {
+        this.unidadeGestora = unidadeGestora;
+        this.dataCredito = dataCredito;
+        this.exercicio = (short) dataCredito.getYear();
+        this.competencia = (short) competencia;
+        this.natureza = natureza;
+        this.fonte = fonte;
+        this.valor = valor;
+        this.tipoDocumento = tipoDocumento;
+        this.numeroDocumento = numeroDocumento;
+        this.historico = historico;
+    }
+
     /** Estorna o lançamento. O registro continua na base, marcado como estornado, para auditoria. */
     public void estornar(String motivo, String usuario, Instant quando) {
         if (situacao == SituacaoArrecadacao.EXCLUIDA) {
@@ -128,7 +146,10 @@ public class Arrecadacao extends EntidadeAuditavel {
             throw new RegraNegocioException("Esta receita já foi excluída.");
         }
         if (situacao == SituacaoArrecadacao.ESTORNADA) {
-            throw new RegraNegocioException("Esta receita já foi estornada e está fora dos totais. Ela não pode ser excluída.");
+            Liberacao.exigir(Trava.RECEITA_ESTORNADA, Trava.RECEITA_ESTORNADA.area(),
+                    "Esta receita já foi estornada e está fora dos totais. Ela não pode ser excluída.",
+                    "Esta receita já foi estornada e está fora dos totais. Excluída, ela sai das telas e fica só no "
+                            + "histórico de exclusões.");
         }
         if (motivo == null || motivo.isBlank()) {
             throw new RegraNegocioException("Informe o motivo da exclusão.");

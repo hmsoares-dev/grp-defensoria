@@ -884,6 +884,9 @@ export function useInstrumentos(processoId: MaybeRefOrGetter<number>) {
   })
 }
 
+/** Processo que já terminou (homologado, deserto, fracassado, revogado ou anulado). */
+export const encerrado = (p: Processo) => !['EM_ANDAMENTO', 'SUSPENSA'].includes(p.resumo.situacao)
+
 // ---------- PNCP ----------
 
 export interface Operacao {
@@ -964,6 +967,16 @@ export function useTodosEnvios() {
 
 export function useEnviarPncp(base: MaybeRefOrGetter<string>) {
   return useMudanca(() => postJson<ResultadoEnvio>(`${toValue(base)}/pncp`, {}))
+}
+
+/** Só o Administrador Geral: exclui a publicação ou um documento do PNCP ("/pncp/exclusao", "/pncp/arquivos/1/exclusao"). */
+export function useExcluirDoPncp(base: MaybeRefOrGetter<string>) {
+  return useMudanca((caminho: string) => postJson<ResultadoEnvio>(`${toValue(base)}${caminho}`, {}))
+}
+
+/** Só o Administrador Geral: acerta o número da publicação guardado no GRP (null = não está no PNCP), sem enviar nada. */
+export function useCorrigirPncp(base: MaybeRefOrGetter<string>) {
+  return useMudanca((d: { ano: number | null; numero: number | null }) => postJson<void>(`${toValue(base)}/pncp/correcao`, d))
 }
 
 export function useConferirEnvio(base: MaybeRefOrGetter<string>) {

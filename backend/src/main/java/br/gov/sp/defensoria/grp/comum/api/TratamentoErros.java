@@ -2,6 +2,7 @@ package br.gov.sp.defensoria.grp.comum.api;
 
 import br.gov.sp.defensoria.grp.comum.ConfirmacaoNecessariaException;
 import br.gov.sp.defensoria.grp.comum.EdicaoSimultaneaException;
+import br.gov.sp.defensoria.grp.comum.LiberacaoNecessariaException;
 import br.gov.sp.defensoria.grp.comum.RecursoNaoEncontradoException;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
 import java.sql.SQLException;
@@ -39,6 +40,15 @@ class TratamentoErros extends ResponseEntityExceptionHandler {
     @ExceptionHandler(RegraNegocioException.class)
     ProblemDetail regra(RegraNegocioException e) {
         return problema(HttpStatus.UNPROCESSABLE_CONTENT, "Regra de negócio", e.getMessage());
+    }
+
+    /** O Administrador Geral pode passar por cima: a tela pede a justificativa e repete o pedido. */
+    @ExceptionHandler(LiberacaoNecessariaException.class)
+    ProblemDetail liberacao(LiberacaoNecessariaException e) {
+        ProblemDetail p = regra(e);
+        p.setProperty("liberar", e.getTrava().name());
+        p.setProperty("regra", e.getTrava().nome());
+        return p;
     }
 
     /** Parece engano, mas é permitido: a tela pergunta e, se for o caso, repete o pedido confirmado. */

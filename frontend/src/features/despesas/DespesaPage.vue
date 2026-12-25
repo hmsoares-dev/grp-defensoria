@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import AbaAnexos from '../contratos/AbaAnexos.vue'
+import BotaoExcluirOrigem from '../contratos/BotaoExcluirOrigem.vue'
 import AbaExecucao from '../contratos/AbaExecucao.vue'
 import { formatarData, formatarMoeda } from '../receita/formato'
 import { type Despesa, origemDaDespesa, SITUACOES_DESPESA, useDespesa } from './despesas'
@@ -37,9 +38,12 @@ if (router.currentRoute.value.query.salvo === '1') {
     <header>
       <q-btn flat dense no-caps color="primary" icon="sym_r_arrow_back" label="Voltar para a pesquisa" to="/despesas" />
       <p class="sobretitulo q-mt-sm">Despesa sem contrato</p>
-      <h1 class="titulo-pagina">
-        {{ id ? (despesa ? `Processo ${despesa.processoAdministrativo}` : 'Despesa sem contrato') : 'Nova despesa sem contrato' }}
-      </h1>
+      <div class="row items-center justify-between">
+        <h1 class="titulo-pagina">
+          {{ id ? (despesa ? `Processo ${despesa.processoAdministrativo}` : 'Despesa sem contrato') : 'Nova despesa sem contrato' }}
+        </h1>
+        <BotaoExcluirOrigem v-if="origem" :base="origem.base" rotulo="Excluir despesa" lista="/despesas" />
+      </div>
     </header>
 
     <p v-if="id && consulta.isPending.value" class="texto-secundario">Carregando…</p>

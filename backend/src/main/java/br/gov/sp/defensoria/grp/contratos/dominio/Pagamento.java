@@ -22,7 +22,7 @@ public class Pagamento extends EntidadeAuditavel {
     @JoinColumn(name = "programacao_desembolso_id", updatable = false)
     private ProgramacaoDesembolso programacaoDesembolso;
 
-    /** Ateste da fatura paga. Vazio só nos pagamentos anteriores à V40. */
+    /** Ateste da fatura paga. Vazio nos pagamentos anteriores à V40 e nos liberados pelo Administrador Geral. */
     @Column(name = "ateste_id")
     private Long atesteId;
 
@@ -76,11 +76,17 @@ public class Pagamento extends EntidadeAuditavel {
 
     public Pagamento(ProgramacaoDesembolso pd, Dados d) {
         this.programacaoDesembolso = pd;
-        definir(d);
+        definir(d, BigDecimal.ZERO);
     }
 
-    public void alterar(Dados d) {
-        definir(d);
+    /** @param estornado total já estornado deste pagamento, que continua fora do valor pago */
+    public void alterar(Dados d, BigDecimal estornado) {
+        definir(d, estornado);
+    }
+
+    /** Liga o pagamento à fatura atestada depois, ou desliga (null) quando o ateste é excluído. */
+    public void ligarAteste(Long atesteId) {
+        this.atesteId = atesteId;
     }
 
     /** Estorno, no todo ou em parte: diminui o valor vigente. */
@@ -88,10 +94,14 @@ public class Pagamento extends EntidadeAuditavel {
         this.valorPago = valorPago.subtract(m.getValor());
     }
 
-    private void definir(Dados d) {
+    private void definir(Dados d, BigDecimal estornado) {
         BigDecimal desc = d.desconto() == null ? BigDecimal.ZERO : d.desconto();
         if (desc.compareTo(d.valorDocumento()) >= 0) {
             throw new RegraNegocioException("O desconto precisa ser menor que o valor do documento.");
+        }
+        BigDecimal vigente = d.valorDocumento().subtract(desc).subtract(estornado);
+        if (vigente.signum() < 0) {
+            throw new RegraNegocioException("Este pagamento já teve estorno maior que o novo valor.");
         }
         if ((d.parcela() == null) != (d.totalParcelas() == null)) {
             throw new RegraNegocioException("Informe a parcela e o total de parcelas (ou nenhum dos dois).");
@@ -115,7 +125,7 @@ public class Pagamento extends EntidadeAuditavel {
         this.totalParcelas = d.totalParcelas() == null ? null : d.totalParcelas().shortValue();
         this.valorDocumento = d.valorDocumento();
         this.desconto = desc;
-        this.valorPago = d.valorDocumento().subtract(desc);
+        this.valorPago = vigente;
         this.recolhePrevidencia = d.recolhePrevidencia();
         this.ordemBancaria = Fornecedor.vazioComoNulo(d.ordemBancaria());
         this.observacao = Fornecedor.vazioComoNulo(d.observacao());

@@ -110,6 +110,11 @@ public class ItemAlteracao {
         this.dotacao = nova;
     }
 
+    /** Ao reabrir a alteração, a dotação que ela criou deixa de existir. */
+    public void dotacaoDesfeita() {
+        this.dotacao = null;
+    }
+
     public void alterarValor(BigDecimal novo) {
         alteracao.exigirRascunho();
         this.valor = exigirPositivo(novo);

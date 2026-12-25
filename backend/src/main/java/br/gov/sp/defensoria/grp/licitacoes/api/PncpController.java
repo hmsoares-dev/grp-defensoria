@@ -50,6 +50,10 @@ class PncpController {
         }
     }
 
+    /** Número da publicação no portal; vazio, o GRP passa a tratar como não publicado. */
+    record CorrecaoRequest(Integer ano, Integer numero) {
+    }
+
     record UnidadeDto(Long unidadeGestoraId, String cnpjOrgao, String codigoUnidade, Versao versao) {
         static UnidadeDto de(UnidadePncp u) {
             return new UnidadeDto(u.getUnidadeGestoraId(), u.getCnpjOrgao(), u.getCodigoUnidade(), Versao.de(u));

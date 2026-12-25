@@ -215,6 +215,11 @@ public class ItemPca extends EntidadeAuditavel {
         this.pncpSituacao = excluido ? SituacaoPncpItem.EXCLUIDO : SituacaoPncpItem.ENVIADO;
     }
 
+    /** O plano não está mais no PNCP: o item volta a ser inédito para ele. */
+    public void retiradoDoPncp() {
+        this.pncpSituacao = SituacaoPncpItem.NAO_ENVIADO;
+    }
+
     public Pca getPca() {
         return pca;
     }

@@ -84,7 +84,7 @@ public class DotacaoInicial extends EntidadeAuditavel {
     public DotacaoInicial(Loa loa, UnidadeGestora unidadeGestora, ClassificacaoDespesa funcao,
                           ClassificacaoDespesa subfuncao, ClassificacaoDespesa programa, ClassificacaoDespesa acao,
                           ClassificacaoDespesa natureza, Long fonteId, BigDecimal valor) {
-        loa.exigirEmElaboracao();
+        loa.exigirAlteravel();
         exigirTipos(funcao, subfuncao, programa, acao, natureza);
         this.loa = loa;
         this.unidadeGestora = unidadeGestora;
@@ -98,7 +98,7 @@ public class DotacaoInicial extends EntidadeAuditavel {
     }
 
     public void alterarValor(BigDecimal novo) {
-        loa.exigirEmElaboracao();
+        loa.exigirAlteravel();
         this.valor = exigirPositivo(novo);
     }
 

@@ -1,5 +1,6 @@
 package br.gov.sp.defensoria.grp.comum.auditoria;
 
+import br.gov.sp.defensoria.grp.comum.Liberacao;
 import br.gov.sp.defensoria.grp.comum.acesso.Area;
 import br.gov.sp.defensoria.grp.comum.acesso.ServicoAcesso;
 import java.sql.Connection;
@@ -78,7 +79,7 @@ public class RegistroAuditoria {
             ps.setString(6, limitar(e.tabela(), 80));
             ps.setString(7, limitar(e.registroId(), 40));
             ps.setString(8, limitar(e.descricao(), 500));
-            ps.setString(9, limitar(e.motivo(), 2000));
+            ps.setString(9, limitar(e.motivo() != null ? e.motivo() : Liberacao.justificativaUsada(), 2000));
             if (e.alteracoes() == null || e.alteracoes().isEmpty()) {
                 ps.setNull(10, Types.VARCHAR);
             } else {
