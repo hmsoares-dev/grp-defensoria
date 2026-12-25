@@ -14,8 +14,8 @@ import java.util.Map;
 import org.springframework.stereotype.Component;
 
 /**
- * Receita realizada de um exercício: o que entrou menos os estornos, restituições e deduções, cada um na própria
- * data. Sem excluídas e sem as transferências do Tesouro, que são somadas à parte.
+ * Receita realizada de um exercício: o que entrou menos os estornos, restituições e deduções, cada um na data em que
+ * conta. Sem excluídas e sem as transferências do Tesouro, que são somadas à parte.
  */
 @Component
 public class RealizadoPorClassificacao {
@@ -60,7 +60,7 @@ public class RealizadoPorClassificacao {
             """;
     private static final String SAIDAS = """
              FROM MovimentoReceita m JOIN m.arrecadacao a
-            WHERE m.exercicio = :exercicio AND m.data <= :ate
+            WHERE m.exercicio = :exercicio AND m.dataEfeito <= :ate AND m.diminuiReceita
               AND a.tipo = :tipo AND a.situacao IN :validas
               AND (:ug IS NULL OR a.unidadeGestora.id = :ug)
             """;

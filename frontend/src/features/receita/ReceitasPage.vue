@@ -8,6 +8,7 @@ import DialogoMovimento from './DialogoMovimento.vue'
 import {
   type Arrecadacao,
   type Filtro,
+  competenciaMovimento,
   nomeMovimento,
   opcoes,
   type PaginaMovimentos,
@@ -234,7 +235,7 @@ const colunasSaidas = colunasOrdenaveis([
           <template #body="{ row: s }: { row: Saida }">
             <q-tr>
               <q-td class="text-no-wrap">{{ formatarData(s.movimento.data) }}</q-td>
-              <q-td>{{ MESES[s.movimento.competencia - 1]?.slice(0, 3) }}</q-td>
+              <q-td>{{ competenciaMovimento(s.movimento) }}</q-td>
               <q-td>{{ nomeMovimento(s.movimento.tipo, s.lancamento.tipo) }}</q-td>
               <q-td class="text-no-wrap">{{ formatarData(s.lancamento.dataCredito) }}</q-td>
               <q-td class="codigo" :title="s.lancamento.unidadeGestora.descricao">{{ s.lancamento.unidadeGestora.codigo }}</q-td>

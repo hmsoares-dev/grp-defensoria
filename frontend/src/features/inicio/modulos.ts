@@ -295,6 +295,7 @@ export const MODULOS: Record<ChaveModulo, Modulo> = {
           itemTabela('MODULO'),
           itemTabela('STATUS'),
           { id: 'tabelas.periodos-vigencia', para: '/tabelas/periodos-vigencia', rotulo: 'Períodos de vigência', icone: 'sym_r_notifications_active' },
+          { id: 'tabelas.regras-sistema', para: '/tabelas/regras-sistema', rotulo: 'Regras do sistema', icone: 'sym_r_rule_settings' },
         ],
       },
       {

@@ -118,9 +118,10 @@ public class Arrecadacao extends EntidadeAuditavel {
      * Registra um estorno, uma restituição ou uma dedução, no todo ou em parte. O valor recebido não muda; o
      * lançamento novo é que diminui os totais, na data e na competência dele.
      *
+     * @param efeito onde conta, se a receita for de ano anterior
      * @param soTemEstornos se nenhuma restituição ou dedução foi lançada antes
      */
-    public MovimentoReceita movimentar(MovimentoReceita.Dados d, boolean soTemEstornos, String usuario, Instant quando) {
+    public MovimentoReceita movimentar(MovimentoReceita.Dados d, EfeitoAnoAnterior efeito, boolean soTemEstornos, String usuario, Instant quando) {
         if (situacao == SituacaoArrecadacao.EXCLUIDA) {
             throw new RegraNegocioException("Esta receita foi excluída.");
         }
@@ -137,7 +138,7 @@ public class Arrecadacao extends EntidadeAuditavel {
             throw new RegraNegocioException("O valor passa do que resta desta receita ("
                     + NumberFormat.getCurrencyInstance(Locale.of("pt", "BR")).format(getValorLiquido()) + ").");
         }
-        MovimentoReceita m = new MovimentoReceita(this, d);
+        MovimentoReceita m = new MovimentoReceita(this, d, efeito);
         // estornada é só a que foi desfeita por inteiro; restituição ou dedução total não apaga que a receita existiu
         if (d.tipo() == MovimentoReceita.Tipo.ESTORNO && soTemEstornos && d.valor().compareTo(getValorLiquido()) == 0) {
             this.situacao = SituacaoArrecadacao.ESTORNADA;

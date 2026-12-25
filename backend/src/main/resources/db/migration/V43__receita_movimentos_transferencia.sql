@@ -18,6 +18,9 @@ CREATE TABLE receita.movimento_receita (
     exercicio         SMALLINT      NOT NULL,
     competencia       SMALLINT      NOT NULL CHECK (competencia BETWEEN 1 AND 12),
     data_movimento    DATE          NOT NULL,
+    -- data em que conta nos totais: a do movimento ou, conforme a regra do sistema, o fim do ano da receita
+    data_efeito       DATE          NOT NULL,
+    diminui_receita   BOOLEAN       NOT NULL DEFAULT TRUE,
     valor             NUMERIC(15,2) NOT NULL CHECK (valor > 0),
     numero_documento  VARCHAR(60),
     motivo            VARCHAR(500)  NOT NULL,
@@ -26,7 +29,7 @@ CREATE TABLE receita.movimento_receita (
     alterado_em       TIMESTAMPTZ,
     alterado_por      VARCHAR(100),
     versao            BIGINT        NOT NULL DEFAULT 0,
-    CONSTRAINT ck_movimento_receita_exercicio CHECK (exercicio = EXTRACT(YEAR FROM data_movimento))
+    CONSTRAINT ck_movimento_receita_exercicio CHECK (exercicio = EXTRACT(YEAR FROM data_efeito))
 );
 CREATE INDEX ix_movimento_receita_arrecadacao ON receita.movimento_receita (arrecadacao_id);
 CREATE INDEX ix_movimento_receita_periodo ON receita.movimento_receita (exercicio, competencia);
@@ -34,8 +37,8 @@ CREATE INDEX ix_movimento_receita_periodo ON receita.movimento_receita (exercici
 -- Estornos antigos: até aqui a receita estornada saía dos totais no próprio mês dela. O lançamento é criado com a
 -- data e a competência da receita, para que nenhum total já fechado mude. Quem registrou e quando ficam preservados.
 INSERT INTO receita.movimento_receita
-    (arrecadacao_id, tipo, exercicio, competencia, data_movimento, valor, motivo, criado_em, criado_por)
-SELECT id, 'ESTORNO', exercicio, competencia, data_credito, valor,
+    (arrecadacao_id, tipo, exercicio, competencia, data_movimento, data_efeito, valor, motivo, criado_em, criado_por)
+SELECT id, 'ESTORNO', exercicio, competencia, data_credito, data_credito, valor,
        COALESCE(motivo_estorno, 'Estorno anterior, sem motivo registrado'),
        COALESCE(estornado_em, now()), COALESCE(estornado_por, 'migracao')
 FROM receita.arrecadacao WHERE situacao = 'ESTORNADA';

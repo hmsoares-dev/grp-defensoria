@@ -52,6 +52,8 @@ npm run dev
 
 ## Padrões de tela
 
+- **Regras ajustáveis:** toda regra de negócio nova que possa mudar entra em Tabelas → Regras do sistema, com data de
+  início, data de fim e histórico (enum `RegraSistema`; veja a regra 9 de `docs/banco-de-dados.md`).
 - **Tabelas ordenáveis pelo cabeçalho:** toda tabela de registros, existente ou nova, ordena ao clicar no
   título da coluna (crescente, decrescente, ordem original). Use `colunasOrdenaveis` nas `q-table` e
   `ThOrdenavel` + `useOrdenacao` nas tabelas montadas à mão. Detalhes e exceções em `docs/padrao-tabelas.md`.
@@ -78,7 +80,7 @@ cd frontend && npm test          # componentes Vue (Vitest)
 | Obras | `/obras` | Cadastro no padrão TCE-SP, FARO, termo aditivo, cronograma, medições, diário, recebimento e arquivos JSON do Audesp |
 | Frota | `/frota` | Atestados das Unidades, veículos, revisões e reparos, painel do DIM |
 | Imóveis e Unidades | `/imoveis` | Locações, contas, AVCB/alvarás, vistorias, gastos de adaptação e custo por Unidade |
-| Tabelas | `/tabelas` | Unidades Gestoras, naturezas, fontes, classificações do orçamento e listas de apoio |
+| Tabelas | `/tabelas` | Unidades Gestoras, naturezas, fontes, classificações do orçamento, listas de apoio e regras do sistema |
 | Perfis | `/perfis` | Perfis de acesso e usuários |
 | Auditoria | `/auditoria` | Trilha de alterações, estornos, exclusões e mudanças de perfil de todos os módulos |
 

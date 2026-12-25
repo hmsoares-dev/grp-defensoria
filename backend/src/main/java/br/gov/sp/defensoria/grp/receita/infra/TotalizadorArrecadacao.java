@@ -38,6 +38,7 @@ public class TotalizadorArrecadacao {
         var receita = raiz.get("arrecadacao");
         q.select(cb.coalesce(cb.sum(raiz.<BigDecimal>get("valor")), BigDecimal.ZERO))
                 .where(filtro.toPredicate(raiz, q, cb), cb.equal(receita.get("tipo"), tipo),
+                        cb.isTrue(raiz.get("diminuiReceita")),
                         receita.get("situacao").in(SituacaoArrecadacao.CONTAM_NOS_TOTAIS));
         return em.createQuery(q).getSingleResult();
     }

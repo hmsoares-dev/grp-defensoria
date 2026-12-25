@@ -1,6 +1,7 @@
 import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, type MaybeRefOrGetter, toValue } from 'vue'
 import { getJson, postJson } from '../../api/cliente'
+import { MESES } from './formato'
 
 export interface Ref {
   id: number
@@ -59,6 +60,8 @@ export interface Movimento {
   data: string
   exercicio: number
   competencia: number
+  /** Falso quando a regra do sistema mandou só registrar, sem mexer nos totais. */
+  diminuiReceita: boolean
   valor: number
   numeroDocumento: string | null
   motivo: string
@@ -269,6 +272,13 @@ export function useExclusoes(pagina: MaybeRefOrGetter<number>) {
 /** Código da natureza ou, na transferência do Tesouro, o nome dela. */
 export function textoNatureza(a: Arrecadacao) {
   return a.natureza?.codigo ?? 'Transferência do Tesouro'
+}
+
+/** Mês em que conta nos totais; com o ano, quando não é o da data. */
+export function competenciaMovimento(m: Movimento) {
+  if (!m.diminuiReceita) return 'Não conta'
+  const mes = MESES[m.competencia - 1]?.slice(0, 3) ?? ''
+  return Number(m.data.slice(0, 4)) === m.exercicio ? mes : `${mes}/${m.exercicio}`
 }
 
 /** Opção de q-select a partir de um registro de classificação. */

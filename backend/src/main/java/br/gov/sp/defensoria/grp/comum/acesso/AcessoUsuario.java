@@ -1,5 +1,6 @@
 package br.gov.sp.defensoria.grp.comum.acesso;
 
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -23,6 +24,11 @@ public record AcessoUsuario(String login, List<String> perfis, Map<Area, Nivel> 
     /** Se tem o nível em pelo menos uma das áreas (ex.: empenho é de Contratos e de Despesa sem contrato). */
     public boolean podeEmAlguma(Collection<Area> areas, Nivel exigido) {
         return areas.stream().anyMatch(a -> pode(a, exigido));
+    }
+
+    /** Acesso completo a todos os módulos e tarefas: Administrador ou Administrador Geral. */
+    public boolean administrador() {
+        return Arrays.stream(Area.values()).allMatch(a -> pode(a, Nivel.COMPLETO));
     }
 
     public boolean temAlgumAcesso() {

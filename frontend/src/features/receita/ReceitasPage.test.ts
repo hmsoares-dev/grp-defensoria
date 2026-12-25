@@ -74,6 +74,32 @@ describe('ReceitasPage', () => {
     expect(await screen.findByText(/Registrado: Estorno de R\$.234,56/)).toBeInTheDocument()
   })
 
+  it('em ano diferente do da receita, explica a regra do sistema e não pede o mês que ela já define', async () => {
+    const opcao = { valor: 'ANO_DA_RECEITA', nome: 'Ano da receita', explicacao: 'O valor sai em dezembro do ano da receita.' }
+    const antiga = { ...receita, exercicio: 2025, dataCredito: '2025-11-10' }
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      const u = String(url)
+      if (u.startsWith('/api/v1/arrecadacoes?')) {
+        return new Response(JSON.stringify({ itens: [antiga], total: 1, pagina: 0, tamanho: 20, totalValor: 0, ...totais }))
+      }
+      if (u === '/api/v1/regras-sistema') {
+        return new Response(JSON.stringify({
+          podeAlterar: false,
+          regras: [{ codigo: 'RECEITA_ESTORNO_ANO_ANTERIOR', opcoes: [opcao], vigencias: [{ valor: 'ANO_DA_RECEITA', inicio: '2000-01-01' }] }],
+        }))
+      }
+      if (u === '/api/v1/usuario-atual') return new Response(JSON.stringify(usuarioTeste('OPERADOR', 'op')))
+      return new Response('[]')
+    })
+    await renderizar(ReceitasPage, { rota: '/receitas' })
+    await fireEvent.click(await screen.findByRole('button', { name: /Estornar/ }))
+    await fireEvent.update(await screen.findByLabelText(/^Data/), '2025-12-01')
+    expect(screen.getByLabelText(/Mês de competência/)).toBeInTheDocument()
+    await fireEvent.update(screen.getByLabelText(/^Data/), '2026-01-05')
+    expect(await screen.findByText(/O valor sai em dezembro do ano da receita/)).toBeInTheDocument()
+    expect(screen.queryByLabelText(/Mês de competência/)).not.toBeInTheDocument()
+  })
+
   it('não mostra Excluir para quem não é administrador', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
       const u = String(url)

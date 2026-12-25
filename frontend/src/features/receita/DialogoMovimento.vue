@@ -9,6 +9,7 @@ import {
   useMovimentarArrecadacao,
   useMovimentosDe,
 } from './arrecadacao'
+import { opcaoDe, useRegrasSistema, vigenteEm } from '../tabelas/regras'
 import { formatarData, formatarMoeda, hojeIso, lerValor, MESES } from './formato'
 
 /** Estorno, restituição e dedução de um lançamento, com o histórico. O valor recebido não muda. */
@@ -40,6 +41,18 @@ const explicacao = computed(() => {
   if (form.tipo === 'ESTORNO') return 'Desfaz um lançamento feito errado, no todo ou em parte.'
   if (form.tipo === 'DEDUCAO') return 'Parte da receita que não fica com a Defensoria.'
   return transferencia.value ? 'Dinheiro devolvido ao Tesouro.' : 'Dinheiro devolvido a quem pagou.'
+})
+/** Em ano diferente do da receita, vale a regra do sistema em vigor na data (Tabelas, Regras do sistema). */
+const REGRAS: Record<TipoMovimento, string> = {
+  ESTORNO: 'RECEITA_ESTORNO_ANO_ANTERIOR',
+  RESTITUICAO: 'RECEITA_RESTITUICAO_ANO_ANTERIOR',
+  DEDUCAO: 'RECEITA_DEDUCAO_ANO_ANTERIOR',
+}
+const regras = useRegrasSistema()
+const regraAnoAnterior = computed(() => {
+  if (!props.receita || !form.data || Number(form.data.slice(0, 4)) <= props.receita.exercicio) return null
+  const regra = regras.data.value?.regras?.find((r) => r.codigo === REGRAS[form.tipo])
+  return regra ? opcaoDe(regra, vigenteEm(regra, form.data)?.valor) : null
 })
 const opcoesMes = MESES.map((label, i) => ({ value: i + 1, label }))
 
@@ -131,7 +144,8 @@ async function registrar() {
               </div>
               <div class="motivo">{{ m.motivo }}</div>
               <div class="texto-secundario pequeno">
-                Competência {{ MESES[m.competencia - 1].toLowerCase() }} de {{ m.exercicio }} ·
+                <template v-if="m.diminuiReceita">Competência {{ MESES[m.competencia - 1].toLowerCase() }} de {{ m.exercicio }} ·</template>
+                <template v-else>Não entra nos totais ·</template>
                 <template v-if="m.numeroDocumento">nº {{ m.numeroDocumento }} · </template>
                 registrado por {{ m.registradoPor }} em {{ new Date(m.registradoEm).toLocaleDateString('pt-BR') }}
               </div>
@@ -143,8 +157,8 @@ async function registrar() {
           <div class="col-12">
             <q-option-group v-model="form.tipo" :options="opcoesTipo" inline color="primary" aria-label="Tipo" />
             <p class="texto-secundario q-mb-none">
-              {{ explicacao }} O valor sai dos totais no mês de competência abaixo, sem mudar os meses anteriores. Este
-              lançamento não pode ser alterado depois.
+              {{ explicacao }} {{ regraAnoAnterior?.explicacao ?? 'O valor sai dos totais no mês de competência abaixo, sem mudar os meses anteriores.' }}
+              Este lançamento não pode ser alterado depois.
             </p>
           </div>
           <q-input
@@ -160,7 +174,7 @@ async function registrar() {
             :error-message="erros.data"
             @update:model-value="aoMudarData"
           />
-          <q-select v-model="form.competencia" class="col-12 col-sm-6" label="Mês de competência *" :options="opcoesMes" emit-value map-options outlined dense />
+          <q-select v-if="regraAnoAnterior?.valor !== 'ANO_DA_RECEITA'" v-model="form.competencia" class="col-12 col-sm-6" label="Mês de competência *" :options="opcoesMes" emit-value map-options outlined dense />
           <q-input v-model="form.valor" class="col-12 col-sm-6" label="Valor (R$) *" inputmode="decimal" input-class="text-right codigo" outlined dense :error="!!erros.valor" :error-message="erros.valor" />
           <q-input v-model="form.numero" class="col-12 col-sm-6" label="Número do documento" maxlength="60" outlined dense />
           <q-input v-model="form.motivo" class="col-12" type="textarea" rows="2" label="Motivo *" maxlength="500" outlined dense :error="!!erros.motivo" :error-message="erros.motivo" />

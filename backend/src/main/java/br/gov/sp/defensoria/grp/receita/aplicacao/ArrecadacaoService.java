@@ -5,7 +5,10 @@ import br.gov.sp.defensoria.grp.comum.RecursoNaoEncontradoException;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestora;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestoraRepository;
+import br.gov.sp.defensoria.grp.comum.regras.RegraSistema;
+import br.gov.sp.defensoria.grp.comum.regras.RegrasDoSistema;
 import br.gov.sp.defensoria.grp.receita.dominio.Arrecadacao;
+import br.gov.sp.defensoria.grp.receita.dominio.EfeitoAnoAnterior;
 import br.gov.sp.defensoria.grp.receita.dominio.FonteRecurso;
 import br.gov.sp.defensoria.grp.receita.dominio.MovimentoReceita;
 import br.gov.sp.defensoria.grp.receita.dominio.NaturezaReceita;
@@ -41,12 +44,14 @@ public class ArrecadacaoService {
     private final NaturezaFonteRepository combinacoes;
     private final MesReceitaRepository meses;
     private final TravaReceita trava;
+    private final RegrasDoSistema regras;
     private final Clock relogio;
 
     public ArrecadacaoService(ArrecadacaoRepository arrecadacoes, MovimentoReceitaRepository movimentos,
                               UnidadeGestoraRepository unidades,
                               NaturezaReceitaRepository naturezas, FonteRecursoRepository fontes,
-                              NaturezaFonteRepository combinacoes, MesReceitaRepository meses, TravaReceita trava) {
+                              NaturezaFonteRepository combinacoes, MesReceitaRepository meses, TravaReceita trava,
+                              RegrasDoSistema regras) {
         this.arrecadacoes = arrecadacoes;
         this.movimentos = movimentos;
         this.unidades = unidades;
@@ -55,6 +60,7 @@ public class ArrecadacaoService {
         this.combinacoes = combinacoes;
         this.meses = meses;
         this.trava = trava;
+        this.regras = regras;
         this.relogio = Clock.systemDefaultZone();
     }
 
@@ -133,9 +139,22 @@ public class ArrecadacaoService {
             throw new RegraNegocioException("A data não pode ser futura.");
         }
         Arrecadacao a = buscarParaAlterar(id);
-        exigirMesAberto(d.data().getYear(), MovimentoReceita.competencia(d));
+        EfeitoAnoAnterior efeito = efeito(a, d);
+        exigirMesAberto(MovimentoReceita.dataEfeito(a, d, efeito).getYear(), MovimentoReceita.competencia(a, d, efeito));
         boolean soTemEstornos = !movimentos.existsByArrecadacaoIdAndTipoNot(id, MovimentoReceita.Tipo.ESTORNO);
-        return movimentos.save(a.movimentar(d, soTemEstornos, usuario, Instant.now(relogio)));
+        return movimentos.save(a.movimentar(d, efeito, soTemEstornos, usuario, Instant.now(relogio)));
+    }
+
+    /** Receita do mesmo ano sempre diminui no próprio lançamento. A de ano anterior segue a regra em vigor na data. */
+    private EfeitoAnoAnterior efeito(Arrecadacao a, MovimentoReceita.Dados d) {
+        if (d.data().getYear() <= a.getExercicio()) {
+            return EfeitoAnoAnterior.ANO_DO_LANCAMENTO;
+        }
+        return EfeitoAnoAnterior.valueOf(regras.valor(switch (d.tipo()) {
+            case ESTORNO -> RegraSistema.RECEITA_ESTORNO_ANO_ANTERIOR;
+            case RESTITUICAO -> RegraSistema.RECEITA_RESTITUICAO_ANO_ANTERIOR;
+            case DEDUCAO -> RegraSistema.RECEITA_DEDUCAO_ANO_ANTERIOR;
+        }, d.data()));
     }
 
     @Transactional(readOnly = true)

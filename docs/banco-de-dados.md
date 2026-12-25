@@ -33,6 +33,11 @@ As migrações ficam em `backend/src/main/resources/db/migration` e rodam sozinh
    `TotalizadorArrecadacao` já fazem isso), para que um mês fechado não mude. `valor_devolvido` serve só para mostrar o
    que resta de cada lançamento e para o banco impedir que se devolva mais do que entrou. As linhas com
    `tipo = 'TRANSFERENCIA_TESOURO'` não têm natureza e nunca entram no Previsto x realizado.
+   Em receita de ano anterior, `data_efeito` e `diminui_receita` guardam o resultado da regra 9 no dia do lançamento.
+9. **Regra ajustável:** regra de negócio que pode mudar não fica fixa no código. Ela é um item do enum `RegraSistema`,
+   com as opções, e uma linha em `comum.regra_vigencia` (início, fim, motivo e autor). Quem aplica chama
+   `RegrasDoSistema.valor(regra, dataDoFato)` e grava o resultado no registro, para que uma mudança futura não altere
+   o passado. A tela é Tabelas → Regras do sistema, e só Administrador e Administrador Geral mudam.
 
 ## Números que não existem
 

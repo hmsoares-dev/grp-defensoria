@@ -91,11 +91,11 @@ class ArrecadacaoController {
     }
 
     record MovimentoDto(Long id, MovimentoReceita.Tipo tipo, LocalDate data, int exercicio, int competencia,
-                        BigDecimal valor, String numeroDocumento, String motivo, String registradoPor,
+                        boolean diminuiReceita, BigDecimal valor, String numeroDocumento, String motivo, String registradoPor,
                         Instant registradoEm) {
         static MovimentoDto de(MovimentoReceita m) {
             return new MovimentoDto(m.getId(), m.getTipo(), m.getData(), m.getExercicio(), m.getCompetencia(),
-                    m.getValor(), m.getNumeroDocumento(), m.getMotivo(), m.getCriadoPor(), m.getCriadoEm());
+                    m.isDiminuiReceita(), m.getValor(), m.getNumeroDocumento(), m.getMotivo(), m.getCriadoPor(), m.getCriadoEm());
         }
     }
 
@@ -218,7 +218,7 @@ class ArrecadacaoController {
         Filtro f = new Filtro(tipo, unidadeGestoraId, inicio, fim, naturezaId, fonteId, situacao);
         Specification<Arrecadacao> receitas = (raiz, consulta, cb) -> f.condicao(cb, raiz, raiz.get("dataCredito"));
         Page<Arrecadacao> pag = repositorio.findAll(receitas, paginar(pagina, tamanho, "dataCredito"));
-        Specification<MovimentoReceita> saidas = f.movimentos(null);
+        Specification<MovimentoReceita> saidas = f.movimentos(null, "dataEfeito");
         BigDecimal recebido = totalizador.recebido(receitas, TipoLancamento.RECEITA);
         BigDecimal devolvido = totalizador.devolvido(saidas, TipoLancamento.RECEITA);
         BigDecimal transferido = totalizador.recebido(receitas, TipoLancamento.TRANSFERENCIA_TESOURO)
@@ -241,7 +241,7 @@ class ArrecadacaoController {
                                    @RequestParam(defaultValue = "0") int pagina,
                                    @RequestParam(defaultValue = "20") int tamanho) {
         Filtro f = new Filtro(tipo, unidadeGestoraId, inicio, fim, naturezaId, fonteId, situacao);
-        Page<MovimentoReceita> pag = movimentos.findAll(f.movimentos(tipoMovimento), paginar(pagina, tamanho, "data"));
+        Page<MovimentoReceita> pag = movimentos.findAll(f.movimentos(tipoMovimento, "data"), paginar(pagina, tamanho, "data"));
         return new PaginaMovimentosDto(pag.getContent().stream()
                 .map(m -> new LinhaMovimentoDto(MovimentoDto.de(m), ArrecadacaoDto.de(m.getArrecadacao()))).toList(),
                 pag.getTotalElements(), pag.getNumber(), pag.getSize());
@@ -270,9 +270,10 @@ class ArrecadacaoController {
             return cb.and(p.toArray(Predicate[]::new));
         }
 
-        Specification<MovimentoReceita> movimentos(MovimentoReceita.Tipo tipoMovimento) {
+        /** @param data "data" para a lista, "dataEfeito" para os totais */
+        Specification<MovimentoReceita> movimentos(MovimentoReceita.Tipo tipoMovimento, String data) {
             return (raiz, consulta, cb) -> {
-                Predicate p = condicao(cb, raiz.get("arrecadacao"), raiz.get("data"));
+                Predicate p = condicao(cb, raiz.get("arrecadacao"), raiz.get(data));
                 return tipoMovimento == null ? p : cb.and(p, cb.equal(raiz.get("tipo"), tipoMovimento));
             };
         }
