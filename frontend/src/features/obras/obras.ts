@@ -498,8 +498,9 @@ export interface Planilha {
   custoTotal: number
   precoTotal: number
   avisos: string[]
-  /** Contrato acima de R$ 2 milhões: o TCE-SP exige a planilha no FARO. */
+  /** Contrato acima do limite (Tabelas, Regras do sistema): o TCE-SP exige a planilha no FARO. */
   exigeFaro: boolean
+  limiteFaro: number
   arquivo: string | null
   importadaEm: string | null
   importadaPor: string | null

@@ -1,6 +1,8 @@
 package br.gov.sp.defensoria.grp.obras.aplicacao;
 
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
+import br.gov.sp.defensoria.grp.comum.regras.RegraSistema;
+import br.gov.sp.defensoria.grp.comum.regras.RegrasDoSistema;
 import br.gov.sp.defensoria.grp.contratos.ContratosParaObras.Contrato;
 import br.gov.sp.defensoria.grp.obras.dominio.ItemPlanilha;
 import br.gov.sp.defensoria.grp.obras.dominio.Obra;
@@ -17,14 +19,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Planilha orçamentária contratada da obra, no leiaute do FARO (TCE-SP). O FARO é obrigatório para obras e
- * serviços de engenharia acima de R$ 2 milhões, em até 10 dias corridos depois de informar o Ajuste no Audesp.
+ * serviços de engenharia acima de um valor, em até alguns dias depois de informar o Ajuste no Audesp (os dois em
+ * Tabelas, Regras do sistema).
  */
 @Service
 @Transactional
 public class PlanilhaService {
-
-    /** Acima deste valor (contrato) o TCE-SP exige a planilha no FARO (Comunicado GP 10/2022). */
-    public static final BigDecimal LIMITE_FARO = new BigDecimal("2000000");
 
     public record Resumo(List<ItemPlanilha.Linha> itens, BigDecimal custoTotal, BigDecimal precoTotal,
                          List<String> avisos, String arquivo, java.time.Instant importadaEm, String importadaPor) {
@@ -34,9 +34,11 @@ public class PlanilhaService {
     private final ItemPlanilhaRepository itens;
     private final MedicaoRepository medicoes;
     private final AuditorAware<String> auditor;
+    private final RegrasDoSistema regras;
 
     PlanilhaService(ObrasService obras, ItemPlanilhaRepository itens, MedicaoRepository medicoes,
-                    AuditorAware<String> auditor) {
+                    AuditorAware<String> auditor, RegrasDoSistema regras) {
+        this.regras = regras;
         this.obras = obras;
         this.itens = itens;
         this.medicoes = medicoes;
@@ -49,9 +51,17 @@ public class PlanilhaService {
         }
     }
 
-    public static boolean exigeFaro(Contrato c) {
+    /** Acima deste valor o TCE-SP exige a planilha no FARO (Comunicado GP 10/2022), pela regra do dia do contrato. */
+    @Transactional(readOnly = true)
+    public BigDecimal limiteFaro(Contrato c) {
+        return regras.numero(RegraSistema.OBRA_FARO_VALOR,
+                c.dataAssinatura() != null ? c.dataAssinatura() : c.dataInicioVigencia());
+    }
+
+    @Transactional(readOnly = true)
+    public boolean exigeFaro(Contrato c) {
         BigDecimal v = c.valorAtual() != null ? c.valorAtual() : c.valorOriginal();
-        return v != null && v.compareTo(LIMITE_FARO) > 0;
+        return v != null && v.compareTo(limiteFaro(c)) > 0;
     }
 
     /** Troca a planilha da obra pela do arquivo (todas as linhas de uma vez). */

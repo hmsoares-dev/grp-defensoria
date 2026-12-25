@@ -1,5 +1,6 @@
 package br.gov.sp.defensoria.grp.frota.dominio;
 
+import br.gov.sp.defensoria.grp.comum.Documento;
 import br.gov.sp.defensoria.grp.comum.EntidadeAuditavel;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
 import jakarta.persistence.Column;
@@ -38,13 +39,7 @@ public class Empresa extends EntidadeAuditavel {
         if (servico == null) {
             throw new RegraNegocioException("Informe o serviço prestado pela empresa.");
         }
-        String doc = cnpj == null ? null : cnpj.replaceAll("[./\\-\\s]", "").toUpperCase();
-        if (doc != null && doc.isEmpty()) {
-            doc = null;
-        }
-        if (doc != null && !doc.matches("[0-9A-Z]{12}[0-9]{2}")) {
-            throw new RegraNegocioException("CNPJ inválido: use 14 caracteres (12 letras ou números e 2 dígitos).");
-        }
+        String doc = Documento.exigirCnpj(cnpj, "CNPJ");
         this.servico = servico;
         this.nome = Textos.obrigatorio(nome, 200, "O nome da empresa");
         this.cnpj = doc;

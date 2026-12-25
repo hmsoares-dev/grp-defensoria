@@ -14,12 +14,15 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -37,6 +40,18 @@ class ImoveisApiIT {
 
     @Autowired
     MockMvc mvc;
+    @Autowired
+    JdbcTemplate jdbc;
+
+    @BeforeEach
+    void ordemDaDespesaSemExigencia() {
+        OrdemDaDespesaSemExigencia.ligar(jdbc);
+    }
+
+    @AfterEach
+    void voltarAOrdemDaDespesa() {
+        OrdemDaDespesaSemExigencia.desligar(jdbc);
+    }
 
     static RequestPostProcessor operador() {
         return jwt().jwt(j -> j.subject("operador.imoveis")).authorities(new SimpleGrantedAuthority("ROLE_OPERADOR"));

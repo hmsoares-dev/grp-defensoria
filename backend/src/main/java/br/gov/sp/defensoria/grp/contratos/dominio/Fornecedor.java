@@ -1,5 +1,6 @@
 package br.gov.sp.defensoria.grp.contratos.dominio;
 
+import br.gov.sp.defensoria.grp.comum.Documento;
 import br.gov.sp.defensoria.grp.comum.EntidadeAuditavel;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
 import jakarta.persistence.Column;

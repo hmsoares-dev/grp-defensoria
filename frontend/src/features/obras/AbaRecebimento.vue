@@ -4,6 +4,7 @@ import { computed, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
 import { useAcesso } from '../inicio/usuario'
 import { formatarData, hojeIso } from '../receita/formato'
+import { useNumeroRegra } from '../tabelas/regras'
 import {
   type DadosRecebimento,
   type Obra,
@@ -28,6 +29,10 @@ const recebimento = useRecebimento(obraId)
 const salvar = useSalvarRecebimento(obraId)
 const excluir = useExcluirRecebimento(obraId)
 
+/** Usados quando o contrato não diz outro (Tabelas, Regras do sistema). */
+const prazoUsual = useNumeroRegra('OBRA_RECEBIMENTO_DEFINITIVO', hojeIso())
+const garantiaMinima = useNumeroRegra('OBRA_GARANTIA_MINIMA', hojeIso())
+
 const dialogo = ref(false)
 const tipo = ref<TipoRecebimento>('PROVISORIO')
 const form = ref<DadosRecebimento>(vazio())
@@ -41,8 +46,8 @@ function vazio(): DadosRecebimento {
     dataRecebimento: hojeIso(),
     responsaveis: '',
     observacao: null,
-    prazoDefinitivoDias: 90,
-    garantiaAnos: 5,
+    prazoDefinitivoDias: prazoUsual.value,
+    garantiaAnos: garantiaMinima.value,
     registrarEncerramento: true,
   }
 }
@@ -60,8 +65,8 @@ function abrir(t: TipoRecebimento, atual: Recebimento | null) {
         dataRecebimento: atual.dataRecebimento,
         responsaveis: atual.responsaveis,
         observacao: atual.observacao,
-        prazoDefinitivoDias: atual.prazoDefinitivoDias ?? 90,
-        garantiaAnos: atual.garantiaAnos ?? 5,
+        prazoDefinitivoDias: atual.prazoDefinitivoDias ?? prazoUsual.value,
+        garantiaAnos: atual.garantiaAnos ?? garantiaMinima.value,
         registrarEncerramento: false,
       }
     : vazio()
@@ -223,7 +228,7 @@ function confirmarExclusao(t: TipoRecebimento) {
               type="number"
               min="1"
               label="Prazo para o definitivo (dias)"
-              hint="O do contrato; 90 se não houver outro."
+              :hint="`O do contrato; ${prazoUsual ?? 'o de Tabelas'} se não houver outro.`"
               outlined
               dense
             />
@@ -232,9 +237,9 @@ function confirmarExclusao(t: TipoRecebimento) {
               v-model.number="form.garantiaAnos"
               class="col-12 col-sm-6"
               type="number"
-              min="5"
+              :min="garantiaMinima ?? 1"
               label="Garantia da obra (anos)"
-              hint="No mínimo 5 (art. 140, § 6º)."
+              :hint="`No mínimo ${garantiaMinima ?? 'o de Tabelas'} (art. 140, § 6º).`"
               outlined
               dense
             />

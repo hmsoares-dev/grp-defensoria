@@ -20,6 +20,10 @@ public class NotaLancamento extends EntidadeAuditavel {
     @JoinColumn(name = "empenho_id", updatable = false)
     private Empenho empenho;
 
+    /** Fatura atestada que a nota liquida. Vazio nas anteriores à V46 e nas que a regra ou o Administrador Geral dispensam. */
+    @Column(name = "ateste_id")
+    private Long atesteId;
+
     @Column(nullable = false)
     private short ano;
 
@@ -39,7 +43,7 @@ public class NotaLancamento extends EntidadeAuditavel {
     private String observacao;
 
     public record Dados(int ano, String numero, LocalDate data, int mesReferencia, BigDecimal valor,
-                        String observacao) {
+                        String observacao, Long atesteId) {
     }
 
     protected NotaLancamento() {
@@ -54,6 +58,11 @@ public class NotaLancamento extends EntidadeAuditavel {
         definir(d);
     }
 
+    /** Liga a nota à fatura atestada depois, ou desliga (null) quando o ateste é excluído. */
+    public void ligarAteste(Long atesteId) {
+        this.atesteId = atesteId;
+    }
+
     /** Estorno, no todo ou em parte: diminui o valor vigente. */
     public void aplicar(MovimentoExecucao m) {
         this.valor = valor.subtract(m.getValor());
@@ -66,6 +75,7 @@ public class NotaLancamento extends EntidadeAuditavel {
         if (d.data().isBefore(empenho.getDataEmissao())) {
             throw new RegraNegocioException("A nota de lançamento não pode ser anterior ao empenho.");
         }
+        this.atesteId = d.atesteId();
         this.ano = (short) d.ano();
         this.numero = d.numero().trim().toUpperCase();
         this.data = d.data();
@@ -80,6 +90,7 @@ public class NotaLancamento extends EntidadeAuditavel {
     }
 
     public Empenho getEmpenho() { return empenho; }
+    public Long getAtesteId() { return atesteId; }
     public short getAno() { return ano; }
     public String getNumero() { return numero; }
     public LocalDate getData() { return data; }

@@ -136,6 +136,10 @@ public class Contrato extends EntidadeAuditavel implements ProcessoFinanceiro {
     @Column(name = "data_reajuste")
     private LocalDate dataReajuste;
 
+    /** Reforma de edifício ou de equipamento: o limite de acréscimo é outro (art. 125 da Lei 14.133/2021). */
+    @Column(nullable = false)
+    private boolean reforma;
+
     @Column(name = "com_garantia", nullable = false)
     private boolean comGarantia;
 
@@ -174,7 +178,7 @@ public class Contrato extends EntidadeAuditavel implements ProcessoFinanceiro {
                         Integer mesReajuste, LocalDate dataReajuste, boolean comGarantia,
                         BigDecimal garantiaPercentual, ItemApoio garantiaModalidade,
                         LocalDate garantiaDataRecebimento, LocalDate garantiaDataDevolucao,
-                        Collection<Fornecedor> fornecedores, Collection<ItemApoio> centrosCusto) {
+                        Collection<Fornecedor> fornecedores, Collection<ItemApoio> centrosCusto, boolean reforma) {
     }
 
     protected Contrato() {
@@ -281,6 +285,7 @@ public class Contrato extends EntidadeAuditavel implements ProcessoFinanceiro {
         this.indiceReajuste = d.comReajuste() ? tipo(d.indiceReajuste(), TipoItemApoio.INDICE_REAJUSTE) : null;
         this.mesReajuste = d.comReajuste() ? d.mesReajuste().shortValue() : null;
         this.dataReajuste = d.comReajuste() ? d.dataReajuste() : null;
+        this.reforma = d.reforma();
         this.comGarantia = d.comGarantia();
         this.garantiaPercentual = d.comGarantia() ? d.garantiaPercentual() : null;
         this.garantiaModalidade = d.comGarantia() ? tipo(d.garantiaModalidade(), TipoItemApoio.MODALIDADE_GARANTIA) : null;
@@ -354,6 +359,7 @@ public class Contrato extends EntidadeAuditavel implements ProcessoFinanceiro {
     public ItemApoio getIndiceReajuste() { return indiceReajuste; }
     public Short getMesReajuste() { return mesReajuste; }
     public LocalDate getDataReajuste() { return dataReajuste; }
+    public boolean isReforma() { return reforma; }
     public boolean isComGarantia() { return comGarantia; }
     public BigDecimal getGarantiaPercentual() { return garantiaPercentual; }
     public ItemApoio getGarantiaModalidade() { return garantiaModalidade; }

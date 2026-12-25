@@ -172,7 +172,7 @@ function mudarMetodo(item: ItemProcesso, metodo: MetodoCalculo) {
 function justificar(item: ItemProcesso) {
   $q.dialog({
     title: 'Justificativa da pesquisa de preços',
-    message: 'Explique por que há menos de 3 preços válidos ou outro ponto da pesquisa (IN SEGES 65/2021, art. 6º).',
+    message: 'Explique por que há poucos preços válidos ou outro ponto da pesquisa (IN SEGES 65/2021, art. 6º).',
     prompt: { model: item.justificativaPesquisa ?? '', type: 'textarea', outlined: true },
     cancel: { label: 'Cancelar', outline: true, color: 'primary' },
     ok: { label: 'Salvar', unelevated: true, color: 'primary' },
@@ -376,7 +376,7 @@ const cotacoesOrdenadas = (cotacoes: Cotacao[]) =>
           <div class="row q-col-gutter-sm">
             <q-select v-model="formCot.fonte" class="col-12" :options="rotulos(FONTES)" label="Parâmetro *" emit-value map-options outlined dense />
             <q-input v-model="formCot.origem" class="col-12 col-md-8" label="Origem (órgão, fornecedor, site) *" outlined dense />
-            <q-input v-model="formCot.documento" class="col-12 col-md-4" label="CNPJ / nº do documento" outlined dense />
+            <q-input v-model="formCot.documento" class="col-12 col-md-4" label="CNPJ ou CPF" outlined dense />
             <q-input v-model="formCot.dataCotacao" class="col-6 col-md-4" type="date" stack-label label="Data do preço *" outlined dense />
             <q-input v-model.number="formCot.valorUnitario" class="col-6 col-md-4" type="number" step="0.0001" label="Preço unitário *" outlined dense />
             <q-input v-model="formCot.referencia" class="col-12 col-md-4" label="Link ou referência" outlined dense />

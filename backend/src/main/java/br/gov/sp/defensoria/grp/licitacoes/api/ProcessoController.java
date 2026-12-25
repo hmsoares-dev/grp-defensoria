@@ -8,6 +8,7 @@ import br.gov.sp.defensoria.grp.contratos.ContratosParaObras.Pessoa;
 import br.gov.sp.defensoria.grp.licitacoes.aplicacao.DominioPncpService;
 import br.gov.sp.defensoria.grp.licitacoes.aplicacao.DominioPncpService.Tabela;
 import br.gov.sp.defensoria.grp.licitacoes.aplicacao.PncpService;
+import br.gov.sp.defensoria.grp.licitacoes.aplicacao.ProcessosService.LimitesPesquisa;
 import br.gov.sp.defensoria.grp.licitacoes.aplicacao.ProcessosService;
 import br.gov.sp.defensoria.grp.licitacoes.aplicacao.ProcessosService.Pendencia;
 import br.gov.sp.defensoria.grp.licitacoes.dominio.ArquivoProcesso;
@@ -160,13 +161,12 @@ class ProcessoController {
                 p.publicado(), pncp.processoPendente(p), p.getDataHomologacao());
     }
 
-    private ItemDto itemDto(ItemProcesso i, Map<Long, Pessoa> fornecedores) {
-        LocalDate hoje = LocalDate.now();
+    private ItemDto itemDto(ItemProcesso i, Map<Long, Pessoa> fornecedores, LimitesPesquisa limites) {
         List<BigDecimal> validos = i.precosValidos();
         BigDecimal mediana = validos.isEmpty() ? null : ItemProcesso.mediana(validos);
         List<CotacaoDto> cot = i.getCotacoes().stream().map(c -> new CotacaoDto(c.getId(), c.getFonte(), c.getOrigem(),
                 c.getDocumento(), c.getDataCotacao(), c.getValorUnitario(), c.getReferencia(), c.isDescartada(),
-                c.getMotivoDescarte(), c.antiga(hoje), !c.isDescartada() && mediana != null && validos.size() >= 3
+                c.getMotivoDescarte(), limites.antiga(c), !c.isDescartada() && mediana != null && validos.size() >= 3
                 && (c.getValorUnitario().compareTo(mediana.multiply(new BigDecimal("1.5"))) > 0
                 || c.getValorUnitario().compareTo(mediana.multiply(new BigDecimal("0.5"))) < 0), Versao.de(c))).toList();
         Pessoa f = i.getFornecedorId() == null ? null : fornecedores.get(i.getFornecedorId());
@@ -177,7 +177,7 @@ class ProcessoController {
                 i.getCriterioJulgamento(), i.getTipoBeneficio(), i.isOrcamentoSigiloso(), i.getSituacao(),
                 f == null ? null : new FornecedorDto(i.getFornecedorId(), f.documento(), f.nome()), i.getPorteFornecedor(),
                 i.getQuantidadeHomologada(), i.getValorUnitarioHomologado(), i.valorTotalHomologado(), i.getDataResultado(),
-                i.isPncpResultadoEnviado(), i.pendenciaPesquisa(), cot, Versao.de(i));
+                i.isPncpResultadoEnviado(), i.pendenciaPesquisa(limites.minimoPrecos()), cot, Versao.de(i));
     }
 
     private ProcessoDto dto(ProcessoContratacao p) {
@@ -185,6 +185,7 @@ class ProcessoController {
         Map<Long, Pessoa> fornecedores = contratos.fornecedores(itens.stream().map(ItemProcesso::getFornecedorId)
                 .filter(Objects::nonNull).toList());
         List<FaseProcesso> historico = servico.historico(p.getId());
+        LimitesPesquisa limites = servico.limitesPesquisa(p);
         return new ProcessoDto(resumo(p, itens), p.getInformacaoComplementar(), p.getModalidade(),
                 p.getInstrumentoConvocatorio(), dominio.nome(Tabela.INSTRUMENTO_CONVOCATORIO, p.getInstrumentoConvocatorio()),
                 p.getModoDisputa(), dominio.nome(Tabela.MODO_DISPUTA, p.getModoDisputa()), p.getCriterioJulgamento(),
@@ -199,7 +200,7 @@ class ProcessoController {
                 p.proximasFases().stream().map(f -> new OpcaoFase(f, f.nome(p.getForma()))).toList(),
                 historico.stream().map(f -> new FaseDto(f.getId(), f.getFase(), f.getFase().nome(p.getForma()), f.getInicio(),
                         f.getFim(), f.getObservacao(), f.getCriadoPor())).toList(),
-                servico.pendencias(p.getId()), itens.stream().map(i -> itemDto(i, fornecedores)).toList(),
+                servico.pendencias(p.getId()), itens.stream().map(i -> itemDto(i, fornecedores, limites)).toList(),
                 p.getCriadoPor(), p.getCriadoEm(), Versao.de(p));
     }
 

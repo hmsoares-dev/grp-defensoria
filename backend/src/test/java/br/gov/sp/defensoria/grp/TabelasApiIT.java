@@ -45,7 +45,7 @@ class TabelasApiIT {
     @Test
     void cadastraEAlteraUnidadeGestora() throws Exception {
         long id = incluir("""
-                {"codigo":"429001","nome":" Unidade de Teste ","sigla":"ut","cnpj":"12345678000190",
+                {"codigo":"429001","nome":" Unidade de Teste ","sigla":"ut","cnpj":"12345678000195",
                  "usaReceita":true,"usaOrcamento":false,"usaContratos":true}
                 """);
 

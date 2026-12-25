@@ -3,7 +3,8 @@ import { useQuasar } from 'quasar'
 import { computed, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
 import { useAcesso } from '../inicio/usuario'
-import { formatarData, formatarMoeda } from '../receita/formato'
+import { formatarData, formatarMoeda, hojeIso } from '../receita/formato'
+import { useNumeroRegra } from '../tabelas/regras'
 import {
   agruparPorEtapa,
   type Obra,
@@ -25,6 +26,8 @@ const obraId = computed(() => props.obra.id)
 const planilha = usePlanilha(obraId)
 const importar = useImportarPlanilha(obraId)
 const excluir = useExcluirPlanilha(obraId)
+
+const prazoFaro = useNumeroRegra('OBRA_FARO_PRAZO', hojeIso())
 
 const arquivo = ref<File | null>(null)
 const erro = ref<string | null>(null)
@@ -79,13 +82,12 @@ function confirmarExclusao() {
     <p class="texto-secundario q-my-none">
       Planilha orçamentária contratada, no leiaute do FARO do TCE-SP (13 colunas: fonte, data-base, etapa, sub-etapa,
       código, descrição, unidade, quantidade, custo unitário e total sem BDI, BDI, preço unitário e total com BDI). O
-      FARO é obrigatório para contratos acima de R$ 2 milhões e deve ser enviado em até 10 dias corridos depois do
-      Ajuste.
+      FARO é obrigatório para contratos acima de {{ planilha.data.value ? formatarMoeda(planilha.data.value.limiteFaro) : 'um valor' }} e deve ser enviado<template v-if="prazoFaro"> em até {{ prazoFaro }} dias corridos</template> depois do Ajuste.
     </p>
 
     <template v-if="planilha.data.value">
       <p v-if="planilha.data.value.exigeFaro" class="aviso">
-        <q-icon name="sym_r_info" />Este contrato passa de R$ 2 milhões: o TCE-SP exige a planilha no FARO.
+        <q-icon name="sym_r_info" />Este contrato passa de {{ formatarMoeda(planilha.data.value.limiteFaro) }}: o TCE-SP exige a planilha no FARO.
       </p>
 
       <div v-if="podeEditar" class="importar bg-creme row items-center q-col-gutter-md">

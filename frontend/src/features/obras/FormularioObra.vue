@@ -2,7 +2,7 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { ErroApi } from '../../api/cliente'
 import { useRegistroAberto } from '../../api/registroAberto'
-import { formatarDocumento } from '../contratos/contratos'
+import { cnpjValido, cpfValido, formatarDocumento } from '../contratos/contratos'
 import { formatarData, formatarMoeda } from '../receita/formato'
 import {
   type ContratoObra,
@@ -163,6 +163,8 @@ function validar(): boolean {
   if (!form.regimeExecucao) e.regimeExecucao = 'Escolha o regime de execução'
   if ((form.codigoContratoAudesp ?? '').trim().length > 25) e.codigoContratoAudesp = 'No máximo 25 caracteres'
   if ((form.codigoEditalAudesp ?? '').trim().length > 25) e.codigoEditalAudesp = 'No máximo 25 caracteres'
+  if (form.subcontratadaTipoPessoa === 'PJ' && form.subcontratadaDocumento && !cnpjValido(form.subcontratadaDocumento)) e.subcontratadaDocumento = 'CNPJ inválido'
+  if (form.subcontratadaTipoPessoa === 'PF' && form.subcontratadaDocumento && !cpfValido(form.subcontratadaDocumento)) e.subcontratadaDocumento = 'CPF inválido'
   if (form.remanescente && !textoOuNulo(form.codigoEditalRemanescente))
     e.codigoEditalRemanescente = 'Informe o código do edital da primeira contratação'
   form.enderecos.forEach((x, i) => {
@@ -603,7 +605,7 @@ async function enviar() {
             outlined
             dense
           />
-          <q-input v-model="form.subcontratadaDocumento" class="col-12 col-md-3" label="CNPJ/CPF" outlined dense />
+          <q-input v-model="form.subcontratadaDocumento" class="col-12 col-md-3" label="CNPJ/CPF" outlined dense :error="!!erros.subcontratadaDocumento" :error-message="erros.subcontratadaDocumento" />
           <q-input v-model="form.subcontratadaNome" class="col-12 col-md-6" label="Nome" maxlength="100" outlined dense />
         </div>
       </fieldset>

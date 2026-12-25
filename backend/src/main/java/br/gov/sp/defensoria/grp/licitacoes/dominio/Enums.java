@@ -1,5 +1,7 @@
 package br.gov.sp.defensoria.grp.licitacoes.dominio;
 
+import br.gov.sp.defensoria.grp.comum.regras.RegraSistema;
+
 /** Listas fixas do módulo (os códigos do PNCP ficam na tabela dominio_pncp). */
 public final class Enums {
 
@@ -82,17 +84,11 @@ public final class Enums {
 
     /** Parâmetros da pesquisa de preços (IN SEGES 65/2021, art. 5º, I a V). */
     public enum FonteCotacao {
-        PAINEL_PRECOS(12), CONTRATACAO_SIMILAR(12), MIDIA_ESPECIALIZADA(6), FORNECEDOR(6), NOTA_FISCAL(12);
+        PAINEL_PRECOS, CONTRATACAO_SIMILAR, MIDIA_ESPECIALIZADA, FORNECEDOR, NOTA_FISCAL;
 
-        /** Idade máxima da cotação, em meses, antes de gerar aviso. */
-        private final int mesesValidade;
-
-        FonteCotacao(int mesesValidade) {
-            this.mesesValidade = mesesValidade;
-        }
-
-        public int mesesValidade() {
-            return mesesValidade;
+        /** Regra com a idade máxima da cotação, em meses, antes de gerar aviso (Tabelas, Regras do sistema). */
+        public RegraSistema regraDeValidade() {
+            return RegraSistema.valueOf("LICITACAO_VALIDADE_" + name());
         }
     }
 

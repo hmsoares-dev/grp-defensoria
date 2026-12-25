@@ -9,7 +9,9 @@ import br.gov.sp.defensoria.grp.contratos.dominio.Aditivo;
 import br.gov.sp.defensoria.grp.contratos.dominio.Anexo;
 import br.gov.sp.defensoria.grp.contratos.dominio.ProcessoFinanceiro;
 import br.gov.sp.defensoria.grp.contratos.dominio.Contrato;
-import br.gov.sp.defensoria.grp.contratos.dominio.Documento;
+import br.gov.sp.defensoria.grp.comum.Documento;
+import br.gov.sp.defensoria.grp.comum.regras.RegraSistema;
+import br.gov.sp.defensoria.grp.comum.regras.RegrasDoSistema;
 import br.gov.sp.defensoria.grp.contratos.dominio.EspecieAditivo;
 import br.gov.sp.defensoria.grp.contratos.dominio.FormaContratacao;
 import br.gov.sp.defensoria.grp.contratos.dominio.Fornecedor;
@@ -60,12 +62,14 @@ public class ContratosService {
     private final UnidadeGestoraRepository unidades;
     private final OrcamentoParaContratos orcamento;
     private final AuditorAware<String> auditor;
+    private final RegrasDoSistema regras;
     private final Clock relogio;
 
     public ContratosService(ContratoRepository contratos, FornecedorRepository fornecedores, ItemApoioRepository apoio,
                             ResponsavelRepository responsaveis, AnexoRepository anexos, AditivoRepository aditivos,
                             UnidadeGestoraRepository unidades, OrcamentoParaContratos orcamento,
-                            AuditorAware<String> auditor, Optional<Clock> relogio) {
+                            AuditorAware<String> auditor, RegrasDoSistema regras, Optional<Clock> relogio) {
+        this.regras = regras;
         this.contratos = contratos;
         this.fornecedores = fornecedores;
         this.apoio = apoio;
@@ -174,7 +178,7 @@ public class ContratosService {
                                 Long indiceReajusteId, Integer mesReajuste, LocalDate dataReajuste,
                                 boolean comGarantia, BigDecimal garantiaPercentual, Long garantiaModalidadeId,
                                 LocalDate garantiaDataRecebimento, LocalDate garantiaDataDevolucao,
-                                List<Long> fornecedorIds, List<Long> centroCustoIds) {
+                                List<Long> fornecedorIds, List<Long> centroCustoIds, boolean reforma) {
     }
 
     @Transactional(readOnly = true)
@@ -242,7 +246,7 @@ public class ContratosService {
                 d.dataPublicacao(), d.dataInicioVigencia(), d.dataOrdemServico(), d.prazoVigencia(),
                 d.unidadePrazo(), d.comReajuste(), itemOuNulo(d.indiceReajusteId()), d.mesReajuste(),
                 d.dataReajuste(), d.comGarantia(), d.garantiaPercentual(), itemOuNulo(d.garantiaModalidadeId()),
-                d.garantiaDataRecebimento(), d.garantiaDataDevolucao(), fs, centros);
+                d.garantiaDataRecebimento(), d.garantiaDataDevolucao(), fs, centros, d.reforma());
     }
 
     /** Datas de início, assinatura e publicação do contrato não podem estar no futuro. */
@@ -258,6 +262,17 @@ public class ContratosService {
         var ids = lista.stream().map(Contrato::getNaturezaDespesaId).filter(i -> i != null).collect(Collectors.toSet());
         return ids.isEmpty() ? Map.of()
                 : orcamento.naturezasDespesa(ids).stream().collect(Collectors.toMap(NaturezaDespesa::id, Function.identity()));
+    }
+
+    /** Limite de acréscimos (art. 125) no dia do acréscimo mais recente; sem acréscimo, o de hoje. */
+    @Transactional(readOnly = true)
+    public BigDecimal limiteAcrescimo(Contrato c, List<Aditivo> lista) {
+        LocalDate data = lista.stream().filter(a -> a.getEspecie() == EspecieAditivo.ADITIVO && a.getValor().signum() > 0)
+                .map(a -> a.getDataAssinatura() != null ? a.getDataAssinatura()
+                        : a.getCriadoEm().atZone(relogio.getZone()).toLocalDate())
+                .max(LocalDate::compareTo).orElse(hoje());
+        return regras.numero(c.isReforma() ? RegraSistema.CONTRATO_ACRESCIMO_MAXIMO_REFORMA
+                : RegraSistema.CONTRATO_ACRESCIMO_MAXIMO, data);
     }
 
     // ---------- Aditivos e reajustes ----------

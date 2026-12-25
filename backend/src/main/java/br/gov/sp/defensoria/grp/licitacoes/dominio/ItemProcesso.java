@@ -32,9 +32,6 @@ import java.util.List;
 @Table(schema = "licitacoes", name = "processo_item")
 public class ItemProcesso extends EntidadeAuditavel {
 
-    /** Mínimo de preços válidos sem justificativa (IN SEGES 65/2021, art. 6º, §5º). */
-    public static final int MINIMO_COTACOES = 3;
-
     public record Dados(Long pcaItemId, TipoItem tipo, String codigoCatalogo, String descricao, String unidadeMedida,
                         BigDecimal quantidade, Integer criterioJulgamento, Integer tipoBeneficio,
                         Boolean orcamentoSigiloso) {
@@ -221,14 +218,18 @@ public class ItemProcesso extends EntidadeAuditavel {
                 : p.get(n / 2 - 1).add(p.get(n / 2)).divide(BigDecimal.TWO, 4, RoundingMode.HALF_UP);
     }
 
-    /** Pendência da pesquisa deste item, ou null se está completa. */
-    public String pendenciaPesquisa() {
+    /**
+     * Pendência da pesquisa deste item, ou null se está completa.
+     *
+     * @param minimoPrecos preços válidos exigidos sem justificativa (IN SEGES 65/2021, art. 6º, §5º)
+     */
+    public String pendenciaPesquisa(int minimoPrecos) {
         int validas = precosValidos().size();
         if (validas == 0) {
             return "Item " + numeroItem + ": falta a pesquisa de preços.";
         }
-        if (validas < MINIMO_COTACOES && justificativaPesquisa == null) {
-            return "Item " + numeroItem + ": só " + validas + " preço(s) válido(s); com menos de " + MINIMO_COTACOES
+        if (validas < minimoPrecos && justificativaPesquisa == null) {
+            return "Item " + numeroItem + ": só " + validas + " preço(s) válido(s); com menos de " + minimoPrecos
                     + ", justifique (IN SEGES 65/2021, art. 6º, §5º).";
         }
         return null;

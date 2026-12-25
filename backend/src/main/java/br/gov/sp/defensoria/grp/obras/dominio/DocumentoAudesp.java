@@ -12,7 +12,7 @@ public enum DocumentoAudesp {
     EMPENHO("empenho"),
     /** Termo de Contrato (só termo aditivo; referência: id do aditivo no módulo Contratos). */
     TERMO_ADITIVO("termo-aditivo"),
-    /** Planilha orçamentária contratada para o FARO (planilha Excel, não JSON; obras acima de R$ 2 milhões). */
+    /** Planilha orçamentária contratada para o FARO (planilha Excel, não JSON). */
     FARO("faro");
 
     private final String arquivo;

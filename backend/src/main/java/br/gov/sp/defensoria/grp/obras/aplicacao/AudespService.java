@@ -3,6 +3,8 @@ package br.gov.sp.defensoria.grp.obras.aplicacao;
 import br.gov.sp.defensoria.grp.comum.EdicaoSimultanea;
 import br.gov.sp.defensoria.grp.comum.RecursoNaoEncontradoException;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
+import br.gov.sp.defensoria.grp.comum.regras.RegraSistema;
+import br.gov.sp.defensoria.grp.comum.regras.RegrasDoSistema;
 import br.gov.sp.defensoria.grp.contratos.ContratosParaObras;
 import br.gov.sp.defensoria.grp.contratos.ContratosParaObras.Aditivo;
 import br.gov.sp.defensoria.grp.contratos.ContratosParaObras.Contrato;
@@ -25,6 +27,8 @@ import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
+import java.text.NumberFormat;
+import java.util.Locale;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.Base64;
@@ -92,10 +96,13 @@ public class AudespService {
     private final JsonMapper json;
     private final PlanilhaService planilhas;
     private final TermoAditivoAudespRepository termos;
+    private final RegrasDoSistema regras;
 
     AudespService(SituacaoObraRepository situacoes, EnvioAudespRepository envios,
                   ContratosParaObras contratos, OrcamentoParaContratos orcamento, ObrasService obrasService,
-                  JsonMapper json, PlanilhaService planilhas, TermoAditivoAudespRepository termos) {
+                  JsonMapper json, PlanilhaService planilhas, TermoAditivoAudespRepository termos,
+                  RegrasDoSistema regras) {
+        this.regras = regras;
         this.planilhas = planilhas;
         this.termos = termos;
         this.situacoes = situacoes;
@@ -104,6 +111,10 @@ public class AudespService {
         this.orcamento = orcamento;
         this.obrasService = obrasService;
         this.json = json;
+    }
+
+    private static String moeda(BigDecimal v) {
+        return NumberFormat.getCurrencyInstance(Locale.of("pt", "BR")).format(v).replace('\u00a0', ' ');
     }
 
     // ---------- Semestres ----------
@@ -154,18 +165,19 @@ public class AudespService {
                 List.of(), ultimo(enviados, DocumentoAudesp.AJUSTE, "")));
         lista.add(new SituacaoDocumento(DocumentoAudesp.DADOS_ADICIONAIS, "", "Dados Adicionais de Obras",
                 pendenciasDadosAdicionais(o, c), List.of(), ultimo(enviados, DocumentoAudesp.DADOS_ADICIONAIS, "")));
-        if (PlanilhaService.exigeFaro(c) || !planilhas.linhas(obraId).isEmpty()) {
+        if (planilhas.exigeFaro(c) || !planilhas.linhas(obraId).isEmpty()) {
             PlanilhaService.Resumo r = planilhas.resumo(obraId);
             EnvioAudesp ultimoFaro = ultimo(enviados, DocumentoAudesp.FARO, "");
             List<String> avisos = new ArrayList<>(r.avisos());
             EnvioAudesp ajuste = ultimo(enviados, DocumentoAudesp.AJUSTE, "");
             if (ajuste != null && ultimoFaro == null) {
-                LocalDate prazo = ajuste.getDataEnvio().plusDays(10);
-                avisos.addFirst("Prazo do FARO: até " + prazo.format(BR) + " (10 dias corridos depois do envio do "
+                int dias = regras.inteiro(RegraSistema.OBRA_FARO_PRAZO, ajuste.getDataEnvio());
+                LocalDate prazo = ajuste.getDataEnvio().plusDays(dias);
+                avisos.addFirst("Prazo do FARO: até " + prazo.format(BR) + " (" + dias + " dias corridos depois do envio do "
                         + "Ajuste em " + ajuste.getDataEnvio().format(BR) + ").");
             }
-            if (!PlanilhaService.exigeFaro(c)) {
-                avisos.addFirst("Contrato de até R$ 2 milhões: o FARO não é obrigatório.");
+            if (!planilhas.exigeFaro(c)) {
+                avisos.addFirst("Contrato de até " + moeda(planilhas.limiteFaro(c)) + ": o FARO não é obrigatório.");
             }
             lista.add(new SituacaoDocumento(DocumentoAudesp.FARO, "", "Planilha orçamentária (FARO)",
                     pendenciasFaro(c, r, ajuste), avisos, ultimoFaro));

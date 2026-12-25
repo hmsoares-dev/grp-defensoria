@@ -4,6 +4,7 @@ import { computed, reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
 import { useAcesso, useAdministradorGeral } from '../inicio/usuario'
 import { formatarData, formatarMoeda, hojeIso, lerValor } from '../receita/formato'
+import { useNumeroRegra } from '../tabelas/regras'
 import { type Contrato, MASCARA_PROCESSO, PADRAO_PROCESSO } from './contratos'
 import {
   type DadosProcesso,
@@ -54,13 +55,25 @@ const opcoesInfracao = (Object.keys(INFRACOES) as (keyof typeof INFRACOES)[]).ma
   label: `Inciso ${k}: ${INFRACOES[k]}`,
 }))
 
-const minimoMulta = computed(() => Math.round(props.contrato.valorOriginal * 0.5) / 100)
-const maximoMulta = computed(() => Math.round(props.contrato.valorOriginal * 30) / 100)
-
 // ---- Formulário ----
 const aberto = ref(false)
 const editando = ref<Processo | null>(null)
 const form = reactive<DadosProcesso>(vazio())
+/** Limites e prazos em vigor na data de cada ato (Tabelas, Regras do sistema). */
+const regra = (codigo: string, data: () => string | null = () => form.dataDecisao) => useNumeroRegra(codigo, () => data() || hojeIso())
+const pctMinimo = regra('SANCAO_MULTA_MINIMA')
+const pctMaximo = regra('SANCAO_MULTA_MAXIMA')
+const prazoDefesa = regra('SANCAO_PRAZO_DEFESA', () => form.dataNotificacao)
+const prazoRecurso = regra('SANCAO_PRAZO_RECURSO', () => form.dataIntimacaoDecisao)
+const impedimentoMaximo = regra('SANCAO_IMPEDIMENTO_MAXIMO')
+const inidoneidadeMinima = regra('SANCAO_INIDONEIDADE_MINIMA')
+const inidoneidadeMaxima = regra('SANCAO_INIDONEIDADE_MAXIMA')
+const doContrato = (pct: number) => formatarMoeda(Math.round(props.contrato.valorOriginal * pct) / 100)
+const dicaMulta = computed(() =>
+  pctMinimo.value == null || pctMaximo.value == null
+    ? 'Vale o contrato e a decisão'
+    : `Pela lei, de ${doContrato(pctMinimo.value)} a ${doContrato(pctMaximo.value)} (${pctMinimo.value.toLocaleString('pt-BR')}% a ${pctMaximo.value.toLocaleString('pt-BR')}%); vale o contrato e a decisão`,
+)
 const multaTexto = ref('')
 const erros = ref<Record<string, string>>({})
 const erroGeral = ref<string | null>(null)
@@ -177,8 +190,7 @@ function etapas(p: Processo) {
     <div class="row justify-between items-center q-col-gutter-sm">
       <p class="texto-secundario q-mb-none col">
         Processos de responsabilização da contratada (Lei 14.133/2021, arts. 155 a 163): advertência, multa (valor
-        conforme o contrato e a decisão), impedimento (até 3 anos) e inidoneidade (3 a 6 anos), com defesa e recurso em
-        15 dias úteis.
+        conforme o contrato e a decisão), impedimento e inidoneidade, com defesa e recurso nos prazos de Tabelas, Regras do sistema.
       </p>
       <q-btn v-if="podeEditar" unelevated color="primary" icon="sym_r_gavel" label="Abrir processo" @click="abrir(null)" />
     </div>
@@ -341,7 +353,7 @@ function etapas(p: Processo) {
               :options="ocorrenciasDisponiveis"
             />
 
-            <h3 class="col-12 secao">2. Defesa prévia (15 dias úteis)</h3>
+            <h3 class="col-12 secao">2. Defesa prévia<template v-if="prazoDefesa"> ({{ prazoDefesa }} dias úteis)</template></h3>
             <q-input
               v-model="form.dataNotificacao"
               class="col-6"
@@ -410,7 +422,7 @@ function etapas(p: Processo) {
                     v-model.number="form.prazoMeses"
                     class="col-6 col-sm-4"
                     type="number"
-                    :label="form.sancaoAplicada === 'IMPEDIMENTO' ? 'Prazo (meses, até 36) *' : 'Prazo (36 a 72 meses) *'"
+                    :label="form.sancaoAplicada === 'IMPEDIMENTO' ? `Prazo (meses, até ${impedimentoMaximo ?? '…'}) *` : `Prazo (${inidoneidadeMinima ?? '…'} a ${inidoneidadeMaxima ?? '…'} meses) *`"
                     outlined
                     dense
                     :error="!!erros.prazoMeses"
@@ -430,7 +442,7 @@ function etapas(p: Processo) {
                   v-model="multaTexto"
                   class="col-12 col-sm-4"
                   :label="form.sancaoAplicada === 'MULTA' ? 'Valor da multa (R$) *' : 'Multa junto (R$, opcional)'"
-                  :hint="`Pela lei, de ${formatarMoeda(minimoMulta)} a ${formatarMoeda(maximoMulta)} (0,5% a 30%); vale o contrato e a decisão`"
+                  :hint="dicaMulta"
                   outlined
                   dense
                   inputmode="decimal"
@@ -474,7 +486,7 @@ function etapas(p: Processo) {
                 />
               </template>
 
-              <h3 class="col-12 secao">4. Recurso (15 dias úteis da intimação)</h3>
+              <h3 class="col-12 secao">4. Recurso<template v-if="prazoRecurso"> ({{ prazoRecurso }} dias úteis da intimação)</template></h3>
               <q-input
                 v-model="form.dataIntimacaoDecisao"
                 class="col-6 col-sm-4"

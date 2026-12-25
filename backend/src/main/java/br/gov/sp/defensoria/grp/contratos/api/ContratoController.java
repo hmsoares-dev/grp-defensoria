@@ -167,7 +167,7 @@ class ContratoController {
                        int prazoVigencia, UnidadePrazo unidadePrazo, LocalDate dataFinal, LocalDate dataFinalAtual,
                        long diasParaVencimento,
                        AlertaVencimento alerta, boolean comReajuste, Ref indiceReajuste, Integer mesReajuste,
-                       LocalDate dataReajuste, boolean comGarantia, BigDecimal garantiaPercentual,
+                       LocalDate dataReajuste, boolean reforma, boolean comGarantia, BigDecimal garantiaPercentual,
                        Ref garantiaModalidade, LocalDate garantiaDataRecebimento, LocalDate garantiaDataDevolucao,
                        List<FornecedorRef> fornecedores, List<Ref> centrosCusto, Instant criadoEm, String criadoPor,
                        Instant alteradoEm, String alteradoPor, Versao versao) {
@@ -188,7 +188,7 @@ class ContratoController {
                 c.getDataFinal(), c.getDataFinalAtual(), dias,
                 AlertaVencimento.de(c.getSituacao(), dias), c.isComReajuste(), Ref.de(c.getIndiceReajuste()),
                 c.getMesReajuste() == null ? null : c.getMesReajuste().intValue(), c.getDataReajuste(),
-                c.isComGarantia(), c.getGarantiaPercentual(), Ref.de(c.getGarantiaModalidade()),
+                c.isReforma(), c.isComGarantia(), c.getGarantiaPercentual(), Ref.de(c.getGarantiaModalidade()),
                 c.getGarantiaDataRecebimento(), c.getGarantiaDataDevolucao(),
                 c.getFornecedores().stream().map(FornecedorRef::de).sorted(Comparator.comparing(FornecedorRef::nome)).toList(),
                 c.getCentrosCusto().stream().map(Ref::de).sorted(Comparator.comparing(Ref::descricao)).toList(),
@@ -236,7 +236,8 @@ class ContratoController {
             LocalDate garantiaDataRecebimento,
             LocalDate garantiaDataDevolucao,
             @NotEmpty(message = "Informe ao menos um fornecedor") List<Long> fornecedorIds,
-            List<Long> centroCustoIds) {
+            List<Long> centroCustoIds,
+            Boolean reforma) {
 
         DadosContrato dados() {
             return new DadosContrato(unidadeGestoraId, numero, ano, processoAdministrativo, situacao, objeto, justificativa, naturezaDespesaId, classificacaoId,
@@ -244,7 +245,7 @@ class ContratoController {
                     dispositivoLegalId, valorOriginal, assinadoPor, dataAssinatura, dataPublicacao, dataInicioVigencia,
                     dataOrdemServico, prazoVigencia, unidadePrazo, Boolean.TRUE.equals(comReajuste), indiceReajusteId, mesReajuste,
                     dataReajuste, Boolean.TRUE.equals(comGarantia), garantiaPercentual, garantiaModalidadeId, garantiaDataRecebimento,
-                    garantiaDataDevolucao, fornecedorIds, centroCustoIds);
+                    garantiaDataDevolucao, fornecedorIds, centroCustoIds, Boolean.TRUE.equals(reforma));
         }
     }
 
@@ -268,9 +269,6 @@ class ContratoController {
     }
 
     // ---------- Aditivos e reajustes ----------
-
-    /** Limite de acréscimos da Lei 14.133/2021, art. 125 (25% do valor inicial atualizado). */
-    static final BigDecimal LIMITE_ACRESCIMO = new BigDecimal("25");
 
     record AditivoDto(Long id, EspecieAditivo especie, String nome, Ref tipoAditivo, Ref indiceReajuste,
                       BigDecimal percentualIndice, BigDecimal valor, BigDecimal percentualSobreOriginal,
@@ -299,11 +297,11 @@ class ContratoController {
 
     /**
      * Aditivos e reajustes do contrato com o resumo: acréscimos e supressões somados (em valor e % do valor
-     * original) e aviso quando os acréscimos passam de 25% (apenas aviso, não bloqueia).
+     * original) e aviso quando os acréscimos passam do limite do art. 125 (apenas aviso, não bloqueia).
      */
     record AditivosDto(BigDecimal valorOriginal, BigDecimal acrescimos, BigDecimal supressoes, BigDecimal reajustes,
                        BigDecimal valorAtual, BigDecimal percentualAcrescimos, BigDecimal percentualSupressoes,
-                       boolean acimaDoLimite, LocalDate dataFinal, LocalDate dataFinalAtual,
+                       BigDecimal limiteAcrescimo, boolean acimaDoLimite, LocalDate dataFinal, LocalDate dataFinalAtual,
                        List<AditivoDto> itens) {
     }
 
@@ -324,10 +322,11 @@ class ContratoController {
                 supressoes = supressoes.add(a.getValor().negate());
             }
         }
+        BigDecimal limite = servico.limiteAcrescimo(c, lista);
         BigDecimal pctAcrescimos = percentual(acrescimos, c.getValorOriginal());
         return new AditivosDto(c.getValorOriginal(), acrescimos, supressoes, reajustes, c.getValorAtual(),
                 pctAcrescimos, percentual(supressoes, c.getValorOriginal()),
-                pctAcrescimos != null && pctAcrescimos.compareTo(LIMITE_ACRESCIMO) > 0,
+                limite, pctAcrescimos != null && pctAcrescimos.compareTo(limite) > 0,
                 c.getDataFinal(), c.getDataFinalAtual(), lista.stream().map(ContratoController::aditivoDto).toList());
     }
 

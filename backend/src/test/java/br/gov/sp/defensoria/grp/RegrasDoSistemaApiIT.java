@@ -45,7 +45,9 @@ class RegrasDoSistemaApiIT {
     @AfterEach
     void voltarAoInicio() {
         jdbc.update("DELETE FROM comum.regra_vigencia WHERE criado_por <> 'migracao'");
-        jdbc.update("UPDATE comum.regra_vigencia SET fim = NULL");
+        jdbc.update("""
+                UPDATE comum.regra_vigencia v SET fim = NULL WHERE NOT EXISTS
+                (SELECT 1 FROM comum.regra_vigencia n WHERE n.regra = v.regra AND n.inicio > v.inicio)""");
     }
 
     private static RequestPostProcessor papel(String papel) {

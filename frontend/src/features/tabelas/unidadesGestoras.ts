@@ -58,7 +58,7 @@ export function useSalvarUnidadeGestora() {
 /** 12345678000190 -> 12.345.678/0001-90 */
 export function formatarCnpj(cnpj: string | null): string {
   if (!cnpj || cnpj.length !== 14) return cnpj ?? ''
-  return cnpj.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5')
+  return cnpj.replace(/^(\w{2})(\w{3})(\w{3})(\w{4})(\d{2})$/, '$1.$2.$3/$4-$5')
 }
 
 /** Módulos em que a UG pode ser escolhida, para mostrar na lista. */

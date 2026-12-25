@@ -284,6 +284,8 @@ export interface DadosContrato {
   indiceReajusteId: number | null
   mesReajuste: number | null
   dataReajuste: string | null
+  /** Reforma de edifício ou equipamento: outro limite de acréscimo (art. 125). */
+  reforma: boolean
   comGarantia: boolean
   garantiaPercentual: number | null
   garantiaModalidadeId: number | null
@@ -328,6 +330,7 @@ export interface Contrato {
   indiceReajuste: RefApoio | null
   mesReajuste: number | null
   dataReajuste: string | null
+  reforma: boolean
   comGarantia: boolean
   garantiaPercentual: number | null
   garantiaModalidade: RefApoio | null
@@ -373,6 +376,7 @@ export function dadosDoContrato(c: Contrato): DadosContrato {
     indiceReajusteId: c.indiceReajuste?.id ?? null,
     mesReajuste: c.mesReajuste,
     dataReajuste: c.dataReajuste,
+    reforma: c.reforma ?? false,
     comGarantia: c.comGarantia,
     garantiaPercentual: c.garantiaPercentual,
     garantiaModalidadeId: c.garantiaModalidade?.id ?? null,
@@ -543,14 +547,13 @@ export interface Aditivos {
   valorAtual: number
   percentualAcrescimos: number | null
   percentualSupressoes: number | null
+  /** Limite de acréscimos da Lei 14.133/2021, art. 125, em %, pela regra do contrato (Tabelas). */
+  limiteAcrescimo: number
   acimaDoLimite: boolean
   dataFinal: string
   dataFinalAtual: string
   itens: Aditivo[]
 }
-
-/** Limite de acréscimos da Lei 14.133/2021, art. 125. */
-export const LIMITE_ACRESCIMO = 25
 
 export function useAditivos(contratoId: MaybeRefOrGetter<number>) {
   return useQuery({

@@ -4,14 +4,17 @@ import br.gov.sp.defensoria.grp.comum.Versao;
 import br.gov.sp.defensoria.grp.contratos.aplicacao.ExecucaoService;
 import br.gov.sp.defensoria.grp.contratos.aplicacao.ExecucaoService.DadosEmpenho;
 import br.gov.sp.defensoria.grp.contratos.aplicacao.ExecucaoService.Execucao;
+import br.gov.sp.defensoria.grp.contratos.aplicacao.ExecucaoService.RetencaoInformada;
 import br.gov.sp.defensoria.grp.contratos.dominio.Empenho;
 import br.gov.sp.defensoria.grp.contratos.dominio.MovimentoExecucao;
 import br.gov.sp.defensoria.grp.contratos.dominio.NotaLancamento;
 import br.gov.sp.defensoria.grp.contratos.dominio.Pagamento;
 import br.gov.sp.defensoria.grp.contratos.dominio.ProgramacaoDesembolso;
 import br.gov.sp.defensoria.grp.contratos.dominio.TipoDocumentoPagamento;
+import br.gov.sp.defensoria.grp.contratos.fiscalizacao.AtestesParaPagamento.AtesteParaPagar;
 import br.gov.sp.defensoria.grp.orcamento.OrcamentoParaContratos.Dotacao;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Max;
@@ -102,12 +105,14 @@ class ExecucaoController {
                       List<MovimentoDto> movimentos) {
     }
 
-    record NotaDto(Long id, Long empenhoId, String empenho, int ano, String numero, String numeroFormatado,
+    /** fatura: número do documento atestado. semAteste: a regra pedia o ateste e a nota não tem fatura atestada. */
+    record NotaDto(Long id, Long atesteId, String fatura, boolean semAteste, Long empenhoId, String empenho, int ano, String numero, String numeroFormatado,
                    LocalDate data, int mesReferencia, BigDecimal valor, BigDecimal programado, String observacao,
                    Instant alteradoEm, String alteradoPor, Versao versao, List<MovimentoDto> movimentos) {
     }
 
-    record ProgramacaoDto(Long id, Long notaLancamentoId, String notaLancamento, String empenho, int ano,
+    /** atesteId: fatura da nota de lançamento, que é a que se paga. */
+    record ProgramacaoDto(Long id, Long atesteId, Long notaLancamentoId, String notaLancamento, String empenho, int ano,
                           String numero, String numeroFormatado, LocalDate data, BigDecimal valor, BigDecimal pago,
                           String observacao, Instant alteradoEm, String alteradoPor, Versao versao,
                           List<MovimentoDto> movimentos) {
@@ -116,20 +121,26 @@ class ExecucaoController {
     /** Fatura para pagamento: atestada (com o saldo liberado) ou ainda aguardando ateste. */
     record FaturaDto(Long atesteId, boolean atestada, LocalDate competencia, TipoDocumentoPagamento tipoDocumento,
                      String numeroDocumento, LocalDate dataEmissao, LocalDate dataAteste, BigDecimal valorDocumento,
+                     BigDecimal valorAtestado, BigDecimal liquidado, BigDecimal saldoALiquidar,
                      BigDecimal valorAPagar, BigDecimal pago, BigDecimal saldo) {
     }
 
+    record RetencaoDto(Long tributoId, String nome, BigDecimal aliquota, BigDecimal base, BigDecimal valor) {
+    }
+
+    /** retencoes e valorRetido: vigentes, já sem a parte estornada. valorLiquido: o que o fornecedor recebe. */
     record PagamentoDto(Long id, Long atesteId, Long programacaoDesembolsoId, String programacaoDesembolso, String empenho,
                         TipoDocumentoPagamento tipoDocumento, String numeroDocumento, LocalDate dataEmissao,
                         LocalDate dataVencimento, LocalDate dataPagamento, Integer parcela, Integer totalParcelas,
                         BigDecimal valorDocumento, BigDecimal desconto, BigDecimal valorPago,
+                        List<RetencaoDto> retencoes, BigDecimal valorRetido, BigDecimal valorLiquido,
                         boolean recolhePrevidencia, String ordemBancaria, String observacao, Instant alteradoEm,
                         String alteradoPor, Versao versao, List<MovimentoDto> movimentos) {
     }
 
     /** Resumo: do valor atualizado do contrato até o que foi pago. Sem contrato, valorAtual e saldoAEmpenhar vêm nulos. */
     record ResumoDto(BigDecimal valorAtual, BigDecimal empenhado, BigDecimal liquidado, BigDecimal programado,
-                     BigDecimal pago, BigDecimal saldoAEmpenhar, BigDecimal aLiquidar, BigDecimal aPagar) {
+                     BigDecimal pago, BigDecimal retido, BigDecimal saldoAEmpenhar, BigDecimal aLiquidar, BigDecimal aPagar) {
     }
 
     record ExecucaoDto(ResumoDto resumo, List<EmpenhoDto> empenhos, List<NotaDto> notas,
@@ -178,14 +189,18 @@ class ExecucaoController {
                     movimentosDe(x, MovimentoExecucao::getEmpenhoId, e.getId()));
         }).toList();
 
-        List<NotaDto> notas = x.notas().stream().map(n -> new NotaDto(n.getId(), n.getEmpenho().getId(),
+        Map<Long, AtesteParaPagar> faturaDe = x.atestes().stream().collect(Collectors.toMap(AtesteParaPagar::id, Function.identity()));
+        List<NotaDto> notas = x.notas().stream().map(n -> new NotaDto(n.getId(), n.getAtesteId(),
+                n.getAtesteId() == null || !faturaDe.containsKey(n.getAtesteId()) ? null : faturaDe.get(n.getAtesteId()).numeroDocumento(),
+                (n.getAtesteId() == null || !faturaDe.get(n.getAtesteId()).atestado()) && servico.exigeAtesteParaLiquidar(n.getData()),
+                n.getEmpenho().getId(),
                 n.getEmpenho().numeroFormatado(), n.getAno(), n.getNumero(), n.numeroFormatado(), n.getData(),
                 n.getMesReferencia(), n.getValor(),
                 soma(pdsPorNota.getOrDefault(n.getId(), List.of()).stream().map(ProgramacaoDesembolso::getValor).toList()),
                 n.getObservacao(), alteradoEm(n), alteradoPor(n), Versao.de(n),
                 movimentosDe(x, MovimentoExecucao::getNotaLancamentoId, n.getId()))).toList();
 
-        List<ProgramacaoDto> pds = x.programacoes().stream().map(p -> new ProgramacaoDto(p.getId(),
+        List<ProgramacaoDto> pds = x.programacoes().stream().map(p -> new ProgramacaoDto(p.getId(), p.getNotaLancamento().getAtesteId(),
                 p.getNotaLancamento().getId(), p.getNotaLancamento().numeroFormatado(),
                 p.getNotaLancamento().getEmpenho().numeroFormatado(), p.getAno(), p.getNumero(), p.numeroFormatado(),
                 p.getData(), p.getValor(), pagoNoPd.apply(p.getId()), p.getObservacao(), alteradoEm(p),
@@ -198,7 +213,9 @@ class ExecucaoController {
                     g.getDataEmissao(), g.getDataVencimento(), g.getDataPagamento(),
                     g.getParcela() == null ? null : g.getParcela().intValue(),
                     g.getTotalParcelas() == null ? null : g.getTotalParcelas().intValue(), g.getValorDocumento(),
-                    g.getDesconto(), g.getValorPago(), g.isRecolhePrevidencia(), g.getOrdemBancaria(),
+                    g.getDesconto(), g.getValorPago(),
+                    g.getRetencoes().stream().map(r -> new RetencaoDto(r.getTributo().getId(), r.getTributo().getNome(),
+                            r.getAliquota(), r.getBase(), g.vigente(r))).toList(), g.valorRetido(), g.valorLiquido(), g.isRecolhePrevidencia(), g.getOrdemBancaria(),
                     g.getObservacao(), alteradoEm(g), alteradoPor(g), Versao.de(g),
                     movimentosDe(x, MovimentoExecucao::getPagamentoId, g.getId()));
         }).toList();
@@ -209,13 +226,17 @@ class ExecucaoController {
         BigDecimal programado = soma(pds.stream().map(ProgramacaoDto::valor).toList());
         BigDecimal pago = soma(pags.stream().map(PagamentoDto::valorPago).toList());
         var resumo = new ResumoDto(valorAtual, empenhado, liquidado, programado, pago,
+                soma(pags.stream().map(PagamentoDto::valorRetido).toList()),
                 valorAtual == null ? null : valorAtual.subtract(empenhado),
                 empenhado.subtract(liquidado), liquidado.subtract(pago));
         List<FaturaDto> faturas = x.atestes().stream().map(a -> {
             BigDecimal pagoNaFatura = soma(x.pagamentos().stream().filter(g -> a.id().equals(g.getAtesteId()))
                     .map(Pagamento::getValorPago).toList());
+            BigDecimal liquidadoNaFatura = soma(x.notas().stream().filter(n -> a.id().equals(n.getAtesteId()))
+                    .map(NotaLancamento::getValor).toList());
             return new FaturaDto(a.id(), a.atestado(), a.competencia(), a.tipoDocumento(), a.numeroDocumento(),
-                    a.dataEmissao(), a.dataAteste(), a.valorDocumento(), a.valorAPagar(), pagoNaFatura,
+                    a.dataEmissao(), a.dataAteste(), a.valorDocumento(), a.valorAtestado(), liquidadoNaFatura,
+                    a.valorAtestado().subtract(liquidadoNaFatura).max(BigDecimal.ZERO), a.valorAPagar(), pagoNaFatura,
                     a.valorAPagar().subtract(pagoNaFatura).max(BigDecimal.ZERO));
         }).toList();
         return new ExecucaoDto(resumo, empenhos, notas, pds, pags, faturas);
@@ -292,10 +313,11 @@ class ExecucaoController {
             @Max(value = 12, message = "Mês inválido") Integer mesReferencia,
             @NotNull(message = "Informe o valor") @DecimalMin(value = "0.01", message = "O valor precisa ser maior que zero")
             @Digits(integer = 13, fraction = 2, message = "Valor com no máximo 2 casas decimais") BigDecimal valor,
-            @Size(max = 2000, message = "No máximo 2000 caracteres") String observacao) {
+            @Size(max = 2000, message = "No máximo 2000 caracteres") String observacao,
+            Long atesteId) {
 
         NotaLancamento.Dados dados() {
-            return new NotaLancamento.Dados(ano, numero, data, mesReferencia, valor, observacao);
+            return new NotaLancamento.Dados(ano, numero, data, mesReferencia, valor, observacao, atesteId);
         }
     }
 
@@ -357,6 +379,14 @@ class ExecucaoController {
 
     // ---------- Pagamento ----------
 
+    record RetencaoRequest(
+            @NotNull(message = "Escolha o imposto") Long tributoId,
+            @DecimalMin(value = "0", message = "Alíquota inválida") @DecimalMax(value = "100", message = "Alíquota inválida")
+            @Digits(integer = 3, fraction = 4, message = "Alíquota com no máximo 4 casas decimais") BigDecimal aliquota,
+            @DecimalMin(value = "0.01", message = "A base de cálculo precisa ser maior que zero")
+            @Digits(integer = 13, fraction = 2, message = "Valor com no máximo 2 casas decimais") BigDecimal base) {
+    }
+
     record PagamentoRequest(
             Long atesteId,
             @NotNull(message = "Informe o tipo do documento") TipoDocumentoPagamento tipoDocumento,
@@ -374,12 +404,15 @@ class ExecucaoController {
             @Digits(integer = 13, fraction = 2, message = "Valor com no máximo 2 casas decimais") BigDecimal desconto,
             Boolean recolhePrevidencia,
             @Size(max = 20, message = "No máximo 20 caracteres") String ordemBancaria,
-            @Size(max = 2000, message = "No máximo 2000 caracteres") String observacao) {
+            @Size(max = 2000, message = "No máximo 2000 caracteres") String observacao,
+            @Valid List<RetencaoRequest> retencoes) {
 
-        Pagamento.Dados dados() {
+        Pagamento.Dados dados(ExecucaoService servico) {
+            var impostos = servico.retencoes(retencoes == null ? List.of() : retencoes.stream()
+                    .map(x -> new RetencaoInformada(x.tributoId(), x.aliquota(), x.base())).toList(), dataPagamento, valorDocumento);
             return new Pagamento.Dados(atesteId, tipoDocumento, numeroDocumento, dataEmissao, dataVencimento, dataPagamento,
                     parcela, totalParcelas, valorDocumento, desconto, Boolean.TRUE.equals(recolhePrevidencia),
-                    ordemBancaria, observacao);
+                    ordemBancaria, observacao, impostos);
         }
     }
 
@@ -387,13 +420,13 @@ class ExecucaoController {
     @ResponseStatus(HttpStatus.CREATED)
     @Transactional
     IdDto incluirPagamento(@PathVariable Long id, @Valid @RequestBody PagamentoRequest r) {
-        return new IdDto(servico.incluirPagamento(id, r.dados()).getId());
+        return new IdDto(servico.incluirPagamento(id, r.dados(servico)).getId());
     }
 
     @PutMapping("/pagamentos/{id}")
     @Transactional
     IdDto alterarPagamento(@PathVariable Long id, @Valid @RequestBody PagamentoRequest r) {
-        return new IdDto(servico.alterarPagamento(id, r.dados()).getId());
+        return new IdDto(servico.alterarPagamento(id, r.dados(servico)).getId());
     }
 
     @DeleteMapping("/pagamentos/{id}")

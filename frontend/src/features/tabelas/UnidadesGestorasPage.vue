@@ -3,6 +3,7 @@ import { colunasOrdenaveis } from '../../componentes/ordenacao'
 import { useQuasar } from 'quasar'
 import { reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
+import { cnpjValido } from '../contratos/contratos'
 import { useAcesso } from '../inicio/usuario'
 import {
   type DadosUnidadeGestora,
@@ -66,8 +67,7 @@ function validar(): boolean {
   limparErros()
   if (!editando.value && !/^\d{6}$/.test(form.codigo.trim())) erros.codigo = 'O código da UG tem 6 números (ex.: 420101)'
   if (!form.nome.trim()) erros.nome = 'Informe o nome'
-  const cnpj = form.cnpj.replace(/\D/g, '')
-  if (cnpj && cnpj.length !== 14) erros.cnpj = 'O CNPJ tem 14 números'
+  if (form.cnpj && !cnpjValido(form.cnpj)) erros.cnpj = 'CNPJ inválido'
   if (form.audespMunicipio != null && (form.audespMunicipio < 1 || form.audespMunicipio > 9999))
     erros.audespMunicipio = 'O código do município no Audesp vai de 1 a 9999'
   if (form.audespEntidade != null && (form.audespEntidade < 1 || form.audespEntidade > 99999))
@@ -85,7 +85,7 @@ async function enviar() {
         ...form,
         codigo: form.codigo.trim(),
         nome: form.nome.trim(),
-        cnpj: form.cnpj.replace(/\D/g, ''),
+        cnpj: form.cnpj.toUpperCase().replace(/[^A-Z0-9]/g, ''),
         audespMunicipio: numeroOuNulo(form.audespMunicipio),
         audespEntidade: numeroOuNulo(form.audespEntidade),
       },
@@ -203,7 +203,7 @@ const colunas = colunasOrdenaveis([
               v-model="form.cnpj"
               class="col-12 col-sm-4"
               label="CNPJ"
-              mask="##.###.###/####-##"
+              mask="XX.XXX.XXX/XXXX-##"
               outlined
               dense
               :error="!!erros.cnpj"

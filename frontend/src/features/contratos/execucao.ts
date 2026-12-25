@@ -5,7 +5,7 @@ import type { Contrato } from './contratos'
 
 /**
  * Execução financeira de um contrato ou de uma despesa sem contrato:
- * empenho → nota de lançamento → programação de desembolso → pagamento.
+ * empenho, ateste da fatura, nota de lançamento (liquidação), programação de desembolso e pagamento, com os impostos retidos.
  */
 
 /** De onde vem a execução: o que as telas de empenho precisam saber do contrato ou da despesa. */
@@ -94,6 +94,11 @@ export interface Empenho {
 
 export interface NotaLancamento {
   id: number
+  /** Fatura atestada que a nota liquida. */
+  atesteId: number | null
+  fatura: string | null
+  /** A regra pedia o ateste antes e a nota não tem fatura atestada. */
+  semAteste: boolean
   empenhoId: number
   empenho: string
   ano: number
@@ -113,6 +118,8 @@ export interface NotaLancamento {
 
 export interface ProgramacaoDesembolso {
   id: number
+  /** Fatura da nota de lançamento: é a que se paga. */
+  atesteId: number | null
   notaLancamentoId: number
   notaLancamento: string
   empenho: string
@@ -147,9 +154,21 @@ export interface FaturaParaPagar {
   dataEmissao: string | null
   dataAteste: string | null
   valorDocumento: number
+  valorAtestado: number
+  liquidado: number
+  saldoALiquidar: number
   valorAPagar: number
   pago: number
   saldo: number
+}
+
+export interface RetencaoPagamento {
+  tributoId: number
+  nome: string
+  aliquota: number
+  base: number
+  /** Já sem a parte devolvida por estorno. */
+  valor: number
 }
 
 export interface Pagamento {
@@ -169,6 +188,10 @@ export interface Pagamento {
   valorDocumento: number
   desconto: number
   valorPago: number
+  retencoes: RetencaoPagamento[]
+  valorRetido: number
+  /** O que o fornecedor recebe. */
+  valorLiquido: number
   recolhePrevidencia: boolean
   ordemBancaria: string | null
   observacao: string | null
@@ -186,6 +209,8 @@ export interface ResumoExecucao {
   liquidado: number
   programado: number
   pago: number
+  /** Impostos retidos nos pagamentos. */
+  retido: number
   saldoAEmpenhar: number | null
   aLiquidar: number
   aPagar: number
@@ -220,6 +245,7 @@ export interface DadosNota {
   mesReferencia: number | null
   valor: number | null
   observacao: string | null
+  atesteId: number | null
 }
 
 export interface DadosProgramacao {
@@ -244,6 +270,12 @@ export interface DadosPagamento {
   recolhePrevidencia: boolean
   ordemBancaria: string | null
   observacao: string | null
+  retencoes: { tributoId: number; aliquota: number; base: number }[]
+}
+
+/** Mesma conta do servidor: base x alíquota, arredondado para centavos. */
+export function valorRetencao(base: number, aliquota: number): number {
+  return Math.round(Number((base * aliquota).toFixed(6))) / 100
 }
 
 export function useExecucao(base: MaybeRefOrGetter<string>) {

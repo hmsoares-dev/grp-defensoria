@@ -6,12 +6,15 @@ import br.gov.sp.defensoria.grp.comum.RecursoNaoEncontradoException;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
 import br.gov.sp.defensoria.grp.comum.Trava;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestora;
+import br.gov.sp.defensoria.grp.comum.regras.RegraSistema;
+import br.gov.sp.defensoria.grp.comum.regras.RegrasDoSistema;
 import br.gov.sp.defensoria.grp.contratos.ContratosParaLicitacoes;
 import br.gov.sp.defensoria.grp.licitacoes.aplicacao.DominioPncpService.Tabela;
 import br.gov.sp.defensoria.grp.licitacoes.dominio.ArquivoProcesso;
 import br.gov.sp.defensoria.grp.licitacoes.dominio.Cotacao;
 import br.gov.sp.defensoria.grp.licitacoes.dominio.DocumentoPlanejamento;
 import br.gov.sp.defensoria.grp.licitacoes.dominio.Enums.ConclusaoParecer;
+import br.gov.sp.defensoria.grp.licitacoes.dominio.Enums.FonteCotacao;
 import br.gov.sp.defensoria.grp.licitacoes.dominio.Enums.MetodoCalculo;
 import br.gov.sp.defensoria.grp.licitacoes.dominio.Enums.SituacaoItem;
 import br.gov.sp.defensoria.grp.licitacoes.dominio.Enums.SituacaoProcesso;
@@ -24,11 +27,15 @@ import br.gov.sp.defensoria.grp.licitacoes.dominio.ProcessoContratacao;
 import br.gov.sp.defensoria.grp.licitacoes.dominio.SecaoDocumento;
 import br.gov.sp.defensoria.grp.licitacoes.dominio.Textos;
 import java.math.BigDecimal;
+import java.text.NumberFormat;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,6 +46,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional
 public class ProcessosService {
+
+    /** Códigos do PNCP para o amparo legal da dispensa por valor (tabela dominio_pncp). */
+    private static final int AMPARO_DISPENSA_OBRAS = 18;
+    private static final int AMPARO_DISPENSA_COMPRAS = 19;
 
     /** Pendência que impede sair da fase preparatória (ou só um aviso, se bloqueia = false). */
     public record Pendencia(String mensagem, String aba, boolean bloqueia) {
@@ -53,11 +64,13 @@ public class ProcessosService {
     private final DominioPncpService dominio;
     private final ContratosParaLicitacoes contratos;
     private final EnviosEmAberto enviosEmAberto;
+    private final RegrasDoSistema regras;
 
     ProcessosService(ProcessoRepository processos, ItemProcessoRepository itens, FaseProcessoRepository fases,
                      DocumentoPlanejamentoRepository documentos, ArquivoProcessoRepository arquivos,
                      PlanejamentoService planejamento, DominioPncpService dominio, ContratosParaLicitacoes contratos,
-                     EnviosEmAberto enviosEmAberto) {
+                     EnviosEmAberto enviosEmAberto, RegrasDoSistema regras) {
+        this.regras = regras;
         this.processos = processos;
         this.itens = itens;
         this.fases = fases;
@@ -279,6 +292,52 @@ public class ProcessosService {
         return fases.findAllByProcessoIdOrderByInicioAscIdAsc(processoId);
     }
 
+    /**
+     * O que vale para a pesquisa de preços do processo na data de referência.
+     *
+     * @param referencia hoje, na fase preparatória; depois, o dia em que ela terminou, para o passado não mudar
+     */
+    public record LimitesPesquisa(LocalDate referencia, int minimoPrecos, Map<FonteCotacao, Integer> validadeEmMeses) {
+        public boolean antiga(Cotacao c) {
+            return c.antiga(referencia, validadeEmMeses.get(c.getFonte()));
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public LimitesPesquisa limitesPesquisa(ProcessoContratacao p) {
+        LocalDate referencia = p.getFase() == Fase.PREPARATORIA ? LocalDate.now()
+                : historico(p.getId()).stream().filter(f -> f.getFase() == Fase.PREPARATORIA).map(FaseProcesso::getFim)
+                        .filter(Objects::nonNull).max(LocalDate::compareTo).orElse(LocalDate.now());
+        Map<FonteCotacao, Integer> validade = new EnumMap<>(FonteCotacao.class);
+        for (FonteCotacao f : FonteCotacao.values()) {
+            validade.put(f, regras.inteiro(f.regraDeValidade(), referencia));
+        }
+        return new LimitesPesquisa(referencia, regras.inteiro(RegraSistema.LICITACAO_MINIMO_PRECOS, referencia), validade);
+    }
+
+    /** Dispensa por valor (art. 75, I e II) com estimativa acima do limite do ano: só aviso. */
+    private Optional<String> avisoDispensaPorValor(ProcessoContratacao p, List<ItemProcesso> its) {
+        RegraSistema regra = switch (p.getAmparoLegal()) {
+            case AMPARO_DISPENSA_OBRAS -> RegraSistema.LICITACAO_DISPENSA_OBRAS;
+            case AMPARO_DISPENSA_COMPRAS -> RegraSistema.LICITACAO_DISPENSA_COMPRAS;
+            default -> null;
+        };
+        if (regra == null) {
+            return Optional.empty();
+        }
+        BigDecimal estimado = its.stream().map(ItemProcesso::valorTotalEstimado).filter(Objects::nonNull)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal limite = regras.numero(regra, LocalDate.now());
+        return estimado.compareTo(limite) <= 0 ? Optional.empty()
+                : Optional.of("O valor estimado (" + moeda(estimado) + ") passa do limite da dispensa por valor ("
+                        + moeda(limite) + ", art. 75, " + (regra == RegraSistema.LICITACAO_DISPENSA_OBRAS ? "I" : "II")
+                        + "). Confira o amparo legal.");
+    }
+
+    private static String moeda(BigDecimal v) {
+        return NumberFormat.getCurrencyInstance(Locale.of("pt", "BR")).format(v).replace('\u00a0', ' ');
+    }
+
     /** O que falta para sair da fase preparatória (art. 18 e art. 72 da Lei 14.133/2021). */
     @Transactional(readOnly = true)
     public List<Pendencia> pendencias(Long processoId) {
@@ -294,12 +353,13 @@ public class ProcessosService {
         if (its.stream().anyMatch(i -> i.getItemPca() == null) && p.getJustificativaForaPca() == null) {
             lista.add(new Pendencia("Há itens fora do PCA: justifique a contratação não prevista no plano.", "dados", true));
         }
-        its.stream().map(ItemProcesso::pendenciaPesquisa).filter(Objects::nonNull)
+        LimitesPesquisa limites = limitesPesquisa(p);
+        its.stream().map(i -> i.pendenciaPesquisa(limites.minimoPrecos())).filter(Objects::nonNull)
                 .forEach(m -> lista.add(new Pendencia(m, "pesquisa", true)));
-        LocalDate hoje = LocalDate.now();
-        its.forEach(i -> i.getCotacoes().stream().filter(c -> !c.isDescartada() && c.antiga(hoje)).findFirst()
+        its.forEach(i -> i.getCotacoes().stream().filter(c -> !c.isDescartada() && limites.antiga(c)).findFirst()
                 .ifPresent(c -> lista.add(new Pendencia("Item " + i.getNumeroItem() + ": há preço antigo para a fonte ("
                         + c.getOrigem() + "); confira se ainda vale.", "pesquisa", false))));
+        avisoDispensaPorValor(p, its).ifPresent(m -> lista.add(new Pendencia(m, "itens", false)));
         documentos.findByProcessoIdAndTipo(processoId, TipoDocumento.ETP).filter(DocumentoPlanejamento::pronto)
                 .ifPresentOrElse(d -> { }, () -> lista.add(new Pendencia(
                         "Conclua o Estudo Técnico Preliminar (ou dispense, com justificativa).", "etp", true)));

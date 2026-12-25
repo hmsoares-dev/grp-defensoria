@@ -1,4 +1,4 @@
-package br.gov.sp.defensoria.grp.contratos.dominio;
+package br.gov.sp.defensoria.grp.comum;
 
 /**
  * Validação de CPF e CNPJ (dígitos verificadores). O CNPJ aceita o formato alfanumérico da Receita Federal:
@@ -17,6 +17,19 @@ public final class Documento {
     /** Só letras (em maiúsculas) e números: "12.ABC.345/01DE-35" vira "12ABC34501DE35". */
     public static String somenteAlfanumericos(String s) {
         return s == null ? "" : s.toUpperCase(java.util.Locale.ROOT).replaceAll("[^A-Z0-9]", "");
+    }
+
+    /** CNPJ informado em um cadastro, com ou sem pontuação: devolve só as 14 posições, ou null se não foi informado. */
+    public static String exigirCnpj(String cnpj, String rotulo) {
+        String c = somenteAlfanumericos(cnpj);
+        if (c.isEmpty()) {
+            return null;
+        }
+        if (!cnpjValido(c)) {
+            throw new RegraNegocioException(rotulo + " inválido: confira as 14 posições (12 letras ou números e 2 dígitos "
+                    + "verificadores).");
+        }
+        return c;
     }
 
     public static boolean cpfValido(String cpf) {

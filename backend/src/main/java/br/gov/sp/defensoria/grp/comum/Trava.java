@@ -5,6 +5,7 @@ import br.gov.sp.defensoria.grp.comum.acesso.Area;
 /** Regras do GRP que o Administrador Geral pode deixar passar, com justificativa. Veja {@link Liberacao}. */
 public enum Trava {
     PAGAMENTO_SEM_ATESTE("Pagamento sem fatura atestada", Area.CONTRATOS),
+    LIQUIDACAO_SEM_ATESTE("Liquidação sem fatura atestada", Area.CONTRATOS),
     DOCUMENTO_COM_MOVIMENTO("Alteração de documento com reforço, anulação ou estorno", Area.CONTRATOS),
     EXCLUSAO_EM_CADEIA("Exclusão de documento junto com os que dependem dele", Area.CONTRATOS),
     EMPENHO_COM_NOTA("Mudança de unidade gestora ou de ano de empenho liquidado", Area.CONTRATOS),

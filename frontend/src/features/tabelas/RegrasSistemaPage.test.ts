@@ -64,4 +64,28 @@ describe('RegrasSistemaPage', () => {
     expect(await screen.findByText(/Só o Administrador e o Administrador Geral podem mudar/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Mudar regra/ })).not.toBeInTheDocument()
   })
+
+  it('regra de número: mostra com a unidade e só aceita dentro da faixa', async () => {
+    const limite = {
+      ...regra([{ ...inicial, valor: '65492.11' }]), codigo: 'LICITACAO_DISPENSA_COMPRAS', modulo: 'Licitações', opcoes: [],
+      numero: { minimo: 1, maximo: 1000000, casas: 2, unidade: 'REAIS', textoUnidade: 'R$' },
+    }
+    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) =>
+      init?.method === 'POST' ? new Response(JSON.stringify(inicial), { status: 201 }) : new Response(JSON.stringify({ podeAlterar: true, regras: [limite] })))
+    await renderizar(RegrasSistemaPage)
+    expect((await screen.findAllByText(/R\$\s65\.492,11/)).length).toBeGreaterThan(0)
+    await fireEvent.click(screen.getByRole('button', { name: /Mudar regra/ }))
+    const campo = await screen.findByLabelText(/Novo valor/)
+    expect(campo).toHaveValue('65.492,11')
+    await fireEvent.update(screen.getByLabelText(/Motivo \*/), 'Decreto de 2027')
+    await fireEvent.update(campo, '2.000.000,00')
+    await fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
+    expect(await screen.findByText(/Informe um número de R\$/)).toBeInTheDocument()
+    await fireEvent.update(campo, '68.000,50')
+    await fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
+    await waitFor(() => {
+      const envio = fetch.mock.calls.find(([, init]) => init?.method === 'POST')
+      expect(JSON.parse(String(envio?.[1]?.body))).toMatchObject({ valor: '68000.5', motivo: 'Decreto de 2027' })
+    })
+  })
 })

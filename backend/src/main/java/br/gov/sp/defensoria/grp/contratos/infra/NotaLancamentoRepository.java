@@ -16,6 +16,8 @@ public interface NotaLancamentoRepository extends JpaRepository<NotaLancamento, 
 
     List<NotaLancamento> findAllByEmpenhoId(Long empenhoId);
 
+    List<NotaLancamento> findAllByAtesteId(Long atesteId);
+
     @Query("""
             SELECT COUNT(n) > 0 FROM NotaLancamento n
             WHERE n.empenho.unidadeGestora.id = :ug AND n.ano = :ano AND n.numero = :numero AND n.id <> :exceto

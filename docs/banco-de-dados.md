@@ -24,10 +24,17 @@ As migrações ficam em `backend/src/main/resources/db/migration` e rodam sozinh
    O pagamento também gasta o saldo do ateste (`pagamento.ateste_id`): o contrato ou a despesa fica travado enquanto se
    paga e enquanto se reabre o ateste. O campo só é vazio em pagamentos anteriores à V40 e nos que o
    Administrador Geral liberou antes do ateste (ao atestar a fatura, eles se ligam a ela).
+   **Ordem da despesa (V46):** empenho, ateste, liquidação e pagamento. A nota de lançamento guarda a fatura atestada
+   (`nota_lancamento.ateste_id`) e a soma das notas de uma fatura não passa do valor atestado; o pagamento usa a fatura
+   da nota. Quem manda é a regra `DESPESA_ATESTE_ANTES_DA_LIQUIDACAO`, pela data da nota: as notas anteriores à V46
+   ficam com o campo vazio.
 7. **Reforço, anulação e estorno:** cada ato é uma linha em `contratos.movimento_execucao`, que nunca se altera; só sai
    quando o Administrador Geral exclui o documento inteiro. `empenho.valor`, `empenho_mes.valor`, `nota_lancamento.valor`, `programacao_desembolso.valor` e
    `pagamento.valor_pago` guardam o valor **vigente**, já com os movimentos: as somas podem usar essas colunas direto.
    O valor original é o vigente menos os reforços mais as anulações, estornos e cancelamentos.
+   `pagamento.valor_pago` é o bruto, que consome o empenho e o ateste. Os impostos retidos ficam em
+   `contratos.retencao_pagamento`, com a alíquota usada; o líquido e a parte devolvida em estorno são calculados
+   (`Pagamento.valorLiquido` e `Pagamento.vigente`).
 8. **Receita recebida e devolvida:** aqui é o contrário da regra 7. `receita.arrecadacao.valor` não muda com a devolução (só com
    a correção feita pelo Administrador Geral), e cada
    estorno, restituição ou dedução é uma linha em `receita.movimento_receita`, com data e competência próprias. Toda
@@ -40,6 +47,11 @@ As migrações ficam em `backend/src/main/resources/db/migration` e rodam sozinh
    com as opções, e uma linha em `comum.regra_vigencia` (início, fim, motivo e autor). Quem aplica chama
    `RegrasDoSistema.valor(regra, dataDoFato)` e grava o resultado no registro, para que uma mudança futura não altere
    o passado. A tela é Tabelas → Regras do sistema, e só Administrador e Administrador Geral mudam.
+   Limite, prazo ou valor (V46) é uma regra com `Numero` (valor inicial, mínimo, máximo, casas e unidade) em vez de
+   opções: quem aplica chama `RegrasDoSistema.numero` ou `inteiro`, e a tela usa `useNumeroRegra`. O mínimo e o máximo
+   só evitam erro de digitação. Prazo em dias úteis usa `DiasUteis`, que lê o calendário `comum.dia_nao_util`
+   (Tabelas → Dias sem expediente). As alíquotas de impostos retidos têm tabela própria (`contratos.tributo_retencao`
+   e `contratos.aliquota_tributo`), com o mesmo princípio de início, fim e motivo.
 10. **Travas que o Administrador Geral libera (V42):** toda regra que recusa por situação (mês fechado, falta de ateste,
     documento com movimento...) e que não seja conta entre documentos deve usar `Liberacao.exigir(Trava.X, ...)` em vez de
     lançar `RegraNegocioException`. Para os outros perfis o efeito é o mesmo. Para o Administrador Geral, a API responde

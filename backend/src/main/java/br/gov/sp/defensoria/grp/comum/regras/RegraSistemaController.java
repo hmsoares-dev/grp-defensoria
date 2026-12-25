@@ -6,6 +6,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Arrays;
@@ -41,16 +42,22 @@ class RegraSistemaController {
         }
     }
 
-    /** vigencias: da mais nova para a mais antiga. */
+    record NumeroDto(BigDecimal minimo, BigDecimal maximo, int casas, RegraSistema.Unidade unidade, String textoUnidade) {
+        static NumeroDto de(RegraSistema.Numero n) {
+            return n == null ? null : new NumeroDto(n.minimo(), n.maximo(), n.casas(), n.unidade(), n.unidade().texto());
+        }
+    }
+
+    /** numero: preenchido na regra de informar um número, que vem sem opções. vigencias: da mais nova para a mais antiga. */
     record RegraDto(RegraSistema codigo, String modulo, String nome, String descricao, List<RegraSistema.Opcao> opcoes,
-                    List<VigenciaDto> vigencias) {
+                    NumeroDto numero, List<VigenciaDto> vigencias) {
     }
 
     record RegrasDto(boolean podeAlterar, List<RegraDto> regras) {
     }
 
     record MudancaRequest(
-            @NotBlank(message = "Escolha uma opção") String valor,
+            @NotBlank(message = "Informe a nova regra") String valor,
             @NotNull(message = "Informe a data") LocalDate inicio,
             @NotBlank(message = "Informe o motivo") @Size(max = 500, message = "Máximo de 500 caracteres") String motivo) {
     }
@@ -61,7 +68,7 @@ class RegraSistemaController {
         return new RegrasDto(
                 requisicao.getAttribute(AcessoUsuario.class.getName()) instanceof AcessoUsuario a && a.administrador(),
                 Arrays.stream(RegraSistema.values()).map(r -> new RegraDto(r, r.grupo(), r.nome(),
-                        r.descricao(), r.opcoes(),
+                        r.descricao(), r.opcoes(), NumeroDto.de(r.numero()),
                         todas.stream().filter(v -> v.getRegra() == r).map(VigenciaDto::de).toList())).toList());
     }
 

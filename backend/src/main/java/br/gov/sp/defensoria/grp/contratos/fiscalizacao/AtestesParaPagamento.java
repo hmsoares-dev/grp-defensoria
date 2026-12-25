@@ -14,7 +14,8 @@ public class AtestesParaPagamento {
 
     public record AtesteParaPagar(Long id, Long contratoId, Long despesaId, boolean atestado, LocalDate competencia,
                                   TipoDocumentoPagamento tipoDocumento, String numeroDocumento, LocalDate dataEmissao,
-                                  LocalDate dataAteste, BigDecimal valorDocumento, BigDecimal valorAPagar) {
+                                  LocalDate dataAteste, BigDecimal valorDocumento, BigDecimal valorAtestado,
+                                  BigDecimal valorAPagar) {
     }
 
     private final AtesteRepository atestes;
@@ -44,6 +45,6 @@ public class AtestesParaPagamento {
         return new AtesteParaPagar(a.getId(), a.getContrato() == null ? null : a.getContrato().getId(),
                 a.getDespesa() == null ? null : a.getDespesa().getId(), a.getSituacao() == Ateste.Situacao.ATESTADO,
                 a.getCompetencia(), a.getTipoDocumento(), a.getNumeroDocumento(), a.getDataEmissao(), a.getDataAteste(),
-                a.getValorDocumento(), a.getValorAPagar());
+                a.getValorDocumento(), a.getValorAtestado(), a.getValorAPagar());
     }
 }

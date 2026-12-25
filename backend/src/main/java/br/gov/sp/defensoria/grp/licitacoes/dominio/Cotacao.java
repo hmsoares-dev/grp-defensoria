@@ -1,5 +1,6 @@
 package br.gov.sp.defensoria.grp.licitacoes.dominio;
 
+import br.gov.sp.defensoria.grp.comum.Documento;
 import br.gov.sp.defensoria.grp.comum.EntidadeAuditavel;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
 import br.gov.sp.defensoria.grp.licitacoes.dominio.Enums.FonteCotacao;
@@ -62,9 +63,11 @@ public class Cotacao extends EntidadeAuditavel {
     void alterar(Dados d, LocalDate hoje) {
         this.fonte = Textos.exigir(d.fonte(), "A fonte do preço");
         this.origem = Textos.obrigatorio(d.origem(), 300, "De onde veio o preço (fornecedor, órgão, site...)");
-        String doc = Textos.documento(Textos.opcional(d.documento(), 18, "O CNPJ/CPF"));
-        if (doc != null && doc.length() != 11 && doc.length() != 14) {
-            throw new RegraNegocioException("CNPJ com 14 dígitos ou CPF com 11.");
+        String informado = Textos.opcional(d.documento(), 18, "O CNPJ/CPF");
+        String doc = informado == null ? null : Documento.somenteAlfanumericos(informado);
+        if (doc != null && !Documento.cpfValido(doc) && !Documento.cnpjValido(doc)) {
+            throw new RegraNegocioException("CNPJ ou CPF inválido. O CNPJ tem 14 posições (as 12 primeiras aceitam letras) "
+                    + "e o CPF tem 11 números.");
         }
         this.documento = doc;
         this.dataCotacao = Textos.exigir(d.dataCotacao(), "A data do preço");
@@ -77,9 +80,9 @@ public class Cotacao extends EntidadeAuditavel {
         this.motivoDescarte = descartada ? Textos.obrigatorio(d.motivoDescarte(), 500, "O motivo de desconsiderar o preço") : null;
     }
 
-    /** Se o preço está velho para a fonte (6 meses para fornecedores e mídia; 1 ano para as demais). */
-    public boolean antiga(LocalDate referencia) {
-        return dataCotacao.plusMonths(fonte.mesesValidade()).isBefore(referencia);
+    /** Se o preço está velho para a fonte. @param mesesValidade o que a regra da fonte manda na data de referência */
+    public boolean antiga(LocalDate referencia, int mesesValidade) {
+        return dataCotacao.plusMonths(mesesValidade).isBefore(referencia);
     }
 
     public ItemProcesso getItem() {
