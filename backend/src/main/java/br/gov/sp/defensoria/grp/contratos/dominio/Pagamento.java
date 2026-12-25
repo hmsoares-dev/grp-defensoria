@@ -22,6 +22,10 @@ public class Pagamento extends EntidadeAuditavel {
     @JoinColumn(name = "programacao_desembolso_id", updatable = false)
     private ProgramacaoDesembolso programacaoDesembolso;
 
+    /** Ateste da fatura paga. Vazio na despesa sem contrato e nos pagamentos anteriores à V40. */
+    @Column(name = "ateste_id")
+    private Long atesteId;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "tipo_documento", nullable = false, length = 20)
     private TipoDocumentoPagamento tipoDocumento;
@@ -61,7 +65,7 @@ public class Pagamento extends EntidadeAuditavel {
     @Column(length = 2000)
     private String observacao;
 
-    public record Dados(TipoDocumentoPagamento tipoDocumento, String numeroDocumento, LocalDate dataEmissao,
+    public record Dados(Long atesteId, TipoDocumentoPagamento tipoDocumento, String numeroDocumento, LocalDate dataEmissao,
                         LocalDate dataVencimento, LocalDate dataPagamento, Integer parcela, Integer totalParcelas,
                         BigDecimal valorDocumento, BigDecimal desconto, boolean recolhePrevidencia,
                         String ordemBancaria, String observacao) {
@@ -96,6 +100,7 @@ public class Pagamento extends EntidadeAuditavel {
         if (d.dataPagamento().isBefore(programacaoDesembolso.getData())) {
             throw new RegraNegocioException("O pagamento não pode ser anterior à programação de desembolso.");
         }
+        this.atesteId = d.atesteId();
         this.tipoDocumento = d.tipoDocumento();
         this.numeroDocumento = d.numeroDocumento().trim();
         this.dataEmissao = d.dataEmissao();
@@ -112,6 +117,7 @@ public class Pagamento extends EntidadeAuditavel {
     }
 
     public ProgramacaoDesembolso getProgramacaoDesembolso() { return programacaoDesembolso; }
+    public Long getAtesteId() { return atesteId; }
     public TipoDocumentoPagamento getTipoDocumento() { return tipoDocumento; }
     public String getNumeroDocumento() { return numeroDocumento; }
     public LocalDate getDataEmissao() { return dataEmissao; }

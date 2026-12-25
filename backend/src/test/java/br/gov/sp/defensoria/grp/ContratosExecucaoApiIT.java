@@ -28,6 +28,8 @@ class ContratosExecucaoApiIT {
 
     @Autowired
     MockMvc mvc;
+    @Autowired
+    org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     static RequestPostProcessor operador() {
         return jwt().jwt(j -> j.subject("operador.execucao")).authorities(new SimpleGrantedAuthority("ROLE_OPERADOR"));
@@ -128,15 +130,67 @@ class ContratosExecucaoApiIT {
                 "Saldo da nota de lançamento: R$ 4.000,00. A programação de R$ 4.000,50 passa desse saldo.");
         long p = criar("/api/v1/notas-lancamento/" + nl + "/programacoes-desembolso", operador(), pd.formatted("4000"));
 
-        // pagamento: valor pago = documento - desconto
-        String pag = """
-                {"tipoDocumento":"NOTA_FISCAL","numeroDocumento":"NF 123","dataEmissao":"2033-02-01",
+        // pagamento só com a fatura atestada
+        String pagamentos = "/api/v1/programacoes-desembolso/" + p + "/pagamentos";
+        String fatura = """
+                {"competencia":"2026-01-01","tipoDocumento":"NOTA_FISCAL","numeroDocumento":"NF 123","dataEmissao":"2026-02-01",
+                 "valorDocumento":4200,"glosaAdicional":150,"motivoGlosaAdicional":"Posto descoberto","pelaDirecao":true,
+                 "dataAteste":"2026-02-03","resultados":[],"descontosMulta":[]}
+                """;
+        long ateste = criar("/api/v1/contratos/" + contrato + "/atestes", administrador(), fatura);
+        String semAteste = """
+                {"tipoDocumento":"NOTA_FISCAL","numeroDocumento":"NF 123","dataPagamento":"2033-02-10","valorDocumento":100}
+                """;
+        recusa("POST", pagamentos, semAteste,
+                "Escolha a fatura atestada. O pagamento de contrato só é registrado depois do ateste.");
+        String comAteste = semAteste.replace("{", "{\"atesteId\":" + ateste + ",");
+        recusa("POST", pagamentos, comAteste, "A fatura NF 123 ainda não foi atestada.");
+        mvc.perform(get("/api/v1/contratos/" + contrato + "/execucao").with(consulta()))
+                .andExpect(jsonPath("$.faturas[0].atestada").value(false));
+        mvc.perform(post("/api/v1/atestes/" + ateste + "/atestado").with(administrador())).andExpect(status().isOk());
+
+        // de outro contrato não serve
+        long outroContrato = criar("/api/v1/contratos", operador(), """
+                {"unidadeGestoraId":%d,"numero":3002,"ano":2033,"processoAdministrativo":"2033/0000002","situacao":"EM_EXECUCAO",
+                 "objeto":"Portaria","formaContratacao":"LICITACAO","modalidadeId":%d,"valorOriginal":60000,
+                 "dataInicioVigencia":"2026-01-01","prazoVigencia":12,"unidadePrazo":"MESES","fornecedorIds":[%d]}
+                """.formatted(ug, modalidade, f));
+        long atesteDeOutro = criar("/api/v1/contratos/" + outroContrato + "/atestes", administrador(), fatura);
+        recusa("POST", pagamentos, semAteste.replace("{", "{\"atesteId\":" + atesteDeOutro + ","),
+                "A fatura escolhida não é deste contrato.");
+
+        // pagamento: valor pago = documento - desconto; tipo, número e emissão vêm do ateste
+        String pag = ("""
+                {"atesteId":ATESTE,"tipoDocumento":"NOTA_FISCAL","numeroDocumento":"digitado errado","dataEmissao":"2033-02-01",
                  "dataPagamento":"2033-02-10","valorDocumento":%s,"desconto":%s,"recolhePrevidencia":true,
                  "parcela":1,"totalParcelas":12,"ordemBancaria":"2033OB00077"}
-                """;
+                """).replace("ATESTE", String.valueOf(ateste));
+        recusa("POST", pagamentos, pag.formatted("4000", "0").replace("2033-02-10", "2026-02-02").replace("2033-02-01", "2026-02-01"),
+                "O pagamento não pode ser anterior ao ateste da fatura (03/02/2026).");
         recusa("POST", "/api/v1/programacoes-desembolso/" + p + "/pagamentos", pag.formatted("4500", "400"),
                 "Saldo da programação de desembolso: R$ 4.000,00. O valor pago de R$ 4.100,00 passa desse saldo.");
-        criar("/api/v1/programacoes-desembolso/" + p + "/pagamentos", operador(), pag.formatted("4100", "100"));
+        long g1 = criar(pagamentos, operador(), pag.formatted("4100", "100"));
+
+        // a segunda programação tem saldo, mas a fatura só tem mais R$ 50 (4.200 - 150 de glosa - 4.000 pagos)
+        long nl2 = criar("/api/v1/empenhos/" + e1 + "/notas-lancamento", operador(), nota.formatted("11", 2, "1000"));
+        long p2 = criar("/api/v1/notas-lancamento/" + nl2 + "/programacoes-desembolso", operador(),
+                pd.replace("\"20\"", "\"21\"").formatted("1000"));
+        recusa("POST", "/api/v1/programacoes-desembolso/" + p2 + "/pagamentos", pag.formatted("60", "0"),
+                "A fatura NF 123 tem R$ 50,00 liberados pelo ateste. O valor pago de R$ 60,00 passa desse saldo.");
+        long g2 = criar("/api/v1/programacoes-desembolso/" + p2 + "/pagamentos", operador(), pag.formatted("50", "0"));
+        recusa("PUT", "/api/v1/pagamentos/" + g2, pag.formatted("51", "0"),
+                "A fatura NF 123 tem R$ 50,00 liberados pelo ateste. O valor pago de R$ 51,00 passa desse saldo.");
+        recusa("PUT", "/api/v1/pagamentos/" + g2, semAteste,
+                "Escolha a fatura atestada. O pagamento de contrato só é registrado depois do ateste.");
+
+        // ateste com pagamento não reabre
+        mvc.perform(post("/api/v1/atestes/" + ateste + "/reabertura").with(administrador()))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.detail").value("Esta fatura já tem pagamento registrado. Para mudar o ateste, exclua "
+                        + "antes o pagamento em Execução financeira."));
+        mvc.perform(delete("/api/v1/pagamentos/" + g2).with(gestor())).andExpect(status().isNoContent());
+        mvc.perform(delete("/api/v1/programacoes-desembolso/" + p2).with(gestor())).andExpect(status().isNoContent());
+        mvc.perform(delete("/api/v1/notas-lancamento/" + nl2).with(gestor())).andExpect(status().isNoContent());
 
         mvc.perform(get("/api/v1/contratos/" + contrato + "/execucao").with(consulta()))
                 .andExpect(status().isOk())
@@ -152,7 +206,20 @@ class ContratosExecucaoApiIT {
                 .andExpect(jsonPath("$.notas[0].numeroFormatado").value("2033NL10"))
                 .andExpect(jsonPath("$.programacoes[0].pago").value(4000))
                 .andExpect(jsonPath("$.pagamentos[0].valorPago").value(4000))
-                .andExpect(jsonPath("$.pagamentos[0].empenho").value("2033NE1"));
+                .andExpect(jsonPath("$.pagamentos[0].empenho").value("2033NE1"))
+                .andExpect(jsonPath("$.pagamentos[0].atesteId").value(ateste))
+                .andExpect(jsonPath("$.pagamentos[0].numeroDocumento").value("NF 123"))
+                .andExpect(jsonPath("$.pagamentos[0].dataEmissao").value("2026-02-01"))
+                .andExpect(jsonPath("$.faturas[0].atestada").value(true))
+                .andExpect(jsonPath("$.faturas[0].valorAPagar").value(4050))
+                .andExpect(jsonPath("$.faturas[0].pago").value(4000))
+                .andExpect(jsonPath("$.faturas[0].saldo").value(50));
+
+        // pagamento anterior à regra (sem ateste) continua aparecendo; sem pagamento ligado, o ateste reabre
+        jdbc.update("UPDATE contratos.pagamento SET ateste_id = NULL WHERE id = ?", g1);
+        mvc.perform(get("/api/v1/contratos/" + contrato + "/execucao").with(consulta()))
+                .andExpect(jsonPath("$.pagamentos[0].atesteId").value(org.hamcrest.Matchers.nullValue()));
+        mvc.perform(post("/api/v1/atestes/" + ateste + "/reabertura").with(administrador())).andExpect(status().isOk());
 
         // programação do mês não pode ficar abaixo do liquidado
         recusa("PUT", "/api/v1/empenhos/" + e1, empenho.formatted(ug, "1", dotacao, f, "5000").replace("\"1\":5000", "\"1\":3000"),

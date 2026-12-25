@@ -8,7 +8,9 @@ import br.gov.sp.defensoria.grp.contratos.dominio.Responsavel;
 import br.gov.sp.defensoria.grp.contratos.dominio.TipoDocumentoPagamento;
 import br.gov.sp.defensoria.grp.contratos.infra.ContratoRepository;
 import br.gov.sp.defensoria.grp.contratos.infra.FornecedorRepository;
+import br.gov.sp.defensoria.grp.contratos.infra.PagamentoRepository;
 import br.gov.sp.defensoria.grp.contratos.infra.ResponsavelRepository;
+import br.gov.sp.defensoria.grp.contratos.infra.TravaExecucao;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -35,12 +37,15 @@ class FiscalizacaoService {
     private final IndicadorImrRepository indicadores;
     private final AtesteRepository atestes;
     private final ProcessoSancionatorioRepository processos;
+    private final PagamentoRepository pagamentos;
+    private final TravaExecucao trava;
     private final Clock relogio;
 
     FiscalizacaoService(ContratoRepository contratos, ResponsavelRepository responsaveis,
                         FornecedorRepository fornecedores, OcorrenciaRepository ocorrencias,
                         IndicadorImrRepository indicadores, AtesteRepository atestes,
-                        ProcessoSancionatorioRepository processos, Optional<Clock> relogio) {
+                        ProcessoSancionatorioRepository processos, PagamentoRepository pagamentos,
+                        TravaExecucao trava, Optional<Clock> relogio) {
         this.contratos = contratos;
         this.responsaveis = responsaveis;
         this.fornecedores = fornecedores;
@@ -48,6 +53,8 @@ class FiscalizacaoService {
         this.indicadores = indicadores;
         this.atestes = atestes;
         this.processos = processos;
+        this.pagamentos = pagamentos;
+        this.trava = trava;
         this.relogio = relogio.orElse(Clock.systemDefaultZone());
     }
 
@@ -262,7 +269,9 @@ class FiscalizacaoService {
     }
 
     Ateste reabrirAteste(Long id) {
+        trava.doAteste(id);
         Ateste a = ateste(id);
+        exigirSemPagamento(id);
         a.reabrir();
         atualizarMultas(a);
         return a;
@@ -292,7 +301,15 @@ class FiscalizacaoService {
     void excluirAteste(Long id) {
         Ateste a = ateste(id);
         a.exigirRascunho();
+        exigirSemPagamento(id);
         atestes.delete(a);
+    }
+
+    private void exigirSemPagamento(Long atesteId) {
+        if (pagamentos.existsByAtesteId(atesteId)) {
+            throw new RegraNegocioException("Esta fatura já tem pagamento registrado. Para mudar o ateste, exclua antes o "
+                    + "pagamento em Execução financeira.");
+        }
     }
 
     private Ateste.Dados dados(Contrato c, DadosAteste d, String direcaoAnterior, Long atesteId) {

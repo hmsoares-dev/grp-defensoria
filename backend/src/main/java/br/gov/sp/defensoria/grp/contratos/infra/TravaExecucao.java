@@ -54,6 +54,11 @@ public class TravaExecucao {
         daOrigem("g.id = ?", id);
     }
 
+    public void doAteste(Long id) {
+        jdbc.queryForList("SELECT contrato_id FROM contratos.ateste WHERE id = ?", Long.class, id)
+                .forEach(this::doContrato);
+    }
+
     private void daOrigem(String filtro, Long id) {
         jdbc.query(ORIGEM + filtro + " LIMIT 1", (rs, i) -> {
             return new Long[] {rs.getObject(1, Long.class), rs.getObject(2, Long.class)};

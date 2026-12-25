@@ -37,6 +37,8 @@ export function formatarCompetencia(iso: string): string {
 }
 
 function invalidar(cliente: ReturnType<typeof useQueryClient>, contratoId: MaybeRefOrGetter<number>) {
+  // A execução financeira mostra as faturas atestadas
+  cliente.invalidateQueries({ queryKey: ['execucao', `/contratos/${toValue(contratoId)}`] })
   return cliente.invalidateQueries({ queryKey: ['contratos', toValue(contratoId)] })
 }
 

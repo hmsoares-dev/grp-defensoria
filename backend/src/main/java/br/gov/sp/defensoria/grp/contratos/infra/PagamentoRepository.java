@@ -23,4 +23,8 @@ public interface PagamentoRepository extends JpaRepository<Pagamento, Long> {
     List<Pagamento> findAllByProgramacaoDesembolsoId(Long programacaoDesembolsoId);
 
     boolean existsByProgramacaoDesembolsoId(Long programacaoDesembolsoId);
+
+    List<Pagamento> findAllByAtesteId(Long atesteId);
+
+    boolean existsByAtesteId(Long atesteId);
 }
