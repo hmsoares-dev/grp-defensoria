@@ -3,6 +3,7 @@ import { colunasOrdenaveis } from '../../componentes/ordenacao'
 import { useQuasar } from 'quasar'
 import { computed, reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
+import { hojeIso } from '../receita/formato'
 import { useUnidadesGestoras } from '../receita/arrecadacao'
 import { type AssinanteAr, type DadosAssinante, data, useAssinantesAr, usePodeAlterarTabelas, useSalvarAssinante } from './tabelas'
 
@@ -21,7 +22,7 @@ const erro = ref<string | null>(null)
 const opcoesUg = computed(() =>
   (ugs.data.value ?? []).map((u) => ({ value: u.id, label: `${u.codigo}${u.sigla ? ` - ${u.sigla}` : ''} · ${u.nome}` })),
 )
-const hoje = new Date().toISOString().slice(0, 10)
+const hoje = hojeIso()
 const vigente = (a: AssinanteAr) => a.inicio <= hoje && (!a.fim || a.fim >= hoje)
 
 function abrir(a: AssinanteAr | null) {

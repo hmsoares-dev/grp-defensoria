@@ -1,17 +1,15 @@
 package br.gov.sp.defensoria.grp.orcamento.api;
 
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
+import br.gov.sp.defensoria.grp.comum.api.ArquivoGuardado;
 import br.gov.sp.defensoria.grp.orcamento.aplicacao.ImportacaoLoaService;
 import br.gov.sp.defensoria.grp.orcamento.aplicacao.ImportacaoLoaService.Importacao;
 import br.gov.sp.defensoria.grp.orcamento.aplicacao.ImportacaoLoaService.Previa;
 import br.gov.sp.defensoria.grp.orcamento.aplicacao.ImportacaoLoaService.ResultadoImportacao;
 import br.gov.sp.defensoria.grp.orcamento.dominio.ArquivoLoa;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
-import org.springframework.http.ContentDisposition;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -54,18 +52,13 @@ class ImportacaoLoaController {
     @ResponseStatus(HttpStatus.CREATED)
     ArquivoDto guardar(@PathVariable int exercicio, @RequestParam String titulo,
                        @RequestParam("arquivo") MultipartFile arquivo) throws IOException {
-        return ArquivoDto.de(servico.guardarArquivo(exercicio, titulo, arquivo.getOriginalFilename(),
-                arquivo.getContentType(), arquivo.getBytes()));
+        return ArquivoDto.de(servico.guardarArquivo(exercicio, titulo, arquivo.getOriginalFilename(), arquivo.getBytes()));
     }
 
     @GetMapping("/arquivos-loa/{id}/conteudo")
     ResponseEntity<byte[]> baixar(@PathVariable Long id) {
         ArquivoLoa a = servico.arquivo(id);
-        return ResponseEntity.ok()
-                .contentType(MediaType.parseMediaType(a.getTipoConteudo()))
-                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.inline()
-                        .filename(a.getNomeArquivo(), StandardCharsets.UTF_8).build().toString())
-                .body(a.getConteudo());
+        return ArquivoGuardado.abrir(a.getNomeArquivo(), a.getTipoConteudo(), a.getConteudo());
     }
 
     @DeleteMapping("/arquivos-loa/{id}")

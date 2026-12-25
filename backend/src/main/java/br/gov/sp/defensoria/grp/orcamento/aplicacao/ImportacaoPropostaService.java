@@ -1,5 +1,6 @@
 package br.gov.sp.defensoria.grp.orcamento.aplicacao;
 
+import br.gov.sp.defensoria.grp.comum.ArquivoRecebido;
 import br.gov.sp.defensoria.grp.comum.RecursoNaoEncontradoException;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestora;
@@ -63,9 +64,10 @@ public class ImportacaoPropostaService {
         return arquivos.findAllByExercicioAndEtapaOrderByCriadoEmDesc((short) exercicio, etapa);
     }
 
-    public ArquivoProposta guardarArquivo(int exercicio, EtapaProposta etapa, String titulo, String nome, String tipo,
+    public ArquivoProposta guardarArquivo(int exercicio, EtapaProposta etapa, String titulo, String nome,
                                           byte[] conteudo) {
-        return arquivos.save(new ArquivoProposta(exercicio, etapa, titulo, nome, tipo, conteudo));
+        ArquivoRecebido a = ArquivoRecebido.conferir(nome, conteudo);
+        return arquivos.save(new ArquivoProposta(exercicio, etapa, titulo, a.nome(), a.tipoConteudo(), a.conteudo()));
     }
 
     @Transactional(readOnly = true)

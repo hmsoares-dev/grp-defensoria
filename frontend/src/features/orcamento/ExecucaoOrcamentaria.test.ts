@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/vue'
+import { fireEvent, screen, waitFor, within } from '@testing-library/vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderizar, usuarioTeste } from '../../test/renderizar'
 import AlteracaoPage from './AlteracaoPage.vue'
@@ -75,5 +75,38 @@ describe('Execução orçamentária', () => {
     await waitFor(() => expect(screen.getByText('R$ 100,00')).toBeTruthy())
     expect(screen.queryByRole('button', { name: /Efetivar/ })).toBeNull()
     expect(screen.getByRole('button', { name: /Adicionar redução/ })).toBeTruthy()
+  })
+
+  it('pede justificativa quando a efetivação troca a fonte de recurso', async () => {
+    const rascunho = {
+      id: 6, exercicio: 2027, numero: 2, tipo: 'REMANEJAMENTO', recurso: null, tipoAto: 'Decreto', numeroAto: '70.002',
+      dataAto: '2027-03-10', dataPublicacao: null, justificativa: null, justificativaFontes: null, situacao: 'RASCUNHO',
+      efetivadaEm: null, efetivadaPor: null, totalAcrescimos: 0, totalReducoes: 0, criadoEm: '2027-03-01T10:00:00Z',
+      criadoPor: 'gestor', itens: [],
+    }
+    const corpos: { justificativaFontes: string | null }[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+      const u = String(url)
+      if (u.endsWith('/usuario-atual')) return new Response(JSON.stringify(usuarioTeste('ADMINISTRADOR')))
+      if (u.endsWith('/efetivacao')) {
+        const corpo = JSON.parse(String(init?.body))
+        corpos.push(corpo)
+        return corpo.justificativaFontes
+          ? new Response(JSON.stringify({ ...rascunho, ...corpo, situacao: 'EFETIVADA', efetivadaEm: '2027-03-11T10:00:00Z', efetivadaPor: 'admin' }))
+          : new Response(JSON.stringify({ detail: 'Esta alteração troca a fonte de recurso.', confirmar: true }), { status: 409 })
+      }
+      if (u.endsWith('/alteracoes-orcamentarias/6')) return new Response(JSON.stringify(rascunho))
+      return new Response('[]')
+    })
+    await renderizar(AlteracaoPage, { props: { id: 6 } })
+    await fireEvent.click(await screen.findByRole('button', { name: /Efetivar/ }))
+    await fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Efetivar' }))
+
+    expect(await screen.findByText('Esta alteração troca a fonte de recurso.')).toBeTruthy()
+    const efetivar = screen.getByRole('button', { name: 'Efetivar com justificativa' })
+    expect(efetivar).toBeDisabled()
+    await fireEvent.update(screen.getByLabelText(/Justificativa \(norma/), 'Decreto 70.002, art. 5º')
+    await fireEvent.click(efetivar)
+    await waitFor(() => expect(corpos).toEqual([{ justificativaFontes: null }, { justificativaFontes: 'Decreto 70.002, art. 5º' }]))
   })
 })

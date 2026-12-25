@@ -2,6 +2,7 @@
 import { useQuasar } from 'quasar'
 import { computed, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
+import { ARQUIVOS_ACEITOS, DICA_ARQUIVOS, ERRO_TIPO_ARQUIVO } from '../../componentes/arquivos'
 import { useAcesso } from '../inicio/usuario'
 import { formatarData } from '../receita/formato'
 import { opcoesPncp, type Processo, useAcaoProcesso, useArquivos, useDominios, useEnviarArquivo } from './licitacoes'
@@ -60,7 +61,7 @@ function tamanho(bytes: number) {
   <div class="q-gutter-y-md">
     <div v-if="pode.editar.value" class="envio bg-creme">
       <div class="row q-col-gutter-sm items-start">
-        <q-file v-model="arquivo" class="col-12 col-md-4" label="Arquivo (PDF, até 30 MB)" outlined dense accept=".pdf,.doc,.docx,.odt,.zip">
+        <q-file v-model="arquivo" class="col-12 col-md-4" label="Arquivo (até 30 MB)" outlined dense :accept="ARQUIVOS_ACEITOS" :hint="DICA_ARQUIVOS" @rejected="erro = ERRO_TIPO_ARQUIVO">
           <template #prepend><q-icon name="sym_r_attach_file" /></template>
         </q-file>
         <q-select

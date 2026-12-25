@@ -1,5 +1,6 @@
 package br.gov.sp.defensoria.grp.orcamento.aplicacao;
 
+import br.gov.sp.defensoria.grp.comum.ArquivoRecebido;
 import br.gov.sp.defensoria.grp.comum.RecursoNaoEncontradoException;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestora;
@@ -68,8 +69,9 @@ public class ImportacaoLoaService {
         return arquivos.findAllByLoaIdOrderByCriadoEmDesc(loa(exercicio).getId());
     }
 
-    public ArquivoLoa guardarArquivo(int exercicio, String titulo, String nome, String tipo, byte[] conteudo) {
-        return arquivos.save(new ArquivoLoa(loa(exercicio), titulo, nome, tipo, conteudo));
+    public ArquivoLoa guardarArquivo(int exercicio, String titulo, String nome, byte[] conteudo) {
+        ArquivoRecebido a = ArquivoRecebido.conferir(nome, conteudo);
+        return arquivos.save(new ArquivoLoa(loa(exercicio), titulo, a.nome(), a.tipoConteudo(), a.conteudo()));
     }
 
     @Transactional(readOnly = true)

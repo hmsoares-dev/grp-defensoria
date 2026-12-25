@@ -16,6 +16,11 @@ As migrações ficam em `backend/src/main/resources/db/migration` e rodam sozinh
 5. **Travas da Receita:** `TravaReceita` usa advisory locks do PostgreSQL para que nenhuma receita ou previsão seja
    gravada enquanto um mês é fechado ou a LOA é publicada. É um recurso próprio do PostgreSQL. Toda operação
    nova que grave receita deve chamar `paraGravar` antes de ler a situação do mês.
+6. **Travas de saldo:** `TravaDeSaldo` segura, com `SELECT ... FOR NO KEY UPDATE`, o registro dono do saldo até o fim
+   da transação, para que duas gravações simultâneas não gastem o mesmo valor. Chamar **antes** de carregar o registro
+   e de somar o que já foi gasto, e sempre nesta ordem: documento (contrato, despesa, alteração orçamentária ou ata) e
+   depois dotações. Na execução financeira use `TravaExecucao`; em outro módulo que gaste dotação,
+   `OrcamentoParaContratos.travarDotacao`.
 
 ## Números que não existem
 

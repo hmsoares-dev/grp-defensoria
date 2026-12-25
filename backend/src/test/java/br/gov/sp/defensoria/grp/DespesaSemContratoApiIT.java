@@ -157,7 +157,7 @@ class DespesaSemContratoApiIT {
 
         // anexos
         long tipo = buscar("/api/v1/apoio-contratos", "TIPO_ANEXO", "descricao", "Contrato assinado");
-        var arquivo = new MockMultipartFile("arquivo", "nota.pdf", "application/pdf", "PDF".getBytes());
+        var arquivo = new MockMultipartFile("arquivo", "nota.pdf", "application/pdf", "%PDF-1.4 nota".getBytes());
         mvc.perform(multipart("/api/v1/despesas-sem-contrato/" + d + "/anexos").file(arquivo)
                         .param("titulo", "Nota fiscal").param("tipoAnexoId", String.valueOf(tipo)).with(operador()))
                 .andExpect(status().isCreated());

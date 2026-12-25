@@ -7,6 +7,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -40,6 +42,8 @@ class ImportacaoLoaApiIT {
 
     @Autowired
     MockMvc mvc;
+    @Autowired
+    org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     static RequestPostProcessor administrador() {
         return jwt().jwt(j -> j.subject("admin.loa")).authorities(new SimpleGrantedAuthority("ROLE_ADMINISTRADOR"));
@@ -190,7 +194,22 @@ class ImportacaoLoaApiIT {
         mvc.perform(get("/api/v1/loas/2041/arquivos").with(consulta())).andExpect(jsonPath("$", hasSize(1)));
         mvc.perform(get("/api/v1/arquivos-loa/{id}/conteudo", id).with(consulta()))
                 .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_PDF))
+                .andExpect(header().string("Content-Disposition", startsWith("inline")))
                 .andExpect(content().bytes(bytes));
+
+        // Página HTML não entra, nem disfarçada; uma antiga, já guardada, sai como arquivo comum e não abre no navegador
+        byte[] html = "<script>alert(1)</script>".getBytes(StandardCharsets.UTF_8);
+        for (String nome : new String[] {"lei.html", "lei.pdf"}) {
+            mvc.perform(multipart("/api/v1/loas/2041/arquivos").file(new MockMultipartFile("arquivo", nome, "text/html", html))
+                            .param("titulo", "Página").with(gestor()))
+                    .andExpect(status().isUnprocessableContent());
+        }
+        jdbc.update("UPDATE orcamento.loa_arquivo SET tipo_conteudo = 'text/html', nome_arquivo = 'lei.html' WHERE id = ?", id);
+        mvc.perform(get("/api/v1/arquivos-loa/{id}/conteudo", id).with(consulta()))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_OCTET_STREAM))
+                .andExpect(header().string("Content-Disposition", startsWith("attachment")));
         mvc.perform(delete("/api/v1/arquivos-loa/{id}", id).with(consulta())).andExpect(status().isForbidden());
         mvc.perform(delete("/api/v1/arquivos-loa/{id}", id).with(gestor())).andExpect(status().isNoContent());
         mvc.perform(get("/api/v1/loas/2041/arquivos").with(consulta())).andExpect(jsonPath("$", hasSize(0)));

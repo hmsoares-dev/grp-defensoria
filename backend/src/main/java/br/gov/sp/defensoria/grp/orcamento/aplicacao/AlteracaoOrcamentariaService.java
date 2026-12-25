@@ -1,7 +1,9 @@
 package br.gov.sp.defensoria.grp.orcamento.aplicacao;
 
+import br.gov.sp.defensoria.grp.comum.ConfirmacaoNecessariaException;
 import br.gov.sp.defensoria.grp.comum.RecursoNaoEncontradoException;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
+import br.gov.sp.defensoria.grp.comum.TravaDeSaldo;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestora;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestoraRepository;
 import br.gov.sp.defensoria.grp.orcamento.aplicacao.SaldoDotacoesService.Valores;
@@ -16,12 +18,14 @@ import br.gov.sp.defensoria.grp.orcamento.infra.ClassificacaoDespesaRepository;
 import br.gov.sp.defensoria.grp.orcamento.infra.DotacaoInicialRepository;
 import br.gov.sp.defensoria.grp.orcamento.infra.LoaRepository;
 import br.gov.sp.defensoria.grp.receita.ReceitaParaOrcamento;
+import br.gov.sp.defensoria.grp.receita.ReceitaParaOrcamento.Fonte;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 import org.springframework.data.domain.AuditorAware;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,13 +42,15 @@ public class AlteracaoOrcamentariaService {
     private final UnidadeGestoraRepository unidades;
     private final ReceitaParaOrcamento receita;
     private final SaldoDotacoesService saldos;
+    private final TravaDeSaldo trava;
     private final AuditorAware<String> auditor;
     private final Clock relogio = Clock.systemDefaultZone();
 
     public AlteracaoOrcamentariaService(LoaRepository loas, AlteracaoOrcamentariaRepository alteracoes,
                                         DotacaoInicialRepository dotacoes, ClassificacaoDespesaRepository classificacoes,
                                         UnidadeGestoraRepository unidades, ReceitaParaOrcamento receita,
-                                        SaldoDotacoesService saldos, AuditorAware<String> auditor) {
+                                        SaldoDotacoesService saldos, TravaDeSaldo trava,
+                                        AuditorAware<String> auditor) {
         this.loas = loas;
         this.alteracoes = alteracoes;
         this.dotacoes = dotacoes;
@@ -52,6 +58,7 @@ public class AlteracaoOrcamentariaService {
         this.unidades = unidades;
         this.receita = receita;
         this.saldos = saldos;
+        this.trava = trava;
         this.auditor = auditor;
     }
 
@@ -72,12 +79,14 @@ public class AlteracaoOrcamentariaService {
     }
 
     public AlteracaoOrcamentaria alterar(Long id, AlteracaoOrcamentaria.Dados d) {
+        trava.travar(AlteracaoOrcamentaria.TABELA, id);
         AlteracaoOrcamentaria a = alteracao(id);
         a.alterar(d);
         return a;
     }
 
     public void excluir(Long id) {
+        trava.travar(AlteracaoOrcamentaria.TABELA, id);
         AlteracaoOrcamentaria a = alteracao(id);
         a.exigirRascunho();
         alteracoes.delete(a);
@@ -92,6 +101,7 @@ public class AlteracaoOrcamentariaService {
     }
 
     public ItemAlteracao incluirItem(Long alteracaoId, NovoItem n) {
+        trava.travar(AlteracaoOrcamentaria.TABELA, alteracaoId);
         AlteracaoOrcamentaria a = alteracao(alteracaoId);
         ItemAlteracao item;
         if (n.dotacaoId() != null) {
@@ -125,6 +135,7 @@ public class AlteracaoOrcamentariaService {
     }
 
     public ItemAlteracao alterarValorItem(Long alteracaoId, Long itemId, BigDecimal valor) {
+        trava.travar(AlteracaoOrcamentaria.TABELA, alteracaoId);
         ItemAlteracao item = alteracao(alteracaoId).getItens().stream().filter(i -> i.getId().equals(itemId)).findFirst()
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Item não encontrado nesta alteração."));
         item.alterarValor(valor);
@@ -132,18 +143,28 @@ public class AlteracaoOrcamentariaService {
     }
 
     public void excluirItem(Long alteracaoId, Long itemId) {
+        trava.travar(AlteracaoOrcamentaria.TABELA, alteracaoId);
         alteracao(alteracaoId).remover(itemId);
     }
 
     // ---------- Efetivação ----------
 
-    public AlteracaoOrcamentaria efetivar(Long id) {
+    /**
+     * Faz a alteração valer. As dotações reduzidas ficam seguras até o fim, para nenhum empenho gastar o saldo
+     * que está saindo delas.
+     *
+     * @param justificativaFontes por que a fonte de recurso pode ser trocada; nula quando ainda não foi perguntado
+     */
+    public AlteracaoOrcamentaria efetivar(Long id, String justificativaFontes) {
+        trava.travar(AlteracaoOrcamentaria.TABELA, id);
         AlteracaoOrcamentaria a = alteracao(id);
         List<DotacaoInicial> reduzidas = a.getItens().stream()
                 .filter(i -> i.getOperacao() == OperacaoAlteracao.REDUCAO).map(ItemAlteracao::getDotacao).toList();
+        trava.travar(DotacaoInicial.TABELA, reduzidas.stream().map(DotacaoInicial::getId).toList());
         Map<Long, BigDecimal> disponivel = new HashMap<>();
         saldos.valores(reduzidas).forEach((dotacaoId, v) -> disponivel.put(dotacaoId, v.disponivel()));
         a.validarParaEfetivar(disponivel);
+        conferirFontes(a, justificativaFontes);
         for (ItemAlteracao i : a.getItens()) {
             if (i.isDotacaoNova()) {
                 exigirDotacaoInexistente(a.getLoa(), i.getUnidadeGestora().getId(), i.getFuncao().getId(),
@@ -154,6 +175,30 @@ public class AlteracaoOrcamentariaService {
         }
         a.marcarEfetivada(auditor.getCurrentAuditor().orElse("sistema"), Instant.now(relogio));
         return a;
+    }
+
+    /**
+     * O dinheiro de uma fonte só pode voltar para a mesma fonte (o vínculo do recurso acompanha a despesa). Trocar
+     * exige uma norma que autorize: quem efetiva confirma e explica, e a explicação fica na alteração.
+     */
+    private void conferirFontes(AlteracaoOrcamentaria a, String justificativaFontes) {
+        Map<Long, BigDecimal> diferenca = a.diferencaPorFonte();
+        if (diferenca.isEmpty()) {
+            return;
+        }
+        if (justificativaFontes != null) {
+            a.justificarFontes(justificativaFontes);
+            return;
+        }
+        Map<Long, String> codigos = receita.fontes(diferenca.keySet()).stream()
+                .collect(Collectors.toMap(Fonte::id, Fonte::codigo));
+        String detalhe = diferenca.entrySet().stream()
+                .map(f -> "a fonte " + codigos.getOrDefault(f.getKey(), "?") + (f.getValue().signum() < 0 ? " perde " : " ganha ")
+                        + AlteracaoOrcamentaria.moeda(f.getValue().abs()))
+                .collect(Collectors.joining("; "));
+        throw new ConfirmacaoNecessariaException("Esta alteração troca a fonte de recurso: " + detalhe + ". O valor "
+                + "reduzido numa fonte deve ser acrescido na mesma fonte. Corrija os itens ou, se houver norma que "
+                + "autorize a troca, justifique para efetivar.");
     }
 
     /** Valores atuais das dotações dos itens (para mostrar o saldo antes de efetivar). */

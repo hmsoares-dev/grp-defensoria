@@ -20,6 +20,7 @@ import br.gov.sp.defensoria.grp.contratos.infra.FornecedorRepository;
 import br.gov.sp.defensoria.grp.contratos.infra.NotaLancamentoRepository;
 import br.gov.sp.defensoria.grp.contratos.infra.PagamentoRepository;
 import br.gov.sp.defensoria.grp.contratos.infra.ProgramacaoDesembolsoRepository;
+import br.gov.sp.defensoria.grp.contratos.infra.TravaExecucao;
 import br.gov.sp.defensoria.grp.orcamento.OrcamentoParaContratos;
 import br.gov.sp.defensoria.grp.orcamento.OrcamentoParaContratos.Dotacao;
 import java.math.BigDecimal;
@@ -38,6 +39,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Etapa 3 do módulo de Contratos: execução financeira (empenho, nota de lançamento,
  * programação de desembolso e pagamento), digitada no GRP e ligada à dotação da LOA.
+ * Toda gravação começa pela trava, antes de carregar qualquer registro: ver {@link TravaExecucao}.
  */
 @Service
 @Transactional
@@ -52,11 +54,12 @@ public class ExecucaoService {
     private final FornecedorRepository fornecedores;
     private final UnidadeGestoraRepository unidades;
     private final OrcamentoParaContratos orcamento;
+    private final TravaExecucao trava;
 
     public ExecucaoService(ContratoRepository contratos, DespesaSemContratoRepository despesas, EmpenhoRepository empenhos, NotaLancamentoRepository notas,
                            ProgramacaoDesembolsoRepository programacoes, PagamentoRepository pagamentos,
                            FornecedorRepository fornecedores, UnidadeGestoraRepository unidades,
-                           OrcamentoParaContratos orcamento) {
+                           OrcamentoParaContratos orcamento, TravaExecucao trava) {
         this.contratos = contratos;
         this.despesas = despesas;
         this.empenhos = empenhos;
@@ -66,6 +69,7 @@ public class ExecucaoService {
         this.fornecedores = fornecedores;
         this.unidades = unidades;
         this.orcamento = orcamento;
+        this.trava = trava;
     }
 
     private static String moeda(BigDecimal v) {
@@ -148,15 +152,18 @@ public class ExecucaoService {
     }
 
     public Empenho incluirEmpenho(Long contratoId, DadosEmpenho d) {
+        trava.doContrato(contratoId);
         return incluirEmpenho(contrato(contratoId), d);
     }
 
     public Empenho incluirEmpenhoDespesa(Long despesaId, DadosEmpenho d) {
+        trava.daDespesa(despesaId);
         return incluirEmpenho(despesa(despesaId), d);
     }
 
     private Empenho incluirEmpenho(ProcessoFinanceiro c, DadosEmpenho d) {
         c.exigirAbertoParaEmpenho();
+        orcamento.travarDotacao(d.dotacaoId());
         Empenho.Dados dados = resolver(d, null);
         if (empenhos.existsByUnidadeGestoraIdAndAnoAndNumero(d.unidadeGestoraId(), (short) d.ano(), dados.numero().trim().toUpperCase())) {
             throw new RegraNegocioException("Já existe o empenho " + d.ano() + "NE" + dados.numero().trim().toUpperCase() + " nessa Unidade Gestora.");
@@ -168,6 +175,8 @@ public class ExecucaoService {
     }
 
     public Empenho alterarEmpenho(Long id, DadosEmpenho d) {
+        trava.doEmpenho(id);
+        orcamento.travarDotacao(d.dotacaoId());
         Empenho e = empenho(id);
         Empenho.Dados dados = resolver(d, e);
         if (empenhos.existsByUnidadeGestoraIdAndAnoAndNumeroAndIdNot(d.unidadeGestoraId(), (short) d.ano(),
@@ -193,6 +202,7 @@ public class ExecucaoService {
     }
 
     public void excluirEmpenho(Long id) {
+        trava.doEmpenho(id);
         Empenho e = empenho(id);
         if (notas.existsByEmpenhoId(id)) {
             throw new RegraNegocioException("O empenho tem nota de lançamento: exclua as notas antes.");
@@ -259,6 +269,7 @@ public class ExecucaoService {
     // ---------- Nota de lançamento ----------
 
     public NotaLancamento incluirNota(Long empenhoId, NotaLancamento.Dados d) {
+        trava.doEmpenho(empenhoId);
         Empenho e = empenho(empenhoId);
         exigirNumeroNota(e, d, -1L);
         NotaLancamento n = new NotaLancamento(e, d);
@@ -267,6 +278,7 @@ public class ExecucaoService {
     }
 
     public NotaLancamento alterarNota(Long id, NotaLancamento.Dados d) {
+        trava.daNota(id);
         NotaLancamento n = nota(id);
         exigirNumeroNota(n.getEmpenho(), d, id);
         n.alterar(d);
@@ -279,6 +291,7 @@ public class ExecucaoService {
     }
 
     public void excluirNota(Long id) {
+        trava.daNota(id);
         NotaLancamento n = nota(id);
         if (programacoes.existsByNotaLancamentoId(id)) {
             throw new RegraNegocioException("A nota tem programação de desembolso: exclua as programações antes.");
@@ -313,6 +326,7 @@ public class ExecucaoService {
     // ---------- Programação de desembolso ----------
 
     public ProgramacaoDesembolso incluirProgramacao(Long notaId, ProgramacaoDesembolso.Dados d) {
+        trava.daNota(notaId);
         NotaLancamento n = nota(notaId);
         exigirNumeroProgramacao(n, d, -1L);
         ProgramacaoDesembolso p = new ProgramacaoDesembolso(n, d);
@@ -321,6 +335,7 @@ public class ExecucaoService {
     }
 
     public ProgramacaoDesembolso alterarProgramacao(Long id, ProgramacaoDesembolso.Dados d) {
+        trava.daProgramacao(id);
         ProgramacaoDesembolso p = programacao(id);
         exigirNumeroProgramacao(p.getNotaLancamento(), d, id);
         p.alterar(d);
@@ -333,6 +348,7 @@ public class ExecucaoService {
     }
 
     public void excluirProgramacao(Long id) {
+        trava.daProgramacao(id);
         ProgramacaoDesembolso p = programacao(id);
         if (pagamentos.existsByProgramacaoDesembolsoId(id)) {
             throw new RegraNegocioException("A programação tem pagamento: exclua os pagamentos antes.");
@@ -366,6 +382,7 @@ public class ExecucaoService {
     // ---------- Pagamento ----------
 
     public Pagamento incluirPagamento(Long programacaoId, Pagamento.Dados d) {
+        trava.daProgramacao(programacaoId);
         ProgramacaoDesembolso p = programacao(programacaoId);
         Pagamento g = new Pagamento(p, d);
         exigirSaldoProgramacao(p, g, null);
@@ -373,6 +390,7 @@ public class ExecucaoService {
     }
 
     public Pagamento alterarPagamento(Long id, Pagamento.Dados d) {
+        trava.doPagamento(id);
         Pagamento g = pagamento(id);
         g.alterar(d);
         exigirSaldoProgramacao(g.getProgramacaoDesembolso(), g, id);

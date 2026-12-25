@@ -1,6 +1,7 @@
 package br.gov.sp.defensoria.grp.contratos.api;
 
 import br.gov.sp.defensoria.grp.comum.Versao;
+import br.gov.sp.defensoria.grp.comum.api.ArquivoGuardado;
 import br.gov.sp.defensoria.grp.contratos.aplicacao.ContratosService;
 import br.gov.sp.defensoria.grp.contratos.aplicacao.ContratosService.DadosContrato;
 import br.gov.sp.defensoria.grp.contratos.aplicacao.ContratosService.DadosResponsavel;
@@ -40,8 +41,6 @@ import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
-import org.springframework.http.ContentDisposition;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -471,20 +470,14 @@ class ContratoController {
         if (titulo.length() > 200) {
             throw new br.gov.sp.defensoria.grp.comum.RegraNegocioException("O título tem no máximo 200 caracteres.");
         }
-        return AnexoDto.de(servico.incluirAnexo(id, titulo, tipoAnexoId, arquivo.getOriginalFilename(),
-                arquivo.getContentType(), arquivo.getBytes()));
+        return AnexoDto.de(servico.incluirAnexo(id, titulo, tipoAnexoId, arquivo.getOriginalFilename(), arquivo.getBytes()));
     }
 
     @GetMapping("/anexos/{id}/arquivo")
     @Transactional(readOnly = true)
     ResponseEntity<byte[]> baixar(@PathVariable Long id) {
         Anexo a = servico.anexo(id);
-        return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_DISPOSITION,
-                        ContentDisposition.attachment().filename(a.getNomeArquivo(), java.nio.charset.StandardCharsets.UTF_8)
-                                .build().toString())
-                .contentType(MediaType.parseMediaType(a.getTipoConteudo()))
-                .body(a.getConteudo());
+        return ArquivoGuardado.baixar(a.getNomeArquivo(), a.getTipoConteudo(), a.getConteudo());
     }
 
     record TituloAnexoRequest(@NotBlank(message = "Informe o título do anexo")

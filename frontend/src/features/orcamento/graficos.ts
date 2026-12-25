@@ -1,4 +1,5 @@
 import type { EChartsOption } from 'echarts'
+import { format } from 'echarts/core'
 import { formatarMoeda } from '../receita/formato'
 import { ETAPAS, type LinhaComparada } from './propostas'
 
@@ -28,6 +29,9 @@ const CORTE = '#A1260D'
 const compacto = new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 })
 const eixoValor = (v: number) => (v === 0 ? '0' : `R$ ${compacto.format(v)}`)
 const sinal = (v: number) => `${v > 0 ? '+ ' : v < 0 ? '− ' : ''}${formatarMoeda(Math.abs(v))}`
+
+/** Os textos dos cadastros entram na dica como texto, nunca como HTML. */
+const texto = (s: string) => format.encodeHTML(s)
 
 const base: EChartsOption = {
   textStyle: { fontFamily: 'Figtree Variable, Figtree, sans-serif', color: TEXTO },
@@ -81,7 +85,7 @@ function tooltipEtapas(linhas: LinhaComparada[]) {
       const linhasHtml = ETAPAS.map(
         (e) => `<span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${e.cor};margin-right:6px"></span>${e.sigla}: <b>${formatarMoeda(l[e.chave])}</b>`,
       ).join('<br/>')
-      return `<b>${l.codigo}</b> ${l.descricao}<br/>${linhasHtml}`
+      return `<b>${texto(l.codigo)}</b> ${texto(l.descricao)}<br/>${linhasHtml}`
     },
   }
 }
@@ -211,7 +215,7 @@ function rosca(linhas: LinhaComparada[]): EChartsOption {
       trigger: 'item',
       formatter: (p: unknown) => {
         const x = p as { seriesName: string; name: string; value: number; percent: number }
-        return `<b>${x.seriesName}</b><br/>${x.name}<br/>${formatarMoeda(x.value)} (${x.percent.toLocaleString('pt-BR')}%)`
+        return `<b>${texto(x.seriesName)}</b><br/>${texto(x.name)}<br/>${formatarMoeda(x.value)} (${x.percent.toLocaleString('pt-BR')}%)`
       },
     },
     title: ETAPAS.map((e, i) => ({

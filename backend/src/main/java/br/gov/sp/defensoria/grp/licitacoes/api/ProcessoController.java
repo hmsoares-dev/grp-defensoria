@@ -1,6 +1,7 @@
 package br.gov.sp.defensoria.grp.licitacoes.api;
 
 import br.gov.sp.defensoria.grp.comum.Versao;
+import br.gov.sp.defensoria.grp.comum.api.ArquivoGuardado;
 import br.gov.sp.defensoria.grp.contratos.ContratosParaLicitacoes;
 import br.gov.sp.defensoria.grp.contratos.ContratosParaLicitacoes.Instrumento;
 import br.gov.sp.defensoria.grp.contratos.ContratosParaObras.Pessoa;
@@ -28,15 +29,12 @@ import br.gov.sp.defensoria.grp.licitacoes.dominio.ProcessoContratacao;
 import br.gov.sp.defensoria.grp.licitacoes.dominio.SecaoDocumento;
 import java.io.IOException;
 import java.math.BigDecimal;
-import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import org.springframework.http.ContentDisposition;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -370,19 +368,14 @@ class ProcessoController {
     @ResponseStatus(HttpStatus.CREATED)
     ArquivoDto incluirArquivo(@PathVariable Long id, @RequestParam String titulo, @RequestParam Integer tipoDocumento,
                               @RequestPart("arquivo") MultipartFile arquivo) throws IOException {
-        return arquivoDto(servico.incluirArquivo(id, tipoDocumento, titulo, arquivo.getOriginalFilename(),
-                arquivo.getContentType(), arquivo.getBytes()));
+        return arquivoDto(servico.incluirArquivo(id, tipoDocumento, titulo, arquivo.getOriginalFilename(), arquivo.getBytes()));
     }
 
     @GetMapping("/{id}/arquivos/{arquivoId}")
     @Transactional(readOnly = true)
     ResponseEntity<byte[]> baixar(@PathVariable Long id, @PathVariable Long arquivoId) {
         ArquivoProcesso a = servico.arquivo(id, arquivoId);
-        return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_DISPOSITION,
-                        ContentDisposition.attachment().filename(a.getNomeArquivo(), StandardCharsets.UTF_8).build().toString())
-                .contentType(MediaType.parseMediaType(a.getTipoConteudo()))
-                .body(a.getConteudo());
+        return ArquivoGuardado.baixar(a.getNomeArquivo(), a.getTipoConteudo(), a.getConteudo());
     }
 
     @DeleteMapping("/{id}/arquivos/{arquivoId}")

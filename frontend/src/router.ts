@@ -11,7 +11,7 @@ export const rotas: RouteRecordRaw[] = [
   { path: '/perfis', name: 'perfis', component: () => import('./features/perfis/PerfisPage.vue') },
   { path: '/perfis/usuarios', name: 'usuarios', component: () => import('./features/perfis/UsuariosPage.vue') },
   { path: '/auditoria', name: 'auditoria', component: () => import('./features/auditoria/AuditoriaPage.vue') },
-  { path: '/receita', name: 'painel', component: () => import('./paginas/PainelPage.vue') },
+  { path: '/receita', name: 'painel', component: () => import('./features/receita/PainelReceitaPage.vue') },
   {
     path: '/receitas',
     name: 'receitas',

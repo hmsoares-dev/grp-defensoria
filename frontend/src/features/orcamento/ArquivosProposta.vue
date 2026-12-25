@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ARQUIVOS_ACEITOS, DICA_ARQUIVOS, ERRO_TIPO_ARQUIVO } from '../../componentes/arquivos'
 import { colunasOrdenaveis } from '../../componentes/ordenacao'
 import { useQuasar } from 'quasar'
 import { computed, ref } from 'vue'
@@ -99,8 +100,11 @@ const colunas = colunasOrdenaveis([
           dense
           clearable
           bg-color="white"
+          :accept="ARQUIVOS_ACEITOS"
+          :hint="DICA_ARQUIVOS"
           :error="!!erros.arquivo"
           :error-message="erros.arquivo"
+          @rejected="erros.arquivo = ERRO_TIPO_ARQUIVO"
           @update:model-value="selecionou"
         >
           <template #prepend><q-icon name="sym_r_upload_file" class="icone-interface" /></template>

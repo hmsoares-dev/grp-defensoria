@@ -241,12 +241,12 @@ class AtasApiIT {
 
         long tipo = idApoio("TIPO_ANEXO", "Ata de Registro de Preço assinada");
         mvc.perform(multipart("/api/v1/atas/" + ata + "/anexos")
-                        .file(new MockMultipartFile("arquivo", "ata.pdf", "application/pdf", new byte[] {1, 2, 3}))
+                        .file(new MockMultipartFile("arquivo", "ata.pdf", "application/pdf", "%PDF-1.4 ata".getBytes()))
                         .param("titulo", "ARP assinada").param("tipoAnexoId", String.valueOf(tipo)).with(operador()))
                 .andExpect(status().isCreated());
         mvc.perform(get("/api/v1/atas/" + ata + "/anexos").with(consulta()))
                 .andExpect(jsonPath("$[0].titulo").value("ARP assinada"))
-                .andExpect(jsonPath("$[0].tamanho").value(3));
+                .andExpect(jsonPath("$[0].tamanho").value(12));
         // os anexos da ARP não aparecem no contrato
         mvc.perform(get("/api/v1/contratos/" + contrato + "/anexos").with(consulta()))
                 .andExpect(jsonPath("$", hasSize(0)));
