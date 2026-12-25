@@ -12,7 +12,7 @@ export class ErroApi extends Error {
   /** Duas gravações no mesmo instante: repetir o pedido traz o aviso completo. */
   readonly repetir: boolean
   /** Regra que o Administrador Geral pode liberar com justificativa (código para repetir o pedido e nome). */
-  readonly liberar: { codigo: string; regra: string } | null
+  readonly liberar: { codigo: string; regra: string; minimo: number } | null
 
   constructor(
     status: number,
@@ -21,7 +21,7 @@ export class ErroApi extends Error {
     confirmar = false,
     conflito: Conflito | null = null,
     repetir = false,
-    liberar: { codigo: string; regra: string } | null = null,
+    liberar: { codigo: string; regra: string; minimo: number } | null = null,
   ) {
     super(mensagem)
     this.status = status
@@ -47,7 +47,7 @@ async function tratar<T>(resposta: Response, caminho: string): Promise<T> {
       if (corpo?.campos) campos = corpo.campos
       confirmar = corpo?.confirmar === true
       repetir = corpo?.repetir === true
-      if (corpo?.liberar) liberar = { codigo: corpo.liberar, regra: corpo.regra ?? '' }
+      if (corpo?.liberar) liberar = { codigo: corpo.liberar, regra: corpo.regra ?? '', minimo: corpo.minimo ?? 10 }
       if (corpo?.versaoAtual) {
         conflito = {
           mensagem,
@@ -107,7 +107,7 @@ async function comLiberacao<T>(enviar: (extra: Record<string, string>) => Promis
       )
     } catch (e) {
       if (!(e instanceof ErroApi) || !e.liberar || liberadas.includes(e.liberar.codigo)) throw e
-      const resposta = await pedirLiberacao({ regra: e.liberar.regra, mensagem: e.message, justificativa })
+      const resposta = await pedirLiberacao({ regra: e.liberar.regra, mensagem: e.message, justificativa, minimo: e.liberar.minimo })
       if (resposta === null) throw new ErroApi(e.status, 'Nada foi gravado: você não liberou a regra.')
       liberadas.push(e.liberar.codigo)
       justificativa = resposta

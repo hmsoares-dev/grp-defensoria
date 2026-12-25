@@ -9,10 +9,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import br.gov.sp.defensoria.grp.comum.Trava;
 import br.gov.sp.defensoria.grp.comum.regras.RegraSistema;
 import br.gov.sp.defensoria.grp.receita.dominio.EfeitoAnoAnterior;
 import com.jayway.jsonpath.JsonPath;
 import java.time.LocalDate;
+import java.util.Arrays;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -169,6 +171,42 @@ class RegrasDoSistemaApiIT {
                         .put("/api/v1/meses-receita/{a}/{m}", ano, mes).with(papel("ADMINISTRADOR"))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"fechado\":" + fechado + ",\"motivo\":\"x\"}"))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void oQueOAdministradorGeralLiberaEOTamanhoDaJustificativaSaoAjustaveis() throws Exception {
+        for (Trava t : Trava.values()) {
+            assertThat(RegraSistema.daTrava(t).nome()).isEqualTo(t.nome());
+        }
+        assertThat(jdbc.queryForList("SELECT regra FROM comum.regra_vigencia WHERE fim IS NULL", String.class))
+                .containsExactlyInAnyOrder(Arrays.stream(RegraSistema.values()).map(Enum::name).toArray(String[]::new));
+        jdbc.update("INSERT INTO comum.usuario (login, nome) VALUES ('geral.regras', 'Geral') ON CONFLICT DO NOTHING");
+        jdbc.update("""
+                INSERT INTO comum.usuario_perfil (usuario_id, perfil_id)
+                SELECT u.id, p.id FROM comum.usuario u, comum.perfil p WHERE u.login = 'geral.regras' AND p.administrador_geral
+                ON CONFLICT DO NOTHING""");
+        int id = lancar("2010-03-10", "70");
+
+        alterarComoGeral(id, "71", "Dez letras").andExpect(status().isOk());
+        LocalDate hoje = LocalDate.now();
+        mudar("GERAL_JUSTIFICATIVA_MINIMA", "20", hoje, "ADMINISTRADOR").andExpect(status().isCreated());
+        alterarComoGeral(id, "72", "Dez letras").andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.liberar").value("RECEITA_LANCADA")).andExpect(jsonPath("$.minimo").value(20));
+        alterarComoGeral(id, "72", "Uma frase com mais de vinte letras").andExpect(status().isOk());
+
+        mudar("GERAL_RECEITA_LANCADA", "NAO_PERMITE", hoje, "ADMINISTRADOR").andExpect(status().isCreated());
+        alterarComoGeral(id, "73", "Uma frase com mais de vinte letras").andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.liberar").doesNotExist())
+                .andExpect(jsonPath("$.detail").value(containsString("nem o Administrador Geral")));
+    }
+
+    private ResultActions alterarComoGeral(int id, String valor, String justificativa) throws Exception {
+        return mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/v1/arrecadacoes/{id}", id)
+                .with(jwt().jwt(j -> j.subject("geral.regras")))
+                .header("X-GRP-Liberar", "RECEITA_LANCADA").header("X-GRP-Justificativa", justificativa.replace(" ", "%20"))
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"unidadeGestoraId":3,"naturezaId":1,"dataCredito":"2010-03-10","fonteId":2,"valor":%s,"tipoDocumento":"DEPOSITO"}
+                        """.formatted(valor)));
     }
 
     @Test

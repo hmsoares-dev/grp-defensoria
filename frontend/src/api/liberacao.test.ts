@@ -7,7 +7,7 @@ import { deleteJson, ErroApi, postJson, putJson } from './cliente'
 
 const json = (status: number, corpo: unknown) =>
   new Response(JSON.stringify(corpo), { status, headers: { 'Content-Type': 'application/json' } })
-const trava = (liberar: string, regra: string) => json(422, { detail: `Consequência de ${regra}.`, liberar, regra })
+const trava = (liberar: string, regra: string, minimo = 10) => json(422, { detail: `Consequência de ${regra}.`, liberar, regra, minimo })
 const cabecalhosDe = (n: number) => (vi.mocked(fetch).mock.calls[n]![1] as RequestInit).headers as Record<string, string>
 
 describe('liberação do Administrador Geral', () => {
@@ -18,13 +18,13 @@ describe('liberação do Administrador Geral', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   it('explica a consequência, exige a justificativa e repete o pedido com ela', async () => {
-    vi.mocked(fetch).mockResolvedValueOnce(trava('PAGAMENTO_SEM_ATESTE', 'Pagamento sem ateste')).mockResolvedValueOnce(json(201, { id: 5 }))
+    vi.mocked(fetch).mockResolvedValueOnce(trava('PAGAMENTO_SEM_ATESTE', 'Pagamento sem ateste', 15)).mockResolvedValueOnce(json(201, { id: 5 }))
     const gravacao = postJson('/pagamentos', { valor: 1 })
     const campo = await screen.findByLabelText(/Justificativa/)
     expect(screen.getByRole('alertdialog', { name: 'Liberar: Pagamento sem ateste' })).toHaveTextContent('Consequência de')
     await userEvent.type(campo, 'curta')
     await userEvent.click(screen.getByRole('button', { name: /Liberar e gravar/ }))
-    expect(await screen.findByText(/pelo menos 10 letras/)).toBeInTheDocument()
+    expect(await screen.findByText(/pelo menos 15 letras/)).toBeInTheDocument()
     expect(fetch).toHaveBeenCalledTimes(1)
 
     await userEvent.clear(campo)

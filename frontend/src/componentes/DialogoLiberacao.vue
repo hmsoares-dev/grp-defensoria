@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useDialogPluginComponent } from 'quasar'
 import { ref } from 'vue'
-import { JUSTIFICATIVA_MAXIMA, JUSTIFICATIVA_MINIMA, type PedidoLiberacao } from '../api/liberacao'
+import { JUSTIFICATIVA_MAXIMA, type PedidoLiberacao } from '../api/liberacao'
 
 /** Liberação do Administrador Geral: explica a consequência e exige a justificativa, que vai para a Auditoria. */
 const props = defineProps<{ pedido: PedidoLiberacao }>()
@@ -14,7 +14,7 @@ const erro = ref<string | null>(null)
 
 function liberar() {
   const texto = justificativa.value.trim()
-  erro.value = texto.length < JUSTIFICATIVA_MINIMA ? `Escreva a justificativa com pelo menos ${JUSTIFICATIVA_MINIMA} letras` : null
+  erro.value = texto.length < props.pedido.minimo ? `Escreva a justificativa com pelo menos ${props.pedido.minimo} letras` : null
   if (!erro.value) onDialogOK(texto)
 }
 </script>
