@@ -5,6 +5,7 @@ import br.gov.sp.defensoria.grp.contratos.aplicacao.ExecucaoService;
 import br.gov.sp.defensoria.grp.contratos.aplicacao.ExecucaoService.DadosEmpenho;
 import br.gov.sp.defensoria.grp.contratos.aplicacao.ExecucaoService.Execucao;
 import br.gov.sp.defensoria.grp.contratos.dominio.Empenho;
+import br.gov.sp.defensoria.grp.contratos.dominio.MovimentoExecucao;
 import br.gov.sp.defensoria.grp.contratos.dominio.NotaLancamento;
 import br.gov.sp.defensoria.grp.contratos.dominio.Pagamento;
 import br.gov.sp.defensoria.grp.contratos.dominio.ProgramacaoDesembolso;
@@ -78,21 +79,38 @@ class ExecucaoController {
     record UgRef(Long id, String codigo, String nome) {
     }
 
+    /** Reforço, anulação, estorno ou cancelamento de um documento da execução. */
+    record MovimentoDto(Long id, MovimentoExecucao.Tipo tipo, LocalDate data, String numero, BigDecimal valor,
+                        Map<Integer, BigDecimal> meses, String motivo, String registradoPor, Instant registradoEm) {
+        static MovimentoDto de(MovimentoExecucao m) {
+            Map<Integer, BigDecimal> meses = new TreeMap<>();
+            m.getMeses().forEach((mes, v) -> meses.put((int) mes, v));
+            return new MovimentoDto(m.getId(), m.getTipo(), m.getData(), m.getNumeroMovimento(), m.getValor(), meses,
+                    m.getMotivo(), m.getCriadoPor(), m.getCriadoEm());
+        }
+    }
+
+    private static List<MovimentoDto> movimentosDe(Execucao x, Function<MovimentoExecucao, Long> documento, Long id) {
+        return x.movimentos().stream().filter(m -> id.equals(documento.apply(m))).map(MovimentoDto::de).toList();
+    }
+
     record EmpenhoDto(Long id, UgRef unidadeGestora, int ano, String numero, String numeroFormatado,
                       LocalDate dataEmissao, DotacaoDto dotacao, boolean dotacaoExcedida, Long fornecedorId,
                       String fornecedor, String processo, String notaReserva, BigDecimal valor,
                       Map<Integer, BigDecimal> meses, Map<Integer, BigDecimal> liquidadoPorMes, BigDecimal liquidado,
-                      BigDecimal pago, String observacao, Instant alteradoEm, String alteradoPor, Versao versao) {
+                      BigDecimal pago, String observacao, Instant alteradoEm, String alteradoPor, Versao versao,
+                      List<MovimentoDto> movimentos) {
     }
 
     record NotaDto(Long id, Long empenhoId, String empenho, int ano, String numero, String numeroFormatado,
                    LocalDate data, int mesReferencia, BigDecimal valor, BigDecimal programado, String observacao,
-                   Instant alteradoEm, String alteradoPor, Versao versao) {
+                   Instant alteradoEm, String alteradoPor, Versao versao, List<MovimentoDto> movimentos) {
     }
 
     record ProgramacaoDto(Long id, Long notaLancamentoId, String notaLancamento, String empenho, int ano,
                           String numero, String numeroFormatado, LocalDate data, BigDecimal valor, BigDecimal pago,
-                          String observacao, Instant alteradoEm, String alteradoPor, Versao versao) {
+                          String observacao, Instant alteradoEm, String alteradoPor, Versao versao,
+                          List<MovimentoDto> movimentos) {
     }
 
     /** Fatura para pagamento: atestada (com o saldo liberado) ou ainda aguardando ateste. */
@@ -106,7 +124,7 @@ class ExecucaoController {
                         LocalDate dataVencimento, LocalDate dataPagamento, Integer parcela, Integer totalParcelas,
                         BigDecimal valorDocumento, BigDecimal desconto, BigDecimal valorPago,
                         boolean recolhePrevidencia, String ordemBancaria, String observacao, Instant alteradoEm,
-                        String alteradoPor, Versao versao) {
+                        String alteradoPor, Versao versao, List<MovimentoDto> movimentos) {
     }
 
     /** Resumo: do valor atualizado do contrato até o que foi pago. Sem contrato, valorAtual e saldoAEmpenhar vêm nulos. */
@@ -156,20 +174,22 @@ class ExecucaoController {
                     e.getNumero(), e.numeroFormatado(), e.getDataEmissao(), dot, dot != null && dot.saldo().signum() < 0,
                     e.getFornecedor().getId(), e.getFornecedor().getNome(), e.getProcesso(), e.getNotaReserva(),
                     e.getValor(), meses, porMes, soma(nls.stream().map(NotaLancamento::getValor).toList()), pago,
-                    e.getObservacao(), alteradoEm(e), alteradoPor(e), Versao.de(e));
+                    e.getObservacao(), alteradoEm(e), alteradoPor(e), Versao.de(e),
+                    movimentosDe(x, MovimentoExecucao::getEmpenhoId, e.getId()));
         }).toList();
 
         List<NotaDto> notas = x.notas().stream().map(n -> new NotaDto(n.getId(), n.getEmpenho().getId(),
                 n.getEmpenho().numeroFormatado(), n.getAno(), n.getNumero(), n.numeroFormatado(), n.getData(),
                 n.getMesReferencia(), n.getValor(),
                 soma(pdsPorNota.getOrDefault(n.getId(), List.of()).stream().map(ProgramacaoDesembolso::getValor).toList()),
-                n.getObservacao(), alteradoEm(n), alteradoPor(n), Versao.de(n))).toList();
+                n.getObservacao(), alteradoEm(n), alteradoPor(n), Versao.de(n),
+                movimentosDe(x, MovimentoExecucao::getNotaLancamentoId, n.getId()))).toList();
 
         List<ProgramacaoDto> pds = x.programacoes().stream().map(p -> new ProgramacaoDto(p.getId(),
                 p.getNotaLancamento().getId(), p.getNotaLancamento().numeroFormatado(),
                 p.getNotaLancamento().getEmpenho().numeroFormatado(), p.getAno(), p.getNumero(), p.numeroFormatado(),
                 p.getData(), p.getValor(), pagoNoPd.apply(p.getId()), p.getObservacao(), alteradoEm(p),
-                alteradoPor(p), Versao.de(p))).toList();
+                alteradoPor(p), Versao.de(p), movimentosDe(x, MovimentoExecucao::getProgramacaoDesembolsoId, p.getId()))).toList();
 
         List<PagamentoDto> pags = x.pagamentos().stream().map(g -> {
             var p = g.getProgramacaoDesembolso();
@@ -179,7 +199,8 @@ class ExecucaoController {
                     g.getParcela() == null ? null : g.getParcela().intValue(),
                     g.getTotalParcelas() == null ? null : g.getTotalParcelas().intValue(), g.getValorDocumento(),
                     g.getDesconto(), g.getValorPago(), g.isRecolhePrevidencia(), g.getOrdemBancaria(),
-                    g.getObservacao(), alteradoEm(g), alteradoPor(g), Versao.de(g));
+                    g.getObservacao(), alteradoEm(g), alteradoPor(g), Versao.de(g),
+                    movimentosDe(x, MovimentoExecucao::getPagamentoId, g.getId()));
         }).toList();
 
         BigDecimal valorAtual = x.limite();
@@ -380,5 +401,56 @@ class ExecucaoController {
     @Transactional
     void excluirPagamento(@PathVariable Long id) {
         servico.excluirPagamento(id);
+    }
+
+    // ---------- Reforço, anulação e estorno ----------
+
+    /** meses: só no empenho (o valor é a soma deles). valor: nos demais documentos. */
+    record MovimentoRequest(
+            @Size(max = 30, message = "No máximo 30 caracteres") String numero,
+            @NotNull(message = "Informe a data") LocalDate data,
+            @DecimalMin(value = "0.01", message = "O valor precisa ser maior que zero")
+            @Digits(integer = 13, fraction = 2, message = "Valor com no máximo 2 casas decimais") BigDecimal valor,
+            Map<Integer, @Digits(integer = 13, fraction = 2, message = "Valor com no máximo 2 casas decimais") BigDecimal> meses,
+            @NotBlank(message = "Informe o motivo") @Size(max = 1000, message = "No máximo 1000 caracteres") String motivo) {
+
+        MovimentoExecucao.Dados dados() {
+            return new MovimentoExecucao.Dados(numero, data, valor, meses, motivo);
+        }
+    }
+
+    @PostMapping("/empenhos/{id}/reforco")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Transactional
+    IdDto reforcarEmpenho(@PathVariable Long id, @Valid @RequestBody MovimentoRequest r) {
+        return new IdDto(servico.movimentarEmpenho(id, MovimentoExecucao.Tipo.REFORCO, r.dados()).getId());
+    }
+
+    @PostMapping("/empenhos/{id}/anulacao")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Transactional
+    IdDto anularEmpenho(@PathVariable Long id, @Valid @RequestBody MovimentoRequest r) {
+        return new IdDto(servico.movimentarEmpenho(id, MovimentoExecucao.Tipo.ANULACAO, r.dados()).getId());
+    }
+
+    @PostMapping("/notas-lancamento/{id}/estorno")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Transactional
+    IdDto estornarNota(@PathVariable Long id, @Valid @RequestBody MovimentoRequest r) {
+        return new IdDto(servico.estornarNota(id, r.dados()).getId());
+    }
+
+    @PostMapping("/programacoes-desembolso/{id}/cancelamento")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Transactional
+    IdDto cancelarProgramacao(@PathVariable Long id, @Valid @RequestBody MovimentoRequest r) {
+        return new IdDto(servico.cancelarProgramacao(id, r.dados()).getId());
+    }
+
+    @PostMapping("/pagamentos/{id}/estorno")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Transactional
+    IdDto estornarPagamento(@PathVariable Long id, @Valid @RequestBody MovimentoRequest r) {
+        return new IdDto(servico.estornarPagamento(id, r.dados()).getId());
     }
 }

@@ -54,6 +54,11 @@ public class NotaLancamento extends EntidadeAuditavel {
         definir(d);
     }
 
+    /** Estorno, no todo ou em parte: diminui o valor vigente. */
+    public void aplicar(MovimentoExecucao m) {
+        this.valor = valor.subtract(m.getValor());
+    }
+
     private void definir(Dados d) {
         if (empenho.programadoNoMes(d.mesReferencia()).signum() == 0) {
             throw new RegraNegocioException("O empenho não tem valor programado nesse mês.");

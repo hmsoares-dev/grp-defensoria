@@ -83,6 +83,11 @@ public class Pagamento extends EntidadeAuditavel {
         definir(d);
     }
 
+    /** Estorno, no todo ou em parte: diminui o valor vigente. */
+    public void aplicar(MovimentoExecucao m) {
+        this.valorPago = valorPago.subtract(m.getValor());
+    }
+
     private void definir(Dados d) {
         BigDecimal desc = d.desconto() == null ? BigDecimal.ZERO : d.desconto();
         if (desc.compareTo(d.valorDocumento()) >= 0) {

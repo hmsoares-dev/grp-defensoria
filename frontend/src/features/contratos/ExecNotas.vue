@@ -6,6 +6,7 @@ import { ErroApi } from '../../api/cliente'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
 import { moduloDaBase, useAcesso } from '../inicio/usuario'
 import { formatarData, formatarMoeda, MESES } from '../receita/formato'
+import MovimentosDocumento from './MovimentosDocumento.vue'
 import {
   type DadosNota,
   type Execucao,
@@ -15,6 +16,7 @@ import {
   textoValor,
   useExcluirExecucao,
   useSalvarExecucao,
+  valorOriginal,
 } from './execucao'
 
 /** Notas de lançamento (liquidação): cada uma liquida parte do programado num mês do empenho. */
@@ -121,12 +123,23 @@ const colunas = colunasOrdenaveis([
           <q-td><span class="codigo text-weight-medium">{{ n.numeroFormatado }}</span><div class="texto-secundario">{{ formatarData(n.data) }}</div></q-td>
           <q-td class="codigo">{{ n.empenho }}</q-td>
           <q-td>{{ MESES[n.mesReferencia - 1] }}</q-td>
-          <q-td class="text-right codigo">{{ formatarMoeda(n.valor) }}</q-td>
+          <q-td class="text-right">
+            <span class="codigo">{{ formatarMoeda(n.valor) }}</span>
+            <div v-if="n.movimentos.length" class="texto-secundario pequeno">original {{ formatarMoeda(valorOriginal(n.valor, n.movimentos)) }}</div>
+          </q-td>
           <q-td class="text-right codigo">{{ formatarMoeda(n.programado) }}</q-td>
           <q-td class="texto-secundario">{{ n.alteradoPor }} · {{ formatarData(n.alteradoEm.slice(0, 10)) }}</q-td>
           <q-td class="text-right acoes">
-            <q-btn flat dense round color="primary" icon="sym_r_edit" :aria-label="`Alterar ${n.numeroFormatado}`" @click="abrir(n)"><q-tooltip>Alterar</q-tooltip></q-btn>
-            <q-btn v-if="podeExcluir" flat dense round color="primary" icon="sym_r_delete" :aria-label="`Excluir ${n.numeroFormatado}`" @click="confirmarExclusao(n)"><q-tooltip>Excluir</q-tooltip></q-btn>
+            <MovimentosDocumento
+              item="nota"
+              :base="origem.base"
+              :documento="{ id: n.id, nome: `nota de lançamento ${n.numeroFormatado}`, data: n.data, valor: n.valor }"
+              :movimentos="n.movimentos"
+              :saldo="n.valor - n.programado"
+              aviso-saldo="Para devolver mais, cancele antes a programação de desembolso."
+            />
+            <q-btn v-if="!n.movimentos.length" flat dense round color="primary" icon="sym_r_edit" :aria-label="`Alterar ${n.numeroFormatado}`" @click="abrir(n)"><q-tooltip>Alterar</q-tooltip></q-btn>
+            <q-btn v-if="podeExcluir && !n.movimentos.length" flat dense round color="primary" icon="sym_r_delete" :aria-label="`Excluir ${n.numeroFormatado}`" @click="confirmarExclusao(n)"><q-tooltip>Excluir</q-tooltip></q-btn>
           </q-td>
         </q-tr>
       </template>
@@ -177,4 +190,5 @@ const colunas = colunasOrdenaveis([
 .dialogo { width: 100%; max-width: 560px; }
 .erro-campo { margin: 0.2rem 0 0; font-size: 0.8rem; }
 .acoes { white-space: nowrap; }
+.pequeno { font-size: 0.75rem; }
 </style>

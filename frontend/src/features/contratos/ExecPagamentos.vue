@@ -7,6 +7,7 @@ import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
 import { moduloDaBase, useAcesso } from '../inicio/usuario'
 import { formatarData, formatarMoeda } from '../receita/formato'
 import { formatarCompetencia } from './fiscalizacao'
+import MovimentosDocumento from './MovimentosDocumento.vue'
 import {
   type DadosPagamento,
   type Execucao,
@@ -18,6 +19,7 @@ import {
   TIPOS_DOCUMENTO_PAGAMENTO,
   useExcluirExecucao,
   useSalvarExecucao,
+  valorOriginal,
 } from './execucao'
 
 /**
@@ -48,7 +50,7 @@ function vazio(): DadosPagamento {
 }
 
 const opcoesPd = computed(() =>
-  props.execucao.programacoes.map((p) => ({ value: p.id, label: `${p.numeroFormatado} (${p.empenho}) · saldo ${formatarMoeda(p.valor - p.pago)}` })),
+  props.execucao.programacoes.filter((p) => p.valor > p.pago).map((p) => ({ value: p.id, label: `${p.numeroFormatado} (${p.empenho}) · saldo ${formatarMoeda(p.valor - p.pago)}` })),
 )
 
 const nomeFatura = (f: FaturaParaPagar) => `${TIPOS_DOCUMENTO_PAGAMENTO[f.tipoDocumento]} ${f.numeroDocumento}`
@@ -179,11 +181,19 @@ const colunas = colunasOrdenaveis([
           <q-td class="text-right">
             <span class="codigo">{{ formatarMoeda(g.valorPago) }}</span>
             <div v-if="g.desconto" class="texto-secundario pequeno">documento {{ formatarMoeda(g.valorDocumento) }} − desconto {{ formatarMoeda(g.desconto) }}</div>
+            <div v-if="g.movimentos.length" class="texto-secundario pequeno">estornado {{ formatarMoeda(valorOriginal(g.valorPago, g.movimentos) - g.valorPago) }}</div>
           </q-td>
           <q-td class="codigo">{{ g.ordemBancaria ?? '—' }}</q-td>
           <q-td class="text-right acoes">
-            <q-btn flat dense round color="primary" icon="sym_r_edit" :aria-label="`Alterar pagamento ${g.numeroDocumento}`" @click="abrir(g)"><q-tooltip>Alterar</q-tooltip></q-btn>
-            <q-btn v-if="podeExcluir" flat dense round color="primary" icon="sym_r_delete" :aria-label="`Excluir pagamento ${g.numeroDocumento}`" @click="confirmarExclusao(g)"><q-tooltip>Excluir</q-tooltip></q-btn>
+            <MovimentosDocumento
+              item="pagamento"
+              :base="origem.base"
+              :documento="{ id: g.id, nome: `pagamento ${g.numeroDocumento}`, data: g.dataPagamento, valor: g.valorPago }"
+              :movimentos="g.movimentos"
+              :saldo="g.valorPago"
+            />
+            <q-btn v-if="!g.movimentos.length" flat dense round color="primary" icon="sym_r_edit" :aria-label="`Alterar pagamento ${g.numeroDocumento}`" @click="abrir(g)"><q-tooltip>Alterar</q-tooltip></q-btn>
+            <q-btn v-if="podeExcluir && !g.movimentos.length" flat dense round color="primary" icon="sym_r_delete" :aria-label="`Excluir pagamento ${g.numeroDocumento}`" @click="confirmarExclusao(g)"><q-tooltip>Excluir</q-tooltip></q-btn>
           </q-td>
         </q-tr>
       </template>

@@ -72,7 +72,7 @@ cd frontend && npm test          # componentes Vue (Vitest)
 | Orçamento | `/orcamento` | LOA (despesa fixada e receita estimada), POS e PLOA com comparação, importação de PDF/Excel, créditos adicionais, remanejamentos e saldo das dotações |
 | Plano de Contratações Anual (PCA) | `/pca` | Demandas das áreas e Unidades (DFD) e o plano anual: em elaboração → aprovado → publicado no PNCP. Aprovado ou publicado, fica fechado para inclusões; o publicado só é reaberto pelo Administrador ou pelo Master, com motivo |
 | Licitações | `/licitacoes` | Processos de contratação com ETP, TR, pesquisa de preços (IN SEGES 65/2021), fases, resultado e publicação no PNCP |
-| Contratos | `/contratos` | Contratos, aditivos e reajustes, execução financeira (empenho, NL, PD, pagamento), gestores e fiscais, ocorrências, IMR/glosas, ateste (só fatura atestada pode ser paga) e sanções |
+| Contratos | `/contratos` | Contratos, aditivos e reajustes, execução financeira (empenho, NL, PD, pagamento, com reforço, anulação e estorno), gestores e fiscais, ocorrências, IMR/glosas, ateste (só fatura atestada pode ser paga) e sanções |
 | Atas de Registro de Preço | `/atas` | Atas, itens, pedidos de consumo e contratos a partir da ata |
 | Despesa sem contrato | `/despesas` | Despesas sem contrato com a mesma execução financeira dos contratos e ateste próprio (nome e cargo de quem atesta) |
 | Obras | `/obras` | Cadastro no padrão TCE-SP, FARO, termo aditivo, cronograma, medições, diário, recebimento e arquivos JSON do Audesp |

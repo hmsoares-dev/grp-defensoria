@@ -9,6 +9,7 @@ import br.gov.sp.defensoria.grp.contratos.dominio.Contrato;
 import br.gov.sp.defensoria.grp.contratos.dominio.DespesaSemContrato;
 import br.gov.sp.defensoria.grp.contratos.dominio.Empenho;
 import br.gov.sp.defensoria.grp.contratos.dominio.Fornecedor;
+import br.gov.sp.defensoria.grp.contratos.dominio.MovimentoExecucao;
 import br.gov.sp.defensoria.grp.contratos.dominio.NotaLancamento;
 import br.gov.sp.defensoria.grp.contratos.dominio.Pagamento;
 import br.gov.sp.defensoria.grp.contratos.dominio.ProcessoFinanceiro;
@@ -19,6 +20,7 @@ import br.gov.sp.defensoria.grp.contratos.infra.ContratoRepository;
 import br.gov.sp.defensoria.grp.contratos.infra.DespesaSemContratoRepository;
 import br.gov.sp.defensoria.grp.contratos.infra.EmpenhoRepository;
 import br.gov.sp.defensoria.grp.contratos.infra.FornecedorRepository;
+import br.gov.sp.defensoria.grp.contratos.infra.MovimentoExecucaoRepository;
 import br.gov.sp.defensoria.grp.contratos.infra.NotaLancamentoRepository;
 import br.gov.sp.defensoria.grp.contratos.infra.PagamentoRepository;
 import br.gov.sp.defensoria.grp.contratos.infra.ProgramacaoDesembolsoRepository;
@@ -59,12 +61,13 @@ public class ExecucaoService {
     private final OrcamentoParaContratos orcamento;
     private final TravaExecucao trava;
     private final AtestesParaPagamento atestes;
+    private final MovimentoExecucaoRepository movimentos;
 
     public ExecucaoService(ContratoRepository contratos, DespesaSemContratoRepository despesas, EmpenhoRepository empenhos, NotaLancamentoRepository notas,
                            ProgramacaoDesembolsoRepository programacoes, PagamentoRepository pagamentos,
                            FornecedorRepository fornecedores, UnidadeGestoraRepository unidades,
                            OrcamentoParaContratos orcamento, TravaExecucao trava,
-                           AtestesParaPagamento atestes) {
+                           AtestesParaPagamento atestes, MovimentoExecucaoRepository movimentos) {
         this.contratos = contratos;
         this.despesas = despesas;
         this.empenhos = empenhos;
@@ -76,6 +79,7 @@ public class ExecucaoService {
         this.orcamento = orcamento;
         this.trava = trava;
         this.atestes = atestes;
+        this.movimentos = movimentos;
     }
 
     private static String moeda(BigDecimal v) {
@@ -96,7 +100,7 @@ public class ExecucaoService {
     public record Execucao(BigDecimal limite, List<Empenho> empenhos, List<NotaLancamento> notas,
                            List<ProgramacaoDesembolso> programacoes, List<Pagamento> pagamentos,
                            Map<Long, Dotacao> dotacoes, Map<Long, BigDecimal> empenhadoPorDotacao,
-                           List<AtesteParaPagar> atestes) {
+                           List<AtesteParaPagar> atestes, List<MovimentoExecucao> movimentos) {
     }
 
     @Transactional(readOnly = true)
@@ -104,7 +108,7 @@ public class ExecucaoService {
         Contrato c = contrato(contratoId);
         return montar(c, empenhos.findAllByContratoIdOrderByAnoAscNumeroAsc(contratoId), notas.doContrato(contratoId),
                 programacoes.doContrato(contratoId), pagamentos.doContrato(contratoId),
-                atestes.doContrato(contratoId));
+                atestes.doContrato(contratoId), movimentos.findAllByContratoIdOrderByDataAscIdAsc(contratoId));
     }
 
     @Transactional(readOnly = true)
@@ -112,11 +116,12 @@ public class ExecucaoService {
         DespesaSemContrato d = despesa(despesaId);
         return montar(d, empenhos.findAllByDespesaIdOrderByAnoAscNumeroAsc(despesaId), notas.daDespesa(despesaId),
                 programacoes.daDespesa(despesaId), pagamentos.daDespesa(despesaId),
-                atestes.daDespesa(despesaId));
+                atestes.daDespesa(despesaId), movimentos.findAllByDespesaIdOrderByDataAscIdAsc(despesaId));
     }
 
     private Execucao montar(ProcessoFinanceiro origem, List<Empenho> es, List<NotaLancamento> nls,
-                            List<ProgramacaoDesembolso> pds, List<Pagamento> pags, List<AtesteParaPagar> ats) {
+                            List<ProgramacaoDesembolso> pds, List<Pagamento> pags, List<AtesteParaPagar> ats,
+                            List<MovimentoExecucao> movs) {
         var ids = es.stream().map(Empenho::getDotacaoId).collect(Collectors.toSet());
         Map<Long, Dotacao> dotacoes = orcamento.dotacoesPorId(ids).stream()
                 .collect(Collectors.toMap(Dotacao::id, Function.identity()));
@@ -126,7 +131,7 @@ public class ExecucaoService {
                 empenhado.put((Long) linha[0], (BigDecimal) linha[1]);
             }
         }
-        return new Execucao(origem.limiteEmpenho(), es, nls, pds, pags, dotacoes, empenhado, ats);
+        return new Execucao(origem.limiteEmpenho(), es, nls, pds, pags, dotacoes, empenhado, ats, movs);
     }
 
     /** Dotação para o empenho, com quanto já foi empenhado nela (todos os contratos). */
@@ -188,6 +193,7 @@ public class ExecucaoService {
         trava.doEmpenho(id);
         orcamento.travarDotacao(d.dotacaoId());
         Empenho e = empenho(id);
+        exigirSemMovimento(movimentos.existsByEmpenhoId(id), "O empenho " + e.numeroFormatado());
         Empenho.Dados dados = resolver(d, e);
         if (empenhos.existsByUnidadeGestoraIdAndAnoAndNumeroAndIdNot(d.unidadeGestoraId(), (short) d.ano(),
                 dados.numero().trim().toUpperCase(), id)) {
@@ -214,8 +220,9 @@ public class ExecucaoService {
     public void excluirEmpenho(Long id) {
         trava.doEmpenho(id);
         Empenho e = empenho(id);
+        exigirSemMovimento(movimentos.existsByEmpenhoId(id), "O empenho " + e.numeroFormatado());
         if (notas.existsByEmpenhoId(id)) {
-            throw new RegraNegocioException("O empenho tem nota de lançamento: exclua as notas antes.");
+            throw new RegraNegocioException("O empenho tem nota de lançamento: exclua as notas antes ou anule o empenho.");
         }
         empenhos.delete(e);
     }
@@ -290,6 +297,7 @@ public class ExecucaoService {
     public NotaLancamento alterarNota(Long id, NotaLancamento.Dados d) {
         trava.daNota(id);
         NotaLancamento n = nota(id);
+        exigirSemMovimento(movimentos.existsByNotaLancamentoId(id), "A nota " + n.numeroFormatado());
         exigirNumeroNota(n.getEmpenho(), d, id);
         n.alterar(d);
         exigirNoMes(n.getEmpenho(), n, id);
@@ -303,8 +311,9 @@ public class ExecucaoService {
     public void excluirNota(Long id) {
         trava.daNota(id);
         NotaLancamento n = nota(id);
+        exigirSemMovimento(movimentos.existsByNotaLancamentoId(id), "A nota " + n.numeroFormatado());
         if (programacoes.existsByNotaLancamentoId(id)) {
-            throw new RegraNegocioException("A nota tem programação de desembolso: exclua as programações antes.");
+            throw new RegraNegocioException("A nota tem programação de desembolso: exclua as programações antes ou estorne a nota.");
         }
         notas.delete(n);
     }
@@ -347,6 +356,7 @@ public class ExecucaoService {
     public ProgramacaoDesembolso alterarProgramacao(Long id, ProgramacaoDesembolso.Dados d) {
         trava.daProgramacao(id);
         ProgramacaoDesembolso p = programacao(id);
+        exigirSemMovimento(movimentos.existsByProgramacaoDesembolsoId(id), "A programação " + p.numeroFormatado());
         exigirNumeroProgramacao(p.getNotaLancamento(), d, id);
         p.alterar(d);
         exigirSaldoNota(p.getNotaLancamento(), p, id);
@@ -360,8 +370,9 @@ public class ExecucaoService {
     public void excluirProgramacao(Long id) {
         trava.daProgramacao(id);
         ProgramacaoDesembolso p = programacao(id);
+        exigirSemMovimento(movimentos.existsByProgramacaoDesembolsoId(id), "A programação " + p.numeroFormatado());
         if (pagamentos.existsByProgramacaoDesembolsoId(id)) {
-            throw new RegraNegocioException("A programação tem pagamento: exclua os pagamentos antes.");
+            throw new RegraNegocioException("A programação tem pagamento: exclua os pagamentos antes ou cancele a programação.");
         }
         programacoes.delete(p);
     }
@@ -404,6 +415,7 @@ public class ExecucaoService {
     public Pagamento alterarPagamento(Long id, Pagamento.Dados d) {
         trava.doPagamento(id);
         Pagamento g = pagamento(id);
+        exigirSemMovimento(movimentos.existsByPagamentoId(id), "O pagamento " + g.getNumeroDocumento());
         AtesteParaPagar a = atesteDoPagamento(g.getProgramacaoDesembolso(), d);
         g.alterar(comDocumentoDo(a, d));
         exigirSaldoProgramacao(g.getProgramacaoDesembolso(), g, id);
@@ -412,7 +424,10 @@ public class ExecucaoService {
     }
 
     public void excluirPagamento(Long id) {
-        pagamentos.delete(pagamento(id));
+        trava.doPagamento(id);
+        Pagamento g = pagamento(id);
+        exigirSemMovimento(movimentos.existsByPagamentoId(id), "O pagamento " + g.getNumeroDocumento());
+        pagamentos.delete(g);
     }
 
     /** Pagamento só de fatura atestada, do mesmo contrato ou da mesma despesa. */
@@ -468,5 +483,89 @@ public class ExecucaoService {
 
     private Pagamento pagamento(Long id) {
         return pagamentos.findById(id).orElseThrow(() -> new RecursoNaoEncontradoException("Pagamento não encontrado."));
+    }
+
+    // ---------- Reforço, anulação e estorno ----------
+
+    /** Depois de um movimento, o documento só muda por outro movimento: o histórico precisa fechar com o valor. */
+    private static void exigirSemMovimento(boolean temMovimento, String documento) {
+        if (temMovimento) {
+            throw new RegraNegocioException(documento + " já tem reforço, anulação ou estorno registrado e não pode "
+                    + "mais ser alterado nem excluído. Registre um novo movimento.");
+        }
+    }
+
+    /** Reforço ou anulação do empenho, mês a mês. */
+    public MovimentoExecucao movimentarEmpenho(Long id, MovimentoExecucao.Tipo tipo, MovimentoExecucao.Dados d) {
+        trava.doEmpenho(id);
+        Empenho e = empenho(id);
+        orcamento.travarDotacao(e.getDotacaoId());
+        MovimentoExecucao m = MovimentoExecucao.doEmpenho(e, tipo, d);
+        if (tipo == MovimentoExecucao.Tipo.REFORCO) {
+            e.getOrigem().exigirAbertoParaEmpenho();
+            if (d.data().getYear() != e.getAno()) {
+                throw new RegraNegocioException("O reforço precisa ser do mesmo ano do empenho.");
+            }
+            e.aplicar(m);
+            exigirDentroDoLimite(e.getOrigem(), e, id);
+            exigirSaldoNaDotacao(e, id);
+        } else {
+            exigirSaldoParaAnular(e, m);
+            e.aplicar(m);
+        }
+        return movimentos.save(m);
+    }
+
+    /** Só se anula o que ainda não foi liquidado no mês. */
+    private void exigirSaldoParaAnular(Empenho e, MovimentoExecucao m) {
+        List<NotaLancamento> nls = notas.findAllByEmpenhoId(e.getId());
+        m.getMeses().forEach((mes, v) -> {
+            BigDecimal liquidado = soma(nls.stream().filter(n -> n.getMesReferencia() == mes).toList(), NotaLancamento::getValor);
+            BigDecimal saldo = e.programadoNoMes(mes).subtract(liquidado);
+            if (v.compareTo(saldo) > 0) {
+                throw new RegraNegocioException("No mês " + mes + " há " + moeda(saldo) + " sem liquidação: não dá para anular "
+                        + moeda(v) + "." + (liquidado.signum() > 0 ? " Para anular mais, estorne antes a nota de lançamento." : ""));
+            }
+        });
+    }
+
+    public MovimentoExecucao estornarNota(Long id, MovimentoExecucao.Dados d) {
+        trava.daNota(id);
+        NotaLancamento n = nota(id);
+        MovimentoExecucao m = MovimentoExecucao.daNota(n, d);
+        BigDecimal programado = soma(programacoes.findAllByNotaLancamentoId(id), ProgramacaoDesembolso::getValor);
+        exigirSaldoParaEstornar(m, n.getValor().subtract(programado), programado,
+                "da nota de lançamento sem programação de desembolso", "cancele antes a programação de desembolso");
+        n.aplicar(m);
+        return movimentos.save(m);
+    }
+
+    public MovimentoExecucao cancelarProgramacao(Long id, MovimentoExecucao.Dados d) {
+        trava.daProgramacao(id);
+        ProgramacaoDesembolso p = programacao(id);
+        MovimentoExecucao m = MovimentoExecucao.daProgramacao(p, d);
+        BigDecimal pago = soma(pagamentos.findAllByProgramacaoDesembolsoId(id), Pagamento::getValorPago);
+        exigirSaldoParaEstornar(m, p.getValor().subtract(pago), pago,
+                "da programação de desembolso sem pagamento", "estorne antes o pagamento");
+        p.aplicar(m);
+        return movimentos.save(m);
+    }
+
+    /** O valor volta ao saldo da programação e da fatura atestada. */
+    public MovimentoExecucao estornarPagamento(Long id, MovimentoExecucao.Dados d) {
+        trava.doPagamento(id);
+        Pagamento g = pagamento(id);
+        MovimentoExecucao m = MovimentoExecucao.doPagamento(g, d);
+        exigirSaldoParaEstornar(m, g.getValorPago(), BigDecimal.ZERO, "do pagamento", "");
+        g.aplicar(m);
+        return movimentos.save(m);
+    }
+
+    private static void exigirSaldoParaEstornar(MovimentoExecucao m, BigDecimal saldo, BigDecimal usado, String de,
+                                                String antes) {
+        if (m.getValor().compareTo(saldo) > 0) {
+            throw new RegraNegocioException("Saldo " + de + ": " + moeda(saldo) + ". O valor de " + moeda(m.getValor())
+                    + " passa desse saldo." + (usado.signum() > 0 ? " Para devolver mais, " + antes + "." : ""));
+        }
     }
 }

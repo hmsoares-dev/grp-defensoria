@@ -44,6 +44,28 @@ export interface DotacaoEmpenho {
   saldo: number
 }
 
+/** Reforço, anulação, estorno ou cancelamento: muda o valor vigente e fica no histórico do documento. */
+export type TipoMovimento = 'REFORCO' | 'ANULACAO' | 'ESTORNO' | 'CANCELAMENTO'
+
+export interface MovimentoExecucao {
+  id: number
+  tipo: TipoMovimento
+  data: string
+  numero: string | null
+  valor: number
+  /** Meses atingidos (só no empenho). */
+  meses: Record<string, number>
+  motivo: string
+  registradoPor: string
+  registradoEm: string
+}
+
+/** Valor do documento antes dos movimentos. */
+export function valorOriginal(valorVigente: number, movimentos: MovimentoExecucao[]): number {
+  const saldo = movimentos.reduce((s, m) => s + (m.tipo === 'REFORCO' ? m.valor : -m.valor), 0)
+  return Math.round((valorVigente - saldo) * 100) / 100
+}
+
 export interface Empenho {
   id: number
   unidadeGestora: { id: number; codigo: string; nome: string }
@@ -67,6 +89,7 @@ export interface Empenho {
   alteradoPor: string
   /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
   versao: string
+  movimentos: MovimentoExecucao[]
 }
 
 export interface NotaLancamento {
@@ -85,6 +108,7 @@ export interface NotaLancamento {
   alteradoPor: string
   /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
   versao: string
+  movimentos: MovimentoExecucao[]
 }
 
 export interface ProgramacaoDesembolso {
@@ -103,6 +127,7 @@ export interface ProgramacaoDesembolso {
   alteradoPor: string
   /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
   versao: string
+  movimentos: MovimentoExecucao[]
 }
 
 export type TipoDocumentoPagamento = 'NOTA_FISCAL' | 'FATURA' | 'OUTROS'
@@ -151,6 +176,7 @@ export interface Pagamento {
   alteradoPor: string
   /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
   versao: string
+  movimentos: MovimentoExecucao[]
 }
 
 export interface ResumoExecucao {
@@ -274,6 +300,30 @@ export function useExcluirExecucao(tipo: ItemExecucao) {
   const cliente = useQueryClient()
   return useMutation({
     mutationFn: (id: number) => deleteJson(CAMINHOS[tipo].item(id)),
+    onSuccess: () => invalidar(cliente),
+  })
+}
+
+export interface DadosMovimento {
+  numero: string | null
+  data: string | null
+  valor?: number | null
+  meses?: Record<string, number>
+  motivo: string
+}
+
+const ACAO_MOVIMENTO: Record<TipoMovimento, string> = {
+  REFORCO: 'reforco',
+  ANULACAO: 'anulacao',
+  ESTORNO: 'estorno',
+  CANCELAMENTO: 'cancelamento',
+}
+
+export function useMovimentarExecucao(item: ItemExecucao) {
+  const cliente = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, tipo, dados }: { id: number; tipo: TipoMovimento; dados: DadosMovimento }) =>
+      postJson<{ id: number }>(`${CAMINHOS[item].item(id)}/${ACAO_MOVIMENTO[tipo]}`, dados),
     onSuccess: () => invalidar(cliente),
   })
 }

@@ -99,24 +99,7 @@ public class Empenho extends EntidadeAuditavel {
         if (d.dataEmissao().getYear() != d.ano()) {
             throw new RegraNegocioException("A data de emissão precisa ser do mesmo ano do empenho.");
         }
-        Map<Short, BigDecimal> novos = new TreeMap<>();
-        BigDecimal total = BigDecimal.ZERO;
-        for (var e : d.meses().entrySet()) {
-            if (e.getKey() < 1 || e.getKey() > 12) {
-                throw new RegraNegocioException("Mês inválido na programação.");
-            }
-            BigDecimal v = e.getValue() == null ? BigDecimal.ZERO : e.getValue();
-            if (v.signum() < 0) {
-                throw new RegraNegocioException("A programação mensal não pode ter valor negativo.");
-            }
-            if (v.signum() > 0) {
-                novos.put(e.getKey().shortValue(), v);
-                total = total.add(v);
-            }
-        }
-        if (total.signum() == 0) {
-            throw new RegraNegocioException("Informe a programação: o valor de ao menos um mês.");
-        }
+        Map<Short, BigDecimal> novos = validarMeses(d.meses());
         this.unidadeGestora = d.unidadeGestora();
         this.ano = (short) d.ano();
         this.numero = d.numero().trim().toUpperCase();
@@ -128,7 +111,46 @@ public class Empenho extends EntidadeAuditavel {
         this.observacao = Fornecedor.vazioComoNulo(d.observacao());
         this.meses.clear();
         this.meses.putAll(novos);
-        this.valor = total;
+        somarMeses();
+    }
+
+    /** Meses com valor, sem os zerados; recusa mês inválido, valor negativo e programação vazia. */
+    static Map<Short, BigDecimal> validarMeses(Map<Integer, BigDecimal> meses) {
+        Map<Short, BigDecimal> validos = new TreeMap<>();
+        for (var e : meses.entrySet()) {
+            if (e.getKey() < 1 || e.getKey() > 12) {
+                throw new RegraNegocioException("Mês inválido na programação.");
+            }
+            BigDecimal v = e.getValue() == null ? BigDecimal.ZERO : e.getValue();
+            if (v.signum() < 0) {
+                throw new RegraNegocioException("A programação mensal não pode ter valor negativo.");
+            }
+            if (v.signum() > 0) {
+                validos.put(e.getKey().shortValue(), v);
+            }
+        }
+        if (validos.isEmpty()) {
+            throw new RegraNegocioException("Informe a programação: o valor de ao menos um mês.");
+        }
+        return validos;
+    }
+
+    private void somarMeses() {
+        this.valor = meses.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    /** Reforço soma nos meses do movimento; anulação tira deles. */
+    public void aplicar(MovimentoExecucao m) {
+        boolean reforco = m.getTipo() == MovimentoExecucao.Tipo.REFORCO;
+        m.getMeses().forEach((mes, v) -> {
+            BigDecimal novo = programadoNoMes(mes).add(reforco ? v : v.negate());
+            if (novo.signum() == 0) {
+                meses.remove(mes);
+            } else {
+                meses.put(mes, novo);
+            }
+        });
+        somarMeses();
     }
 
     /** Valor programado no mês (zero se não houver). */

@@ -18,14 +18,14 @@ const empenho = {
   dotacao: { id: 40, programaTrabalho: '03.092.4800.5678', acao: 'Estágio', natureza: '3.3.90.39', naturezaDescricao: 'Serviços', fonte: '001.001.001', fonteDescricao: 'Tesouro', valor: 100000, empenhado: 60000, saldo: 40000 },
   dotacaoExcedida: false, fornecedorId: 3, fornecedor: 'Agência Ltda', processo: null, notaReserva: null, valor: 60000,
   meses: { '1': 5000, '2': 5000 }, liquidadoPorMes: { '1': 5000 }, liquidado: 5000, pago: 4000, observacao: null,
-  alteradoEm: '2026-12-18T10:00:00Z', alteradoPor: 'operador',
+  alteradoEm: '2026-12-18T10:00:00Z', alteradoPor: 'operador', movimentos: [] as unknown[],
 }
 
 const execucao = {
   resumo: { valorAtual: 100000, empenhado: 60000, liquidado: 5000, programado: 4000, pago: 4000, saldoAEmpenhar: 40000, aLiquidar: 55000, aPagar: 1000 },
   empenhos: [empenho],
-  notas: [{ id: 11, empenhoId: 7, empenho: '2026NE00012', ano: 2026, numero: '00034', numeroFormatado: '2026NL00034', data: '2026-02-05', mesReferencia: 1, valor: 5000, programado: 4000, observacao: null, alteradoEm: '2026-12-18T10:00:00Z', alteradoPor: 'operador' }],
-  programacoes: [{ id: 21, notaLancamentoId: 11, notaLancamento: '2026NL00034', empenho: '2026NE00012', ano: 2026, numero: '00056', numeroFormatado: '2026PD00056', data: '2026-02-06', valor: 4000, pago: 4000, observacao: null, alteradoEm: '2026-12-18T10:00:00Z', alteradoPor: 'operador' }],
+  notas: [{ id: 11, empenhoId: 7, empenho: '2026NE00012', ano: 2026, numero: '00034', numeroFormatado: '2026NL00034', data: '2026-02-05', mesReferencia: 1, valor: 5000, programado: 4000, observacao: null, alteradoEm: '2026-12-18T10:00:00Z', alteradoPor: 'operador', movimentos: [] as unknown[] }],
+  programacoes: [{ id: 21, notaLancamentoId: 11, notaLancamento: '2026NL00034', empenho: '2026NE00012', ano: 2026, numero: '00056', numeroFormatado: '2026PD00056', data: '2026-02-06', valor: 4000, pago: 4000, observacao: null, alteradoEm: '2026-12-18T10:00:00Z', alteradoPor: 'operador', movimentos: [] as unknown[] }],
   pagamentos: [],
   faturas: [],
 }
@@ -98,7 +98,7 @@ describe('AbaExecucao', () => {
         return new Response(JSON.stringify({ id: 99 }), { status: 201 })
       }
       if (u.includes('/execucao')) {
-        return new Response(JSON.stringify({ ...execucao, faturas: [fatura, { ...fatura, atesteId: 32, atestada: false, numeroDocumento: 'NF 89' }] }))
+        return new Response(JSON.stringify({ ...execucao, programacoes: [{ ...execucao.programacoes[0], pago: 0 }], faturas: [fatura, { ...fatura, atesteId: 32, atestada: false, numeroDocumento: 'NF 89' }] }))
       }
       if (u.includes('usuario-atual')) return new Response(JSON.stringify(usuarioTeste('OPERADOR', 'op')))
       return new Response('[]')
@@ -138,6 +138,54 @@ describe('AbaExecucao', () => {
     expect(posts[0]).toMatchObject({
       url: '/api/v1/programacoes-desembolso/21/pagamentos',
       corpo: { atesteId: 31, tipoDocumento: 'NOTA_FISCAL', numeroDocumento: 'NF 88', valorDocumento: 4000, desconto: 200 },
+    })
+  })
+
+  it('anula só o que não foi liquidado e mostra o histórico no lugar de alterar e excluir', async () => {
+    const reforco = {
+      id: 1, tipo: 'REFORCO', data: '2026-02-01', numero: '2026NE00013', valor: 5000, meses: { '2': 5000 },
+      motivo: 'Mais um posto', registradoPor: 'maria', registradoEm: '2026-02-01T12:00:00Z',
+    }
+    const posts: unknown[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+      const u = String(url)
+      if (init?.method === 'POST') {
+        posts.push({ url: u, corpo: JSON.parse(String(init.body)) })
+        return new Response(JSON.stringify({ id: 99 }), { status: 201 })
+      }
+      if (u.includes('/execucao')) return new Response(JSON.stringify({ ...execucao, empenhos: [{ ...empenho, movimentos: [reforco] }] }))
+      if (u.includes('usuario-atual')) return new Response(JSON.stringify(usuarioTeste('ADMINISTRADOR', 'adm')))
+      return new Response('[]')
+    })
+    await renderizar(AbaExecucao, { props: { contrato } })
+    expect(await screen.findByText(/original/)).toHaveTextContent('55.000,00')
+    expect(screen.queryByRole('button', { name: 'Alterar 2026NE00012' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Excluir 2026NE00012' })).not.toBeInTheDocument()
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Histórico: empenho 2026NE00012' }))
+    const historico = await screen.findByRole('dialog', { name: /Histórico/ })
+    expect(within(historico).getByText('Mais um posto')).toBeInTheDocument()
+    await fireEvent.click(within(historico).getByRole('button', { name: 'Fechar' }))
+
+    await fireEvent.click(await screen.findByRole('button', { name: 'Anular empenho 2026NE00012' }))
+    const dialogo = await screen.findByRole('dialog', { name: 'Anular empenho 2026NE00012' })
+    // janeiro já foi todo liquidado
+    expect(within(dialogo).queryByLabelText('Janeiro')).not.toBeInTheDocument()
+    await fireEvent.update(within(dialogo).getByLabelText('Fevereiro'), '5.000,01')
+    await fireEvent.update(within(dialogo).getByLabelText('Data *'), '2026-01-05')
+    await fireEvent.click(within(dialogo).getByRole('button', { name: 'Registrar anulação' }))
+    expect(await within(dialogo).findByText('Informe o motivo')).toBeInTheDocument()
+    expect(within(dialogo).getByText('Documento de 10/01/2026')).toBeInTheDocument()
+    expect(posts).toHaveLength(0)
+
+    await fireEvent.click(within(dialogo).getByRole('button', { name: 'Anular todo o saldo' }))
+    await fireEvent.update(within(dialogo).getByLabelText('Data *'), '2026-03-05')
+    await fireEvent.update(within(dialogo).getByLabelText('Motivo *'), 'Posto encerrado')
+    await fireEvent.click(within(dialogo).getByRole('button', { name: 'Registrar anulação' }))
+    await waitFor(() => expect(posts).toHaveLength(1))
+    expect(posts[0]).toEqual({
+      url: '/api/v1/empenhos/7/anulacao',
+      corpo: { numero: null, data: '2026-03-05', motivo: 'Posto encerrado', meses: { '2': 5000 } },
     })
   })
 })

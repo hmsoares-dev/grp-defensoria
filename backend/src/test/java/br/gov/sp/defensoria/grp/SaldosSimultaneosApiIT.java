@@ -231,6 +231,111 @@ class SaldosSimultaneosApiIT {
     }
 
     @Test
+    void reforcoAnulacaoEEstornoMudamOSaldoSemApagarOOriginal() throws Exception {
+        Cenario c = cenario(2049, "4895", "90461005000104", 5000);
+        long contrato = criar("/api/v1/contratos", """
+                {"unidadeGestoraId":%d,"numero":9049,"ano":2026,"processoAdministrativo":"2026/0099049","situacao":"EM_EXECUCAO",
+                 "objeto":"Vigilância","formaContratacao":"LICITACAO","modalidadeId":%d,"valorOriginal":3000,
+                 "dataInicioVigencia":"2026-01-01","prazoVigencia":12,"unidadePrazo":"MESES","fornecedorIds":[%d]}
+                """.formatted(c.ug, buscar("/api/v1/apoio-contratos", "MODALIDADE", "descricao", "Pregão Eletrônico"), c.fornecedor));
+        long empenho = criar("/api/v1/contratos/" + contrato + "/empenhos", empenho(c, 9300, c.a, 1000));
+        String urlEmpenho = "/api/v1/empenhos/" + empenho;
+        String meses = "{\"data\":\"%s\",\"meses\":{\"2\":%d},\"motivo\":\"Ajuste\"}";
+        String valor = "{\"data\":\"2049-03-10\",\"valor\":%d,\"motivo\":\"Pago em duplicidade\"}";
+
+        // Reforços simultâneos: o contrato de R$ 3.000 só comporta um
+        recusa(urlEmpenho + "/reforco", meses.formatted("2050-01-05", 100), "O reforço precisa ser do mesmo ano do empenho.");
+        recusa(urlEmpenho + "/reforco", meses.formatted("2049-02-01", 100),
+                "A data não pode ser anterior à do documento (10/02/2049).");
+        assertThat(juntos(java.util.Collections.nCopies(AO_MESMO_TEMPO,
+                pedido(urlEmpenho + "/reforco", meses.formatted("2049-02-15", 1500))))).containsOnlyOnce(201);
+        assertThat(soma("SELECT valor FROM contratos.empenho WHERE id = ?", empenho)).isEqualByComparingTo("2500");
+
+        long nota = criar(urlEmpenho + "/notas-lancamento",
+                "{\"ano\":2049,\"numero\":\"9300\",\"data\":\"2049-02-20\",\"mesReferencia\":2,\"valor\":2500}");
+        long programacao = criar("/api/v1/notas-lancamento/" + nota + "/programacoes-desembolso",
+                "{\"ano\":2049,\"numero\":\"9300\",\"data\":\"2049-02-22\",\"valor\":2500}");
+        long ateste = criar("/api/v1/contratos/" + contrato + "/atestes", """
+                {"competencia":"2026-01-01","tipoDocumento":"FATURA","numeroDocumento":"F 9","valorDocumento":2500,
+                 "pelaDirecao":true,"dataAteste":"2026-02-05","resultados":[],"descontosMulta":[]}
+                """);
+        enviar("/api/v1/atestes/" + ateste + "/atestado", "").andExpect(status().isOk());
+        String corpoPagamento = """
+                {"atesteId":%d,"tipoDocumento":"FATURA","numeroDocumento":"F 9","dataPagamento":"2049-02-25",
+                 "valorDocumento":2500,"desconto":0}
+                """.formatted(ateste);
+        String urlPagamentos = "/api/v1/programacoes-desembolso/" + programacao + "/pagamentos";
+        long pagamento = criar(urlPagamentos, corpoPagamento);
+
+        // De trás para frente: só se devolve o que o passo seguinte não usa
+        recusa(urlEmpenho + "/anulacao", meses.formatted("2049-03-10", 1), "No mês 2 há R$ 0,00 sem liquidação: não dá para "
+                + "anular R$ 1,00. Para anular mais, estorne antes a nota de lançamento.");
+        recusa("/api/v1/notas-lancamento/" + nota + "/estorno", valor.formatted(1), "Saldo da nota de lançamento sem programação "
+                + "de desembolso: R$ 0,00. O valor de R$ 1,00 passa desse saldo. Para devolver mais, cancele antes a "
+                + "programação de desembolso.");
+        recusa("/api/v1/programacoes-desembolso/" + programacao + "/cancelamento", valor.formatted(1), "Saldo da programação de "
+                + "desembolso sem pagamento: R$ 0,00. O valor de R$ 1,00 passa desse saldo. Para devolver mais, estorne "
+                + "antes o pagamento.");
+        recusa("/api/v1/pagamentos/" + pagamento + "/estorno", "{\"data\":\"2049-03-10\",\"motivo\":\"x\"}", "Informe o valor.");
+        enviar("/api/v1/pagamentos/" + pagamento + "/estorno", "{\"data\":\"2049-03-10\",\"valor\":1}")
+                .andExpect(status().isBadRequest());
+
+        // Estornos simultâneos do mesmo pagamento: só um entra
+        assertThat(juntos(java.util.Collections.nCopies(AO_MESMO_TEMPO,
+                pedido("/api/v1/pagamentos/" + pagamento + "/estorno", valor.formatted(2500))))).containsOnlyOnce(201);
+        assertThat(soma("SELECT valor_pago FROM contratos.pagamento WHERE id = ?", pagamento)).isEqualByComparingTo("0");
+
+        // O pagamento estornado não muda mais nem é excluído, e o saldo dele pode ser pago de novo
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/v1/pagamentos/" + pagamento)
+                        .with(administrador()).contentType(MediaType.APPLICATION_JSON).content(corpoPagamento))
+                .andExpect(status().isUnprocessableContent());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/v1/pagamentos/" + pagamento)
+                .with(administrador())).andExpect(status().isUnprocessableContent());
+        long novo = criar(urlPagamentos, corpoPagamento);
+        enviar("/api/v1/atestes/" + ateste + "/reabertura", "").andExpect(status().isUnprocessableContent());
+        criar("/api/v1/pagamentos/" + novo + "/estorno", valor.formatted(2500));
+
+        // Fatura com pagamento todo estornado reabre, mas não some
+        enviar("/api/v1/atestes/" + ateste + "/reabertura", "").andExpect(status().isOk());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/v1/atestes/" + ateste)
+                .with(administrador())).andExpect(status().isUnprocessableContent());
+
+        criar("/api/v1/programacoes-desembolso/" + programacao + "/cancelamento", valor.formatted(2500));
+        criar("/api/v1/notas-lancamento/" + nota + "/estorno", valor.formatted(500));
+        recusa(urlEmpenho + "/anulacao", meses.formatted("2049-03-10", 501), "No mês 2 há R$ 500,00 sem liquidação: não dá para "
+                + "anular R$ 501,00. Para anular mais, estorne antes a nota de lançamento.");
+        criar("/api/v1/notas-lancamento/" + nota + "/estorno", valor.formatted(2000));
+        criar(urlEmpenho + "/anulacao", meses.formatted("2049-03-10", 2500));
+
+        mvc.perform(get("/api/v1/contratos/" + contrato + "/execucao").with(administrador()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.resumo.empenhado").value(0))
+                .andExpect(jsonPath("$.resumo.liquidado").value(0))
+                .andExpect(jsonPath("$.resumo.pago").value(0))
+                .andExpect(jsonPath("$.resumo.saldoAEmpenhar").value(3000))
+                .andExpect(jsonPath("$.empenhos[0].dotacao.saldo").value(5000))
+                .andExpect(jsonPath("$.empenhos[0].movimentos.length()").value(2))
+                .andExpect(jsonPath("$.empenhos[0].movimentos[0].tipo").value("REFORCO"))
+                .andExpect(jsonPath("$.empenhos[0].movimentos[0].meses.2").value(1500))
+                .andExpect(jsonPath("$.empenhos[0].movimentos[1].tipo").value("ANULACAO"))
+                .andExpect(jsonPath("$.empenhos[0].movimentos[1].registradoPor").value("admin.saldo"))
+                .andExpect(jsonPath("$.notas[0].movimentos.length()").value(2))
+                .andExpect(jsonPath("$.programacoes[0].movimentos[0].tipo").value("CANCELAMENTO"))
+                .andExpect(jsonPath("$.pagamentos[0].movimentos[0].motivo").value("Pago em duplicidade"));
+
+        // Na trilha de auditoria, com o documento e o motivo
+        mvc.perform(get("/api/v1/auditoria/eventos").with(administrador()).param("tipo", "ESTORNO")
+                        .param("tabela", "contratos.movimento_execucao").param("texto", "2049NE9300"))
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.itens[0].moduloNome").value("Contratos"))
+                .andExpect(jsonPath("$.itens[0].motivo").value("Ajuste"));
+    }
+
+    private void recusa(String url, String corpo, String mensagem) throws Exception {
+        enviar(url, corpo).andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.detail").value(mensagem));
+    }
+
+    @Test
     void pedidosDaMesmaAtaNaoPassamDaQuantidadeRegistrada() throws Exception {
         long ug = buscar("/api/v1/unidades-gestoras", "", "codigo", "420101");
         long fornecedor = criar("/api/v1/fornecedores",

@@ -186,7 +186,7 @@ class ContratosExecucaoApiIT {
         // ateste com pagamento não reabre
         mvc.perform(post("/api/v1/atestes/" + ateste + "/reabertura").with(administrador()))
                 .andExpect(status().isUnprocessableContent())
-                .andExpect(jsonPath("$.detail").value("Esta fatura já tem pagamento registrado. Para mudar o ateste, exclua "
+                .andExpect(jsonPath("$.detail").value("Esta fatura já tem pagamento registrado. Para mudar o ateste, estorne "
                         + "antes o pagamento em Execução financeira."));
         mvc.perform(delete("/api/v1/pagamentos/" + g2).with(gestor())).andExpect(status().isNoContent());
         mvc.perform(delete("/api/v1/programacoes-desembolso/" + p2).with(gestor())).andExpect(status().isNoContent());
@@ -229,8 +229,8 @@ class ContratosExecucaoApiIT {
         mvc.perform(delete("/api/v1/empenhos/" + e1).with(operador())).andExpect(status().isForbidden());
         mvc.perform(delete("/api/v1/empenhos/" + e1).with(gestor()))
                 .andExpect(status().isUnprocessableContent())
-                .andExpect(jsonPath("$.detail").value("O empenho tem nota de lançamento: exclua as notas antes."));
+                .andExpect(jsonPath("$.detail").value("O empenho tem nota de lançamento: exclua as notas antes ou anule o empenho."));
         mvc.perform(delete("/api/v1/notas-lancamento/" + nl).with(gestor()))
-                .andExpect(jsonPath("$.detail").value("A nota tem programação de desembolso: exclua as programações antes."));
+                .andExpect(jsonPath("$.detail").value("A nota tem programação de desembolso: exclua as programações antes ou estorne a nota."));
     }
 }

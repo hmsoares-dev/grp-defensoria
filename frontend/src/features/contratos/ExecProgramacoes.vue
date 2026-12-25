@@ -6,6 +6,7 @@ import { ErroApi } from '../../api/cliente'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
 import { moduloDaBase, useAcesso } from '../inicio/usuario'
 import { formatarData, formatarMoeda } from '../receita/formato'
+import MovimentosDocumento from './MovimentosDocumento.vue'
 import {
   type DadosProgramacao,
   type Execucao,
@@ -15,6 +16,7 @@ import {
   textoValor,
   useExcluirExecucao,
   useSalvarExecucao,
+  valorOriginal,
 } from './execucao'
 
 /** Programações de desembolso (PD): cada uma programa o pagamento de parte de uma nota de lançamento. */
@@ -37,7 +39,7 @@ const saldoNota = (id: number) => {
   return n ? n.valor - n.programado : 0
 }
 const opcoesNota = computed(() =>
-  props.execucao.notas.map((n) => ({ value: n.id, label: `${n.numeroFormatado} (${n.empenho}) · saldo ${formatarMoeda(n.valor - n.programado)}` })),
+  props.execucao.notas.filter((n) => n.valor > n.programado).map((n) => ({ value: n.id, label: `${n.numeroFormatado} (${n.empenho}) · saldo ${formatarMoeda(n.valor - n.programado)}` })),
 )
 watch(notaId, (id) => {
   if (id && !editando.value && !valorTexto.value) valorTexto.value = textoValor(saldoNota(id))
@@ -103,12 +105,23 @@ const colunas = colunasOrdenaveis([
         <q-tr>
           <q-td><span class="codigo text-weight-medium">{{ p.numeroFormatado }}</span><div class="texto-secundario">{{ formatarData(p.data) }}</div></q-td>
           <q-td><span class="codigo">{{ p.notaLancamento }}</span><div class="texto-secundario codigo">{{ p.empenho }}</div></q-td>
-          <q-td class="text-right codigo">{{ formatarMoeda(p.valor) }}</q-td>
+          <q-td class="text-right">
+            <span class="codigo">{{ formatarMoeda(p.valor) }}</span>
+            <div v-if="p.movimentos.length" class="texto-secundario pequeno">original {{ formatarMoeda(valorOriginal(p.valor, p.movimentos)) }}</div>
+          </q-td>
           <q-td class="text-right codigo">{{ formatarMoeda(p.pago) }}</q-td>
           <q-td class="texto-secundario">{{ p.alteradoPor }} · {{ formatarData(p.alteradoEm.slice(0, 10)) }}</q-td>
           <q-td class="text-right acoes">
-            <q-btn flat dense round color="primary" icon="sym_r_edit" :aria-label="`Alterar ${p.numeroFormatado}`" @click="abrir(p)"><q-tooltip>Alterar</q-tooltip></q-btn>
-            <q-btn v-if="podeExcluir" flat dense round color="primary" icon="sym_r_delete" :aria-label="`Excluir ${p.numeroFormatado}`" @click="confirmarExclusao(p)"><q-tooltip>Excluir</q-tooltip></q-btn>
+            <MovimentosDocumento
+              item="programacao"
+              :base="origem.base"
+              :documento="{ id: p.id, nome: `programação de desembolso ${p.numeroFormatado}`, data: p.data, valor: p.valor }"
+              :movimentos="p.movimentos"
+              :saldo="p.valor - p.pago"
+              aviso-saldo="Para devolver mais, estorne antes o pagamento."
+            />
+            <q-btn v-if="!p.movimentos.length" flat dense round color="primary" icon="sym_r_edit" :aria-label="`Alterar ${p.numeroFormatado}`" @click="abrir(p)"><q-tooltip>Alterar</q-tooltip></q-btn>
+            <q-btn v-if="podeExcluir && !p.movimentos.length" flat dense round color="primary" icon="sym_r_delete" :aria-label="`Excluir ${p.numeroFormatado}`" @click="confirmarExclusao(p)"><q-tooltip>Excluir</q-tooltip></q-btn>
           </q-td>
         </q-tr>
       </template>
@@ -147,4 +160,5 @@ const colunas = colunasOrdenaveis([
 .dialogo { width: 100%; max-width: 560px; }
 .erro-campo { margin: 0.2rem 0 0; font-size: 0.8rem; }
 .acoes { white-space: nowrap; }
+.pequeno { font-size: 0.75rem; }
 </style>

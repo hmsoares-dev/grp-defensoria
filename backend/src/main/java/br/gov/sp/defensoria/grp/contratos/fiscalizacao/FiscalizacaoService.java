@@ -306,13 +306,15 @@ class FiscalizacaoService {
     void excluirAteste(Long id) {
         Ateste a = ateste(id);
         a.exigirRascunho();
-        exigirSemPagamento(id);
+        if (pagamentos.existsByAtesteId(id)) {
+            throw new RegraNegocioException("Esta fatura tem pagamento no histórico e não pode ser excluída.");
+        }
         atestes.delete(a);
     }
 
     private void exigirSemPagamento(Long atesteId) {
-        if (pagamentos.existsByAtesteId(atesteId)) {
-            throw new RegraNegocioException("Esta fatura já tem pagamento registrado. Para mudar o ateste, exclua antes o "
+        if (pagamentos.atestePago(atesteId)) {
+            throw new RegraNegocioException("Esta fatura já tem pagamento registrado. Para mudar o ateste, estorne antes o "
                     + "pagamento em Execução financeira.");
         }
     }
@@ -365,7 +367,9 @@ class FiscalizacaoService {
     void excluirAtesteDespesa(Long despesaId, Long id) {
         Ateste a = atesteDaDespesa(despesaId, id);
         a.exigirRascunho();
-        exigirSemPagamento(id);
+        if (pagamentos.existsByAtesteId(id)) {
+            throw new RegraNegocioException("Esta fatura tem pagamento no histórico e não pode ser excluída.");
+        }
         atestes.delete(a);
     }
 

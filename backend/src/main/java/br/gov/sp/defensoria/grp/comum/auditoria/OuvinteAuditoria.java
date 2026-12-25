@@ -81,7 +81,11 @@ class OuvinteAuditoria implements PostInsertEventListener, PostUpdateEventListen
                 campos.add(new EventoAuditoria.Alteracao(Descricoes.campo(nomes[i]), null, Descricoes.texto(estado[i])));
             }
         }
-        gravar(e.getSession(), classe, e.getPersister(), e.getId(), TipoEvento.INCLUSAO, nomes, estado, null, campos);
+        boolean movimento = classe.getSimpleName().equals("MovimentoExecucao");
+        TipoEvento tipo = movimento && !"REFORCO".equals(String.valueOf(Descricoes.valor(nomes, estado, "tipo")))
+                ? TipoEvento.ESTORNO : TipoEvento.INCLUSAO;
+        String motivo = movimento ? (String) Descricoes.valor(nomes, estado, "motivo") : null;
+        gravar(e.getSession(), classe, e.getPersister(), e.getId(), tipo, nomes, estado, motivo, campos);
     }
 
     // ---------- alteração, estorno e exclusão lógica ----------
