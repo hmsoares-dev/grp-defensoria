@@ -4,6 +4,7 @@ import { criarOrdenacao, ordenarLista } from '../../componentes/ordenacao'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
 import ThOrdenavel from '../../componentes/ThOrdenavel.vue'
 import CartaoUltimasReceitas from '../inicio/cartoes/CartaoUltimasReceitas.vue'
+import ComposicaoRealizado from '../previsao/ComposicaoRealizado.vue'
 import { exercicios, formatarPercentual, useComparativo, useComparativoMensal } from '../previsao/previsao'
 import { opcoes, useUnidadesGestoras } from './arrecadacao'
 import { formatarData, formatarMoeda, hojeIso, MESES } from './formato'
@@ -22,7 +23,7 @@ const comparativo = useComparativo(filtro)
 const mensal = useComparativoMensal(filtro)
 const dados = computed(() => comparativo.data.value)
 const meses = computed(() => mensal.data.value?.meses ?? [])
-const semDados = computed(() => !!dados.value && dados.value.linhas.length === 0)
+const semDados = computed(() => !!dados.value && dados.value.linhas.length === 0 && !dados.value.totalTransferencias)
 
 /** Último mês que já começou no exercício escolhido: 12 nos anos passados, 0 num ano que ainda não chegou. */
 const mesAtual = computed(() => (exercicio.value < anoAtual ? 12 : exercicio.value > anoAtual ? 0 : mesHoje))
@@ -101,6 +102,7 @@ const fontes = computed(() =>
             <span class="texto-secundario">
               {{ dados.percentualRealizado === null ? 'sem previsão no exercício' : `${formatarPercentual(dados.percentualRealizado)} da previsão do ano` }}
             </span>
+            <ComposicaoRealizado :dados="dados" />
           </div>
           <div v-if="ateOMes" class="indicador">
             <span class="indicador__rotulo">Previsto até {{ MESES[ateOMes.mes - 1].toLowerCase() }}</span>
@@ -108,6 +110,11 @@ const fontes = computed(() =>
             <span :class="diferencaAteOMes < 0 ? 'texto-alerta' : 'texto-verde'">
               {{ diferencaAteOMes === 0 ? 'arrecadação igual ao previsto' : `${formatarMoeda(Math.abs(diferencaAteOMes))} ${diferencaAteOMes < 0 ? 'abaixo' : 'acima'} do previsto` }}
             </span>
+          </div>
+          <div v-if="dados.totalTransferencias" class="indicador">
+            <span class="indicador__rotulo">Transferências do Tesouro</span>
+            <strong class="indicador__valor codigo">{{ formatarMoeda(dados.totalTransferencias) }}</strong>
+            <span class="texto-secundario">à parte, não somam no arrecadado</span>
           </div>
           <div class="indicador">
             <span class="indicador__rotulo">Meses por fechar</span>

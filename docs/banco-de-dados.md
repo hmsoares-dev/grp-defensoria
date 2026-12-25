@@ -27,6 +27,12 @@ As migrações ficam em `backend/src/main/resources/db/migration` e rodam sozinh
    exclui. `empenho.valor`, `empenho_mes.valor`, `nota_lancamento.valor`, `programacao_desembolso.valor` e
    `pagamento.valor_pago` guardam o valor **vigente**, já com os movimentos: as somas podem usar essas colunas direto.
    O valor original é o vigente menos os reforços mais as anulações, estornos e cancelamentos.
+8. **Receita recebida e devolvida:** aqui é o contrário da regra 7. `receita.arrecadacao.valor` nunca muda, e cada
+   estorno, restituição ou dedução é uma linha em `receita.movimento_receita`, com data e competência próprias. Toda
+   soma de receita precisa descontar os movimentos **pela data ou competência deles** (`RealizadoPorClassificacao` e
+   `TotalizadorArrecadacao` já fazem isso), para que um mês fechado não mude. `valor_devolvido` serve só para mostrar o
+   que resta de cada lançamento e para o banco impedir que se devolva mais do que entrou. As linhas com
+   `tipo = 'TRANSFERENCIA_TESOURO'` não têm natureza e nunca entram no Previsto x realizado.
 
 ## Números que não existem
 

@@ -68,7 +68,8 @@ class AuditoriaApiIT {
     @Test
     void estornoEExclusaoDeReceitaFicamNaTrilhaComMotivoEValoresAntesEDepois() throws Exception {
         int id = novaReceita("AUD-1");
-        enviar(post("/api/v1/arrecadacoes/" + id + "/estorno"), operador(), "{\"motivo\":\"Duplicado na auditoria\"}", 200);
+        enviar(post("/api/v1/arrecadacoes/" + id + "/movimentos"), operador(),
+                ArrecadacaoApiIT.estorno("2026-09-20", "250.40", "Duplicado na auditoria"), 201);
 
         String json = mvc.perform(get("/api/v1/auditoria/eventos").with(controleInterno())
                         .param("tabela", "receita.arrecadacao").param("registro", String.valueOf(id)))

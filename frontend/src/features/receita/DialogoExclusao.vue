@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { ErroApi } from '../../api/cliente'
-import { type Arrecadacao, useExcluirArrecadacao } from './arrecadacao'
+import { type Arrecadacao, textoNatureza, useExcluirArrecadacao } from './arrecadacao'
 import { formatarData, formatarMoeda } from './formato'
 
 const props = defineProps<{ receita: Arrecadacao | null }>()
@@ -51,8 +51,8 @@ function confirmar() {
       </q-card-section>
       <q-card-section class="q-gutter-y-md">
         <p class="q-mb-none">
-          {{ formatarMoeda(receita.valor) }} de {{ formatarData(receita.dataCredito) }}, natureza
-          {{ receita.natureza.codigo }}.
+          {{ formatarMoeda(receita.valor) }} de {{ formatarData(receita.dataCredito) }}
+          ({{ textoNatureza(receita) }}).
         </p>
         <p class="aviso aviso--alerta q-mb-none">
           <q-icon name="sym_r_warning" />

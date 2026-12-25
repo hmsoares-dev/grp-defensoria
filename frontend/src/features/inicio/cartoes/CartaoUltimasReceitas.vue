@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { usePesquisaArrecadacoes, SITUACOES } from '../../receita/arrecadacao'
+import { usePesquisaArrecadacoes, SITUACOES, textoNatureza } from '../../receita/arrecadacao'
 import { formatarData, formatarMoeda } from '../../receita/formato'
 
 const props = defineProps<{ unidadeGestoraId?: number | null }>()
@@ -17,8 +17,9 @@ const ultimas = computed(() => (data.value?.itens ?? []).slice(0, 5))
       <span class="col">
         <span class="numero">{{ formatarData(r.dataCredito) }}</span>
         <span v-if="r.situacao === 'ESTORNADA'" class="texto-secundario"> ({{ SITUACOES.ESTORNADA }})</span>
+        <span v-else-if="r.valorDevolvido > 0" class="texto-secundario"> (líquido {{ formatarMoeda(r.valorLiquido) }})</span>
         <br />
-        <span class="sobretitulo">Natureza {{ r.natureza.codigo }} · {{ r.unidadeGestora.codigo }}</span>
+        <span class="sobretitulo">{{ r.natureza ? 'Natureza ' : '' }}{{ textoNatureza(r) }} · {{ r.unidadeGestora.codigo }}</span>
       </span>
       <span class="valor numero">{{ formatarMoeda(r.valor) }}</span>
     </li>

@@ -26,6 +26,7 @@ const comparativo = {
   totalRealizado: 250,
   totalDiferenca: -750,
   percentualRealizado: 25,
+  totalBruto: 250, totalRestituicoes: 0, totalDeducoes: 0, totalTransferencias: 0,
 }
 
 function api(usuario: UsuarioAtual) {

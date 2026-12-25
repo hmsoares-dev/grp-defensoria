@@ -4,6 +4,7 @@ import { computed, reactive, ref } from 'vue'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
 import { opcoes, useUnidadesGestoras } from '../receita/arrecadacao'
 import { formatarData, formatarMoeda, MESES } from '../receita/formato'
+import ComposicaoRealizado from './ComposicaoRealizado.vue'
 import {
   exercicios,
   type FiltroPrevisao,
@@ -88,6 +89,7 @@ const colunas = colunasOrdenaveis([
           <span class="indicador__rotulo">Realizado até {{ formatarData(dados.ate) }}</span>
           <strong class="indicador__valor codigo">{{ formatarMoeda(dados.totalRealizado) }}</strong>
           <span class="texto-secundario">{{ formatarPercentual(dados.percentualRealizado) }} da previsão atualizada</span>
+          <ComposicaoRealizado :dados="dados" />
         </div>
         <div class="indicador">
           <span class="indicador__rotulo">{{ dados.totalDiferenca >= 0 ? 'Acima do previsto' : 'Falta arrecadar' }}</span>
@@ -101,6 +103,11 @@ const colunas = colunasOrdenaveis([
             class="q-mt-xs"
             aria-hidden="true"
           />
+        </div>
+        <div class="indicador">
+          <span class="indicador__rotulo">Transferências do Tesouro</span>
+          <strong class="indicador__valor codigo">{{ formatarMoeda(dados.totalTransferencias) }}</strong>
+          <span class="texto-secundario">não entram no realizado</span>
         </div>
       </div>
 
@@ -181,7 +188,9 @@ const colunas = colunasOrdenaveis([
 
       <p class="texto-secundario nota">
         A previsão atualizada considera só as revisões feitas até a data da posição. O realizado soma as receitas
-        arrecadadas até essa data, sem os estornos; no mês a mês, pelo mês de competência. Diferença negativa = falta
+        arrecadadas até essa data, menos os estornos, as restituições e as deduções feitos até ela. No mês a mês, cada
+        lançamento conta no próprio mês de competência, e por isso um mês com mais devoluções do que receitas fica
+        negativo. Diferença negativa = falta
         arrecadar.
       </p>
     </template>
