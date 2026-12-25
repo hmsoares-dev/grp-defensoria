@@ -20,6 +20,11 @@ const regras = computed(() =>
     return { regra: r, vigente, marcada, opcao: opcaoDe(r, vigente?.valor) }
   }),
 )
+/** Regras do mesmo módulo juntas, na ordem em que a API manda. */
+const grupos = computed(() => {
+  const nomes = [...new Set(regras.value.map((r) => r.regra.modulo))]
+  return nomes.map((nome) => ({ nome, regras: regras.value.filter((r) => r.regra.modulo === nome) }))
+})
 const podeAlterar = computed(() => consulta.data.value?.podeAlterar === true)
 
 const editando = ref<RegraSistema | null>(null)
@@ -82,40 +87,50 @@ const colunas = (r: RegraSistema) =>
     <p v-if="consulta.isPending.value" class="texto-secundario">Carregando…</p>
     <p v-else-if="consulta.isError.value" role="alert" class="aviso aviso--alerta"><q-icon name="sym_r_error" />Não foi possível carregar as regras.</p>
 
-    <q-card v-for="{ regra, vigente, marcada, opcao } in regras" :key="regra.codigo" flat bordered>
-      <q-card-section class="row items-start justify-between q-col-gutter-md">
-        <div class="col-12 col-sm">
-          <p class="texto-secundario q-mb-none">{{ regra.modulo }}</p>
-          <h2 class="titulo-dialogo">{{ regra.nome }}</h2>
-          <p class="texto-secundario q-mb-sm">{{ regra.descricao }}</p>
-          <p class="q-mb-none"><strong>{{ opcao.nome }}</strong><template v-if="vigente">, desde {{ formatarData(vigente.inicio) }}</template></p>
-          <p class="q-mb-none">{{ opcao.explicacao }}</p>
-        </div>
-        <div v-if="podeAlterar && !marcada" class="col-auto">
-          <q-btn outline color="primary" icon="sym_r_edit" label="Mudar regra" :aria-label="`Mudar regra: ${regra.nome}`" @click="abrir(regra, vigente?.valor)" />
-        </div>
-      </q-card-section>
-      <q-card-section v-if="marcada" class="q-pt-none">
-        <div class="aviso">
-          <q-icon name="sym_r_event" />
-          <span class="col">A partir de {{ formatarData(marcada.inicio) }}: <strong>{{ opcaoDe(regra, marcada.valor).nome }}</strong></span>
-          <q-btn v-if="podeAlterar" flat dense no-caps color="primary" label="Cancelar mudança" :loading="cancelar.isPending.value" @click="desistir(regra)" />
-        </div>
-      </q-card-section>
-      <q-expansion-item :label="`Histórico (${regra.vigencias.length})`" header-class="texto-secundario" dense>
-        <q-table class="tabela-grp" flat dense :rows="regra.vigencias" :columns="colunas(regra)" row-key="id" hide-bottom :pagination="{ rowsPerPage: 0 }">
-          <template #body="{ row: v }: { row: VigenciaRegra }">
-            <q-tr>
-              <q-td class="text-no-wrap">{{ formatarData(v.inicio) }}</q-td>
-              <q-td class="text-no-wrap">{{ v.fim ? formatarData(v.fim) : 'Sem fim' }}</q-td>
-              <q-td class="quebra">{{ opcaoDe(regra, v.valor).nome }}</q-td>
-              <q-td class="quebra">{{ v.motivo }}</q-td>
-              <q-td>{{ v.registradoPor === 'migracao' ? 'Instalação do GRP' : v.registradoPor }}</q-td>
-            </q-tr>
-          </template>
-        </q-table>
-      </q-expansion-item>
-    </q-card>
+    <q-expansion-item
+      v-for="(g, i) in grupos"
+      :key="g.nome"
+      :label="g.nome"
+      :caption="g.regras.length === 1 ? '1 regra' : `${g.regras.length} regras`"
+      :default-opened="i === 0"
+      header-class="grupo bg-creme"
+    >
+      <div class="q-gutter-y-md q-pt-md">
+        <q-card v-for="{ regra, vigente, marcada, opcao } in g.regras" :key="regra.codigo" flat bordered>
+          <q-card-section class="row items-start justify-between q-col-gutter-md">
+            <div class="col-12 col-sm">
+              <h3 class="titulo-regra">{{ regra.nome }}</h3>
+              <p class="texto-secundario q-mb-sm">{{ regra.descricao }}</p>
+              <p class="q-mb-none"><strong>{{ opcao.nome }}</strong><template v-if="vigente">, desde {{ formatarData(vigente.inicio) }}</template></p>
+              <p class="q-mb-none">{{ opcao.explicacao }}</p>
+            </div>
+            <div v-if="podeAlterar && !marcada" class="col-auto">
+              <q-btn outline color="primary" icon="sym_r_edit" label="Mudar regra" :aria-label="`Mudar regra: ${regra.nome}`" @click="abrir(regra, vigente?.valor)" />
+            </div>
+          </q-card-section>
+          <q-card-section v-if="marcada" class="q-pt-none">
+            <div class="aviso">
+              <q-icon name="sym_r_event" />
+              <span class="col">A partir de {{ formatarData(marcada.inicio) }}: <strong>{{ opcaoDe(regra, marcada.valor).nome }}</strong></span>
+              <q-btn v-if="podeAlterar" flat dense no-caps color="primary" label="Cancelar mudança" :loading="cancelar.isPending.value" @click="desistir(regra)" />
+            </div>
+          </q-card-section>
+          <q-expansion-item :label="`Histórico (${regra.vigencias.length})`" header-class="texto-secundario" dense>
+            <q-table class="tabela-grp" flat dense :rows="regra.vigencias" :columns="colunas(regra)" row-key="id" hide-bottom :pagination="{ rowsPerPage: 0 }">
+              <template #body="{ row: v }: { row: VigenciaRegra }">
+                <q-tr>
+                  <q-td class="text-no-wrap">{{ formatarData(v.inicio) }}</q-td>
+                  <q-td class="text-no-wrap">{{ v.fim ? formatarData(v.fim) : 'Sem fim' }}</q-td>
+                  <q-td class="quebra">{{ opcaoDe(regra, v.valor).nome }}</q-td>
+                  <q-td class="quebra">{{ v.motivo }}</q-td>
+                  <q-td>{{ v.registradoPor === 'migracao' ? 'Instalação do GRP' : v.registradoPor }}</q-td>
+                </q-tr>
+              </template>
+            </q-table>
+          </q-expansion-item>
+        </q-card>
+      </div>
+    </q-expansion-item>
 
     <q-dialog v-model="aberto">
       <q-card v-if="editando" class="dialogo" role="dialog" aria-labelledby="titulo-regra">
@@ -152,5 +167,7 @@ const colunas = (r: RegraSistema) =>
 
 <style scoped>
 .dialogo { width: 100%; max-width: 620px; }
+.titulo-regra { font-size: 1rem; font-weight: 700; margin: 0; color: var(--grp-primario); }
+:deep(.grupo) { border: 1px solid var(--grp-borda); border-radius: 8px; font-weight: 700; }
 .quebra { white-space: normal; overflow-wrap: anywhere; }
 </style>

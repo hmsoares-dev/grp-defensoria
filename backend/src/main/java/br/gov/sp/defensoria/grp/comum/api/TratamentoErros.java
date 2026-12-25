@@ -48,6 +48,7 @@ class TratamentoErros extends ResponseEntityExceptionHandler {
         ProblemDetail p = regra(e);
         p.setProperty("liberar", e.getTrava().name());
         p.setProperty("regra", e.getTrava().nome());
+        p.setProperty("minimo", e.getMinimo());
         return p;
     }
 

@@ -4,9 +4,12 @@ import br.gov.sp.defensoria.grp.comum.acesso.AcessoUsuario;
 import br.gov.sp.defensoria.grp.comum.acesso.Area;
 import br.gov.sp.defensoria.grp.comum.auditoria.RegistroAuditoria;
 import br.gov.sp.defensoria.grp.comum.auditoria.TipoEvento;
+import br.gov.sp.defensoria.grp.comum.regras.RegraSistema;
+import br.gov.sp.defensoria.grp.comum.regras.RegrasDoSistema;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
@@ -24,6 +27,8 @@ import org.springframework.web.servlet.support.RequestContextUtils;
  *       justificativa e repete o pedido com as travas liberadas ({@link #CABECALHO}) e a justificativa;</li>
  *   <li>liberada, a operação segue e a liberação fica na trilha de auditoria, na mesma transação.</li>
  * </ul>
+ * Quais travas ele pode liberar e o tamanho mínimo da justificativa se mudam em Tabelas, Regras do sistema
+ * ({@link RegraSistema}), pela data de hoje.
  * Chamar sempre dentro da transação da gravação. As contas entre documentos (nota dentro do
  * empenho, pagamento dentro da programação...) não são trava: continuam valendo para todos.
  */
@@ -35,7 +40,6 @@ public final class Liberacao {
     /** Justificativa, codificada como em endereço da web (cabeçalho não aceita acento). */
     public static final String CABECALHO_JUSTIFICATIVA = "X-GRP-Justificativa";
 
-    public static final int JUSTIFICATIVA_MINIMO = 10;
     public static final int JUSTIFICATIVA_MAXIMO = 500;
 
     private static final String REGISTRADAS = Liberacao.class.getName() + ".registradas";
@@ -58,9 +62,16 @@ public final class Liberacao {
         if (requisicao == null || !administradorGeral(requisicao)) {
             throw new RegraNegocioException(recusa);
         }
+        RegrasDoSistema regras = RequestContextUtils.findWebApplicationContext(requisicao).getBean(RegrasDoSistema.class);
+        LocalDate hoje = LocalDate.now();
+        if (RegraSistema.NAO_PERMITE.equals(regras.valor(RegraSistema.daTrava(trava), hoje))) {
+            throw new RegraNegocioException(recusa + " Hoje nem o Administrador Geral pode liberar esta regra (Tabelas, "
+                    + "Regras do sistema: “" + trava.nome() + "”).");
+        }
+        int minimo = Integer.parseInt(regras.valor(RegraSistema.GERAL_JUSTIFICATIVA_MINIMA, hoje));
         String justificativa = justificativa(requisicao);
-        if (justificativa == null || !liberadas(requisicao).contains(trava.name())) {
-            throw new LiberacaoNecessariaException(trava, consequencia);
+        if (justificativa == null || justificativa.length() < minimo || !liberadas(requisicao).contains(trava.name())) {
+            throw new LiberacaoNecessariaException(trava, consequencia, minimo);
         }
         registrar(requisicao, trava, area, consequencia, justificativa);
     }
@@ -106,7 +117,7 @@ public final class Liberacao {
         try {
             // "+" fica como está: a tela usa encodeURIComponent, em que espaço é %20
             String t = URLDecoder.decode(texto.replace("+", "%2B"), StandardCharsets.UTF_8).strip();
-            return t.length() < JUSTIFICATIVA_MINIMO || t.length() > JUSTIFICATIVA_MAXIMO ? null : t;
+            return t.isEmpty() || t.length() > JUSTIFICATIVA_MAXIMO ? null : t;
         } catch (IllegalArgumentException e) {
             return null;
         }

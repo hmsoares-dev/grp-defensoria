@@ -50,7 +50,8 @@ As migrações ficam em `backend/src/main/resources/db/migration` e rodam sozinh
     Também são liberáveis: alterar ou reabrir licitação encerrada, alterar itens, ETP, TR e preços fora da preparatória,
     excluir licitação, excluir ou corrigir publicação no PNCP, alterar receita lançada (`PUT /arrecadacoes/{id}`) e excluir
     previsão de receita (`DELETE /previsoes-receita/{id}`). A exclusão no PNCP leva a justificativa ao portal (até 255
-    caracteres). `processo_item.pncp_*` guarda o que o PNCP já tem de cada item, para retificar em vez de incluir de novo.
+    caracteres). Trava nova pede também um item `GERAL_<TRAVA>` em `RegraSistema` e a linha inicial em migração: é ali
+    que o Administrador decide se ela pode ser liberada (V45). `processo_item.pncp_*` guarda o que o PNCP já tem de cada item, para retificar em vez de incluir de novo.
 
 ## Números que não existem
 

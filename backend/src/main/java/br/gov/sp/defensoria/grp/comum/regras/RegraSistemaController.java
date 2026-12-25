@@ -60,7 +60,7 @@ class RegraSistemaController {
         List<VigenciaRegra> todas = vigencias.findAllByOrderByInicioDesc();
         return new RegrasDto(
                 requisicao.getAttribute(AcessoUsuario.class.getName()) instanceof AcessoUsuario a && a.administrador(),
-                Arrays.stream(RegraSistema.values()).map(r -> new RegraDto(r, r.modulo().nome(), r.nome(),
+                Arrays.stream(RegraSistema.values()).map(r -> new RegraDto(r, r.grupo(), r.nome(),
                         r.descricao(), r.opcoes(),
                         todas.stream().filter(v -> v.getRegra() == r).map(VigenciaDto::de).toList())).toList());
     }

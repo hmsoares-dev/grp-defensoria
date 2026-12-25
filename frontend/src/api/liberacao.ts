@@ -9,9 +9,10 @@ export interface PedidoLiberacao {
   mensagem: string
   /** Justificativa já escrita para outra regra da mesma gravação. */
   justificativa: string
+  /** Menor tamanho aceito, definido em Tabelas, Regras do sistema. */
+  minimo: number
 }
 
-export const JUSTIFICATIVA_MINIMA = 10
 export const JUSTIFICATIVA_MAXIMA = 500
 
 /** Pede a justificativa do Administrador Geral. Devolve null se a pessoa desistir: nada é gravado. */
