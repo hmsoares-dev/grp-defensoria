@@ -3,12 +3,16 @@ package br.gov.sp.defensoria.grp.contratos.fiscalizacao;
 import br.gov.sp.defensoria.grp.comum.RecursoNaoEncontradoException;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
 import br.gov.sp.defensoria.grp.contratos.dominio.Contrato;
+import br.gov.sp.defensoria.grp.contratos.dominio.DespesaSemContrato;
 import br.gov.sp.defensoria.grp.contratos.dominio.Fornecedor;
 import br.gov.sp.defensoria.grp.contratos.dominio.Responsavel;
 import br.gov.sp.defensoria.grp.contratos.dominio.TipoDocumentoPagamento;
 import br.gov.sp.defensoria.grp.contratos.infra.ContratoRepository;
+import br.gov.sp.defensoria.grp.contratos.infra.DespesaSemContratoRepository;
 import br.gov.sp.defensoria.grp.contratos.infra.FornecedorRepository;
+import br.gov.sp.defensoria.grp.contratos.infra.PagamentoRepository;
 import br.gov.sp.defensoria.grp.contratos.infra.ResponsavelRepository;
+import br.gov.sp.defensoria.grp.contratos.infra.TravaExecucao;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -35,12 +39,16 @@ class FiscalizacaoService {
     private final IndicadorImrRepository indicadores;
     private final AtesteRepository atestes;
     private final ProcessoSancionatorioRepository processos;
+    private final PagamentoRepository pagamentos;
+    private final DespesaSemContratoRepository despesas;
+    private final TravaExecucao trava;
     private final Clock relogio;
 
     FiscalizacaoService(ContratoRepository contratos, ResponsavelRepository responsaveis,
                         FornecedorRepository fornecedores, OcorrenciaRepository ocorrencias,
                         IndicadorImrRepository indicadores, AtesteRepository atestes,
-                        ProcessoSancionatorioRepository processos, Optional<Clock> relogio) {
+                        ProcessoSancionatorioRepository processos, PagamentoRepository pagamentos,
+                        DespesaSemContratoRepository despesas, TravaExecucao trava, Optional<Clock> relogio) {
         this.contratos = contratos;
         this.responsaveis = responsaveis;
         this.fornecedores = fornecedores;
@@ -48,6 +56,9 @@ class FiscalizacaoService {
         this.indicadores = indicadores;
         this.atestes = atestes;
         this.processos = processos;
+        this.pagamentos = pagamentos;
+        this.despesas = despesas;
+        this.trava = trava;
         this.relogio = relogio.orElse(Clock.systemDefaultZone());
     }
 
@@ -215,7 +226,7 @@ class FiscalizacaoService {
 
     record DadosAteste(LocalDate competencia, TipoDocumentoPagamento tipoDocumento, String numeroDocumento,
                        LocalDate dataEmissao, BigDecimal valorDocumento, BigDecimal glosaAdicional,
-                       String motivoGlosaAdicional, Long responsavelId, Direcao direcao, LocalDate dataAteste,
+                       String motivoGlosaAdicional, Long responsavelId, Direcao direcao, String atestante, LocalDate dataAteste,
                        String observacao, List<ResultadoInformado> resultados, List<DescontoInformado> descontosMulta) {
     }
 
@@ -230,7 +241,8 @@ class FiscalizacaoService {
 
     @Transactional(readOnly = true)
     Ateste ateste(Long id) {
-        return atestes.findById(id).orElseThrow(() -> new RecursoNaoEncontradoException("Ateste não encontrado."));
+        return atestes.findById(id).filter(a -> a.getContrato() != null)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Ateste não encontrado."));
     }
 
     Ateste incluirAteste(Long contratoId, DadosAteste d) {
@@ -262,7 +274,9 @@ class FiscalizacaoService {
     }
 
     Ateste reabrirAteste(Long id) {
+        trava.doAteste(id);
         Ateste a = ateste(id);
+        exigirSemPagamento(id);
         a.reabrir();
         atualizarMultas(a);
         return a;
@@ -292,7 +306,80 @@ class FiscalizacaoService {
     void excluirAteste(Long id) {
         Ateste a = ateste(id);
         a.exigirRascunho();
+        exigirSemPagamento(id);
         atestes.delete(a);
+    }
+
+    private void exigirSemPagamento(Long atesteId) {
+        if (pagamentos.existsByAtesteId(atesteId)) {
+            throw new RegraNegocioException("Esta fatura já tem pagamento registrado. Para mudar o ateste, exclua antes o "
+                    + "pagamento em Execução financeira.");
+        }
+    }
+
+    // ---------- Atestes da despesa sem contrato (sem IMR, multas nem fiscal designado) ----------
+
+    private DespesaSemContrato despesa(Long id) {
+        return despesas.findById(id)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Despesa sem contrato não encontrada."));
+    }
+
+    private Ateste atesteDaDespesa(Long despesaId, Long id) {
+        return atestes.findById(id).filter(a -> a.getDespesa() != null && a.getDespesa().getId().equals(despesaId))
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Ateste não encontrado."));
+    }
+
+    @Transactional(readOnly = true)
+    List<Ateste> atestesDaDespesa(Long despesaId) {
+        despesa(despesaId);
+        return atestes.findAllByDespesaIdOrderByCompetenciaDescIdDesc(despesaId);
+    }
+
+    Ateste incluirAtesteDespesa(Long despesaId, DadosAteste d) {
+        DespesaSemContrato despesa = despesa(despesaId);
+        exigirDocumentoUnicoNaDespesa(despesaId, d, -1L);
+        return atestes.save(new Ateste(despesa, dadosDespesa(d), hoje()));
+    }
+
+    Ateste alterarAtesteDespesa(Long despesaId, Long id, DadosAteste d) {
+        Ateste a = atesteDaDespesa(despesaId, id);
+        exigirDocumentoUnicoNaDespesa(despesaId, d, id);
+        a.alterar(dadosDespesa(d), hoje());
+        return a;
+    }
+
+    Ateste atestarDespesa(Long despesaId, Long id) {
+        Ateste a = atesteDaDespesa(despesaId, id);
+        a.atestar(List.of());
+        return a;
+    }
+
+    Ateste reabrirAtesteDespesa(Long despesaId, Long id) {
+        trava.doAteste(id);
+        Ateste a = atesteDaDespesa(despesaId, id);
+        exigirSemPagamento(id);
+        a.reabrir();
+        return a;
+    }
+
+    void excluirAtesteDespesa(Long despesaId, Long id) {
+        Ateste a = atesteDaDespesa(despesaId, id);
+        a.exigirRascunho();
+        exigirSemPagamento(id);
+        atestes.delete(a);
+    }
+
+    private void exigirDocumentoUnicoNaDespesa(Long despesaId, DadosAteste d, Long id) {
+        if (atestes.existsByDespesaIdAndTipoDocumentoAndNumeroDocumentoAndIdNot(despesaId, d.tipoDocumento(),
+                d.numeroDocumento().trim(), id)) {
+            throw new RegraNegocioException("Este documento já tem ateste nesta despesa.");
+        }
+    }
+
+    private static Ateste.Dados dadosDespesa(DadosAteste d) {
+        return new Ateste.Dados(d.competencia(), d.tipoDocumento(), d.numeroDocumento(), d.dataEmissao(),
+                d.valorDocumento(), d.glosaAdicional(), d.motivoGlosaAdicional(), null, null, d.atestante(),
+                d.dataAteste(), d.observacao(), List.of(), List.of());
     }
 
     private Ateste.Dados dados(Contrato c, DadosAteste d, String direcaoAnterior, Long atesteId) {
@@ -314,7 +401,7 @@ class FiscalizacaoService {
         return new Ateste.Dados(d.competencia(), d.tipoDocumento(), d.numeroDocumento(), d.dataEmissao(),
                 d.valorDocumento(), d.glosaAdicional(), d.motivoGlosaAdicional(),
                 d.responsavelId() == null ? null : responsavel(d.responsavelId()),
-                autorDirecao(d.direcao(), d.responsavelId(), direcaoAnterior), d.dataAteste(), d.observacao(),
+                autorDirecao(d.direcao(), d.responsavelId(), direcaoAnterior), null, d.dataAteste(), d.observacao(),
                 resultados, descontos(c, d.descontosMulta(), atesteId));
     }
 

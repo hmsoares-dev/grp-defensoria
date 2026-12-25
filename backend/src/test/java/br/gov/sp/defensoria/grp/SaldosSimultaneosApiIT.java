@@ -185,12 +185,49 @@ class SaldosSimultaneosApiIT {
         long programacao = soma("SELECT id FROM contratos.programacao_desembolso WHERE nota_lancamento_id = ?", nota).longValue();
         List<Callable<Integer>> pagamentos = new ArrayList<>();
         for (int i = 0; i < AO_MESMO_TEMPO; i++) {
+            // Uma fatura para cada pagamento: aqui só a programação limita
+            String atestes = "/api/v1/despesas-sem-contrato/" + despesa + "/atestes";
+            long ateste = criar(atestes, """
+                    {"competencia":"2026-02-01","tipoDocumento":"NOTA_FISCAL","numeroDocumento":"NF %d","valorDocumento":500,
+                     "atestante":"Ana Lima, Diretora","dataAteste":"2026-02-20"}
+                    """.formatted(i));
+            enviar(atestes + "/" + ateste + "/atestado", "").andExpect(status().isOk());
             pagamentos.add(pedido("/api/v1/programacoes-desembolso/" + programacao + "/pagamentos", """
-                    {"tipoDocumento":"NOTA_FISCAL","numeroDocumento":"NF %d","dataEmissao":"2046-02-20",
-                     "dataPagamento":"2046-02-25","valorDocumento":500,"desconto":0,"valorPago":500}
-                    """.formatted(i)));
+                    {"atesteId":%d,"tipoDocumento":"NOTA_FISCAL","numeroDocumento":"NF %d",
+                     "dataPagamento":"2046-02-25","valorDocumento":500,"desconto":0}
+                    """.formatted(ateste, i)));
         }
         assertThat(juntos(pagamentos)).containsOnlyOnce(201);
+    }
+
+    @Test
+    void pagamentosDaMesmaFaturaNaoPassamDoAteste() throws Exception {
+        Cenario c = cenario(2048, "4883", "90461004000160", 5000);
+        long contrato = criar("/api/v1/contratos", """
+                {"unidadeGestoraId":%d,"numero":9048,"ano":2026,"processoAdministrativo":"2026/0099048","situacao":"EM_EXECUCAO",
+                 "objeto":"Limpeza","formaContratacao":"LICITACAO","modalidadeId":%d,"valorOriginal":5000,
+                 "dataInicioVigencia":"2026-01-01","prazoVigencia":12,"unidadePrazo":"MESES","fornecedorIds":[%d]}
+                """.formatted(c.ug, buscar("/api/v1/apoio-contratos", "MODALIDADE", "descricao", "Pregão Eletrônico"), c.fornecedor));
+        long empenho = criar("/api/v1/contratos/" + contrato + "/empenhos", empenho(c, 9200, c.a, 3000));
+        long ateste = criar("/api/v1/contratos/" + contrato + "/atestes", """
+                {"competencia":"2026-01-01","tipoDocumento":"FATURA","numeroDocumento":"F 1","valorDocumento":500,
+                 "pelaDirecao":true,"dataAteste":"2026-02-05","resultados":[],"descontosMulta":[]}
+                """);
+        enviar("/api/v1/atestes/" + ateste + "/atestado", "").andExpect(status().isOk());
+        // Cada pagamento sai de uma programação diferente, todas com saldo: só a fatura limita
+        List<Callable<Integer>> pagamentos = new ArrayList<>();
+        for (int i = 0; i < AO_MESMO_TEMPO; i++) {
+            long nota = criar("/api/v1/empenhos/" + empenho + "/notas-lancamento",
+                    "{\"ano\":2048,\"numero\":\"%d\",\"data\":\"2048-02-20\",\"mesReferencia\":2,\"valor\":500}".formatted(9200 + i));
+            long programacao = criar("/api/v1/notas-lancamento/" + nota + "/programacoes-desembolso",
+                    "{\"ano\":2048,\"numero\":\"%d\",\"data\":\"2048-02-22\",\"valor\":500}".formatted(9200 + i));
+            pagamentos.add(pedido("/api/v1/programacoes-desembolso/" + programacao + "/pagamentos", """
+                    {"atesteId":%d,"tipoDocumento":"FATURA","numeroDocumento":"F 1","dataPagamento":"2048-02-25",
+                     "valorDocumento":500,"desconto":0}
+                    """.formatted(ateste)));
+        }
+        assertThat(juntos(pagamentos)).containsOnlyOnce(201).filteredOn(s -> s != 201).containsOnly(422);
+        assertThat(soma("SELECT SUM(valor_pago) FROM contratos.pagamento WHERE ateste_id = ?", ateste)).isEqualByComparingTo("500");
     }
 
     @Test

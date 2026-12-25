@@ -6,14 +6,16 @@ import { ErroApi } from '../../api/cliente'
 import { useAcesso } from '../inicio/usuario'
 import { formatarData, formatarMoeda, hojeIso, lerValor } from '../receita/formato'
 import { useResponsaveis } from './contratos'
-import { TIPOS_DOCUMENTO_PAGAMENTO, type TipoDocumentoPagamento } from './execucao'
+import { TIPOS_DOCUMENTO_PAGAMENTO, type TipoDocumentoPagamento, useExecucao } from './execucao'
 import {
   type Ateste,
+  competenciaIso,
   descreverAutor,
   formatarCompetencia,
   formatarPercentual,
   glosaDaFaixa,
   lerNumero,
+  mesAnterior,
   PELA_DIRECAO,
   useAcaoAteste,
   useAtestes,
@@ -30,6 +32,10 @@ const { editar: podeEditar, completo: podeCompleto } = useAcesso('contratos')
 const { editar: podeSemDesignacao } = useAcesso('contratos.direcao-fiscalizacao')
 
 const lista = useAtestes(() => props.contratoId)
+/** Quanto de cada fatura já foi pago (Execução financeira). */
+const execucao = useExecucao(() => `/contratos/${props.contratoId}`)
+const faturas = computed(() => new Map((execucao.data.value?.faturas ?? []).map((f) => [f.atesteId, f])))
+
 const imr = useImr(() => props.contratoId)
 const responsaveis = useResponsaveis(() => props.contratoId)
 const salvar = useSalvarAteste(() => props.contratoId)
@@ -61,19 +67,6 @@ const descontos = ref<{ processoId: number; texto: string }[]>([])
 const editando = ref<Ateste | null>(null)
 const erros = ref<Record<string, string>>({})
 const erroGeral = ref<string | null>(null)
-
-function mesAnterior(): string {
-  const d = new Date()
-  d.setDate(1)
-  d.setMonth(d.getMonth() - 1)
-  return `${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`
-}
-
-/** "11/2026" → "2026-11-01"; null se inválido. */
-function competenciaIso(texto: string): string | null {
-  const m = /^(\d{2})\/(\d{4})$/.exec(texto)
-  return m && Number(m[1]) >= 1 && Number(m[1]) <= 12 ? `${m[2]}-${m[1]}-01` : null
-}
 
 /** Multas cobradas por desconto que ainda têm saldo (ou já lançadas neste ateste). */
 const multasDoAteste = computed(() =>
@@ -271,7 +264,7 @@ const colunas = colunasOrdenaveis([
     <div class="row justify-between items-center q-col-gutter-sm">
       <p class="texto-secundario q-mb-none col">
         Ateste das faturas e notas fiscais pelo gestor ou fiscal designado: resultado dos indicadores do IMR no mês,
-        glosas e valor liberado para pagamento. Cada ateste tem o histórico do mês para anexar ao processo de pagamento.
+        glosas e valor liberado para pagamento. Só fatura atestada pode ser paga. Cada ateste tem o histórico do mês para anexar ao processo de pagamento.
       </p>
       <q-btn v-if="podeEditar" unelevated color="primary" icon="sym_r_add" label="Atestar fatura" @click="abrir(null)" />
     </div>
@@ -303,6 +296,9 @@ const colunas = colunasOrdenaveis([
           <q-td class="text-right codigo">
             <strong>{{ formatarMoeda(a.valorAPagar) }}</strong>
             <div v-if="a.valorMultasDescontadas" class="texto-secundario">multa {{ formatarMoeda(a.valorMultasDescontadas) }}</div>
+            <div v-if="faturas.get(a.id)?.pago" class="texto-secundario">
+              {{ faturas.get(a.id)!.saldo ? `pago ${formatarMoeda(faturas.get(a.id)!.pago)}` : 'pago' }}
+            </div>
           </q-td>
           <q-td>
             <template v-if="a.responsavel || a.atestadoPorDirecao">
@@ -341,7 +337,7 @@ const colunas = colunasOrdenaveis([
               @click="confirmarExclusao(a)"
             />
             <q-btn
-              v-if="a.situacao === 'ATESTADO' && podeCompleto"
+              v-if="a.situacao === 'ATESTADO' && podeCompleto && !faturas.get(a.id)?.pago"
               flat
               dense
               no-caps

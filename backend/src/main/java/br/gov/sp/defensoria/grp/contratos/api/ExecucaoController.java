@@ -95,7 +95,13 @@ class ExecucaoController {
                           String observacao, Instant alteradoEm, String alteradoPor, Versao versao) {
     }
 
-    record PagamentoDto(Long id, Long programacaoDesembolsoId, String programacaoDesembolso, String empenho,
+    /** Fatura para pagamento: atestada (com o saldo liberado) ou ainda aguardando ateste. */
+    record FaturaDto(Long atesteId, boolean atestada, LocalDate competencia, TipoDocumentoPagamento tipoDocumento,
+                     String numeroDocumento, LocalDate dataEmissao, LocalDate dataAteste, BigDecimal valorDocumento,
+                     BigDecimal valorAPagar, BigDecimal pago, BigDecimal saldo) {
+    }
+
+    record PagamentoDto(Long id, Long atesteId, Long programacaoDesembolsoId, String programacaoDesembolso, String empenho,
                         TipoDocumentoPagamento tipoDocumento, String numeroDocumento, LocalDate dataEmissao,
                         LocalDate dataVencimento, LocalDate dataPagamento, Integer parcela, Integer totalParcelas,
                         BigDecimal valorDocumento, BigDecimal desconto, BigDecimal valorPago,
@@ -109,7 +115,8 @@ class ExecucaoController {
     }
 
     record ExecucaoDto(ResumoDto resumo, List<EmpenhoDto> empenhos, List<NotaDto> notas,
-                       List<ProgramacaoDto> programacoes, List<PagamentoDto> pagamentos) {
+                       List<ProgramacaoDto> programacoes, List<PagamentoDto> pagamentos,
+                       List<FaturaDto> faturas) {
     }
 
     @GetMapping("/contratos/{id}/execucao")
@@ -166,7 +173,7 @@ class ExecucaoController {
 
         List<PagamentoDto> pags = x.pagamentos().stream().map(g -> {
             var p = g.getProgramacaoDesembolso();
-            return new PagamentoDto(g.getId(), p.getId(), p.numeroFormatado(),
+            return new PagamentoDto(g.getId(), g.getAtesteId(), p.getId(), p.numeroFormatado(),
                     p.getNotaLancamento().getEmpenho().numeroFormatado(), g.getTipoDocumento(), g.getNumeroDocumento(),
                     g.getDataEmissao(), g.getDataVencimento(), g.getDataPagamento(),
                     g.getParcela() == null ? null : g.getParcela().intValue(),
@@ -183,7 +190,14 @@ class ExecucaoController {
         var resumo = new ResumoDto(valorAtual, empenhado, liquidado, programado, pago,
                 valorAtual == null ? null : valorAtual.subtract(empenhado),
                 empenhado.subtract(liquidado), liquidado.subtract(pago));
-        return new ExecucaoDto(resumo, empenhos, notas, pds, pags);
+        List<FaturaDto> faturas = x.atestes().stream().map(a -> {
+            BigDecimal pagoNaFatura = soma(x.pagamentos().stream().filter(g -> a.id().equals(g.getAtesteId()))
+                    .map(Pagamento::getValorPago).toList());
+            return new FaturaDto(a.id(), a.atestado(), a.competencia(), a.tipoDocumento(), a.numeroDocumento(),
+                    a.dataEmissao(), a.dataAteste(), a.valorDocumento(), a.valorAPagar(), pagoNaFatura,
+                    a.valorAPagar().subtract(pagoNaFatura).max(BigDecimal.ZERO));
+        }).toList();
+        return new ExecucaoDto(resumo, empenhos, notas, pds, pags, faturas);
     }
 
     @GetMapping({"/contratos/{id}/dotacoes", "/despesas-sem-contrato/{id}/dotacoes"})
@@ -323,6 +337,7 @@ class ExecucaoController {
     // ---------- Pagamento ----------
 
     record PagamentoRequest(
+            Long atesteId,
             @NotNull(message = "Informe o tipo do documento") TipoDocumentoPagamento tipoDocumento,
             @NotBlank(message = "Informe o número do documento")
             @Size(max = 30, message = "No máximo 30 caracteres") String numeroDocumento,
@@ -341,7 +356,7 @@ class ExecucaoController {
             @Size(max = 2000, message = "No máximo 2000 caracteres") String observacao) {
 
         Pagamento.Dados dados() {
-            return new Pagamento.Dados(tipoDocumento, numeroDocumento, dataEmissao, dataVencimento, dataPagamento,
+            return new Pagamento.Dados(atesteId, tipoDocumento, numeroDocumento, dataEmissao, dataVencimento, dataPagamento,
                     parcela, totalParcelas, valorDocumento, desconto, Boolean.TRUE.equals(recolhePrevidencia),
                     ordemBancaria, observacao);
         }

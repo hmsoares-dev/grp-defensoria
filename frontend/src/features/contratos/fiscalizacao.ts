@@ -37,6 +37,8 @@ export function formatarCompetencia(iso: string): string {
 }
 
 function invalidar(cliente: ReturnType<typeof useQueryClient>, contratoId: MaybeRefOrGetter<number>) {
+  // A execução financeira mostra as faturas atestadas
+  cliente.invalidateQueries({ queryKey: ['execucao', `/contratos/${toValue(contratoId)}`] })
   return cliente.invalidateQueries({ queryKey: ['contratos', toValue(contratoId)] })
 }
 
@@ -292,6 +294,8 @@ export interface Ateste {
   valorAPagar: number
   responsavel: ResponsavelRef | null
   atestadoPorDirecao: string | null
+  /** Nome e cargo; só na despesa sem contrato. */
+  atestante: string | null
   dataAteste: string | null
   situacao: SituacaoAteste
   observacao: string | null
@@ -334,6 +338,66 @@ export function useExcluirAteste(contratoId: MaybeRefOrGetter<number>) {
     mutationFn: (id: number) => deleteJson(`/atestes/${id}`),
     onSuccess: () => invalidar(cliente, contratoId),
   })
+}
+
+// ---------- Atestes da despesa sem contrato (sem IMR, multas nem fiscal designado) ----------
+
+export interface DadosAtesteDespesa {
+  competencia: string | null
+  tipoDocumento: TipoDocumentoPagamento
+  numeroDocumento: string
+  dataEmissao: string | null
+  valorDocumento: number | null
+  glosaAdicional: number | null
+  motivoGlosaAdicional: string | null
+  atestante: string | null
+  dataAteste: string | null
+  observacao: string | null
+}
+
+/** base: "/despesas-sem-contrato/3". */
+export function useAtestesDespesa(base: MaybeRefOrGetter<string>) {
+  return useQuery({
+    queryKey: ['despesas', computed(() => toValue(base)), 'atestes'],
+    queryFn: () => getJson<Ateste[]>(`${toValue(base)}/atestes`),
+  })
+}
+
+function invalidarDespesa(cliente: ReturnType<typeof useQueryClient>) {
+  cliente.invalidateQueries({ queryKey: ['execucao'] })
+  return cliente.invalidateQueries({ queryKey: ['despesas'] })
+}
+
+export function useSalvarAtesteDespesa(base: MaybeRefOrGetter<string>) {
+  const cliente = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, versao, dados }: { id: number | null; dados: DadosAtesteDespesa; versao: string | null }) =>
+      id ? putJson<Ateste>(`${toValue(base)}/atestes/${id}`, dados, versao) : postJson<Ateste>(`${toValue(base)}/atestes`, dados),
+    onSuccess: () => invalidarDespesa(cliente),
+  })
+}
+
+export function useAcaoAtesteDespesa(base: MaybeRefOrGetter<string>) {
+  const cliente = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, acao }: { id: number; acao: 'atestado' | 'reabertura' | 'exclusao' }) =>
+      acao === 'exclusao' ? deleteJson(`${toValue(base)}/atestes/${id}`) : postJson(`${toValue(base)}/atestes/${id}/${acao}`, {}),
+    onSuccess: () => invalidarDespesa(cliente),
+  })
+}
+
+/** Mês anterior, "MM/AAAA": o mais comum ao atestar. */
+export function mesAnterior(): string {
+  const d = new Date()
+  d.setDate(1)
+  d.setMonth(d.getMonth() - 1)
+  return `${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`
+}
+
+/** "11/2026" → "2026-11-01"; null se inválido. */
+export function competenciaIso(texto: string): string | null {
+  const m = /^(\d{2})\/(\d{4})$/.exec(texto)
+  return m && Number(m[1]) >= 1 && Number(m[1]) <= 12 ? `${m[2]}-${m[1]}-01` : null
 }
 
 // ---------- Processos sancionatórios ----------

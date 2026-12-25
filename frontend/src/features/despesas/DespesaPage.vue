@@ -5,9 +5,10 @@ import AbaAnexos from '../contratos/AbaAnexos.vue'
 import AbaExecucao from '../contratos/AbaExecucao.vue'
 import { formatarData, formatarMoeda } from '../receita/formato'
 import { type Despesa, origemDaDespesa, SITUACOES_DESPESA, useDespesa } from './despesas'
+import AbaAtestesDespesa from './AbaAtestesDespesa.vue'
 import FormularioDespesa from './FormularioDespesa.vue'
 
-/** Sem id: nova despesa (só a primeira aba). Com id: despesa existente com execução financeira e anexos. */
+/** Sem id: nova despesa (só a primeira aba). Com id: despesa existente com execução financeira, atestes e anexos. */
 const props = defineProps<{ id?: number | null }>()
 const router = useRouter()
 
@@ -15,7 +16,7 @@ const despesaId = computed(() => props.id ?? null)
 const consulta = useDespesa(despesaId)
 const despesa = computed(() => consulta.data.value ?? null)
 const origem = computed(() => (despesa.value ? origemDaDespesa(despesa.value) : null))
-const aba = ref<'despesa' | 'execucao' | 'anexos'>('despesa')
+const aba = ref<'despesa' | 'execucao' | 'atestes' | 'anexos'>('despesa')
 const aviso = ref<string | null>(null)
 
 function salvo(d: Despesa) {
@@ -27,7 +28,7 @@ function salvo(d: Despesa) {
 }
 
 if (router.currentRoute.value.query.salvo === '1') {
-  aviso.value = 'Despesa cadastrada. Agora você pode incluir empenhos, notas de lançamento, pagamentos e anexos.'
+  aviso.value = 'Despesa cadastrada. Agora você pode incluir empenhos, notas de lançamento, atestes, pagamentos e anexos.'
 }
 </script>
 
@@ -60,6 +61,7 @@ if (router.currentRoute.value.query.salvo === '1') {
       <q-tabs v-model="aba" align="left" no-caps active-color="primary" indicator-color="primary" class="abas">
         <q-tab name="despesa" icon="sym_r_description" label="Despesa sem contrato" />
         <q-tab name="execucao" icon="sym_r_payments" label="Execução financeira" :disable="!despesa" />
+        <q-tab name="atestes" icon="sym_r_task_alt" label="Ateste de faturas" :disable="!despesa" />
         <q-tab name="anexos" icon="sym_r_attach_file" label="Anexos" :disable="!despesa" />
       </q-tabs>
       <p v-if="!despesa" class="texto-secundario q-mt-sm">Salve a despesa para incluir empenhos e anexos.</p>
@@ -81,6 +83,9 @@ if (router.currentRoute.value.query.salvo === '1') {
         </q-tab-panel>
         <q-tab-panel v-if="origem" name="execucao" class="q-px-none q-pt-lg">
           <AbaExecucao :origem="origem" />
+        </q-tab-panel>
+        <q-tab-panel v-if="origem" name="atestes" class="q-px-none q-pt-lg">
+          <AbaAtestesDespesa :base="origem.base" />
         </q-tab-panel>
         <q-tab-panel v-if="origem" name="anexos" class="q-px-none q-pt-lg">
           <AbaAnexos :base="origem.base" />

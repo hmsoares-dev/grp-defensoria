@@ -167,6 +167,7 @@ public class RegrasDeAcesso implements AuthorizationManager<RequestAuthorization
             regra(QUALQUER, modulo(List.of(CONTRATOS), USAM_CONTRATOS), "/api/v1/contratos/**", "/api/v1/aditivos/**",
                     "/api/v1/responsaveis/**"),
             regra(QUALQUER, modulo(ATAS, CONTRATOS), "/api/v1/atas/**", "/api/v1/itens-ata/**", "/api/v1/pedidos-ata/**"),
+            regra(POST, fixo(COMPLETO, DESPESAS), "/api/v1/despesas-sem-contrato/*/atestes/*/reabertura"),
             regra(QUALQUER, modulo(DESPESAS), "/api/v1/despesas-sem-contrato/**"),
 
             // Obras: receber, aprovar medição e reabrir medição aprovada são exceções

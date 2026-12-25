@@ -54,8 +54,17 @@ public class TravaExecucao {
         daOrigem("g.id = ?", id);
     }
 
+    public void doAteste(Long id) {
+        travarOrigem("SELECT contrato_id, despesa_id FROM contratos.ateste WHERE id = ?", id);
+    }
+
     private void daOrigem(String filtro, Long id) {
-        jdbc.query(ORIGEM + filtro + " LIMIT 1", (rs, i) -> {
+        travarOrigem(ORIGEM + filtro + " LIMIT 1", id);
+    }
+
+    /** A consulta devolve contrato e despesa; só um dos dois vem preenchido. */
+    private void travarOrigem(String sql, Long id) {
+        jdbc.query(sql, (rs, i) -> {
             return new Long[] {rs.getObject(1, Long.class), rs.getObject(2, Long.class)};
         }, id).forEach(origem -> {
             doContrato(origem[0]);

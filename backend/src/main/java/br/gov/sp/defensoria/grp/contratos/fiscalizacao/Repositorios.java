@@ -23,6 +23,11 @@ interface AtesteRepository extends JpaRepository<Ateste, Long> {
 
     List<Ateste> findAllByContratoIdOrderByCompetenciaDescIdDesc(Long contratoId);
 
+    List<Ateste> findAllByDespesaIdOrderByCompetenciaDescIdDesc(Long despesaId);
+
+    boolean existsByDespesaIdAndTipoDocumentoAndNumeroDocumentoAndIdNot(Long despesaId,
+            br.gov.sp.defensoria.grp.contratos.dominio.TipoDocumentoPagamento tipo, String numero, Long id);
+
     boolean existsByContratoIdAndTipoDocumentoAndNumeroDocumentoAndIdNot(Long contratoId,
             br.gov.sp.defensoria.grp.contratos.dominio.TipoDocumentoPagamento tipo, String numero, Long id);
 

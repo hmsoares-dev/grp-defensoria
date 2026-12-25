@@ -123,10 +123,15 @@ class ImoveisApiIT {
                 "{\"ano\":%d,\"numero\":\"39\",\"data\":\"%d-02-05\",\"mesReferencia\":1,\"valor\":4000}".formatted(ano, ano));
         long pd = criar("/api/v1/notas-lancamento/" + nl + "/programacoes-desembolso", operador(),
                 "{\"ano\":%d,\"numero\":\"39\",\"data\":\"%d-02-06\",\"valor\":4000}".formatted(ano, ano));
+        long ateste = criar("/api/v1/contratos/" + contrato + "/atestes", administrador(), """
+                {"competencia":"2026-01-01","tipoDocumento":"FATURA","numeroDocumento":"ALUGUEL 02","valorDocumento":4000,
+                 "pelaDirecao":true,"dataAteste":"2026-02-05","resultados":[],"descontosMulta":[]}
+                """);
+        enviar(post("/api/v1/atestes/" + ateste + "/atestado"), administrador(), "").andExpect(status().isOk());
         criar("/api/v1/programacoes-desembolso/" + pd + "/pagamentos", operador(), """
-                {"tipoDocumento":"FATURA","numeroDocumento":"ALUGUEL 02","dataPagamento":"%d-02-10",
+                {"atesteId":%d,"tipoDocumento":"FATURA","numeroDocumento":"ALUGUEL 02","dataPagamento":"%d-02-10",
                  "valorDocumento":4000,"desconto":0}
-                """.formatted(ano));
+                """.formatted(ateste, ano));
         return contrato;
     }
 

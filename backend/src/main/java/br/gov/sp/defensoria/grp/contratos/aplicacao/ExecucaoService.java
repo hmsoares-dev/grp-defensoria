@@ -13,6 +13,8 @@ import br.gov.sp.defensoria.grp.contratos.dominio.NotaLancamento;
 import br.gov.sp.defensoria.grp.contratos.dominio.Pagamento;
 import br.gov.sp.defensoria.grp.contratos.dominio.ProcessoFinanceiro;
 import br.gov.sp.defensoria.grp.contratos.dominio.ProgramacaoDesembolso;
+import br.gov.sp.defensoria.grp.contratos.fiscalizacao.AtestesParaPagamento;
+import br.gov.sp.defensoria.grp.contratos.fiscalizacao.AtestesParaPagamento.AtesteParaPagar;
 import br.gov.sp.defensoria.grp.contratos.infra.ContratoRepository;
 import br.gov.sp.defensoria.grp.contratos.infra.DespesaSemContratoRepository;
 import br.gov.sp.defensoria.grp.contratos.infra.EmpenhoRepository;
@@ -25,6 +27,7 @@ import br.gov.sp.defensoria.grp.orcamento.OrcamentoParaContratos;
 import br.gov.sp.defensoria.grp.orcamento.OrcamentoParaContratos.Dotacao;
 import java.math.BigDecimal;
 import java.text.NumberFormat;
+import java.time.format.DateTimeFormatter;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -55,11 +58,13 @@ public class ExecucaoService {
     private final UnidadeGestoraRepository unidades;
     private final OrcamentoParaContratos orcamento;
     private final TravaExecucao trava;
+    private final AtestesParaPagamento atestes;
 
     public ExecucaoService(ContratoRepository contratos, DespesaSemContratoRepository despesas, EmpenhoRepository empenhos, NotaLancamentoRepository notas,
                            ProgramacaoDesembolsoRepository programacoes, PagamentoRepository pagamentos,
                            FornecedorRepository fornecedores, UnidadeGestoraRepository unidades,
-                           OrcamentoParaContratos orcamento, TravaExecucao trava) {
+                           OrcamentoParaContratos orcamento, TravaExecucao trava,
+                           AtestesParaPagamento atestes) {
         this.contratos = contratos;
         this.despesas = despesas;
         this.empenhos = empenhos;
@@ -70,6 +75,7 @@ public class ExecucaoService {
         this.unidades = unidades;
         this.orcamento = orcamento;
         this.trava = trava;
+        this.atestes = atestes;
     }
 
     private static String moeda(BigDecimal v) {
@@ -84,29 +90,33 @@ public class ExecucaoService {
 
     /**
      * Tudo o que a aba "Execução financeira" mostra, com as dotações já resolvidas.
+     * atestes: faturas do contrato ou da despesa, atestadas ou não.
      * limite: valor atualizado do contrato; null na despesa sem contrato (sem teto).
      */
     public record Execucao(BigDecimal limite, List<Empenho> empenhos, List<NotaLancamento> notas,
                            List<ProgramacaoDesembolso> programacoes, List<Pagamento> pagamentos,
-                           Map<Long, Dotacao> dotacoes, Map<Long, BigDecimal> empenhadoPorDotacao) {
+                           Map<Long, Dotacao> dotacoes, Map<Long, BigDecimal> empenhadoPorDotacao,
+                           List<AtesteParaPagar> atestes) {
     }
 
     @Transactional(readOnly = true)
     public Execucao execucao(Long contratoId) {
         Contrato c = contrato(contratoId);
         return montar(c, empenhos.findAllByContratoIdOrderByAnoAscNumeroAsc(contratoId), notas.doContrato(contratoId),
-                programacoes.doContrato(contratoId), pagamentos.doContrato(contratoId));
+                programacoes.doContrato(contratoId), pagamentos.doContrato(contratoId),
+                atestes.doContrato(contratoId));
     }
 
     @Transactional(readOnly = true)
     public Execucao execucaoDespesa(Long despesaId) {
         DespesaSemContrato d = despesa(despesaId);
         return montar(d, empenhos.findAllByDespesaIdOrderByAnoAscNumeroAsc(despesaId), notas.daDespesa(despesaId),
-                programacoes.daDespesa(despesaId), pagamentos.daDespesa(despesaId));
+                programacoes.daDespesa(despesaId), pagamentos.daDespesa(despesaId),
+                atestes.daDespesa(despesaId));
     }
 
     private Execucao montar(ProcessoFinanceiro origem, List<Empenho> es, List<NotaLancamento> nls,
-                            List<ProgramacaoDesembolso> pds, List<Pagamento> pags) {
+                            List<ProgramacaoDesembolso> pds, List<Pagamento> pags, List<AtesteParaPagar> ats) {
         var ids = es.stream().map(Empenho::getDotacaoId).collect(Collectors.toSet());
         Map<Long, Dotacao> dotacoes = orcamento.dotacoesPorId(ids).stream()
                 .collect(Collectors.toMap(Dotacao::id, Function.identity()));
@@ -116,7 +126,7 @@ public class ExecucaoService {
                 empenhado.put((Long) linha[0], (BigDecimal) linha[1]);
             }
         }
-        return new Execucao(origem.limiteEmpenho(), es, nls, pds, pags, dotacoes, empenhado);
+        return new Execucao(origem.limiteEmpenho(), es, nls, pds, pags, dotacoes, empenhado, ats);
     }
 
     /** Dotação para o empenho, com quanto já foi empenhado nela (todos os contratos). */
@@ -384,21 +394,66 @@ public class ExecucaoService {
     public Pagamento incluirPagamento(Long programacaoId, Pagamento.Dados d) {
         trava.daProgramacao(programacaoId);
         ProgramacaoDesembolso p = programacao(programacaoId);
-        Pagamento g = new Pagamento(p, d);
+        AtesteParaPagar a = atesteDoPagamento(p, d);
+        Pagamento g = new Pagamento(p, comDocumentoDo(a, d));
         exigirSaldoProgramacao(p, g, null);
+        exigirDentroDoAteste(a, g, null);
         return pagamentos.save(g);
     }
 
     public Pagamento alterarPagamento(Long id, Pagamento.Dados d) {
         trava.doPagamento(id);
         Pagamento g = pagamento(id);
-        g.alterar(d);
+        AtesteParaPagar a = atesteDoPagamento(g.getProgramacaoDesembolso(), d);
+        g.alterar(comDocumentoDo(a, d));
         exigirSaldoProgramacao(g.getProgramacaoDesembolso(), g, id);
+        exigirDentroDoAteste(a, g, id);
         return g;
     }
 
     public void excluirPagamento(Long id) {
         pagamentos.delete(pagamento(id));
+    }
+
+    /** Pagamento só de fatura atestada, do mesmo contrato ou da mesma despesa. */
+    private AtesteParaPagar atesteDoPagamento(ProgramacaoDesembolso p, Pagamento.Dados d) {
+        if (d.atesteId() == null) {
+            throw new RegraNegocioException("Escolha a fatura atestada. O pagamento só é registrado depois do ateste.");
+        }
+        AtesteParaPagar a = atestes.porId(d.atesteId())
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Ateste não encontrado."));
+        ProcessoFinanceiro origem = p.getNotaLancamento().getEmpenho().getOrigem();
+        boolean contrato = origem instanceof Contrato;
+        if (!origem.getId().equals(contrato ? a.contratoId() : a.despesaId())) {
+            throw new RegraNegocioException("A fatura escolhida não é " + (contrato ? "deste contrato." : "desta despesa."));
+        }
+        if (!a.atestado()) {
+            throw new RegraNegocioException("A fatura " + a.numeroDocumento() + " ainda não foi atestada.");
+        }
+        if (d.dataPagamento().isBefore(a.dataAteste())) {
+            throw new RegraNegocioException("O pagamento não pode ser anterior ao ateste da fatura ("
+                    + a.dataAteste().format(DateTimeFormatter.ofPattern("dd/MM/yyyy")) + ").");
+        }
+        return a;
+    }
+
+    /** O documento pago é o atestado: tipo, número e emissão vêm do ateste. */
+    private static Pagamento.Dados comDocumentoDo(AtesteParaPagar a, Pagamento.Dados d) {
+        return new Pagamento.Dados(a.id(), a.tipoDocumento(), a.numeroDocumento(),
+                a.dataEmissao() != null ? a.dataEmissao() : d.dataEmissao(), d.dataVencimento(), d.dataPagamento(),
+                d.parcela(), d.totalParcelas(), d.valorDocumento(), d.desconto(), d.recolhePrevidencia(),
+                d.ordemBancaria(), d.observacao());
+    }
+
+    /** A soma dos pagamentos da fatura não passa do valor a pagar do ateste (já sem glosas e multas). */
+    private void exigirDentroDoAteste(AtesteParaPagar a, Pagamento g, Long excetoId) {
+        BigDecimal outros = soma(pagamentos.findAllByAtesteId(a.id()).stream()
+                .filter(x -> excetoId == null || !x.getId().equals(excetoId)).toList(), Pagamento::getValorPago);
+        BigDecimal saldo = a.valorAPagar().subtract(outros).max(BigDecimal.ZERO);
+        if (g.getValorPago().compareTo(saldo) > 0) {
+            throw new RegraNegocioException("A fatura " + a.numeroDocumento() + " tem " + moeda(saldo)
+                    + " liberados pelo ateste. O valor pago de " + moeda(g.getValorPago()) + " passa desse saldo.");
+        }
     }
 
     private void exigirSaldoProgramacao(ProgramacaoDesembolso p, Pagamento g, Long excetoId) {

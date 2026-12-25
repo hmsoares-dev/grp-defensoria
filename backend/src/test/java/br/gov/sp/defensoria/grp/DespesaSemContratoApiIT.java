@@ -70,6 +70,13 @@ class DespesaSemContratoApiIT {
         return ids.getFirst();
     }
 
+    private void recusa(org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder req, String corpo,
+                        String mensagem) throws Exception {
+        mvc.perform(req.with(operador()).contentType(MediaType.APPLICATION_JSON).content(corpo))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.detail").value(mensagem));
+    }
+
     @Test
     void cadastroPesquisaExecucaoEAnexos() throws Exception {
         int ano = 2034;
@@ -128,11 +135,58 @@ class DespesaSemContratoApiIT {
                 .andExpect(jsonPath("$.empenhado").value(1500));
 
         // liquidação e demais passos usam as mesmas rotas dos contratos
-        criar("/api/v1/empenhos/" + e + "/notas-lancamento", operador(),
+        long nl = criar("/api/v1/empenhos/" + e + "/notas-lancamento", operador(),
                 "{\"ano\":2034,\"numero\":\"901\",\"data\":\"2034-02-05\",\"mesReferencia\":1,\"valor\":800}");
         mvc.perform(get("/api/v1/despesas-sem-contrato/" + d + "/execucao").with(consulta()))
                 .andExpect(jsonPath("$.notas", hasSize(1)))
                 .andExpect(jsonPath("$.resumo.liquidado").value(800));
+
+        // pagamento só com a fatura atestada, por quem foi informado com nome e cargo
+        long pd = criar("/api/v1/notas-lancamento/" + nl + "/programacoes-desembolso", operador(),
+                "{\"ano\":2034,\"numero\":\"901\",\"data\":\"2034-02-06\",\"valor\":800}");
+        String atestes = "/api/v1/despesas-sem-contrato/" + d + "/atestes";
+        String ateste = """
+                {"competencia":"2026-01-01","tipoDocumento":"FATURA","numeroDocumento":"77","valorDocumento":800,"glosaAdicional":50,
+                 "motivoGlosaAdicional":"Entrega parcial","dataAteste":"2026-02-03"%s}
+                """;
+        long a = criar(atestes, operador(), ateste.formatted(""));
+        recusa(post(atestes), ateste.formatted(""), "Este documento já tem ateste nesta despesa.");
+        recusa(post(atestes + "/" + a + "/atestado"), "", "Informe quem atesta e a data do ateste.");
+        String pagar = "/api/v1/programacoes-desembolso/" + pd + "/pagamentos";
+        String pagamento = """
+                {%s"tipoDocumento":"FATURA","numeroDocumento":"77","dataPagamento":"2034-02-10","valorDocumento":%s}
+                """;
+        recusa(post(pagar), pagamento.formatted("", "750"),
+                "Escolha a fatura atestada. O pagamento só é registrado depois do ateste.");
+        recusa(post(pagar), pagamento.formatted("\"atesteId\":" + a + ",", "750"), "A fatura 77 ainda não foi atestada.");
+        mvc.perform(put(atestes + "/" + a).with(operador()).contentType(MediaType.APPLICATION_JSON)
+                        .content(ateste.formatted(",\"atestante\":\" Rosa Dias, Diretora \"")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.atestante").value("Rosa Dias, Diretora"));
+        mvc.perform(post(atestes + "/" + a + "/atestado").with(consulta())).andExpect(status().isForbidden());
+        mvc.perform(post(atestes + "/" + a + "/atestado").with(operador()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.situacao").value("ATESTADO"))
+                .andExpect(jsonPath("$.valorAPagar").value(750));
+        recusa(post(pagar), pagamento.formatted("\"atesteId\":" + a + ",", "751"),
+                "A fatura 77 tem R$ 750,00 liberados pelo ateste. O valor pago de R$ 751,00 passa desse saldo.");
+        criar(pagar, operador(), pagamento.formatted("\"atesteId\":" + a + ",", "750"));
+        mvc.perform(get("/api/v1/despesas-sem-contrato/" + d + "/execucao").with(consulta()))
+                .andExpect(jsonPath("$.faturas[0].pago").value(750))
+                .andExpect(jsonPath("$.pagamentos[0].atesteId").value(a));
+
+        // reabrir exige acesso completo e fatura sem pagamento
+        mvc.perform(post(atestes + "/" + a + "/reabertura").with(operador())).andExpect(status().isForbidden());
+        mvc.perform(post(atestes + "/" + a + "/reabertura").with(gestor()))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.startsWith("Esta fatura já tem pagamento registrado.")));
+        // o ateste da despesa não aparece nas rotas de contratos nem em outra despesa
+        mvc.perform(get("/api/v1/atestes/" + a).with(gestor())).andExpect(status().isNotFound());
+        long outra = criar("/api/v1/despesas-sem-contrato", operador(),
+                despesa.formatted(ug, "EM_EXECUCAO", classificacao, f1).replace("0000002662", "0000002663"));
+        mvc.perform(post("/api/v1/despesas-sem-contrato/" + outra + "/atestes/" + a + "/reabertura").with(gestor()))
+                .andExpect(status().isNotFound());
+        long deOutra = criar("/api/v1/despesas-sem-contrato/" + outra + "/atestes", operador(), ateste.formatted(""));
+        recusa(post(pagar), pagamento.formatted("\"atesteId\":" + deOutra + ",", "10"), "A fatura escolhida não é desta despesa.");
 
         // fornecedor de empenho precisa ser da despesa; quem tem empenho não sai da lista
         mvc.perform(put("/api/v1/despesas-sem-contrato/" + d).with(operador()).contentType(MediaType.APPLICATION_JSON)
