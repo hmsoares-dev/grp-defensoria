@@ -68,34 +68,34 @@ class ReceitaMovimentosApiIT {
 
     @Test
     void estornoDeMesFechadoContaNoMesDoEstornoESemMudarOPassado() throws Exception {
-        int id = lancar("2015-01-10", "100", false);
-        mes(2015, 1, true);
+        int id = lancar("2008-01-10", "100", false);
+        mes(2008, 1, true);
 
-        mover(id, "ESTORNO", "2015-01-20", "30").andExpect(status().isUnprocessableContent())
+        mover(id, "ESTORNO", "2008-01-20", "30").andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.detail").value(containsString("está fechado")));
-        mover(id, "ESTORNO", "2015-03-05", "30").andExpect(status().isCreated())
+        mover(id, "ESTORNO", "2008-03-05", "30").andExpect(status().isCreated())
                 .andExpect(jsonPath("$.situacao").value("REGISTRADA"))
                 .andExpect(jsonPath("$.valor").value(100.00))
                 .andExpect(jsonPath("$.valorLiquido").value(70.00));
-        mover(id, "ESTORNO", "2015-03-06", "70").andExpect(status().isCreated())
+        mover(id, "ESTORNO", "2008-03-06", "70").andExpect(status().isCreated())
                 .andExpect(jsonPath("$.situacao").value("ESTORNADA"));
 
-        comparativo(2015, "2015-01-31").andExpect(jsonPath("$.totalRealizado").value(100.00));
-        comparativo(2015, "2015-12-31").andExpect(jsonPath("$.totalRealizado").value(0))
+        comparativo(2008, "2008-01-31").andExpect(jsonPath("$.totalRealizado").value(100.00));
+        comparativo(2008, "2008-12-31").andExpect(jsonPath("$.totalRealizado").value(0))
                 .andExpect(jsonPath("$.linhas.length()").value(0));
-        mvc.perform(get("/api/v1/previsoes-receita/comparativo-mensal").param("exercicio", "2015").with(papel("CONSULTA")))
+        mvc.perform(get("/api/v1/previsoes-receita/comparativo-mensal").param("exercicio", "2008").with(papel("CONSULTA")))
                 .andExpect(jsonPath("$.meses[0].realizado").value(100.00))
                 .andExpect(jsonPath("$.meses[2].realizado").value(-100.00))
                 .andExpect(jsonPath("$.meses[11].realizadoAcumulado").value(0));
 
         // na pesquisa, o estorno pertence ao período dele
-        mvc.perform(get("/api/v1/arrecadacoes").param("inicio", "2015-01-01").param("fim", "2015-01-31").with(papel("CONSULTA")))
+        mvc.perform(get("/api/v1/arrecadacoes").param("inicio", "2008-01-01").param("fim", "2008-01-31").with(papel("CONSULTA")))
                 .andExpect(jsonPath("$.totalValor").value(100.00));
-        mvc.perform(get("/api/v1/arrecadacoes").param("inicio", "2015-03-01").param("fim", "2015-03-31").with(papel("CONSULTA")))
+        mvc.perform(get("/api/v1/arrecadacoes").param("inicio", "2008-03-01").param("fim", "2008-03-31").with(papel("CONSULTA")))
                 .andExpect(jsonPath("$.total").value(0))
                 .andExpect(jsonPath("$.totalDevolvido").value(100.00))
                 .andExpect(jsonPath("$.totalValor").value(-100.00));
-        mvc.perform(get("/api/v1/arrecadacoes/movimentos").param("inicio", "2015-03-01").param("fim", "2015-03-31")
+        mvc.perform(get("/api/v1/arrecadacoes/movimentos").param("inicio", "2008-03-01").param("fim", "2008-03-31")
                         .param("naturezaId", "1").with(papel("CONSULTA")))
                 .andExpect(jsonPath("$.total").value(2))
                 .andExpect(jsonPath("$.itens[0].movimento.valor").value(70.00))
@@ -104,37 +104,37 @@ class ReceitaMovimentosApiIT {
 
     @Test
     void restituicaoEDeducaoDiminuemAReceitaLiquidaENaoEscondemORecebido() throws Exception {
-        int id = lancar("2014-02-10", "200", false);
-        mover(id, "RESTITUICAO", "2014-02-15", "50").andExpect(status().isCreated());
-        mover(id, "DEDUCAO", "2014-04-01", "20").andExpect(status().isCreated());
-        mover(id, "ESTORNO", "2014-05-01", "10").andExpect(status().isCreated());
+        int id = lancar("2007-02-10", "200", false);
+        mover(id, "RESTITUICAO", "2007-02-15", "50").andExpect(status().isCreated());
+        mover(id, "DEDUCAO", "2007-04-01", "20").andExpect(status().isCreated());
+        mover(id, "ESTORNO", "2007-05-01", "10").andExpect(status().isCreated());
 
-        comparativo(2014, "2014-12-31")
+        comparativo(2007, "2007-12-31")
                 .andExpect(jsonPath("$.totalBruto").value(190.00))
                 .andExpect(jsonPath("$.totalRestituicoes").value(50.00))
                 .andExpect(jsonPath("$.totalDeducoes").value(20.00))
                 .andExpect(jsonPath("$.totalRealizado").value(120.00));
-        comparativo(2014, "2014-03-01").andExpect(jsonPath("$.totalRealizado").value(150.00));
+        comparativo(2007, "2007-03-01").andExpect(jsonPath("$.totalRealizado").value(150.00));
 
         // recusas: acima do que resta, antes do crédito, competência anterior e data futura
-        mover(id, "RESTITUICAO", "2014-06-01", "120.01").andExpect(status().isUnprocessableContent())
+        mover(id, "RESTITUICAO", "2007-06-01", "120.01").andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.detail").value(containsString("120,00")));
-        mover(id, "RESTITUICAO", "2014-02-09", "1").andExpect(status().isUnprocessableContent())
-                .andExpect(jsonPath("$.detail").value(containsString("10/02/2014")));
+        mover(id, "RESTITUICAO", "2007-02-09", "1").andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.detail").value(containsString("10/02/2007")));
         enviar(post("/api/v1/arrecadacoes/{id}/movimentos", id), "OPERADOR", """
-                {"tipo":"ESTORNO","data":"2014-06-01","competencia":1,"valor":1,"motivo":"x"}""")
+                {"tipo":"ESTORNO","data":"2007-06-01","competencia":1,"valor":1,"motivo":"x"}""")
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.detail").value(containsString("competência")));
         mover(id, "ESTORNO", "2099-01-01", "1").andExpect(status().isUnprocessableContent());
         enviar(post("/api/v1/arrecadacoes/{id}/movimentos", id), "OPERADOR", "{}").andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.campos.motivo").value("Informe o motivo"));
         enviar(post("/api/v1/arrecadacoes/{id}/movimentos", id), "CONSULTA",
-                ArrecadacaoApiIT.estorno("2014-06-01", "1", "x")).andExpect(status().isForbidden());
+                ArrecadacaoApiIT.estorno("2007-06-01", "1", "x")).andExpect(status().isForbidden());
 
         // com movimentos, a receita não some; com o resto estornado, ela não vira "estornada"
         enviar(post("/api/v1/arrecadacoes/{id}/exclusao", id), "ADMINISTRADOR", "{\"motivo\":\"x\"}")
                 .andExpect(status().isUnprocessableContent());
-        mover(id, "ESTORNO", "2014-06-01", "120").andExpect(jsonPath("$.situacao").value("REGISTRADA"))
+        mover(id, "ESTORNO", "2007-06-01", "120").andExpect(jsonPath("$.situacao").value("REGISTRADA"))
                 .andExpect(jsonPath("$.valorLiquido").value(0));
         mvc.perform(get("/api/v1/arrecadacoes/{id}/movimentos", id).with(papel("CONSULTA")))
                 .andExpect(jsonPath("$.length()").value(4))
