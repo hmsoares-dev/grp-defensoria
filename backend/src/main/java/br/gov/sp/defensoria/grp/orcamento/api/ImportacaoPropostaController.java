@@ -1,5 +1,6 @@
 package br.gov.sp.defensoria.grp.orcamento.api;
 
+import br.gov.sp.defensoria.grp.comum.api.ArquivoGuardado;
 import br.gov.sp.defensoria.grp.orcamento.aplicacao.ImportacaoPropostaService;
 import br.gov.sp.defensoria.grp.orcamento.aplicacao.ImportacaoPropostaService.Importacao;
 import br.gov.sp.defensoria.grp.orcamento.aplicacao.ImportacaoPropostaService.Previa;
@@ -8,7 +9,6 @@ import br.gov.sp.defensoria.grp.orcamento.aplicacao.LeitorPlanilhaProposta;
 import br.gov.sp.defensoria.grp.orcamento.dominio.ArquivoProposta;
 import br.gov.sp.defensoria.grp.orcamento.dominio.EtapaProposta;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
 import org.springframework.http.ContentDisposition;
@@ -57,17 +57,13 @@ class ImportacaoPropostaController {
     ArquivoDto guardar(@PathVariable int exercicio, @PathVariable String etapa, @RequestParam String titulo,
                        @RequestParam("arquivo") MultipartFile arquivo) throws IOException {
         return ArquivoDto.de(servico.guardarArquivo(exercicio, EtapaProposta.daUrl(etapa), titulo,
-                arquivo.getOriginalFilename(), arquivo.getContentType(), arquivo.getBytes()));
+                arquivo.getOriginalFilename(), arquivo.getBytes()));
     }
 
     @GetMapping("/arquivos-propostas/{id}/conteudo")
     ResponseEntity<byte[]> baixar(@PathVariable Long id) {
         ArquivoProposta a = servico.arquivo(id);
-        return ResponseEntity.ok()
-                .contentType(MediaType.parseMediaType(a.getTipoConteudo()))
-                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.inline()
-                        .filename(a.getNomeArquivo(), StandardCharsets.UTF_8).build().toString())
-                .body(a.getConteudo());
+        return ArquivoGuardado.abrir(a.getNomeArquivo(), a.getTipoConteudo(), a.getConteudo());
     }
 
     @DeleteMapping("/arquivos-propostas/{id}")

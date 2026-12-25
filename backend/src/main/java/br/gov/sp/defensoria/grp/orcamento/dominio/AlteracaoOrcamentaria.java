@@ -18,6 +18,7 @@ import java.text.NumberFormat;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -30,6 +31,9 @@ import java.util.Objects;
 @Entity
 @Table(schema = "orcamento", name = "alteracao_orcamentaria")
 public class AlteracaoOrcamentaria extends EntidadeAuditavel {
+
+    /** Nome no banco, para a trava de saldo. */
+    public static final String TABELA = "orcamento.alteracao_orcamentaria";
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "loa_id", updatable = false)
@@ -60,6 +64,10 @@ public class AlteracaoOrcamentaria extends EntidadeAuditavel {
 
     @Column(length = 2000)
     private String justificativa;
+
+    /** Por que foi efetivada trocando a fonte de recurso; nula quando as fontes batem. */
+    @Column(name = "justificativa_fontes", length = 500)
+    private String justificativaFontes;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
@@ -179,8 +187,7 @@ public class AlteracaoOrcamentaria extends EntidadeAuditavel {
         if (tipo.exigeRecurso() && recurso == null) {
             throw new RegraNegocioException("Informe o recurso que cobre o " + tipo.nome() + ".");
         }
-        boolean comReducoes = tipo == TipoAlteracao.REMANEJAMENTO || recurso == RecursoAlteracao.ANULACAO_DOTACOES;
-        if (comReducoes) {
+        if (comReducoes()) {
             if (reducoes.signum() == 0) {
                 throw new RegraNegocioException("Inclua as dotações reduzidas (de onde sai o valor).");
             }
@@ -212,6 +219,40 @@ public class AlteracaoOrcamentaria extends EntidadeAuditavel {
         }
     }
 
+    /** Remanejamento e crédito por anulação de dotações: o valor sai de umas dotações e entra em outras. */
+    private boolean comReducoes() {
+        return tipo == TipoAlteracao.REMANEJAMENTO || recurso == RecursoAlteracao.ANULACAO_DOTACOES;
+    }
+
+    /**
+     * Quanto cada fonte de recurso ganha (positivo) ou perde (negativo) com a alteração. Vazio quando as fontes
+     * batem ou quando o tipo de alteração não tira valor de outras dotações.
+     */
+    public Map<Long, BigDecimal> diferencaPorFonte() {
+        if (!comReducoes()) {
+            return Map.of();
+        }
+        Map<Long, BigDecimal> porFonte = new LinkedHashMap<>();
+        for (ItemAlteracao i : itens) {
+            BigDecimal valor = i.getOperacao() == OperacaoAlteracao.ACRESCIMO ? i.getValor() : i.getValor().negate();
+            porFonte.merge(i.getFonteId(), valor, BigDecimal::add);
+        }
+        porFonte.values().removeIf(v -> v.signum() == 0);
+        return porFonte;
+    }
+
+    public void justificarFontes(String motivo) {
+        exigirRascunho();
+        String texto = vazioComoNulo(motivo);
+        if (texto == null || texto.length() < 10) {
+            throw new RegraNegocioException("Explique por que a fonte de recurso pode ser trocada (ao menos 10 letras).");
+        }
+        if (texto.length() > 500) {
+            throw new RegraNegocioException("A justificativa da troca de fonte passa de 500 letras.");
+        }
+        this.justificativaFontes = texto;
+    }
+
     public void marcarEfetivada(String usuario, Instant agora) {
         this.situacao = SituacaoAlteracao.EFETIVADA;
         this.efetivadaEm = agora;
@@ -223,7 +264,7 @@ public class AlteracaoOrcamentaria extends EntidadeAuditavel {
         return "nº " + numero + "/" + loa.getExercicio();
     }
 
-    static String moeda(BigDecimal v) {
+    public static String moeda(BigDecimal v) {
         return NumberFormat.getCurrencyInstance(Locale.forLanguageTag("pt-BR")).format(v);
     }
 
@@ -240,6 +281,7 @@ public class AlteracaoOrcamentaria extends EntidadeAuditavel {
     public LocalDate getDataAto() { return dataAto; }
     public LocalDate getDataPublicacao() { return dataPublicacao; }
     public String getJustificativa() { return justificativa; }
+    public String getJustificativaFontes() { return justificativaFontes; }
     public SituacaoAlteracao getSituacao() { return situacao; }
     public Instant getEfetivadaEm() { return efetivadaEm; }
     public String getEfetivadaPor() { return efetivadaPor; }

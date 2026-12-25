@@ -25,4 +25,10 @@ public interface OrcamentoParaContratos {
     List<Dotacao> dotacoes(int exercicio, Long unidadeGestoraId);
 
     List<Dotacao> dotacoesPorId(Collection<Long> ids);
+
+    /**
+     * Segura a dotação até o fim da transação, para que dois empenhos (ou um empenho e uma redução) não gastem o
+     * mesmo saldo. Chamar antes de ler a dotação e de somar o empenhado.
+     */
+    void travarDotacao(Long id);
 }

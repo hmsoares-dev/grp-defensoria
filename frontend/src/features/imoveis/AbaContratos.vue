@@ -5,7 +5,7 @@ import { useQuasar } from 'quasar'
 import { computed, reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
 import { useAcesso } from '../inicio/usuario'
-import { formatarData, formatarMoeda } from '../receita/formato'
+import { formatarData, formatarMoeda, hojeIso } from '../receita/formato'
 import {
   type ContratoResumo,
   formatarNumero,
@@ -36,7 +36,7 @@ const SITUACOES: Record<string, string> = {
   RESCINDIDO: 'Rescindido',
 }
 
-const hoje = new Date().toISOString().slice(0, 10)
+const hoje = hojeIso()
 const aberto = ref(false)
 const editando = ref<VinculoContrato | null>(null)
 const termo = ref('')

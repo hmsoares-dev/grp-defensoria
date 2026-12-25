@@ -147,8 +147,8 @@ public class DespesaSemContratoService {
         return anexos.findAllByDespesaIdOrderByCriadoEmDesc(despesaId);
     }
 
-    public Anexo incluirAnexo(Long despesaId, String titulo, Long tipoAnexoId, String nomeArquivo, String tipoConteudo,
+    public Anexo incluirAnexo(Long despesaId, String titulo, Long tipoAnexoId, String nomeArquivo,
                               byte[] conteudo) {
-        return contratos.incluirAnexo(despesa(despesaId), titulo, tipoAnexoId, nomeArquivo, tipoConteudo, conteudo);
+        return contratos.incluirAnexo(despesa(despesaId), titulo, tipoAnexoId, nomeArquivo, conteudo);
     }
 }

@@ -165,7 +165,8 @@ class ExecucaoOrcamentariaController {
 
     record AlteracaoDto(Long id, int exercicio, int numero, TipoAlteracao tipo, RecursoAlteracao recurso,
                         String tipoAto, String numeroAto, LocalDate dataAto, LocalDate dataPublicacao,
-                        String justificativa, SituacaoAlteracao situacao, Instant efetivadaEm, String efetivadaPor,
+                        String justificativa, String justificativaFontes, SituacaoAlteracao situacao,
+                        Instant efetivadaEm, String efetivadaPor,
                         BigDecimal totalAcrescimos, BigDecimal totalReducoes, List<ItemDto> itens,
                         Instant criadoEm, String criadoPor, Versao versao) {
     }
@@ -184,8 +185,8 @@ class ExecucaoOrcamentariaController {
         }
         return new AlteracaoDto(a.getId(), a.getLoa().getExercicio(), a.getNumero(), a.getTipo(), a.getRecurso(),
                 a.getTipoAto(), a.getNumeroAto(), a.getDataAto(), a.getDataPublicacao(), a.getJustificativa(),
-                a.getSituacao(), a.getEfetivadaEm(), a.getEfetivadaPor(), a.total(OperacaoAlteracao.ACRESCIMO),
-                a.total(OperacaoAlteracao.REDUCAO), itens, a.getCriadoEm(), a.getCriadoPor(), Versao.de(a));
+                a.getJustificativaFontes(), a.getSituacao(), a.getEfetivadaEm(), a.getEfetivadaPor(),
+                a.total(OperacaoAlteracao.ACRESCIMO), a.total(OperacaoAlteracao.REDUCAO), itens, a.getCriadoEm(), a.getCriadoPor(), Versao.de(a));
     }
 
     private static DotacaoResumo resumoItem(ItemAlteracao i, Fonte f) {
@@ -232,8 +233,12 @@ class ExecucaoOrcamentariaController {
 
     @PostMapping("/alteracoes-orcamentarias/{id}/efetivacao")
     @Transactional
-    AlteracaoDto efetivar(@PathVariable Long id) {
-        return dto(alteracoes.efetivar(id), true);
+    AlteracaoDto efetivar(@PathVariable Long id, @RequestBody(required = false) EfetivacaoRequest r) {
+        return dto(alteracoes.efetivar(id, r == null ? null : r.justificativaFontes()), true);
+    }
+
+    /** Justificativa pedida só quando a alteração troca a fonte de recurso. */
+    record EfetivacaoRequest(String justificativaFontes) {
     }
 
     record ItemRequest(

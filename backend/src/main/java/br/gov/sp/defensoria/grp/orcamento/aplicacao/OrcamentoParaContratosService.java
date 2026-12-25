@@ -1,5 +1,6 @@
 package br.gov.sp.defensoria.grp.orcamento.aplicacao;
 
+import br.gov.sp.defensoria.grp.comum.TravaDeSaldo;
 import br.gov.sp.defensoria.grp.orcamento.OrcamentoParaContratos;
 import br.gov.sp.defensoria.grp.orcamento.dominio.ClassificacaoDespesa;
 import br.gov.sp.defensoria.grp.orcamento.dominio.DotacaoInicial;
@@ -16,6 +17,7 @@ import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -27,14 +29,17 @@ class OrcamentoParaContratosService implements OrcamentoParaContratos {
     private final LoaRepository loas;
     private final ReceitaParaOrcamento receita;
     private final SaldoDotacoesService saldos;
+    private final TravaDeSaldo trava;
 
     OrcamentoParaContratosService(ClassificacaoDespesaRepository classificacoes, DotacaoInicialRepository dotacoes,
-                                  LoaRepository loas, ReceitaParaOrcamento receita, SaldoDotacoesService saldos) {
+                                  LoaRepository loas, ReceitaParaOrcamento receita, SaldoDotacoesService saldos,
+                                  TravaDeSaldo trava) {
         this.classificacoes = classificacoes;
         this.dotacoes = dotacoes;
         this.loas = loas;
         this.receita = receita;
         this.saldos = saldos;
+        this.trava = trava;
     }
 
     @Override
@@ -58,6 +63,12 @@ class OrcamentoParaContratosService implements OrcamentoParaContratos {
     @Override
     public List<Dotacao> dotacoesPorId(Collection<Long> ids) {
         return ids.isEmpty() ? List.of() : converter(dotacoes.findAllById(ids));
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void travarDotacao(Long id) {
+        trava.travar(DotacaoInicial.TABELA, id);
     }
 
     private List<Dotacao> converter(List<DotacaoInicial> lista) {

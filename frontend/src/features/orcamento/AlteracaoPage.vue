@@ -150,14 +150,36 @@ function confirmarEfetivacao() {
     cancel: { label: 'Cancelar', outline: true, color: 'primary' },
     ok: { label: 'Efetivar', unelevated: true, color: 'primary' },
     persistent: true,
-  }).onOk(async () => {
-    try {
-      await efetivar.mutateAsync(props.id!)
-      avisar('Alteração efetivada. O saldo das dotações já está atualizado.')
-    } catch (e) {
-      mostrarErro(e)
-    }
-  })
+  }).onOk(() => tentarEfetivar(null))
+}
+
+async function tentarEfetivar(justificativaFontes: string | null) {
+  try {
+    await efetivar.mutateAsync({ id: props.id!, justificativaFontes })
+    avisar('Alteração efetivada. O saldo das dotações já está atualizado.')
+  } catch (e) {
+    if (e instanceof ErroApi && e.confirmar) pedirJustificativaFontes(e.message)
+    else mostrarErro(e)
+  }
+}
+
+/** A alteração tira de uma fonte de recurso e põe em outra: só com uma explicação, que fica guardada. */
+function pedirJustificativaFontes(mensagem: string) {
+  $q.dialog({
+    title: 'Trocar a fonte de recurso?',
+    message: mensagem,
+    prompt: {
+      model: '',
+      type: 'textarea',
+      label: 'Justificativa (norma que autoriza a troca) *',
+      outlined: true,
+      maxlength: 500,
+      isValid: (t: string) => t.trim().length >= 10,
+    },
+    cancel: { label: 'Voltar e corrigir', outline: true, color: 'primary' },
+    ok: { label: 'Efetivar com justificativa', unelevated: true, color: 'primary' },
+    persistent: true,
+  }).onOk((texto: string) => tentarEfetivar(texto.trim()))
 }
 
 // ---------- Itens ----------
@@ -267,6 +289,10 @@ function confirmarExclusaoItem(i: ItemAlteracao) {
       </p>
       <p v-else-if="a && !podeEfetivar" class="texto-secundario q-mb-none">
         Rascunho: ainda não muda o saldo das dotações. Quem efetiva é o Administrador.
+      </p>
+      <p v-if="a?.justificativaFontes" class="aviso">
+        <q-icon name="sym_r_swap_horiz" class="icone-interface" />
+        Efetivada com troca de fonte de recurso. Justificativa: {{ a.justificativaFontes }}
       </p>
 
       <p v-if="aviso" role="status" class="aviso"><q-icon name="sym_r_check_circle" class="icone-interface" />{{ aviso }}</p>

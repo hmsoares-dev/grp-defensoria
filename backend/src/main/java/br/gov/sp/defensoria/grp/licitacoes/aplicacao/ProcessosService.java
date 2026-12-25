@@ -1,5 +1,6 @@
 package br.gov.sp.defensoria.grp.licitacoes.aplicacao;
 
+import br.gov.sp.defensoria.grp.comum.ArquivoRecebido;
 import br.gov.sp.defensoria.grp.comum.RecursoNaoEncontradoException;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestora;
@@ -433,10 +434,11 @@ public class ProcessosService {
     }
 
     public ArquivoProcesso incluirArquivo(Long processoId, Integer tipoDocumento, String titulo, String nome,
-                                          String tipoConteudo, byte[] conteudo) {
+                                          byte[] conteudo) {
         processo(processoId);
         dominio.exigir(Tabela.TIPO_DOCUMENTO, tipoDocumento, null);
-        return arquivos.save(new ArquivoProcesso(processoId, tipoDocumento, titulo, nome, tipoConteudo, conteudo));
+        ArquivoRecebido a = ArquivoRecebido.conferir(nome, conteudo);
+        return arquivos.save(new ArquivoProcesso(processoId, tipoDocumento, titulo, a.nome(), a.tipoConteudo(), a.conteudo()));
     }
 
     public void excluirArquivo(Long processoId, Long arquivoId) {

@@ -3,7 +3,8 @@ import { computed } from 'vue'
 import { usePesquisaArrecadacoes, SITUACOES } from '../../receita/arrecadacao'
 import { formatarData, formatarMoeda } from '../../receita/formato'
 
-const { data, isLoading, isError } = usePesquisaArrecadacoes({ pagina: 0 })
+const props = defineProps<{ unidadeGestoraId?: number | null }>()
+const { data, isLoading, isError } = usePesquisaArrecadacoes(() => ({ pagina: 0, unidadeGestoraId: props.unidadeGestoraId }))
 const ultimas = computed(() => (data.value?.itens ?? []).slice(0, 5))
 </script>
 
@@ -25,6 +26,15 @@ const ultimas = computed(() => (data.value?.itens ?? []).slice(0, 5))
 </template>
 
 <style scoped>
+.lista-simples { list-style: none; padding: 0; margin: 0; }
+.lista-simples li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.35rem 0;
+  border-bottom: 1px solid var(--grp-borda);
+  font-size: 0.9rem;
+}
 .numero { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .valor { font-weight: 600; }
 </style>

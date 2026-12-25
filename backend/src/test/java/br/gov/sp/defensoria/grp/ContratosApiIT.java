@@ -296,7 +296,7 @@ class ContratosApiIT {
         mvc.perform(delete("/api/v1/responsaveis/" + r).with(gestor())).andExpect(status().isNoContent());
 
         long tipo = idApoio("TIPO_ANEXO", "Contrato assinado");
-        var arquivo = new MockMultipartFile("arquivo", "contrato.pdf", "application/pdf", "PDF de teste".getBytes());
+        var arquivo = new MockMultipartFile("arquivo", "contrato.pdf", "application/pdf", "%PDF-1.4 teste".getBytes());
         String json = mvc.perform(multipart("/api/v1/contratos/" + id + "/anexos").file(arquivo)
                         .param("titulo", "Contrato 7/2026").param("tipoAnexoId", String.valueOf(tipo)).with(operador()))
                 .andExpect(status().isCreated())
@@ -307,7 +307,7 @@ class ContratosApiIT {
         mvc.perform(get("/api/v1/anexos/" + anexo + "/arquivo").with(consulta()))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Content-Type", "application/pdf"))
-                .andExpect(content().bytes("PDF de teste".getBytes()));
+                .andExpect(content().bytes("%PDF-1.4 teste".getBytes()));
 
         mvc.perform(put("/api/v1/anexos/" + anexo).with(operador()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"titulo\":\"  Contrato 7/2026 assinado \"}"))

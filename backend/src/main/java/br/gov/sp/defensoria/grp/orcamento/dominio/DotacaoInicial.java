@@ -19,6 +19,9 @@ import java.math.BigDecimal;
 @Table(schema = "orcamento", name = "dotacao_inicial")
 public class DotacaoInicial extends EntidadeAuditavel {
 
+    /** Nome no banco, para a trava de saldo. */
+    public static final String TABELA = "orcamento.dotacao_inicial";
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "loa_id", updatable = false)
     private Loa loa;

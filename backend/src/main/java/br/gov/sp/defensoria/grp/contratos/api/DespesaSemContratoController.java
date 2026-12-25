@@ -164,7 +164,6 @@ class DespesaSemContratoController {
         if (titulo.length() > 200) {
             throw new RegraNegocioException("O título tem no máximo 200 caracteres.");
         }
-        return AnexoDto.de(servico.incluirAnexo(id, titulo, tipoAnexoId, arquivo.getOriginalFilename(),
-                arquivo.getContentType(), arquivo.getBytes()));
+        return AnexoDto.de(servico.incluirAnexo(id, titulo, tipoAnexoId, arquivo.getOriginalFilename(), arquivo.getBytes()));
     }
 }

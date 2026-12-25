@@ -125,6 +125,8 @@ export interface DadosAlteracao {
 }
 
 export interface Alteracao extends DadosAlteracao {
+  /** Por que foi efetivada trocando a fonte de recurso (nula quando as fontes batem). */
+  justificativaFontes: string | null
   id: number
   exercicio: number
   numero: number
@@ -224,7 +226,9 @@ export const useSalvarAlteracao = () =>
   useMutacao(({ id, versao, dados }: { id: number; dados: DadosAlteracao; versao: string | null }) => putJson<Alteracao>(`/alteracoes-orcamentarias/${id}`, dados, versao))
 export const useExcluirAlteracao = () => useMutacao((id: number) => deleteJson(`/alteracoes-orcamentarias/${id}`))
 export const useEfetivarAlteracao = () =>
-  useMutacao((id: number) => postJson<Alteracao>(`/alteracoes-orcamentarias/${id}/efetivacao`, {}))
+  useMutacao(({ id, justificativaFontes = null }: { id: number; justificativaFontes?: string | null }) =>
+    postJson<Alteracao>(`/alteracoes-orcamentarias/${id}/efetivacao`, { justificativaFontes }),
+  )
 export const useIncluirItem = () =>
   useMutacao(({ id, item }: { id: number; item: NovoItem }) => postJson<Alteracao>(`/alteracoes-orcamentarias/${id}/itens`, item))
 export const useAlterarItem = () =>

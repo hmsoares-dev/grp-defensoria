@@ -1,7 +1,9 @@
 package br.gov.sp.defensoria.grp.contratos.atas;
 
+import br.gov.sp.defensoria.grp.comum.ArquivoRecebido;
 import br.gov.sp.defensoria.grp.comum.RecursoNaoEncontradoException;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
+import br.gov.sp.defensoria.grp.comum.TravaDeSaldo;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestora;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestoraRepository;
 import br.gov.sp.defensoria.grp.contratos.aplicacao.ContratosService;
@@ -34,6 +36,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 class AtasService {
 
+    private static final String TABELA = "contratos.ata_registro_preco";
+
     private final AtaRepository atas;
     private final ItemAtaRepository itens;
     private final PedidoAtaRepository pedidos;
@@ -42,11 +46,13 @@ class AtasService {
     private final ContratoRepository contratos;
     private final AnexoRepository anexos;
     private final UnidadeGestoraRepository unidades;
+    private final TravaDeSaldo trava;
     private final Clock relogio;
 
     AtasService(AtaRepository atas, ItemAtaRepository itens, PedidoAtaRepository pedidos,
                 FornecedorRepository fornecedores, ItemApoioRepository apoio, ContratoRepository contratos,
-                AnexoRepository anexos, UnidadeGestoraRepository unidades, Optional<Clock> relogio) {
+                AnexoRepository anexos, UnidadeGestoraRepository unidades, TravaDeSaldo trava,
+                Optional<Clock> relogio) {
         this.atas = atas;
         this.itens = itens;
         this.pedidos = pedidos;
@@ -55,6 +61,7 @@ class AtasService {
         this.contratos = contratos;
         this.anexos = anexos;
         this.unidades = unidades;
+        this.trava = trava;
         this.relogio = relogio.orElse(Clock.systemDefaultZone());
     }
 
@@ -92,6 +99,7 @@ class AtasService {
     }
 
     AtaRegistroPreco alterar(Long id, DadosAta d) {
+        trava.travar(TABELA, id);
         AtaRegistroPreco a = ata(id);
         AtaRegistroPreco.Dados dados = resolver(d);
         if (!a.getUnidadeGestora().getId().equals(d.unidadeGestoraId())) {
@@ -191,11 +199,13 @@ class AtasService {
     }
 
     ItemAta incluirItem(Long ataId, DadosItem d) {
+        trava.travar(TABELA, ataId);
         AtaRegistroPreco a = ata(ataId);
         return itens.save(new ItemAta(a, dadosItem(d)));
     }
 
     ItemAta alterarItem(Long id, DadosItem d) {
+        travarAtaDoItem(id);
         ItemAta item = item(id);
         ItemAta.Dados dados = dadosItem(d);
         BigDecimal jaPedido = consumido(List.of(item)).getOrDefault(id, BigDecimal.ZERO);
@@ -213,11 +223,17 @@ class AtasService {
     }
 
     void excluirItem(Long id) {
+        travarAtaDoItem(id);
         ItemAta item = item(id);
         if (pedidos.existsPedidoDoItem(id)) {
             throw new RegraNegocioException("O item já tem pedidos e não pode ser excluído.");
         }
         itens.delete(item);
+    }
+
+    /** Pedidos e mudanças nos itens da mesma ARP entram em fila, para o saldo de cada item valer. */
+    private void travarAtaDoItem(Long itemId) {
+        trava.travar(TABELA, itens.ataDoItem(itemId).orElse(null));
     }
 
     private ItemAta item(Long id) {
@@ -244,6 +260,7 @@ class AtasService {
      * Pedido de uma ARP em execução, dentro da vigência, com itens de um só fornecedor e sem passar do saldo.
      */
     PedidoAta incluirPedido(Long ataId, DadosPedido d) {
+        trava.travar(TABELA, ataId);
         AtaRegistroPreco a = ata(ataId);
         if (a.getSituacao() != SituacaoAta.EM_EXECUCAO) {
             throw new RegraNegocioException("A ARP está encerrada e não recebe pedidos.");
@@ -318,14 +335,12 @@ class AtasService {
         return anexos.findAllByAtaIdOrderByCriadoEmDesc(ataId);
     }
 
-    Anexo incluirAnexo(Long ataId, String titulo, Long tipoAnexoId, String nomeArquivo, String tipoConteudo,
-                       byte[] conteudo) {
+    Anexo incluirAnexo(Long ataId, String titulo, Long tipoAnexoId, String nomeArquivo, byte[] conteudo) {
         ata(ataId);
         if (conteudo != null && conteudo.length > ContratosService.TAMANHO_MAXIMO_ANEXO) {
             throw new RegraNegocioException("O arquivo passa de 20 MB.");
         }
-        String nome = nomeArquivo == null || nomeArquivo.isBlank() ? "arquivo" : nomeArquivo.replaceAll("[\\\\/]", "_");
-        String tipo = tipoConteudo == null || tipoConteudo.isBlank() ? "application/octet-stream" : tipoConteudo;
-        return anexos.save(Anexo.daAta(ataId, titulo, itemApoio(tipoAnexoId), nome, tipo, conteudo));
+        ArquivoRecebido a = ArquivoRecebido.conferir(nomeArquivo, conteudo);
+        return anexos.save(Anexo.daAta(ataId, titulo, itemApoio(tipoAnexoId), a.nome(), a.tipoConteudo(), a.conteudo()));
     }
 }

@@ -163,13 +163,4 @@ function desafixar(id: string) {
 .cartao :deep(.numeros) { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin: 0.25rem 0 0.75rem; }
 .cartao :deep(.numeros dt) { font-size: 0.8rem; color: var(--grp-texto-secundario); }
 .cartao :deep(.numeros dd) { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
-.cartao :deep(.lista-simples) { list-style: none; padding: 0; margin: 0; }
-.cartao :deep(.lista-simples li) {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.5rem;
-  padding: 0.35rem 0;
-  border-bottom: 1px solid var(--grp-borda);
-  font-size: 0.9rem;
-}
 </style>
