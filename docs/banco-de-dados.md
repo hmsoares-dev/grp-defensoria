@@ -23,6 +23,10 @@ As migrações ficam em `backend/src/main/resources/db/migration` e rodam sozinh
    `OrcamentoParaContratos.travarDotacao`.
    O pagamento também gasta o saldo do ateste (`pagamento.ateste_id`): o contrato ou a despesa fica travado enquanto se
    paga e enquanto se reabre o ateste. O campo só é vazio em pagamentos anteriores à V40.
+7. **Reforço, anulação e estorno:** cada ato é uma linha em `contratos.movimento_execucao`, que nunca se altera nem se
+   exclui. `empenho.valor`, `empenho_mes.valor`, `nota_lancamento.valor`, `programacao_desembolso.valor` e
+   `pagamento.valor_pago` guardam o valor **vigente**, já com os movimentos: as somas podem usar essas colunas direto.
+   O valor original é o vigente menos os reforços mais as anulações, estornos e cancelamentos.
 
 ## Números que não existem
 

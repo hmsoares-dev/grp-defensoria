@@ -68,7 +68,10 @@ class ContratosParaObrasService implements ContratosParaObras {
     @Override
     public List<Empenho> empenhos(Long contratoId) {
         return jdbc.query("""
-                SELECT e.id, e.ano, e.numero, e.data_emissao, e.valor, e.dotacao_id,
+                SELECT e.id, e.ano, e.numero, e.data_emissao, e.dotacao_id,
+                       -- valor na emissão, que é o que o documento do TCE-SP informa: sem reforços e anulações
+                       e.valor - COALESCE((SELECT SUM(CASE m.tipo WHEN 'REFORCO' THEN m.valor ELSE -m.valor END)
+                                             FROM contratos.movimento_execucao m WHERE m.empenho_id = e.id), 0) AS valor,
                        f.tipo_pessoa, f.documento, f.nome
                   FROM contratos.empenho e
                   JOIN contratos.fornecedor f ON f.id = e.fornecedor_id

@@ -50,6 +50,11 @@ public class ProgramacaoDesembolso extends EntidadeAuditavel {
         definir(d);
     }
 
+    /** Cancelamento, no todo ou em parte: diminui o valor vigente. */
+    public void aplicar(MovimentoExecucao m) {
+        this.valor = valor.subtract(m.getValor());
+    }
+
     private void definir(Dados d) {
         if (d.data().isBefore(notaLancamento.getData())) {
             throw new RegraNegocioException("A programação de desembolso não pode ser anterior à nota de lançamento.");

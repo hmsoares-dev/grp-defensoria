@@ -7,6 +7,7 @@ import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
 import { moduloDaBase, useAcesso } from '../inicio/usuario'
 import { opcoes, useUnidadesGestoras } from '../receita/arrecadacao'
 import { formatarData, formatarMoeda, MESES } from '../receita/formato'
+import MovimentosDocumento from './MovimentosDocumento.vue'
 import {
   type DadosEmpenho,
   type Empenho,
@@ -18,6 +19,7 @@ import {
   useDotacoesEmpenho,
   useExcluirExecucao,
   useSalvarExecucao,
+  valorOriginal,
 } from './execucao'
 
 const props = defineProps<{ origem: OrigemExecucao; execucao: Execucao }>()
@@ -80,6 +82,18 @@ const saldoDotacao = computed(() => {
 const saldoContrato = computed(() =>
   props.execucao.resumo.saldoAEmpenhar == null ? null : props.execucao.resumo.saldoAEmpenhar + (editando.value?.valor ?? 0),
 )
+
+/** Quanto de cada mês ainda não foi liquidado: é o que dá para anular. */
+function saldoSemLiquidar(e: Empenho): Record<string, number> {
+  return Object.fromEntries(
+    Object.entries(e.meses).map(([mes, v]) => [mes, Math.round((v - (e.liquidadoPorMes[mes] ?? 0)) * 100) / 100]),
+  )
+}
+
+/** O reforço cabe no menor saldo: o do contrato (se houver) ou o da dotação. */
+function limiteReforco(e: Empenho): number {
+  return Math.min(props.execucao.resumo.saldoAEmpenhar ?? Infinity, e.dotacao?.saldo ?? Infinity)
+}
 
 function abrir(e: Empenho | null) {
   editando.value = e
@@ -188,14 +202,26 @@ const colunas = colunasOrdenaveis([
               </div>
             </template>
           </q-td>
-          <q-td class="text-right codigo">{{ formatarMoeda(e.valor) }}</q-td>
+          <q-td class="text-right">
+            <span class="codigo">{{ formatarMoeda(e.valor) }}</span>
+            <div v-if="e.movimentos.length" class="texto-secundario pequeno">original {{ formatarMoeda(valorOriginal(e.valor, e.movimentos)) }}</div>
+          </q-td>
           <q-td class="text-right codigo">{{ formatarMoeda(e.liquidado) }}</q-td>
           <q-td class="text-right codigo">{{ formatarMoeda(e.pago) }}</q-td>
           <q-td class="text-right acoes">
-            <q-btn flat dense round color="primary" icon="sym_r_edit" :aria-label="`Alterar ${e.numeroFormatado}`" @click="abrir(e)">
+            <MovimentosDocumento
+              item="empenho"
+              :base="origem.base"
+              :documento="{ id: e.id, nome: `empenho ${e.numeroFormatado}`, data: e.dataEmissao, valor: e.valor }"
+              :movimentos="e.movimentos"
+              :saldo-meses="saldoSemLiquidar(e)"
+              :limite-reforco="limiteReforco(e)"
+              :pode-reforcar="vigente"
+            />
+            <q-btn v-if="!e.movimentos.length" flat dense round color="primary" icon="sym_r_edit" :aria-label="`Alterar ${e.numeroFormatado}`" @click="abrir(e)">
               <q-tooltip>Alterar</q-tooltip>
             </q-btn>
-            <q-btn v-if="podeExcluir" flat dense round color="primary" icon="sym_r_delete" :aria-label="`Excluir ${e.numeroFormatado}`" @click="confirmarExclusao(e)">
+            <q-btn v-if="podeExcluir && !e.movimentos.length" flat dense round color="primary" icon="sym_r_delete" :aria-label="`Excluir ${e.numeroFormatado}`" @click="confirmarExclusao(e)">
               <q-tooltip>Excluir</q-tooltip>
             </q-btn>
           </q-td>
@@ -262,7 +288,7 @@ const colunas = colunasOrdenaveis([
                   <q-icon name="sym_r_warning" />Passa do saldo a empenhar do contrato ({{ formatarMoeda(saldoContrato) }}).
                 </p>
                 <p v-if="saldoDotacao != null && total > saldoDotacao" class="aviso aviso--alerta q-mt-sm q-mb-none">
-                  <q-icon name="sym_r_warning" />Passa do saldo da dotação na LOA ({{ formatarMoeda(saldoDotacao) }}). É só um aviso.
+                  <q-icon name="sym_r_warning" />Passa do saldo da dotação na LOA ({{ formatarMoeda(saldoDotacao) }}). Reforce a dotação no Orçamento antes de empenhar.
                 </p>
               </fieldset>
             </div>
@@ -285,5 +311,6 @@ const colunas = colunasOrdenaveis([
 .bloco legend { color: var(--grp-primario); font-weight: 700; padding: 0 0.4rem; }
 .erro-campo { margin: 0.2rem 0 0; font-size: 0.8rem; }
 .acoes { white-space: nowrap; }
+.pequeno { font-size: 0.75rem; }
 .quebra { white-space: normal; min-width: 16rem; }
 </style>
