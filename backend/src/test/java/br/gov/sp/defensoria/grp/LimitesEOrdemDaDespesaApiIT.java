@@ -94,7 +94,7 @@ class LimitesEOrdemDaDespesaApiIT {
         LocalDate hoje = LocalDate.now();
         // CNPJ alfanumérico (Receita Federal), com pontuação e minúsculas
         long f = criar("/api/v1/fornecedores",
-                "{\"tipoPessoa\":\"JURIDICA\",\"documento\":\"12.abc.345/01de-35\",\"nome\":\"Fornecedor Alfa\"}");
+                "{\"tipoPessoa\":\"JURIDICA\",\"documento\":\"7g.rpa.930/1k01-69\",\"nome\":\"Fornecedor Alfa\"}");
         long comum = contrato(9301, f, false);
         long reforma = contrato(9302, f, true);
         enviar(get("/api/v1/contratos/" + comum + "/aditivos"), "CONSULTA", "").andExpect(jsonPath("$.limiteAcrescimo").value(25));
