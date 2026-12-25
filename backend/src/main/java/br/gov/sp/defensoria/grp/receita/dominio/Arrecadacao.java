@@ -1,7 +1,9 @@
 package br.gov.sp.defensoria.grp.receita.dominio;
 
 import br.gov.sp.defensoria.grp.comum.EntidadeAuditavel;
+import br.gov.sp.defensoria.grp.comum.Liberacao;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
+import br.gov.sp.defensoria.grp.comum.Trava;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestora;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -15,6 +17,7 @@ import java.math.BigDecimal;
 import java.text.NumberFormat;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Locale;
 
 /** Receita arrecadada: um registro por crédito (documento) recebido. Correções por estorno; exclusão lógica só com a tarefa "Exclusão de lançamentos". */
@@ -115,6 +118,44 @@ public class Arrecadacao extends EntidadeAuditavel {
     }
 
     /**
+     * Corrige os dados da receita já lançada (só o Administrador Geral; os valores antigos ficam na trilha de auditoria).
+     * O que já foi estornado, restituído ou deduzido limita a correção, e nem o Administrador Geral passa por isso.
+     *
+     * @param movimentos os lançamentos já feitos sobre esta receita
+     */
+    public void alterar(UnidadeGestora unidadeGestora, LocalDate dataCredito, int competencia, NaturezaReceita natureza,
+                        FonteRecurso fonte, BigDecimal valor, TipoDocumento tipoDocumento, String numeroDocumento,
+                        String historico, List<MovimentoReceita> movimentos) {
+        if (situacao == SituacaoArrecadacao.ESTORNADA) {
+            throw new RegraNegocioException("Esta receita já foi estornada e não pode ser alterada.");
+        }
+        if ((natureza == null) != isTransferencia()) {
+            throw new RegraNegocioException("Receita não vira transferência do Tesouro, nem o contrário. Estorne e lance de novo.");
+        }
+        if (valor.compareTo(valorDevolvido) < 0) {
+            throw new RegraNegocioException("O valor não pode ficar menor que o já estornado, restituído ou deduzido ("
+                    + NumberFormat.getCurrencyInstance(Locale.of("pt", "BR")).format(valorDevolvido) + ").");
+        }
+        if (!movimentos.isEmpty() && dataCredito.getYear() != exercicio) {
+            throw new RegraNegocioException("Esta receita tem estorno, restituição ou dedução e não pode mudar de ano.");
+        }
+        if (movimentos.stream().anyMatch(m -> m.getData().isBefore(dataCredito)
+                || m.getExercicio() == exercicio && m.getCompetencia() < competencia)) {
+            throw new RegraNegocioException("A data e o mês de competência não podem passar dos do primeiro estorno, restituição ou dedução.");
+        }
+        this.unidadeGestora = unidadeGestora;
+        this.dataCredito = dataCredito;
+        this.exercicio = (short) dataCredito.getYear();
+        this.competencia = (short) competencia;
+        this.natureza = natureza;
+        this.fonte = fonte;
+        this.valor = valor;
+        this.tipoDocumento = tipoDocumento;
+        this.numeroDocumento = numeroDocumento;
+        this.historico = historico;
+    }
+
+    /**
      * Registra um estorno, uma restituição ou uma dedução, no todo ou em parte. O valor recebido não muda; o
      * lançamento novo é que diminui os totais, na data e na competência dele.
      *
@@ -153,17 +194,17 @@ public class Arrecadacao extends EntidadeAuditavel {
     /**
      * Exclusão lógica, só com a tarefa "Exclusão de lançamentos": o lançamento sai das telas e dos totais, mas os dados originais
      * continuam na base, com quem excluiu, quando, o motivo e a situação que tinha antes.
-     * Receita com estorno, restituição ou dedução não se exclui: esses lançamentos precisam continuar à vista.
+     * Receita com estorno, restituição ou dedução só o Administrador Geral exclui, e esses lançamentos saem junto.
      */
     public void excluir(String motivo, String usuario, Instant quando) {
         if (situacao == SituacaoArrecadacao.EXCLUIDA) {
             throw new RegraNegocioException("Esta receita já foi excluída.");
         }
-        if (situacao == SituacaoArrecadacao.ESTORNADA) {
-            throw new RegraNegocioException("Esta receita já foi estornada e está fora dos totais. Ela não pode ser excluída.");
-        }
         if (valorDevolvido.signum() > 0) {
-            throw new RegraNegocioException("Esta receita tem estorno, restituição ou dedução e não pode ser excluída.");
+            Liberacao.exigir(Trava.RECEITA_ESTORNADA, Trava.RECEITA_ESTORNADA.area(),
+                    "Esta receita tem estorno, restituição ou dedução e não pode ser excluída.",
+                    "Esta receita tem estorno, restituição ou dedução. Excluída, ela sai das telas e dos totais junto com "
+                            + "esses lançamentos e fica só no histórico de exclusões.");
         }
         if (motivo == null || motivo.isBlank()) {
             throw new RegraNegocioException("Informe o motivo da exclusão.");

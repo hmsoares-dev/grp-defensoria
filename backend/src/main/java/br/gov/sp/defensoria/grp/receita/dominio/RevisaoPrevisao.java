@@ -15,7 +15,7 @@ import java.time.LocalDate;
 import java.util.Map;
 import java.util.TreeMap;
 
-/** Uma revisão da receita prevista. Registro imutável: nunca é alterado nem apagado. */
+/** Uma revisão da receita prevista. Registro imutável: só sai junto com a previsão inteira, excluída pelo Administrador Geral. */
 @Entity
 @Table(schema = "receita", name = "revisao_previsao")
 public class RevisaoPrevisao extends EntidadeAuditavel {

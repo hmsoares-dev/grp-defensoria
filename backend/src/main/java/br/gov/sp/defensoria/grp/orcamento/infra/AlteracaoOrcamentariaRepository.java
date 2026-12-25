@@ -19,6 +19,10 @@ public interface AlteracaoOrcamentariaRepository extends JpaRepository<Alteracao
     @Query("SELECT COUNT(i) > 0 FROM ItemAlteracao i WHERE i.fonteId = :fonte")
     boolean existeItemComFonte(@Param("fonte") Long fonteId);
 
+    /** Se a dotação está em alguma alteração, efetivada ou em rascunho. */
+    @Query("SELECT COUNT(i) > 0 FROM ItemAlteracao i WHERE i.dotacao.id = :dotacao")
+    boolean existeItemNaDotacao(@Param("dotacao") Long dotacaoId);
+
     /** Soma dos itens efetivados por dotação e operação: [dotacaoId, operacao, soma]. */
     @Query("""
             SELECT i.dotacao.id, i.operacao, SUM(i.valor) FROM ItemAlteracao i

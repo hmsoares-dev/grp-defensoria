@@ -47,11 +47,12 @@ class UsuarioAtualController {
 
     /**
      * @param acessos nível em cada módulo ou tarefa (chave da área); sem chave = sem acesso
+     * @param administradorGeral se passa por cima das travas do GRP, com justificativa
      * @param simulacao nome do perfil simulado no ambiente local, ou null
      * @param simulacaoDisponivel se o Administrador pode simular perfis (só no computador local, sem login)
      */
     record UsuarioDto(String login, List<String> perfis, List<ModuloDto> modulos, Map<String, Nivel> acessos,
-            String simulacao, boolean simulacaoDisponivel, TelaInicialDto telaInicial) {
+            boolean administradorGeral, String simulacao, boolean simulacaoDisponivel, TelaInicialDto telaInicial) {
     }
 
     private static final String ITEM = "^[a-z]+\\.[a-z0-9-]{1,60}$";
@@ -96,8 +97,8 @@ class UsuarioAtualController {
         TelaInicialDto tela = p == null
                 ? new TelaInicialDto(false, List.of(), List.of())
                 : new TelaInicialDto(true, filtrar(p.cartoes(), acessiveis), filtrar(p.atalhos(), acessiveis));
-        return new UsuarioDto(acesso.login(), acesso.perfis(), modulos, acessos, acesso.simulacao(),
-                simulacaoDisponivel, tela);
+        return new UsuarioDto(acesso.login(), acesso.perfis(), modulos, acessos, acesso.administradorGeral(),
+                acesso.simulacao(), simulacaoDisponivel, tela);
     }
 
     /** Mantém só itens de módulos que o usuário enxerga, sem repetição e na ordem recebida. */

@@ -3,11 +3,12 @@ import { computed, reactive, ref, watch } from 'vue'
 import { ErroApi } from '../../api/cliente'
 import { useRegistroAberto } from '../../api/registroAberto'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
-import { useAcesso } from '../inicio/usuario'
+import { useAcesso, useAdministradorGeral } from '../inicio/usuario'
 import { opcoes, useUnidadesGestoras } from '../receita/arrecadacao'
 import {
   type DadosProcesso,
   dadosDoProcesso,
+  encerrado,
   FORMAS,
   mascaraProcesso,
   modalidadesDaForma,
@@ -26,6 +27,7 @@ const unidades = useUnidadesGestoras()
 const dominios = useDominios()
 const salvar = useSalvarProcesso()
 const pode = useAcesso('licitacoes')
+const geral = useAdministradorGeral()
 const form = reactive<DadosProcesso>(props.processo ? dadosDoProcesso(props.processo) : processoVazio())
 const aberto = useRegistroAberto({
   registro: () => props.processo,
@@ -37,7 +39,7 @@ const aberto = useRegistroAberto({
 const erro = ref<string | null>(null)
 
 const editavel = computed(
-  () => pode.editar.value && (!props.processo || props.processo.resumo.situacao === 'EM_ANDAMENTO'),
+  () => pode.editar.value && (!props.processo || props.processo.resumo.situacao === 'EM_ANDAMENTO' || (geral.value && encerrado(props.processo))),
 )
 const opcoesUg = computed(() => opcoes(unidades.data.value, (u) => u.nome))
 const modalidades = computed(() =>

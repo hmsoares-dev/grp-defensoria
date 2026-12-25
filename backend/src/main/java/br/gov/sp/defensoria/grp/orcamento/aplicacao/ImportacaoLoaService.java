@@ -79,10 +79,10 @@ public class ImportacaoLoaService {
         return arquivos.findById(id).orElseThrow(() -> new RecursoNaoEncontradoException("Arquivo não encontrado."));
     }
 
-    /** Exclui o arquivo. Depois de publicada a LOA, os arquivos ficam guardados para sempre. */
+    /** Exclui o arquivo. Depois de publicada a LOA, só o Administrador Geral exclui. */
     public void excluirArquivo(Long id) {
         ArquivoLoa a = arquivo(id);
-        a.getLoa().exigirEmElaboracao();
+        a.getLoa().exigirAlteravel();
         arquivos.delete(a);
     }
 

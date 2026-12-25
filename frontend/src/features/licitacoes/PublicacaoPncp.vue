@@ -2,9 +2,9 @@
 import { useQuasar } from 'quasar'
 import { computed, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
-import { useAcesso } from '../inicio/usuario'
+import { useAcesso, useAdministradorGeral } from '../inicio/usuario'
 import { formatarData } from '../receita/formato'
-import { type Envio, type ResultadoEnvio, textoEnvio, useConferirEnvio, useEnviarPncp, useEnviosPncp, usePreviaPncp, useSituacaoPncp } from './licitacoes'
+import { type Envio, type ResultadoEnvio, textoEnvio, useConferirEnvio, useCorrigirPncp, useEnviarPncp, useEnviosPncp, useExcluirDoPncp, usePreviaPncp, useSituacaoPncp } from './licitacoes'
 
 /** Prévia do que será enviado ao PNCP, botão de envio e histórico. Usado no PCA e no processo. */
 const props = withDefaults(
@@ -20,6 +20,11 @@ const situacao = useSituacaoPncp()
 const enviar = useEnviarPncp(() => props.base)
 const conferir = useConferirEnvio(() => props.base)
 const pode = useAcesso(props.area)
+const geral = useAdministradorGeral()
+const excluir = useExcluirDoPncp(() => props.base)
+const corrigir = useCorrigirPncp(() => props.base)
+const corrigindo = ref(false)
+const processo = computed(() => props.base.startsWith('/licitacoes'))
 const aConferir = computed(() => envios.data.value?.find((e) => e.aConferir) ?? null)
 const recebido = ref<Envio | null>(null)
 const ano = ref<number | null>(null)
@@ -77,6 +82,37 @@ async function gravarConferencia(e: Envio, chegou: boolean) {
     $q.notify({ type: 'positive', message: chegou ? 'Marcado como recebido pelo PNCP.' : 'Liberado para enviar de novo.' })
   } catch (x) {
     erro.value = x instanceof ErroApi ? x.message : 'Não foi possível gravar a conferência.'
+  }
+}
+
+/** Só o Administrador Geral. A API explica a consequência e a tela pede a justificativa. */
+async function excluirPublicacao() {
+  erro.value = null
+  resultado.value = null
+  try {
+    resultado.value = await excluir.mutateAsync('/pncp/exclusao')
+  } catch (e) {
+    erro.value = e instanceof ErroApi ? e.message : 'Não foi possível excluir a publicação.'
+    void envios.refetch()
+  }
+}
+
+function abrirCorrecao() {
+  ano.value = null
+  numero.value = null
+  erro.value = null
+  corrigindo.value = true
+}
+
+async function gravarCorrecao() {
+  erro.value = null
+  try {
+    await corrigir.mutateAsync({ ano: ano.value || null, numero: numero.value || null })
+    corrigindo.value = false
+    resultado.value = null
+    $q.notify({ type: 'positive', message: 'Registro corrigido. Nada foi enviado ao PNCP.' })
+  } catch (e) {
+    erro.value = e instanceof ErroApi ? e.message : 'Não foi possível corrigir o registro.'
   }
 }
 
@@ -138,6 +174,27 @@ function json(texto: string | null) {
       </q-card>
     </q-dialog>
 
+    <q-dialog v-model="corrigindo">
+      <q-card style="width: 460px">
+        <q-card-section>
+          <h3 class="subtitulo">Corrigir o registro do PNCP</h3>
+          <p class="texto-secundario">
+            Acerta só o que o GRP guarda, sem enviar nada. Copie do portal o número da publicação ou deixe em branco se ela não
+            existe mais lá.
+          </p>
+          <div class="q-gutter-y-sm">
+            <q-input v-if="processo" v-model.number="ano" type="number" label="Ano no PNCP" outlined dense />
+            <q-input v-model.number="numero" type="number" label="Número (sequencial) no PNCP" outlined dense />
+          </div>
+          <p v-if="erro" role="alert" class="texto-alerta q-mt-sm q-mb-none">{{ erro }}</p>
+        </q-card-section>
+        <q-card-actions align="right">
+          <q-btn v-close-popup outline color="primary" label="Cancelar" />
+          <q-btn unelevated color="primary" label="Gravar" :loading="corrigir.isPending.value" @click="gravarCorrecao" />
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
+
     <div class="row q-gutter-sm">
       <q-btn outline color="primary" icon="sym_r_preview" label="Ver o que será enviado" @click="verPrevia = true; previa.refetch()" />
       <q-btn
@@ -150,6 +207,19 @@ function json(texto: string | null) {
         :loading="enviar.isPending.value"
         @click="confirmar"
       />
+      <template v-if="geral">
+        <q-btn
+          v-if="publicado"
+          flat
+          color="negative"
+          icon="sym_r_cloud_off"
+          label="Excluir do PNCP"
+          :disable="!!aConferir"
+          :loading="excluir.isPending.value"
+          @click="excluirPublicacao"
+        />
+        <q-btn flat color="primary" icon="sym_r_edit_note" label="Corrigir o registro do PNCP" @click="abrirCorrecao" />
+      </template>
     </div>
 
     <p v-if="erro" role="alert" class="texto-alerta">{{ erro }}</p>

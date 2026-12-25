@@ -101,7 +101,7 @@ class ReceitaFechamentoApiIT {
         // estornada não pode mais ser excluída; as que foram, antes desta regra, também ficam fora dos totais
         enviar(post("/api/v1/arrecadacoes/{id}/exclusao", estornada), "{\"motivo\":\"x\"}")
                 .andExpect(status().isUnprocessableContent())
-                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("já foi estornada")));
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("não pode ser excluída")));
         jdbc.update("""
                 UPDATE receita.arrecadacao SET situacao_anterior_exclusao = situacao, situacao = 'EXCLUIDA',
                        excluido_por = 'x', excluido_em = now(), motivo_exclusao = 'x' WHERE id = ?""", estornada);

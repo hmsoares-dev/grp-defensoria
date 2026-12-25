@@ -229,6 +229,8 @@ export const useEfetivarAlteracao = () =>
   useMutacao(({ id, justificativaFontes = null }: { id: number; justificativaFontes?: string | null }) =>
     postJson<Alteracao>(`/alteracoes-orcamentarias/${id}/efetivacao`, { justificativaFontes }),
   )
+/** Só o Administrador Geral: o crédito efetivado volta a rascunho e sai do saldo das dotações. */
+export const useReabrirAlteracao = () => useMutacao((id: number) => postJson<Alteracao>(`/alteracoes-orcamentarias/${id}/reabertura`, {}))
 export const useIncluirItem = () =>
   useMutacao(({ id, item }: { id: number; item: NovoItem }) => postJson<Alteracao>(`/alteracoes-orcamentarias/${id}/itens`, item))
 export const useAlterarItem = () =>

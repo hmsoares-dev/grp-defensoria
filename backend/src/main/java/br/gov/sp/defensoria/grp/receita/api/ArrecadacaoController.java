@@ -1,5 +1,6 @@
 package br.gov.sp.defensoria.grp.receita.api;
 
+import br.gov.sp.defensoria.grp.comum.Versao;
 import br.gov.sp.defensoria.grp.receita.aplicacao.ArrecadacaoService;
 import br.gov.sp.defensoria.grp.receita.aplicacao.ArrecadacaoService.NovaArrecadacao;
 import br.gov.sp.defensoria.grp.receita.dominio.Arrecadacao;
@@ -37,6 +38,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -117,7 +119,7 @@ class ArrecadacaoController {
                           BigDecimal valorLiquido, TipoDocumento tipoDocumento,
                           String numeroDocumento, String historico, String origem, SituacaoArrecadacao situacao,
                           Instant estornadoEm, String estornadoPor, String motivoEstorno,
-                          Instant criadoEm, String criadoPor) {
+                          Instant criadoEm, String criadoPor, Versao versao) {
         static ArrecadacaoDto de(Arrecadacao a) {
             var ug = a.getUnidadeGestora();
             var n = a.getNatureza();
@@ -128,7 +130,7 @@ class ArrecadacaoController {
                     new Ref(f.getId(), f.getCodigo(), f.getDescricao()),
                     a.getValor(), a.getValorDevolvido(), a.getValorLiquido(), a.getTipoDocumento(), a.getNumeroDocumento(), a.getHistorico(), a.getOrigem(),
                     a.getSituacao(), a.getEstornadoEm(), a.getEstornadoPor(), a.getMotivoEstorno(),
-                    a.getCriadoEm(), a.getCriadoPor());
+                    a.getCriadoEm(), a.getCriadoPor(), Versao.de(a));
         }
     }
 
@@ -156,9 +158,20 @@ class ArrecadacaoController {
     @ResponseStatus(HttpStatus.CREATED)
     @Transactional
     ArrecadacaoDto registrar(@Valid @RequestBody ArrecadacaoRequest r) {
-        return ArrecadacaoDto.de(servico.registrar(new NovaArrecadacao(r.tipo(), r.unidadeGestoraId(), r.dataCredito(),
+        return ArrecadacaoDto.de(servico.registrar(dados(r)));
+    }
+
+    private static NovaArrecadacao dados(ArrecadacaoRequest r) {
+        return new NovaArrecadacao(r.tipo(), r.unidadeGestoraId(), r.dataCredito(),
                 r.competencia(), r.naturezaId(), r.fonteId(), r.valor(), r.tipoDocumento(), r.numeroDocumento(),
-                r.historico(), Boolean.TRUE.equals(r.confirmarRepetida()))));
+                r.historico(), Boolean.TRUE.equals(r.confirmarRepetida()));
+    }
+
+    /** Corrigir receita já lançada: só o Administrador Geral. */
+    @PutMapping("/{id}")
+    @Transactional
+    ArrecadacaoDto alterar(@PathVariable Long id, @Valid @RequestBody ArrecadacaoRequest r) {
+        return ArrecadacaoDto.de(servico.alterar(id, dados(r)));
     }
 
     /** Estorno, restituição ou dedução, no todo ou em parte. */

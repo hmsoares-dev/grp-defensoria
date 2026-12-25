@@ -1,7 +1,9 @@
 package br.gov.sp.defensoria.grp.licitacoes.dominio;
 
 import br.gov.sp.defensoria.grp.comum.EntidadeAuditavel;
+import br.gov.sp.defensoria.grp.comum.Liberacao;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
+import br.gov.sp.defensoria.grp.comum.Trava;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestora;
 import br.gov.sp.defensoria.grp.licitacoes.dominio.Enums.ConclusaoParecer;
 import br.gov.sp.defensoria.grp.licitacoes.dominio.Enums.Forma;
@@ -172,23 +174,45 @@ public class ProcessoContratacao extends EntidadeAuditavel {
         }
     }
 
+    /** Alterar dados: processo encerrado só o Administrador Geral altera; o suspenso precisa ser retomado. */
+    public void exigirAlteravel() {
+        if (!situacao.encerrada()) {
+            exigirEmAndamento();
+            return;
+        }
+        String esta = "O processo " + numeroAno() + " já foi encerrado (" + situacao.name().toLowerCase() + ")";
+        Liberacao.exigir(Trava.LICITACAO_ENCERRADA, Trava.LICITACAO_ENCERRADA.area(), esta + " e não pode ser alterado.",
+                esta + ". A mudança vale no processo já encerrado, que continua encerrado."
+                        + (publicado() ? " O PNCP só fica sabendo quando as alterações forem enviadas na aba PNCP." : ""));
+    }
+
     /** Itens, ETP, TR e pesquisa de preços só mudam na fase preparatória. */
     public void exigirPreparatoria() {
-        exigirEmAndamento();
-        if (fase != Fase.PREPARATORIA) {
-            throw new RegraNegocioException("O processo já saiu da fase preparatória: itens, ETP, TR e pesquisa de preços não mudam mais.");
+        exigirAlteravel();
+        if (fase != Fase.PREPARATORIA && !situacao.encerrada()) {
+            Liberacao.exigir(Trava.LICITACAO_FORA_DA_PREPARATORIA, Trava.LICITACAO_FORA_DA_PREPARATORIA.area(),
+                    "O processo já saiu da fase preparatória: itens, ETP, TR e pesquisa de preços não mudam mais.",
+                    "O processo já saiu da fase preparatória. A mudança em itens, ETP, TR ou preços vale para um "
+                            + "processo já divulgado.");
         }
     }
 
     public void alterar(Dados d) {
-        exigirEmAndamento();
+        exigirAlteravel();
         String pa = Textos.obrigatorio(d.processoAdministrativo(), 30, "O número do processo administrativo");
         if (!PROCESSO.matcher(pa).matches()) {
             throw new RegraNegocioException("Processo administrativo no formato AAAA/NNNNNNN (ex.: 2026/0014587).");
         }
         Forma novaForma = Textos.exigir(d.forma(), "A forma de contratação");
         if (forma != null && novaForma != forma && fase != Fase.PREPARATORIA) {
-            throw new RegraNegocioException("A forma de contratação só muda na fase preparatória.");
+            if (fase != Fase.ENCERRADA && !Fase.sequencia(novaForma).contains(fase)) {
+                throw new RegraNegocioException("A fase atual não existe na nova forma de contratação. Volte a fase antes de trocar a forma.");
+            }
+            if (!situacao.encerrada()) {
+                Liberacao.exigir(Trava.LICITACAO_FORA_DA_PREPARATORIA, Trava.LICITACAO_FORA_DA_PREPARATORIA.area(),
+                        "A forma de contratação só muda na fase preparatória.",
+                        "O processo já saiu da fase preparatória. A forma de contratação muda em um processo já divulgado.");
+            }
         }
         this.processoAdministrativo = pa;
         this.forma = novaForma;
@@ -234,7 +258,7 @@ public class ProcessoContratacao extends EntidadeAuditavel {
     }
 
     public void alterarPreparatoria(DadosPreparatoria d, LocalDate hoje) {
-        exigirEmAndamento();
+        exigirAlteravel();
         this.parecerJuridicoData = d.parecerJuridicoData();
         if (parecerJuridicoData != null && parecerJuridicoData.isAfter(hoje)) {
             throw new RegraNegocioException("A data do parecer jurídico não pode ser futura.");
@@ -276,17 +300,38 @@ public class ProcessoContratacao extends EntidadeAuditavel {
         this.fase = nova;
     }
 
-    /** Volta uma fase (ex.: recurso que anula o julgamento). Nunca volta para a preparatória depois de publicado. */
+    /**
+     * Volta uma fase (ex.: recurso que anula o julgamento). Só o Administrador Geral volta para a preparatória depois
+     * de publicado ou volta um processo encerrado, que com isso é reaberto.
+     */
     public void voltar(Fase anterior) {
-        exigirEmAndamento();
+        boolean encerrado = situacao.encerrada();
+        if (!encerrado) {
+            exigirEmAndamento();
+        }
         List<Fase> seq = Fase.sequencia(forma);
-        if (anterior == null || seq.indexOf(anterior) < 0 || seq.indexOf(anterior) >= seq.indexOf(fase)) {
+        if (anterior == null || seq.indexOf(anterior) < 0 || !encerrado && seq.indexOf(anterior) >= seq.indexOf(fase)) {
             throw new RegraNegocioException("Escolha uma fase anterior à atual.");
         }
+        if (encerrado) {
+            String esta = "O processo " + numeroAno() + " já foi encerrado (" + situacao.name().toLowerCase() + ")";
+            Liberacao.exigir(Trava.LICITACAO_ENCERRADA, Trava.LICITACAO_ENCERRADA.area(), esta + " e não pode ser reaberto.",
+                    esta + ". Ele será reaberto na fase “" + anterior.nome(forma) + "” e volta a ficar em andamento. O "
+                            + "resultado dos itens continua como está até ser alterado.");
+        }
         if (anterior == Fase.PREPARATORIA && pncpSequencial != null) {
-            throw new RegraNegocioException("A contratação já foi publicada no PNCP: não volta para a fase preparatória.");
+            Liberacao.exigir(Trava.PNCP_PUBLICADO, Trava.PNCP_PUBLICADO.area(),
+                    "A contratação já foi publicada no PNCP: não volta para a fase preparatória.",
+                    "A contratação já foi publicada no PNCP e continua lá. O GRP só volta a enviar alterações depois que o "
+                            + "processo sair de novo da fase preparatória.");
         }
         this.fase = anterior;
+        if (encerrado) {
+            this.situacao = SituacaoProcesso.EM_ANDAMENTO;
+            this.motivoSituacao = null;
+            this.dataHomologacao = null;
+            marcarPendente();
+        }
     }
 
     public void suspender(String motivo) {
@@ -344,6 +389,14 @@ public class ProcessoContratacao extends EntidadeAuditavel {
         this.pncpAno = (short) anoPncp;
         this.pncpSequencial = sequencial;
         this.pncpEnviadoEm = Instant.now();
+        this.pncpPendente = false;
+    }
+
+    /** A publicação não existe mais no PNCP: a próxima publica tudo de novo. */
+    public void retiradoDoPncp() {
+        this.pncpAno = null;
+        this.pncpSequencial = null;
+        this.pncpEnviadoEm = null;
         this.pncpPendente = false;
     }
 

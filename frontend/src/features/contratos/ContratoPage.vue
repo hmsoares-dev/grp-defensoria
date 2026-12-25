@@ -13,6 +13,7 @@ import AbaSancoes from './AbaSancoes.vue'
 import { useResumoFiscalizacao } from './fiscalizacao'
 import { useAta, useVincularContrato } from '../atas/atas'
 import { type Contrato, type DadosContrato, SITUACOES_CONTRATO, useContrato } from './contratos'
+import BotaoExcluirOrigem from './BotaoExcluirOrigem.vue'
 import FormularioContrato from './FormularioContrato.vue'
 import SeloVencimento from './SeloVencimento.vue'
 
@@ -72,9 +73,12 @@ if (router.currentRoute.value.query.salvo === '1') {
     <header>
       <q-btn flat dense no-caps color="primary" icon="sym_r_arrow_back" label="Voltar para a pesquisa" to="/contratos" />
       <p class="sobretitulo q-mt-sm">Contratos</p>
-      <h1 class="titulo-pagina">
-        {{ id ? (contrato ? `Contrato ${contrato.numeroFormatado}` : 'Contrato') : 'Novo contrato' }}
-      </h1>
+      <div class="row items-center justify-between">
+        <h1 class="titulo-pagina">
+          {{ id ? (contrato ? `Contrato ${contrato.numeroFormatado}` : 'Contrato') : 'Novo contrato' }}
+        </h1>
+        <BotaoExcluirOrigem v-if="contrato" :base="`/contratos/${contrato.id}`" rotulo="Excluir contrato" lista="/contratos" />
+      </div>
     </header>
 
     <p v-if="id && consulta.isPending.value" class="texto-secundario">Carregando…</p>

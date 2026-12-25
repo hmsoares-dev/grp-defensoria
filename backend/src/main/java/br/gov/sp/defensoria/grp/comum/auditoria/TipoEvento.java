@@ -7,7 +7,9 @@ public enum TipoEvento {
     ESTORNO("Estorno"),
     EXCLUSAO_LOGICA("Exclusão lógica"),
     EXCLUSAO("Exclusão definitiva"),
-    ACESSO("Mudança de perfil ou acesso");
+    ACESSO("Mudança de perfil ou acesso"),
+    /** O Administrador Geral passou por cima de uma trava do GRP. */
+    LIBERACAO("Liberação do Administrador Geral");
 
     private final String nome;
 

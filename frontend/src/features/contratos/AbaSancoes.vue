@@ -2,7 +2,7 @@
 import { useQuasar } from 'quasar'
 import { computed, reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
-import { useAcesso } from '../inicio/usuario'
+import { useAcesso, useAdministradorGeral } from '../inicio/usuario'
 import { formatarData, formatarMoeda, hojeIso, lerValor } from '../receita/formato'
 import { type Contrato, MASCARA_PROCESSO, PADRAO_PROCESSO } from './contratos'
 import {
@@ -26,6 +26,7 @@ import {
 const props = defineProps<{ contrato: Contrato }>()
 const $q = useQuasar()
 const { editar: podeEditar, completo: podeExcluir } = useAcesso('contratos')
+const geral = useAdministradorGeral()
 
 const lista = useProcessos(() => props.contrato.id)
 const ocorrencias = useOcorrencias(() => props.contrato.id)
@@ -225,7 +226,7 @@ function etapas(p: Processo) {
           <div class="col-auto acoes">
             <q-btn v-if="podeEditar" flat dense no-caps color="primary" icon="sym_r_edit" label="Atualizar" @click="abrir(p)" />
             <q-btn
-              v-if="podeExcluir && !p.decisao"
+              v-if="podeExcluir && (geral || !p.decisao)"
               flat
               dense
               no-caps

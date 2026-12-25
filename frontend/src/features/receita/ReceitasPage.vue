@@ -2,7 +2,8 @@
 import { colunasOrdenaveis } from '../../componentes/ordenacao'
 import { computed, reactive, ref } from 'vue'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
-import { useAcesso } from '../inicio/usuario'
+import { useAcesso, useAdministradorGeral } from '../inicio/usuario'
+import DialogoAlteracao from './DialogoAlteracao.vue'
 import DialogoExclusao from './DialogoExclusao.vue'
 import DialogoMovimento from './DialogoMovimento.vue'
 import {
@@ -49,11 +50,14 @@ const lista = ref<'receitas' | 'movimentos'>('receitas')
 const movimentando = ref<Arrecadacao | null>(null)
 const registrado = ref<string | null>(null)
 const excluindo = ref<Arrecadacao | null>(null)
+const alterando = ref<Arrecadacao | null>(null)
+const alteradaAgora = ref(false)
 const excluidaAgora = ref(false)
 /** Quem só consulta não vê os botões de incluir e estornar. */
 const podeEditar = useAcesso('receita').editar
 /** Excluir lançamento é a tarefa "Exclusão de lançamentos" do perfil de acesso. */
 const podeExcluirLancamento = useAcesso('receita.exclusao').completo
+const geral = useAdministradorGeral()
 
 const unidades = useUnidadesGestoras()
 const naturezas = useNaturezas()
@@ -134,6 +138,7 @@ const colunasSaidas = colunasOrdenaveis([
     </header>
 
     <p v-if="salvo && !registrado" role="status" class="aviso"><q-icon name="sym_r_check_circle" class="icone-interface" />Receita salva.</p>
+    <p v-if="alteradaAgora" role="status" class="aviso"><q-icon name="sym_r_check_circle" class="icone-interface" />Receita alterada.</p>
     <p v-if="excluidaAgora" role="status" class="aviso">
       <q-icon name="sym_r_check_circle" class="icone-interface" />Lançamento excluído. Ele continua no
       <router-link to="/receitas/exclusoes">Histórico de exclusões</router-link>.
@@ -279,6 +284,18 @@ const colunasSaidas = colunasOrdenaveis([
             <q-td :title="a.motivoEstorno ? `Motivo: ${a.motivoEstorno}` : undefined">{{ SITUACOES[a.situacao] }}</q-td>
             <q-td class="text-right text-no-wrap">
               <q-btn
+                v-if="geral && a.situacao !== 'ESTORNADA'"
+                flat
+                dense
+                round
+                color="primary"
+                icon="sym_r_edit"
+                aria-label="Alterar"
+                @click="alterando = a"
+              >
+                <q-tooltip>Alterar</q-tooltip>
+              </q-btn>
+              <q-btn
                 v-if="(podeEditar && a.valorLiquido > 0) || a.valorDevolvido > 0"
                 flat
                 dense
@@ -291,7 +308,7 @@ const colunasSaidas = colunasOrdenaveis([
                 <q-tooltip>{{ podeEditar && a.valorLiquido > 0 ? 'Estornar, restituir ou deduzir' : 'Histórico' }}</q-tooltip>
               </q-btn>
               <q-btn
-                v-if="podeExcluirLancamento && a.valorDevolvido === 0"
+                v-if="podeExcluirLancamento && (geral || a.valorDevolvido === 0)"
                 flat
                 dense
                 round
@@ -318,6 +335,7 @@ const colunasSaidas = colunasOrdenaveis([
       @fechar="movimentando = null"
       @registrado="registrado = $event"
     />
+    <DialogoAlteracao :receita="alterando" @fechar="alterando = null" @alterada="alteradaAgora = true" />
     <DialogoExclusao :receita="excluindo" @fechar="excluindo = null" @excluida="excluidaAgora = true" />
   </section>
 </template>

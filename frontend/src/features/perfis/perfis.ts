@@ -22,6 +22,8 @@ export interface Perfil {
   codigo: string | null
   /** Administrador: acesso completo a tudo; não pode ser alterado nem excluído. */
   acessoTotal: boolean
+  /** Administrador Geral: acesso total e liberação de regras; só outro Administrador Geral dá ou tira este perfil. */
+  administradorGeral?: boolean
   acessos: Record<string, Nivel>
   /** Quantos usuários têm este perfil. */
   usuarios: number

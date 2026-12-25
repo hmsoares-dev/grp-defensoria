@@ -2,12 +2,17 @@ package br.gov.sp.defensoria.grp.orcamento.aplicacao;
 
 import br.gov.sp.defensoria.grp.comum.RecursoNaoEncontradoException;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
+import br.gov.sp.defensoria.grp.comum.TravaDeSaldo;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestora;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestoraRepository;
+import br.gov.sp.defensoria.grp.orcamento.ExecucaoDaDespesa;
+import br.gov.sp.defensoria.grp.orcamento.dominio.AlteracaoOrcamentaria;
 import br.gov.sp.defensoria.grp.orcamento.dominio.ClassificacaoDespesa;
 import br.gov.sp.defensoria.grp.orcamento.dominio.DotacaoInicial;
 import br.gov.sp.defensoria.grp.orcamento.dominio.Loa;
+import br.gov.sp.defensoria.grp.orcamento.dominio.SituacaoLoa;
 import br.gov.sp.defensoria.grp.orcamento.dominio.TipoClassificacaoDespesa;
+import br.gov.sp.defensoria.grp.orcamento.infra.AlteracaoOrcamentariaRepository;
 import br.gov.sp.defensoria.grp.orcamento.infra.ClassificacaoDespesaRepository;
 import br.gov.sp.defensoria.grp.orcamento.infra.DotacaoInicialRepository;
 import br.gov.sp.defensoria.grp.orcamento.infra.LoaRepository;
@@ -41,17 +46,27 @@ public class OrcamentoService {
     private final ClassificacaoDespesaRepository classificacoes;
     private final UnidadeGestoraRepository unidades;
     private final ReceitaParaOrcamento receita;
+    private final AlteracaoOrcamentariaRepository alteracoes;
+    private final SaldoDotacoesService saldos;
+    private final ExecucaoDaDespesa execucao;
+    private final TravaDeSaldo trava;
     private final AuditorAware<String> auditor;
     private final Clock relogio = Clock.systemDefaultZone();
 
     public OrcamentoService(LoaRepository loas, DotacaoInicialRepository dotacoes,
                             ClassificacaoDespesaRepository classificacoes, UnidadeGestoraRepository unidades,
-                            ReceitaParaOrcamento receita, AuditorAware<String> auditor) {
+                            ReceitaParaOrcamento receita, AlteracaoOrcamentariaRepository alteracoes,
+                            SaldoDotacoesService saldos, ExecucaoDaDespesa execucao, TravaDeSaldo trava,
+                            AuditorAware<String> auditor) {
         this.loas = loas;
         this.dotacoes = dotacoes;
         this.classificacoes = classificacoes;
         this.unidades = unidades;
         this.receita = receita;
+        this.alteracoes = alteracoes;
+        this.saldos = saldos;
+        this.execucao = execucao;
+        this.trava = trava;
         this.auditor = auditor;
     }
 
@@ -142,7 +157,7 @@ public class OrcamentoService {
 
     public DotacaoComFonte incluirDotacao(int exercicio, NovaDotacao n) {
         Loa loa = loa(exercicio);
-        loa.exigirEmElaboracao();
+        loa.exigirAlteravel();
         UnidadeGestora ug = unidades.findById(n.unidadeGestoraId())
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Unidade Gestora não encontrada."));
         if (!ug.disponivelEm(UnidadeGestora.UsoModulo.ORCAMENTO)) {
@@ -163,15 +178,41 @@ public class OrcamentoService {
     }
 
     public DotacaoComFonte alterarValor(Long dotacaoId, BigDecimal valor) {
+        trava.travar(DotacaoInicial.TABELA, dotacaoId);
         DotacaoInicial d = dotacao(dotacaoId);
+        exigirDaLei(d);
+        BigDecimal anterior = d.getValor();
         d.alterarValor(valor);
+        if (d.getLoa().getSituacao() == SituacaoLoa.PUBLICADA && valor.compareTo(anterior) < 0) {
+            dotacoes.flush();
+            BigDecimal disponivel = saldos.valores(List.of(d)).get(dotacaoId).disponivel();
+            if (disponivel.signum() < 0) {
+                throw new RegraNegocioException("Esta dotação já tem empenhos ou reduções: o valor não pode ficar menor que "
+                        + AlteracaoOrcamentaria.moeda(valor.subtract(disponivel)) + ".");
+            }
+        }
         return new DotacaoComFonte(d, receita.fonte(d.getFonteId()).orElse(null));
     }
 
     public void excluirDotacao(Long dotacaoId) {
+        trava.travar(DotacaoInicial.TABELA, dotacaoId);
         DotacaoInicial d = dotacao(dotacaoId);
-        d.getLoa().exigirEmElaboracao();
+        exigirDaLei(d);
+        d.getLoa().exigirAlteravel();
+        if (!execucao.empenhosDaDotacao(dotacaoId).isEmpty()) {
+            throw new RegraNegocioException("Esta dotação tem empenho. Exclua os empenhos ou mude a dotação deles antes.");
+        }
+        if (alteracoes.existeItemNaDotacao(dotacaoId)) {
+            throw new RegraNegocioException("Esta dotação está em crédito adicional ou remanejamento. Retire-a de lá antes.");
+        }
         dotacoes.delete(d);
+    }
+
+    private static void exigirDaLei(DotacaoInicial d) {
+        if (d.getAlteracao() != null) {
+            throw new RegraNegocioException("Esta dotação foi criada pela alteração orçamentária "
+                    + d.getAlteracao().identificacao() + ": mude por lá.");
+        }
     }
 
     private DotacaoInicial dotacao(Long id) {

@@ -1,8 +1,10 @@
 package br.gov.sp.defensoria.grp.receita.aplicacao;
 
 import br.gov.sp.defensoria.grp.comum.ConfirmacaoNecessariaException;
+import br.gov.sp.defensoria.grp.comum.Liberacao;
 import br.gov.sp.defensoria.grp.comum.RecursoNaoEncontradoException;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
+import br.gov.sp.defensoria.grp.comum.Trava;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestora;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestoraRepository;
 import br.gov.sp.defensoria.grp.comum.regras.RegraSistema;
@@ -28,6 +30,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Objects;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -72,14 +75,30 @@ public class ArrecadacaoService {
     }
 
     public Arrecadacao registrar(NovaArrecadacao n) {
+        return gravar(null, n);
+    }
+
+    /** Altera a receita já lançada: só o Administrador Geral, com justificativa. Quem não é estorna e lança de novo. */
+    public Arrecadacao alterar(Long id, NovaArrecadacao n) {
+        Arrecadacao a = buscarParaAlterar(id);
+        Liberacao.exigir(Trava.RECEITA_LANCADA, Trava.RECEITA_LANCADA.area(),
+                "Receita já lançada não pode ser alterada. Estorne e lance de novo.",
+                "Esta receita já foi lançada. Os totais mudam para o valor, o mês e a classificação novos, e os dados antigos "
+                        + "ficam na Auditoria.");
+        exigirMesesAbertos(a);
+        return gravar(a, n);
+    }
+
+    /** Confere e grava: inclui quando não há receita atual, altera quando há. O que não mudou pode estar desativado. */
+    private Arrecadacao gravar(Arrecadacao atual, NovaArrecadacao n) {
         UnidadeGestora ug = unidades.findById(n.unidadeGestoraId())
-                .filter(u -> u.disponivelEm(UnidadeGestora.UsoModulo.RECEITA))
+                .filter(u -> u.disponivelEm(UnidadeGestora.UsoModulo.RECEITA) || atual != null && u.getId().equals(atual.getUnidadeGestora().getId()))
                 .orElseThrow(() -> new RegraNegocioException(
                         "Unidade Gestora inexistente, inativa ou não liberada para o módulo Receita."));
         boolean transferencia = n.tipo() == TipoLancamento.TRANSFERENCIA_TESOURO;
         NaturezaReceita natureza = transferencia ? null : naturezaDa(n);
         FonteRecurso fonte = fontes.findById(n.fonteId())
-                .filter(FonteRecurso::isAtiva)
+                .filter(f -> f.isAtiva() || atual != null && f.getId().equals(atual.getFonte().getId()))
                 .orElseThrow(() -> new RegraNegocioException("Fonte de recurso inexistente ou inativa."));
 
         if (n.dataCredito().isAfter(LocalDate.now(relogio))) {
@@ -99,11 +118,14 @@ public class ArrecadacaoService {
         }
 
         String numero = n.numeroDocumento() == null || n.numeroDocumento().isBlank() ? null : n.numeroDocumento().trim();
-        if (numero != null && arrecadacoes.existsByUnidadeGestoraIdAndExercicioAndTipoDocumentoAndNumeroDocumentoAndSituacaoIn(
+        boolean mesmoDocumento = atual != null && atual.getUnidadeGestora().getId().equals(ug.getId())
+                && atual.getExercicio() == ano && atual.getTipoDocumento() == n.tipoDocumento()
+                && Objects.equals(atual.getNumeroDocumento(), numero);
+        if (numero != null && !mesmoDocumento && arrecadacoes.existsByUnidadeGestoraIdAndExercicioAndTipoDocumentoAndNumeroDocumentoAndSituacaoIn(
                 ug.getId(), (short) ano, n.tipoDocumento(), numero, SituacaoArrecadacao.VALIDAS)) {
             throw new RegraNegocioException("Já existe " + (transferencia ? "transferência lançada" : "receita lançada") + " nesta UG com o documento " + numero + " em " + ano + ".");
         }
-        if (!n.confirmarRepetida()) {
+        if (atual == null && !n.confirmarRepetida()) {
             trava.lancamentosDoDia(ug.getId(), n.dataCredito());
             if (arrecadacoes.existeParecida(ug.getId(), n.dataCredito(), transferencia ? null : natureza.getId(), fonte.getId(), n.valor(),
                     numero != null, SituacaoArrecadacao.VALIDAS)) {
@@ -114,6 +136,11 @@ public class ArrecadacaoService {
         }
 
         String historico = n.historico() == null || n.historico().isBlank() ? null : n.historico().trim();
+        if (atual != null) {
+            atual.alterar(ug, n.dataCredito(), competencia, natureza, fonte, n.valor(), n.tipoDocumento(), numero, historico,
+                    movimentos.findAllByArrecadacaoIdOrderByDataAscIdAsc(atual.getId()));
+            return atual;
+        }
         return arrecadacoes.save(new Arrecadacao(ug, n.dataCredito(), competencia, natureza, fonte,
                 n.valor(), n.tipoDocumento(), numero, historico));
     }
@@ -165,7 +192,7 @@ public class ArrecadacaoService {
     /** Exclusão lógica, só em mês aberto (a permissão é conferida na segurança da API). */
     public Arrecadacao excluir(Long id, String motivo, String usuario) {
         Arrecadacao a = buscarParaAlterar(id);
-        exigirMesAberto(a.getExercicio(), a.getCompetencia());
+        exigirMesesAbertos(a);
         a.excluir(motivo, usuario, Instant.now(relogio));
         return a;
     }
@@ -184,12 +211,22 @@ public class ArrecadacaoService {
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Receita " + id + " não encontrada."));
     }
 
-    /** Mês fechado não recebe lançamento, estorno nem exclusão. A trava impede que ele seja fechado durante a gravação. */
+    /** Mudar ou excluir a receita mexe no mês dela e nos meses em que contam os estornos, restituições e deduções. */
+    private void exigirMesesAbertos(Arrecadacao a) {
+        exigirMesAberto(a.getExercicio(), a.getCompetencia());
+        movimentos.findAllByArrecadacaoIdOrderByDataAscIdAsc(a.getId()).stream()
+                .filter(MovimentoReceita::isDiminuiReceita)
+                .forEach(m -> exigirMesAberto(m.getExercicio(), m.getCompetencia()));
+    }
+
+    /** Mês fechado não recebe lançamento, estorno nem exclusão, a não ser do Administrador Geral. A trava impede que ele seja fechado durante a gravação. */
     private void exigirMesAberto(int exercicio, int competencia) {
         trava.paraGravar(exercicio);
         if (meses.mesesFechados(exercicio).contains(competencia)) {
-            throw new RegraNegocioException("O mês de " + ValoresMensais.MESES.get(competencia - 1) + " de " + exercicio
-                    + " está fechado. Para mudar, o mês precisa ser reaberto em Fechamento de meses.");
+            String mes = "O mês de " + ValoresMensais.MESES.get(competencia - 1) + " de " + exercicio + " está fechado. ";
+            Liberacao.exigir(Trava.MES_FECHADO, Trava.MES_FECHADO.area(),
+                    mes + "Para mudar, o mês precisa ser reaberto em Fechamento de meses.",
+                    mes + "Os totais dele mudam e o mês continua fechado.");
         }
     }
 }

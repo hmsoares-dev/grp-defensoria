@@ -237,6 +237,13 @@ class ExecucaoOrcamentariaController {
         return dto(alteracoes.efetivar(id, r == null ? null : r.justificativaFontes()), true);
     }
 
+    /** Só o Administrador Geral, com justificativa. */
+    @PostMapping("/alteracoes-orcamentarias/{id}/reabertura")
+    @Transactional
+    AlteracaoDto reabrir(@PathVariable Long id) {
+        return dto(alteracoes.reabrir(id), true);
+    }
+
     /** Justificativa pedida só quando a alteração troca a fonte de recurso. */
     record EfetivacaoRequest(String justificativaFontes) {
     }

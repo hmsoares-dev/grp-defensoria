@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { renderizar, respostaAdministrador } from '../../test/renderizar'
+import { renderizar, respostaAdministrador, usuarioTeste } from '../../test/renderizar'
 import PrevisoesPage from './PrevisoesPage.vue'
 
 const ref = (id: number, codigo: string) => ({ id, codigo, descricao: `DESC ${codigo}` })
@@ -84,5 +84,31 @@ describe('PrevisoesPage', () => {
       })
     })
     expect(await within(dialogo).findByText('Revisão registrada.')).toBeInTheDocument()
+  })
+
+  it('só o Administrador Geral vê e usa Excluir previsão', async () => {
+    let geral = false
+    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+      const u = String(url)
+      if (u.endsWith('/usuario-atual')) return new Response(JSON.stringify(usuarioTeste('ADMINISTRADOR', 'a', { administradorGeral: geral })))
+      if (u.startsWith('/api/v1/previsoes-receita?')) {
+        return new Response(JSON.stringify({ itens: [previsao], totalInicial: 100000, totalAtual: 120000 }))
+      }
+      if (u === '/api/v1/previsoes-receita/5') {
+        return init?.method === 'DELETE' ? new Response(null, { status: 204 }) : new Response(JSON.stringify({ previsao, revisoes: [revisao] }))
+      }
+      return new Response('[]')
+    })
+    const comum = await renderizar(PrevisoesPage, { rota: '/previsoes' })
+    await fireEvent.click(await screen.findByRole('button', { name: /Histórico e revisões/ }))
+    expect(await screen.findByRole('button', { name: /Registrar revisão/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Excluir previsão/ })).not.toBeInTheDocument()
+    comum.unmount()
+
+    geral = true
+    await renderizar(PrevisoesPage, { rota: '/previsoes' })
+    await fireEvent.click(await screen.findByRole('button', { name: /Histórico e revisões/ }))
+    await fireEvent.click(await screen.findByRole('button', { name: /Excluir previsão/ }))
+    await waitFor(() => expect(fetch.mock.calls.some(([, i]) => i?.method === 'DELETE')).toBe(true))
   })
 })

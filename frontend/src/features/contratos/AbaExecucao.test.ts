@@ -188,4 +188,47 @@ describe('AbaExecucao', () => {
       corpo: { numero: null, data: '2026-03-05', motivo: 'Posto encerrado', meses: { '2': 5000 } },
     })
   })
+
+  it('documento com movimento: só o Administrador Geral altera, exclui e paga sem ateste', async () => {
+    const comMovimento = { ...empenho, movimentos: [{ id: 1, tipo: 'ANULACAO', numero: null, data: '2026-02-01', valor: 10, motivo: 'x', meses: { '1': 10 }, criadoEm: '2026-02-01T10:00:00Z', criadoPor: 'op' }] }
+    const posts: { url: string; corpo: unknown }[] = []
+    const simular = (geral: boolean) =>
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+        const u = String(url)
+        if (init?.method === 'POST') {
+          posts.push({ url: u, corpo: JSON.parse(String(init.body)) })
+          return new Response(JSON.stringify({ id: 99 }), { status: 201 })
+        }
+        if (u.includes('/execucao')) return new Response(JSON.stringify({ ...execucao, empenhos: [comMovimento], programacoes: [{ ...execucao.programacoes[0], pago: 0 }] }))
+        if (u.includes('usuario-atual')) return new Response(JSON.stringify(usuarioTeste('ADMINISTRADOR', 'adm', { administradorGeral: geral })))
+        return new Response('[]')
+      })
+    simular(false)
+    const comum = await renderizar(AbaExecucao, { props: { contrato } })
+    expect(await screen.findByText('2026NE00012')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('button', { name: /Anular/ })).toBeInTheDocument())
+    expect(screen.queryByRole('button', { name: 'Excluir 2026NE00012' })).not.toBeInTheDocument()
+    comum.unmount()
+
+    simular(true)
+    await renderizar(AbaExecucao, { props: { contrato } })
+    expect(await screen.findByRole('button', { name: 'Excluir 2026NE00012' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Alterar 2026NE00012' })).toBeInTheDocument()
+
+    await fireEvent.click(screen.getByRole('tab', { name: /Pagamentos/ }))
+    await fireEvent.click(await screen.findByRole('button', { name: /Incluir pagamento/ }))
+    const dialogo = await screen.findByRole('dialog', { name: /Incluir pagamento/ })
+    const campo = within(dialogo).getByLabelText(/Programação de desembolso/) as HTMLInputElement
+    campo.focus()
+    await fireEvent.focus(campo)
+    await fireEvent.update(campo, '2026PD')
+    await fireEvent.click(await screen.findByRole('option', { name: /2026PD00056/ }))
+    await fireEvent.click(within(dialogo).getByRole('checkbox', { name: /Pagar sem ateste/ }))
+    await fireEvent.update(within(dialogo).getByLabelText('Número *'), 'NF 5')
+    await fireEvent.update(within(dialogo).getByLabelText(/Valor do documento/), '100,00')
+    await fireEvent.update(within(dialogo).getByLabelText('Pagamento *'), '2026-02-10')
+    await fireEvent.click(within(dialogo).getByRole('button', { name: 'Salvar' }))
+    await waitFor(() => expect(posts).toHaveLength(1))
+    expect(posts[0]!.corpo).toMatchObject({ atesteId: null, tipoDocumento: 'NOTA_FISCAL', numeroDocumento: 'NF 5', valorDocumento: 100 })
+  })
 })

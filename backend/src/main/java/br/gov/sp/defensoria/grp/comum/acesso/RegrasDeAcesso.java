@@ -140,7 +140,7 @@ public class RegrasDeAcesso implements AuthorizationManager<RequestAuthorization
 
             // Orçamento
             regra(POST, fixo(EDICAO, ORCAMENTO_PUBLICACAO), "/api/v1/loas/*/publicacao",
-                    "/api/v1/alteracoes-orcamentarias/*/efetivacao"),
+                    "/api/v1/alteracoes-orcamentarias/*/efetivacao", "/api/v1/alteracoes-orcamentarias/*/reabertura"),
             regra(GET, modulo(ORCAMENTO), "/api/v1/importacao-propostas/modelo-planilha"),
             regra(QUALQUER, modulo(ORCAMENTO_IMPORTACAO), "/api/v1/importacao-loa/**", "/api/v1/importacao-propostas/**"),
             regra(QUALQUER, modulo(List.of(ORCAMENTO), USAM_ORCAMENTO), "/api/v1/loas/**", "/api/v1/dotacoes/**",

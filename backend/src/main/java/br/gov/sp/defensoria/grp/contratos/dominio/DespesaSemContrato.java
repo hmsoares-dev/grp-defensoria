@@ -1,8 +1,11 @@
 package br.gov.sp.defensoria.grp.contratos.dominio;
 
 import br.gov.sp.defensoria.grp.comum.EntidadeAuditavel;
+import br.gov.sp.defensoria.grp.comum.Liberacao;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
+import br.gov.sp.defensoria.grp.comum.Trava;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestora;
+import br.gov.sp.defensoria.grp.comum.acesso.Area;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -105,7 +108,8 @@ public class DespesaSemContrato extends EntidadeAuditavel implements ProcessoFin
     @Override
     public void exigirAbertoParaEmpenho() {
         if (situacao == SituacaoDespesa.ENCERRADA) {
-            throw new RegraNegocioException("Despesa encerrada não recebe empenho.");
+            String recusa = "Despesa encerrada não recebe empenho.";
+            Liberacao.exigir(Trava.CONTRATO_ENCERRADO, Area.DESPESAS, recusa, recusa);
         }
     }
 

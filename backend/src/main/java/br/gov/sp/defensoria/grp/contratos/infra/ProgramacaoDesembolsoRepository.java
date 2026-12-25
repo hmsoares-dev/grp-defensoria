@@ -22,8 +22,6 @@ public interface ProgramacaoDesembolsoRepository extends JpaRepository<Programac
 
     List<ProgramacaoDesembolso> findAllByNotaLancamentoId(Long notaLancamentoId);
 
-    boolean existsByNotaLancamentoId(Long notaLancamentoId);
-
     @Query("""
             SELECT COUNT(p) > 0 FROM ProgramacaoDesembolso p
             WHERE p.notaLancamento.empenho.unidadeGestora.id = :ug AND p.ano = :ano AND p.numero = :numero

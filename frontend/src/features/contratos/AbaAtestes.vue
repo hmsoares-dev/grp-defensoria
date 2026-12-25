@@ -3,7 +3,7 @@ import { colunasOrdenaveis } from '../../componentes/ordenacao'
 import { useQuasar } from 'quasar'
 import { computed, reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
-import { useAcesso } from '../inicio/usuario'
+import { useAcesso, useAdministradorGeral } from '../inicio/usuario'
 import { formatarData, formatarMoeda, hojeIso, lerValor } from '../receita/formato'
 import { useResponsaveis } from './contratos'
 import { TIPOS_DOCUMENTO_PAGAMENTO, type TipoDocumentoPagamento, useExecucao } from './execucao'
@@ -28,6 +28,7 @@ import {
 const props = defineProps<{ contratoId: number }>()
 const $q = useQuasar()
 const { editar: podeEditar, completo: podeCompleto } = useAcesso('contratos')
+const geral = useAdministradorGeral()
 /** Administrador e Direção do Departamento de Contratos atestam sem estar designados. */
 const { editar: podeSemDesignacao } = useAcesso('contratos.direcao-fiscalizacao')
 
@@ -239,11 +240,15 @@ function confirmarReabertura(a: Ateste) {
 
 function confirmarExclusao(a: Ateste) {
   $q.dialog({
-    title: 'Excluir rascunho?',
+    title: a.situacao === 'ATESTADO' ? 'Excluir ateste?' : 'Excluir rascunho?',
     message: `O ateste de ${a.numeroDocumento} (${formatarCompetencia(a.competencia)}) será excluído.`,
     cancel: { label: 'Cancelar', outline: true, color: 'primary' },
     ok: { label: 'Excluir', unelevated: true, color: 'negative' },
-  }).onOk(() => excluir.mutate(a.id))
+  }).onOk(() =>
+    excluir.mutate(a.id, {
+      onError: (err) => $q.notify({ type: 'negative', message: err instanceof ErroApi ? err.message : 'Não foi possível excluir.' }),
+    }),
+  )
 }
 
 const colunas = colunasOrdenaveis([
@@ -327,7 +332,7 @@ const colunas = colunasOrdenaveis([
               <q-btn flat dense no-caps color="primary" icon="sym_r_task_alt" label="Atestar" @click="executar(a, 'atestado')" />
             </template>
             <q-btn
-              v-if="a.situacao === 'RASCUNHO' && podeCompleto"
+              v-if="(a.situacao === 'RASCUNHO' && podeCompleto) || geral"
               flat
               dense
               no-caps
@@ -337,7 +342,7 @@ const colunas = colunasOrdenaveis([
               @click="confirmarExclusao(a)"
             />
             <q-btn
-              v-if="a.situacao === 'ATESTADO' && podeCompleto && !faturas.get(a.id)?.pago"
+              v-if="a.situacao === 'ATESTADO' && podeCompleto && (geral || !faturas.get(a.id)?.pago)"
               flat
               dense
               no-caps

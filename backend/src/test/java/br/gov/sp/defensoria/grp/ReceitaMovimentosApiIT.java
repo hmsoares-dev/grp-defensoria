@@ -46,7 +46,7 @@ class ReceitaMovimentosApiIT {
 
     private int lancar(String data, String valor, boolean transferencia) throws Exception {
         return JsonPath.read(enviar(post("/api/v1/arrecadacoes"), "OPERADOR", """
-                {%s"unidadeGestoraId":1,"dataCredito":"%s","fonteId":2,"valor":%s,"tipoDocumento":"DEPOSITO"}
+                {%s"unidadeGestoraId":2,"dataCredito":"%s","fonteId":2,"valor":%s,"tipoDocumento":"DEPOSITO"}
                 """.formatted(transferencia ? "\"tipo\":\"TRANSFERENCIA_TESOURO\"," : "\"naturezaId\":1,", data, valor))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
     }
@@ -62,7 +62,7 @@ class ReceitaMovimentosApiIT {
     }
 
     private ResultActions comparativo(int ano, String ate) throws Exception {
-        return mvc.perform(get("/api/v1/previsoes-receita/comparativo").param("exercicio", "" + ano).param("ate", ate)
+        return mvc.perform(get("/api/v1/previsoes-receita/comparativo").param("exercicio", "" + ano).param("unidadeGestoraId", "2").param("ate", ate)
                 .with(papel("CONSULTA"))).andExpect(status().isOk());
     }
 
@@ -83,7 +83,7 @@ class ReceitaMovimentosApiIT {
         comparativo(2008, "2008-01-31").andExpect(jsonPath("$.totalRealizado").value(100.00));
         comparativo(2008, "2008-12-31").andExpect(jsonPath("$.totalRealizado").value(0))
                 .andExpect(jsonPath("$.linhas.length()").value(0));
-        mvc.perform(get("/api/v1/previsoes-receita/comparativo-mensal").param("exercicio", "2008").with(papel("CONSULTA")))
+        mvc.perform(get("/api/v1/previsoes-receita/comparativo-mensal").param("exercicio", "2008").param("unidadeGestoraId", "2").with(papel("CONSULTA")))
                 .andExpect(jsonPath("$.meses[0].realizado").value(100.00))
                 .andExpect(jsonPath("$.meses[2].realizado").value(-100.00))
                 .andExpect(jsonPath("$.meses[11].realizadoAcumulado").value(0));
@@ -155,7 +155,7 @@ class ReceitaMovimentosApiIT {
         lancar("2011-03-01", "10", false);
         int id = lancar("2011-03-01", "1000", true);
         enviar(post("/api/v1/arrecadacoes"), "OPERADOR", """
-                {"tipo":"TRANSFERENCIA_TESOURO","unidadeGestoraId":1,"dataCredito":"2011-03-01","fonteId":2,"valor":1000,
+                {"tipo":"TRANSFERENCIA_TESOURO","unidadeGestoraId":2,"dataCredito":"2011-03-01","fonteId":2,"valor":1000,
                  "tipoDocumento":"DEPOSITO"}""").andExpect(status().isConflict())
                 .andExpect(jsonPath("$.detail").value(containsString("transferência")));
         mover(id, "DEDUCAO", "2011-03-02", "1").andExpect(status().isUnprocessableContent());
@@ -177,7 +177,7 @@ class ReceitaMovimentosApiIT {
 
         // receita continua exigindo natureza
         enviar(post("/api/v1/arrecadacoes"), "OPERADOR", """
-                {"unidadeGestoraId":1,"dataCredito":"2011-03-01","fonteId":2,"valor":5,"tipoDocumento":"DEPOSITO"}""")
+                {"unidadeGestoraId":2,"dataCredito":"2011-03-01","fonteId":2,"valor":5,"tipoDocumento":"DEPOSITO"}""")
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.detail").value("Informe a natureza de receita."));
     }

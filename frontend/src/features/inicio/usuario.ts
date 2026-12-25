@@ -20,6 +20,8 @@ export interface UsuarioAtual {
   modulos: { chave: ChaveModulo; nome: string }[]
   /** Nível em cada módulo ou tarefa (ex.: "contratos", "receita.exclusao"); sem chave = sem acesso. */
   acessos: Record<string, Nivel>
+  /** Administrador Geral: pode liberar, com justificativa, regras que travam os outros perfis. */
+  administradorGeral?: boolean
   /** Nome do perfil que o Administrador está simulando (só no computador local); null no uso normal. */
   simulacao: string | null
   /** Se dá para simular perfis (só no computador local, sem login). */
@@ -49,6 +51,12 @@ export function useAcesso(area: MaybeRefOrGetter<string>) {
   const usuario = useUsuarioAtual()
   const nivel = (exigido: Nivel) => computed(() => temNivel(usuario.data.value, toValue(area), exigido))
   return { consultar: nivel('CONSULTA'), editar: nivel('EDICAO'), completo: nivel('COMPLETO') }
+}
+
+/** Se a pessoa é Administrador Geral: a tela mostra também o que as regras travam para os outros, e a API pede a justificativa. */
+export function useAdministradorGeral() {
+  const usuario = useUsuarioAtual()
+  return computed(() => usuario.data.value?.administradorGeral === true)
 }
 
 /** Módulo dono de um endereço da API usado por telas compartilhadas (anexos, execução financeira). */

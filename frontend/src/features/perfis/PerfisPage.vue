@@ -121,7 +121,7 @@ function resumo(p: Perfil): { area: string; nivel: string; tarefa: boolean }[] {
           <div class="row items-start justify-between no-wrap q-gutter-x-sm">
             <div>
               <h2 class="perfil__nome">
-                <q-icon :name="p.acessoTotal ? 'sym_r_shield_person' : 'sym_r_badge'" class="icone-interface q-mr-xs" />{{ p.nome }}
+                <q-icon :name="p.administradorGeral ? 'sym_r_key' : p.acessoTotal ? 'sym_r_shield_person' : 'sym_r_badge'" class="icone-interface q-mr-xs" />{{ p.nome }}
               </h2>
               <p v-if="p.descricao" class="texto-secundario q-mb-xs">{{ p.descricao }}</p>
               <p class="texto-secundario q-mb-none">
@@ -129,7 +129,12 @@ function resumo(p: Perfil): { area: string; nivel: string; tarefa: boolean }[] {
               </p>
             </div>
           </div>
-          <p v-if="p.acessoTotal" class="q-mt-sm q-mb-none"><strong>Acesso completo a tudo</strong>, inclusive aos módulos que forem criados depois.</p>
+          <p v-if="p.acessoTotal" class="q-mt-sm q-mb-none"><strong>Acesso completo a tudo</strong>, inclusive aos módulos que forem criados depois.
+            <template v-if="p.administradorGeral">
+              Também libera, com justificativa, o que as regras impedem para os outros perfis: pagar sem ateste, excluir ou
+              mudar empenho, mês fechado e outras. Só um Administrador Geral dá ou tira este perfil.
+            </template>
+          </p>
           <ul v-else class="perfil__acessos">
             <li v-for="r in resumo(p)" :key="r.area" :class="{ 'perfil__tarefa': r.tarefa }">
               <span>{{ r.area }}</span><span class="perfil__nivel">{{ r.nivel }}</span>
@@ -149,7 +154,7 @@ function resumo(p: Perfil): { area: string; nivel: string; tarefa: boolean }[] {
           />
           <q-btn v-if="podeEditar" flat dense no-caps color="primary" icon="sym_r_content_copy" label="Copiar" :aria-label="`Copiar perfil ${p.nome}`" @click="abrir(p, true)" />
           <q-btn
-            v-if="usuario.data.value?.simulacaoDisponivel && !p.acessoTotal"
+            v-if="usuario.data.value?.simulacaoDisponivel && (!p.acessoTotal || p.administradorGeral)"
             flat
             dense
             no-caps
@@ -183,7 +188,7 @@ function resumo(p: Perfil): { area: string; nivel: string; tarefa: boolean }[] {
               {{ somenteLeitura ? 'Perfil' : editando ? 'Alterar perfil' : 'Novo perfil' }}{{ somenteLeitura ? ` ${form.nome}` : '' }}
             </h2>
             <p v-if="editando?.acessoTotal" class="aviso q-mb-none">
-              <q-icon name="sym_r_info" />O Administrador tem acesso completo a tudo e não pode ser alterado nem excluído.
+              <q-icon name="sym_r_info" />O perfil {{ editando.nome }} tem acesso completo a tudo e não pode ser alterado nem excluído.
             </p>
           </q-card-section>
           <q-card-section v-if="!somenteLeitura" class="row q-col-gutter-md q-pt-none">

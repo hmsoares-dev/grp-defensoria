@@ -197,4 +197,41 @@ describe('ReceitasPage', () => {
     expect(await screen.findByRole('cell', { name: 'Saldo não usado' })).toBeInTheDocument()
     expect(screen.getByRole('cell', { name: 'Devolução ao Tesouro' })).toBeInTheDocument()
   })
+
+  it('só o Administrador Geral altera receita lançada, com justificativa', async () => {
+    let geral = false
+    const envios: RequestInit[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+      const u = String(url)
+      if (u.startsWith('/api/v1/arrecadacoes?')) {
+        return new Response(JSON.stringify({ itens: [{ ...receita, versao: 'Arrecadacao:7:3' }], total: 1, pagina: 0, tamanho: 20, totalValor: 0, ...totais }))
+      }
+      if (u === '/api/v1/usuario-atual') return new Response(JSON.stringify(usuarioTeste('ADMINISTRADOR', 'a', { administradorGeral: geral })))
+      if (u === '/api/v1/arrecadacoes/7' && init?.method === 'PUT') {
+        envios.push(init)
+        return (init.headers as Record<string, string>)['X-GRP-Liberar']
+          ? new Response(JSON.stringify(receita))
+          : new Response(JSON.stringify({ detail: 'Esta receita já foi lançada.', liberar: 'RECEITA_LANCADA', regra: 'Alteração de receita já lançada' }), { status: 422 })
+      }
+      return new Response('[]')
+    })
+    const comum = await renderizar(ReceitasPage, { rota: '/receitas' })
+    expect(await screen.findByRole('button', { name: /Excluir/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Alterar/ })).not.toBeInTheDocument()
+    comum.unmount()
+
+    geral = true
+    await renderizar(ReceitasPage, { rota: '/receitas' })
+    await fireEvent.click(await screen.findByRole('button', { name: /Alterar/ }))
+    const valor = await screen.findByLabelText(/Valor \(R\$\)/)
+    expect(valor).toHaveValue('1.234,56')
+    await fireEvent.update(valor, '1.300,00')
+    await fireEvent.click(screen.getByRole('button', { name: 'Salvar alteração' }))
+    await fireEvent.update(await screen.findByLabelText(/Justificativa/), 'Valor digitado errado')
+    await fireEvent.click(screen.getByRole('button', { name: /Liberar/ }))
+    expect(await screen.findByText('Receita alterada.')).toBeInTheDocument()
+    expect(envios).toHaveLength(2)
+    expect(JSON.parse(String(envios[1]?.body))).toMatchObject({ valor: 1300, competencia: 11, numeroDocumento: 'D1' })
+    expect(envios[1]?.headers).toMatchObject({ 'X-GRP-Versao': 'Arrecadacao:7:3', 'X-GRP-Liberar': 'RECEITA_LANCADA' })
+  })
 })

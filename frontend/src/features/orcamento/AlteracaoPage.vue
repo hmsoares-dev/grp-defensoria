@@ -6,7 +6,7 @@ import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ErroApi } from '../../api/cliente'
 import { useRegistroAberto } from '../../api/registroAberto'
-import { useAcesso } from '../inicio/usuario'
+import { useAcesso, useAdministradorGeral } from '../inicio/usuario'
 import { formatarData, formatarMoeda, lerValor } from '../receita/formato'
 import DialogoItemAlteracao from './DialogoItemAlteracao.vue'
 import {
@@ -27,6 +27,7 @@ import {
   useEfetivarAlteracao,
   useExcluirAlteracao,
   useExcluirItem,
+  useReabrirAlteracao,
   useSalvarAlteracao,
 } from './execucao'
 
@@ -37,6 +38,7 @@ const router = useRouter()
 const alteracao = useAlteracao(() => props.id ?? null)
 const podeEfetivar = useAcesso('orcamento.publicacao').editar
 const { editar: podeEditar, completo: podeExcluir } = useAcesso('orcamento')
+const geral = useAdministradorGeral()
 
 const a = computed(() => alteracao.data.value)
 const exercicio = computed(() => a.value?.exercicio ?? props.exercicioNovo ?? null)
@@ -91,6 +93,7 @@ const criar = useCriarAlteracao()
 const salvar = useSalvarAlteracao()
 const excluir = useExcluirAlteracao()
 const efetivar = useEfetivarAlteracao()
+const reabrir = useReabrirAlteracao()
 const alterarItem = useAlterarItem()
 const excluirItem = useExcluirItem()
 
@@ -151,6 +154,16 @@ function confirmarEfetivacao() {
     ok: { label: 'Efetivar', unelevated: true, color: 'primary' },
     persistent: true,
   }).onOk(() => tentarEfetivar(null))
+}
+
+/** Só o Administrador Geral; a pergunta com a consequência e a justificativa vem da própria gravação. */
+async function reabrirAlteracao() {
+  try {
+    await reabrir.mutateAsync(props.id!)
+    avisar('Alteração reaberta: voltou a rascunho e saiu do saldo das dotações.')
+  } catch (e) {
+    mostrarErro(e)
+  }
 }
 
 async function tentarEfetivar(justificativaFontes: string | null) {
@@ -273,6 +286,7 @@ function confirmarExclusaoItem(i: ItemAlteracao) {
           @click="confirmarEfetivacao"
         />
       </div>
+      <q-btn v-else-if="a && geral" outline color="negative" icon="sym_r_lock_open" label="Reabrir" :loading="reabrir.isPending.value" @click="reabrirAlteracao" />
     </header>
 
     <p v-if="!id && !exercicio" class="texto-alerta">

@@ -3,7 +3,7 @@ import { type MaybeRefOrGetter, toValue } from 'vue'
 import { getJson } from '../../api/cliente'
 
 /** O que aconteceu com o registro (mesmos códigos da API). */
-export type TipoEvento = 'INCLUSAO' | 'ALTERACAO' | 'ESTORNO' | 'EXCLUSAO_LOGICA' | 'EXCLUSAO' | 'ACESSO'
+export type TipoEvento = 'INCLUSAO' | 'ALTERACAO' | 'ESTORNO' | 'EXCLUSAO_LOGICA' | 'EXCLUSAO' | 'ACESSO' | 'LIBERACAO'
 
 export interface Alteracao {
   campo: string
@@ -102,7 +102,7 @@ export function formatarDataHora(iso: string): string {
 }
 
 /** Tipos que pedem atenção de quem audita (aparecem destacados). */
-export const TIPOS_SENSIVEIS: TipoEvento[] = ['ESTORNO', 'EXCLUSAO_LOGICA', 'EXCLUSAO', 'ACESSO']
+export const TIPOS_SENSIVEIS: TipoEvento[] = ['ESTORNO', 'EXCLUSAO_LOGICA', 'EXCLUSAO', 'ACESSO', 'LIBERACAO']
 
 export const ICONES_TIPO: Record<TipoEvento, string> = {
   INCLUSAO: 'sym_r_add_circle',
@@ -111,4 +111,5 @@ export const ICONES_TIPO: Record<TipoEvento, string> = {
   EXCLUSAO_LOGICA: 'sym_r_visibility_off',
   EXCLUSAO: 'sym_r_delete',
   ACESSO: 'sym_r_admin_panel_settings',
+  LIBERACAO: 'sym_r_key',
 }

@@ -16,4 +16,6 @@ interface PerfilRepository extends JpaRepository<Perfil, Long> {
     Optional<Perfil> buscarPorNome(String nome);
 
     Optional<Perfil> findByCodigo(String codigo);
+
+    Optional<Perfil> findByAdministradorGeralTrue();
 }

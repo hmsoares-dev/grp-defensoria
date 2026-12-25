@@ -22,6 +22,7 @@ import java.util.List;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -157,6 +158,14 @@ class PrevisaoReceitaController {
         RevisaoPrevisao revisao = servico.revisar(id, new NovaRevisao(r.dataRevisao(), r.valoresMensais(), r.ato(),
                 r.justificativa()));
         return PrevisaoDetalheDto.de(revisao.getPrevisao());
+    }
+
+    /** Só o Administrador Geral. */
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Transactional
+    void excluir(@PathVariable Long id) {
+        servico.excluir(id);
     }
 
     @GetMapping("/{id}")

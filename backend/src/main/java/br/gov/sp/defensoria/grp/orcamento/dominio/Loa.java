@@ -1,7 +1,9 @@
 package br.gov.sp.defensoria.grp.orcamento.dominio;
 
 import br.gov.sp.defensoria.grp.comum.EntidadeAuditavel;
+import br.gov.sp.defensoria.grp.comum.Liberacao;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
+import br.gov.sp.defensoria.grp.comum.Trava;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -49,7 +51,7 @@ public class Loa extends EntidadeAuditavel {
     }
 
     public void alterarDados(String numeroLei, LocalDate dataLei, LocalDate dataPublicacao, String observacao) {
-        exigirEmElaboracao();
+        exigirAlteravel();
         definirDados(numeroLei, dataLei, dataPublicacao, observacao);
     }
 
@@ -63,7 +65,7 @@ public class Loa extends EntidadeAuditavel {
         this.observacao = vazioComoNulo(observacao);
     }
 
-    /** Publica a LOA: exige número, data e publicação da lei e ao menos uma dotação. Depois disso nada muda. */
+    /** Publica a LOA: exige número, data e publicação da lei e ao menos uma dotação. Depois disso só o Administrador Geral muda. */
     public void publicar(long quantidadeDotacoes, String usuario, Instant agora) {
         exigirEmElaboracao();
         if (numeroLei == null || dataLei == null || dataPublicacao == null) {
@@ -80,6 +82,16 @@ public class Loa extends EntidadeAuditavel {
     public void exigirEmElaboracao() {
         if (situacao == SituacaoLoa.PUBLICADA) {
             throw new RegraNegocioException("A LOA de " + exercicio + " já foi publicada e não pode mais ser alterada.");
+        }
+    }
+
+    /** Mudança na lei cadastrada. Depois de publicada, só o Administrador Geral. */
+    public void exigirAlteravel() {
+        if (situacao == SituacaoLoa.PUBLICADA) {
+            Liberacao.exigir(Trava.LOA_PUBLICADA, Trava.LOA_PUBLICADA.area(),
+                    "A LOA de " + exercicio + " já foi publicada e não pode mais ser alterada.",
+                    "A LOA de " + exercicio + " já foi publicada. A mudança altera a lei cadastrada no GRP: confira se ela "
+                            + "bate com o Diário Oficial. Mudança de orçamento ao longo do ano é feita por crédito adicional.");
         }
     }
 

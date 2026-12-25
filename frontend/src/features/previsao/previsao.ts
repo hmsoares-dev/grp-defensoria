@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, type MaybeRefOrGetter, toValue } from 'vue'
-import { getJson, postJson, putJson } from '../../api/cliente'
+import { deleteJson, getJson, postJson, putJson } from '../../api/cliente'
 import type { Ref } from '../receita/arrecadacao'
 
 export interface Previsao {
@@ -158,6 +158,18 @@ export function useIncluirPrevisao() {
   return useMutation({
     mutationFn: (nova: NovaPrevisao) => postJson<Previsao>('/previsoes-receita', nova),
     onSuccess: () => cliente.invalidateQueries({ queryKey: ['previsoes'] }),
+  })
+}
+
+/** Exclui a previsão com as revisões dela: a API só aceita do Administrador Geral, com justificativa. */
+export function useExcluirPrevisao() {
+  const cliente = useQueryClient()
+  return useMutation({
+    mutationFn: (id: number) => deleteJson(`/previsoes-receita/${id}`),
+    onSuccess: (_, id) => {
+      cliente.removeQueries({ queryKey: ['previsoes', 'detalhe', id] })
+      return cliente.invalidateQueries({ queryKey: ['previsoes'] })
+    },
   })
 }
 

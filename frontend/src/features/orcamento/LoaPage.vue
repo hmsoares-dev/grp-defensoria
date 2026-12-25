@@ -8,7 +8,7 @@ import { ErroApi } from '../../api/cliente'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
 import { opcoes, useUnidadesGestoras } from '../receita/arrecadacao'
 import { formatarData, formatarMoeda, lerValor } from '../receita/formato'
-import { useAcesso } from '../inicio/usuario'
+import { useAcesso, useAdministradorGeral } from '../inicio/usuario'
 import AbaArquivosLoa from './AbaArquivosLoa.vue'
 import DialogoDadosLei from './DialogoDadosLei.vue'
 import DialogoDotacao from './DialogoDotacao.vue'
@@ -34,6 +34,9 @@ const unidades = useUnidadesGestoras()
 const opcoesUg = computed(() => opcoes(unidades.data.value, (u) => u.nome))
 
 const emElaboracao = computed(() => loa.data.value?.situacao === 'EM_ELABORACAO')
+/** Publicada, a LOA só muda pelo Administrador Geral, com justificativa. */
+const geral = useAdministradorGeral()
+const alteravel = computed(() => emElaboracao.value || geral.value)
 const aba = ref<'despesa' | 'receita' | 'resumo' | 'arquivos'>('despesa')
 const podeImportar = useAcesso('orcamento.importacao').editar
 const podePublicar = useAcesso('orcamento.publicacao').editar
@@ -162,7 +165,7 @@ const { linhas: receitasEstimadas, ordenacao: ordenacaoReceitas } = useOrdenacao
           to="/orcamento/loa/importar"
         />
         <q-btn
-          v-if="emElaboracao"
+          v-if="alteravel"
           outline
           color="primary"
           icon="sym_r_edit"
@@ -251,7 +254,7 @@ const { linhas: receitasEstimadas, ordenacao: ordenacaoReceitas } = useOrdenacao
             <SelectPesquisavel v-model="ugFiltro" class="col-12 col-md-6" rotulo="Filtrar por Unidade Gestora" :opcoes="opcoesUg" />
             <div class="col-auto">
               <q-btn
-                v-if="emElaboracao"
+                v-if="alteravel"
                 unelevated
                 color="primary"
                 icon="sym_r_add"
@@ -293,7 +296,7 @@ const { linhas: receitasEstimadas, ordenacao: ordenacaoReceitas } = useOrdenacao
                     <q-td class="codigo" :title="d.fonte.descricao">{{ d.fonte.codigo }}</q-td>
                     <q-td class="text-right codigo">{{ formatarMoeda(d.valor) }}</q-td>
                     <q-td class="text-right">
-                      <template v-if="emElaboracao">
+                      <template v-if="alteravel">
                         <q-btn flat dense round color="primary" icon="sym_r_edit" :aria-label="`Alterar valor de ${d.programaTrabalho}`" @click="editarValor(d)">
                           <q-tooltip>Alterar valor</q-tooltip>
                         </q-btn>

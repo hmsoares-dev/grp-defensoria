@@ -4,7 +4,7 @@ import { criarOrdenacao, ordenarLista } from '../../componentes/ordenacao'
 import { useQuasar } from 'quasar'
 import { computed, reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
-import { useAcesso } from '../inicio/usuario'
+import { useAcesso, useAdministradorGeral } from '../inicio/usuario'
 import { formatarData, formatarMoeda, hojeIso } from '../receita/formato'
 import {
   type Cotacao,
@@ -31,8 +31,13 @@ const $q = useQuasar()
 const acao = useAcaoProcesso(() => props.processo.resumo.id)
 const dominios = useDominios()
 const pode = useAcesso('licitacoes')
+const geral = useAdministradorGeral()
 const editavel = computed(
-  () => pode.editar.value && props.processo.resumo.fase === 'PREPARATORIA' && props.processo.resumo.situacao === 'EM_ANDAMENTO',
+  () =>
+    pode.editar.value &&
+    (geral.value
+      ? props.processo.resumo.situacao !== 'SUSPENSA'
+      : props.processo.resumo.fase === 'PREPARATORIA' && props.processo.resumo.situacao === 'EM_ANDAMENTO'),
 )
 const erro = ref<string | null>(null)
 

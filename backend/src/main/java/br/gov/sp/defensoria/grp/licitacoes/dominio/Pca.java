@@ -145,6 +145,15 @@ public class Pca extends EntidadeAuditavel {
         this.pncpEnviadoEm = Instant.now();
     }
 
+    /** A publicação não existe mais no PNCP: o plano aprovado pode ser publicado de novo. */
+    public void retiradoDoPncp() {
+        this.pncpSequencial = null;
+        this.pncpEnviadoEm = null;
+        if (situacao == SituacaoPca.PUBLICADO) {
+            situacao = SituacaoPca.APROVADO;
+        }
+    }
+
     /** Tudo enviado ao PNCP: o PCA fica publicado e fechado. */
     public void fecharPublicado() {
         if (situacao != SituacaoPca.APROVADO) {
