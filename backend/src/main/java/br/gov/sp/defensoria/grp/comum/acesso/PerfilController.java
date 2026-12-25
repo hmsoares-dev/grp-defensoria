@@ -1,5 +1,6 @@
 package br.gov.sp.defensoria.grp.comum.acesso;
 
+import br.gov.sp.defensoria.grp.comum.Liberacao;
 import br.gov.sp.defensoria.grp.comum.RecursoNaoEncontradoException;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
 import br.gov.sp.defensoria.grp.comum.Versao;
@@ -68,7 +69,7 @@ class PerfilController {
     // ---------- perfis ----------
 
     record PerfilDto(Long id, String nome, String descricao, String codigo, boolean acessoTotal,
-            Map<String, Nivel> acessos, long usuarios, Versao versao) {
+            boolean administradorGeral, Map<String, Nivel> acessos, long usuarios, Versao versao) {
     }
 
     private static final String CODIGO = "^[A-Za-z0-9_]{0,40}$";
@@ -85,7 +86,7 @@ class PerfilController {
     @Transactional(readOnly = true)
     List<PerfilDto> listarPerfis() {
         return perfis.findAllByOrderByNomeAsc().stream()
-                .sorted(Comparator.comparing((Perfil p) -> !p.isAcessoTotal()))
+                .sorted(Comparator.comparing((Perfil p) -> !p.isAcessoTotal()).thenComparing(Perfil::isAdministradorGeral))
                 .map(this::dto)
                 .toList();
     }
@@ -124,7 +125,7 @@ class PerfilController {
     void excluirPerfil(@PathVariable Long id) {
         Perfil p = perfil(id);
         if (p.isAcessoTotal()) {
-            throw new RegraNegocioException("O perfil Administrador não pode ser excluído.");
+            throw new RegraNegocioException("O perfil " + p.getNome() + " não pode ser excluído.");
         }
         long emUso = usuarios.contarComPerfil(id);
         if (emUso > 0) {
@@ -174,7 +175,8 @@ class PerfilController {
         p.niveis().entrySet().stream()
                 .sorted(Map.Entry.comparingByKey())
                 .forEach(e -> acessos.put(e.getKey().chave(), e.getValue()));
-        return new PerfilDto(p.getId(), p.getNome(), p.getDescricao(), p.getCodigo(), p.isAcessoTotal(), acessos,
+        return new PerfilDto(p.getId(), p.getNome(), p.getDescricao(), p.getCodigo(), p.isAcessoTotal(),
+                p.isAdministradorGeral(), acessos,
                 usuarios.contarComPerfil(p.getId()), Versao.de(p));
     }
 
@@ -216,7 +218,9 @@ class PerfilController {
             throw new RegraNegocioException("O login " + u.getLogin() + " já está cadastrado (" + u.getNome() + ").");
         });
         Usuario u = new Usuario(r.login());
-        u.definir(r.nome(), r.ativo() == null || r.ativo(), perfisPorId(r.perfis()));
+        List<Perfil> novos = perfisPorId(r.perfis());
+        exigirAdministradorGeral(u, novos);
+        u.definir(r.nome(), r.ativo() == null || r.ativo(), novos);
         Usuario salvo = usuarios.saveAndFlush(u);
         auditarUsuario(salvo, "cadastrado", null, FotoUsuario.de(salvo));
         return dto(salvo);
@@ -227,7 +231,9 @@ class PerfilController {
     UsuarioDto alterarUsuario(@PathVariable Long id, @Valid @RequestBody AlterarUsuarioRequest r) {
         Usuario u = usuarios.findById(id).orElseThrow(() -> new RecursoNaoEncontradoException("Usuário não encontrado"));
         FotoUsuario antes = FotoUsuario.de(u);
-        u.definir(r.nome(), r.ativo() == null || r.ativo(), perfisPorId(r.perfis()));
+        List<Perfil> novos = perfisPorId(r.perfis());
+        exigirAdministradorGeral(u, novos);
+        u.definir(r.nome(), r.ativo() == null || r.ativo(), novos);
         Usuario salvo = usuarios.saveAndFlush(u);
         auditarUsuario(salvo, "alterado", antes, FotoUsuario.de(salvo));
         return dto(salvo);
@@ -238,8 +244,19 @@ class PerfilController {
     @Transactional
     void excluirUsuario(@PathVariable Long id) {
         Usuario u = usuarios.findById(id).orElseThrow(() -> new RecursoNaoEncontradoException("Usuário não encontrado"));
+        exigirAdministradorGeral(u, List.of());
         auditarUsuario(u, "excluído", FotoUsuario.de(u), null);
         usuarios.delete(u);
+    }
+
+    /** Dar o perfil Administrador Geral, ou mexer em quem o tem, é só para outro Administrador Geral. */
+    private static void exigirAdministradorGeral(Usuario u, List<Perfil> novos) {
+        boolean envolvido = u.getPerfis().stream().anyMatch(Perfil::isAdministradorGeral)
+                || novos.stream().anyMatch(Perfil::isAdministradorGeral);
+        if (envolvido && !Liberacao.administradorGeral()) {
+            throw new RegraNegocioException("Só um Administrador Geral pode dar ou tirar o perfil Administrador Geral, "
+                    + "ou alterar e excluir um usuário que tem esse perfil.");
+        }
     }
 
     // ---------- trilha de auditoria (mudanças de perfil e de acesso) ----------

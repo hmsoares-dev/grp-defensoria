@@ -4,7 +4,7 @@ import { useQuasar } from 'quasar'
 import { computed, reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
-import { moduloDaBase, useAcesso } from '../inicio/usuario'
+import { moduloDaBase, useAcesso, useAdministradorGeral } from '../inicio/usuario'
 import { opcoes, useUnidadesGestoras } from '../receita/arrecadacao'
 import { formatarData, formatarMoeda, MESES } from '../receita/formato'
 import MovimentosDocumento from './MovimentosDocumento.vue'
@@ -25,6 +25,7 @@ import {
 const props = defineProps<{ origem: OrigemExecucao; execucao: Execucao }>()
 const $q = useQuasar()
 const podeExcluir = useAcesso(() => moduloDaBase(props.origem.base)).completo
+const geral = useAdministradorGeral()
 const vigente = computed(() => props.origem.aberto)
 const unidades = useUnidadesGestoras('contratos')
 const salvar = useSalvarExecucao<DadosEmpenho>('empenho')
@@ -153,7 +154,7 @@ async function enviar() {
 function confirmarExclusao(e: Empenho) {
   $q.dialog({
     title: `Excluir o empenho ${e.numeroFormatado}?`,
-    message: 'Só é possível excluir empenho sem nota de lançamento.',
+    message: geral.value ? 'Se houver documentos ligados a este, eles também serão excluídos, depois da sua justificativa.' : 'Só é possível excluir empenho sem nota de lançamento.',
     cancel: { label: 'Cancelar', outline: true, color: 'primary' },
     ok: { label: 'Excluir', unelevated: true, color: 'negative' },
   }).onOk(() => excluir.mutate(e.id, { onError: (err) => $q.notify({ type: 'negative', message: err.message }) }))
@@ -172,7 +173,7 @@ const colunas = colunasOrdenaveis([
 <template>
   <div class="q-gutter-y-md">
     <div class="row justify-end">
-      <q-btn v-if="vigente" unelevated color="primary" icon="sym_r_add" label="Incluir empenho" @click="abrir(null)" />
+      <q-btn v-if="vigente || geral" unelevated color="primary" icon="sym_r_add" label="Incluir empenho" @click="abrir(null)" />
     </div>
     <p v-if="execucao.empenhos.length === 0" class="texto-secundario">Nenhum empenho incluído.</p>
     <q-table
@@ -216,12 +217,12 @@ const colunas = colunasOrdenaveis([
               :movimentos="e.movimentos"
               :saldo-meses="saldoSemLiquidar(e)"
               :limite-reforco="limiteReforco(e)"
-              :pode-reforcar="vigente"
+              :pode-reforcar="vigente || geral"
             />
-            <q-btn v-if="!e.movimentos.length" flat dense round color="primary" icon="sym_r_edit" :aria-label="`Alterar ${e.numeroFormatado}`" @click="abrir(e)">
+            <q-btn v-if="geral || !e.movimentos.length" flat dense round color="primary" icon="sym_r_edit" :aria-label="`Alterar ${e.numeroFormatado}`" @click="abrir(e)">
               <q-tooltip>Alterar</q-tooltip>
             </q-btn>
-            <q-btn v-if="podeExcluir && !e.movimentos.length" flat dense round color="primary" icon="sym_r_delete" :aria-label="`Excluir ${e.numeroFormatado}`" @click="confirmarExclusao(e)">
+            <q-btn v-if="podeExcluir && (geral || !e.movimentos.length)" flat dense round color="primary" icon="sym_r_delete" :aria-label="`Excluir ${e.numeroFormatado}`" @click="confirmarExclusao(e)">
               <q-tooltip>Excluir</q-tooltip>
             </q-btn>
           </q-td>
@@ -288,7 +289,7 @@ const colunas = colunasOrdenaveis([
                   <q-icon name="sym_r_warning" />Passa do saldo a empenhar do contrato ({{ formatarMoeda(saldoContrato) }}).
                 </p>
                 <p v-if="saldoDotacao != null && total > saldoDotacao" class="aviso aviso--alerta q-mt-sm q-mb-none">
-                  <q-icon name="sym_r_warning" />Passa do saldo da dotação na LOA ({{ formatarMoeda(saldoDotacao) }}). Reforce a dotação no Orçamento antes de empenhar.
+                  <q-icon name="sym_r_warning" />Passa do saldo da dotação na LOA ({{ formatarMoeda(saldoDotacao) }}). {{ geral ? 'Para gravar assim, será pedida a sua justificativa.' : 'Reforce a dotação no Orçamento antes de empenhar.' }}
                 </p>
               </fieldset>
             </div>

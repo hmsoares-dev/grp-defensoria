@@ -7,9 +7,11 @@ import java.util.Map;
 /**
  * O que o usuário da requisição pode fazer: soma dos perfis que ele tem (vale o maior nível em cada área).
  *
+ * @param administradorGeral se passa por cima das travas do GRP, com justificativa (veja Liberacao)
  * @param simulacao perfil que o Administrador está simulando no ambiente local; null no uso normal
  */
-public record AcessoUsuario(String login, List<String> perfis, Map<Area, Nivel> niveis, String simulacao) {
+public record AcessoUsuario(String login, List<String> perfis, Map<Area, Nivel> niveis, boolean administradorGeral,
+        String simulacao) {
 
     public Nivel nivel(Area area) {
         return niveis.get(area);

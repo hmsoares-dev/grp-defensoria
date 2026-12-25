@@ -97,4 +97,23 @@ describe('Perfis de acesso', () => {
     expect(await within(dialogo).findByText('Escolha pelo menos um perfil')).toBeInTheDocument()
     expect(chamadas.some((c) => c.metodo === 'POST')).toBe(false)
   })
+
+  it('usuário com o perfil Administrador Geral só é alterado por outro Administrador Geral', async () => {
+    const geral = { id: 20, nome: 'Administrador Geral', descricao: null, codigo: null, acessoTotal: true, administradorGeral: true, acessos: {}, usuarios: 1 }
+    const simular = (eGeral: boolean) =>
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+        const u = String(url)
+        if (u.endsWith('/usuario-atual')) return new Response(JSON.stringify(usuarioTeste('ADMINISTRADOR', 'a', { administradorGeral: eGeral })))
+        if (u.endsWith('/perfis')) return new Response(JSON.stringify([...perfis, geral]))
+        return new Response(JSON.stringify([...usuarios, { id: 8, login: 'chefe', nome: 'Chefe', ativo: true, perfis: [{ id: 20, nome: geral.nome }] }]))
+      })
+    simular(false)
+    const comum = await renderizar(UsuariosPage)
+    expect(await screen.findByRole('button', { name: 'Alterar usuário João Silva' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Alterar usuário Chefe' })).not.toBeInTheDocument())
+    comum.unmount()
+    simular(true)
+    await renderizar(UsuariosPage)
+    expect(await screen.findByRole('button', { name: 'Alterar usuário Chefe' })).toBeInTheDocument()
+  })
 })

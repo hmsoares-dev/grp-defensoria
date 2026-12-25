@@ -1,8 +1,10 @@
 package br.gov.sp.defensoria.grp.receita.aplicacao;
 
 import br.gov.sp.defensoria.grp.comum.ConfirmacaoNecessariaException;
+import br.gov.sp.defensoria.grp.comum.Liberacao;
 import br.gov.sp.defensoria.grp.comum.RecursoNaoEncontradoException;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
+import br.gov.sp.defensoria.grp.comum.Trava;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestora;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestoraRepository;
 import br.gov.sp.defensoria.grp.receita.dominio.Arrecadacao;
@@ -132,12 +134,14 @@ public class ArrecadacaoService {
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Receita " + id + " não encontrada."));
     }
 
-    /** Mês fechado não recebe lançamento, estorno nem exclusão. A trava impede que ele seja fechado durante a gravação. */
+    /** Mês fechado não recebe lançamento, estorno nem exclusão, a não ser do Administrador Geral. A trava impede que ele seja fechado durante a gravação. */
     private void exigirMesAberto(int exercicio, int competencia) {
         trava.paraGravar(exercicio);
         if (meses.mesesFechados(exercicio).contains(competencia)) {
-            throw new RegraNegocioException("O mês de " + ValoresMensais.MESES.get(competencia - 1) + " de " + exercicio
-                    + " está fechado. Para mudar, o mês precisa ser reaberto em Fechamento de meses.");
+            String mes = "O mês de " + ValoresMensais.MESES.get(competencia - 1) + " de " + exercicio + " está fechado. ";
+            Liberacao.exigir(Trava.MES_FECHADO, Trava.MES_FECHADO.area(),
+                    mes + "Para mudar, o mês precisa ser reaberto em Fechamento de meses.",
+                    mes + "Os totais dele mudam e o mês continua fechado.");
         }
     }
 }

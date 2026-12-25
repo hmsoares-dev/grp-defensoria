@@ -22,11 +22,7 @@ public interface PagamentoRepository extends JpaRepository<Pagamento, Long> {
 
     List<Pagamento> findAllByProgramacaoDesembolsoId(Long programacaoDesembolsoId);
 
-    boolean existsByProgramacaoDesembolsoId(Long programacaoDesembolsoId);
-
     List<Pagamento> findAllByAtesteId(Long atesteId);
-
-    boolean existsByAtesteId(Long atesteId);
 
     /** Se a fatura tem valor pago; pagamento todo estornado não conta. */
     @Query("SELECT COUNT(g) > 0 FROM Pagamento g WHERE g.atesteId = :ateste AND g.valorPago > 0")

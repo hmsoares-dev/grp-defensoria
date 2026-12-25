@@ -13,13 +13,14 @@ import {
   useAtestesDespesa,
   useSalvarAtesteDespesa,
 } from '../contratos/fiscalizacao'
-import { useAcesso } from '../inicio/usuario'
+import { useAcesso, useAdministradorGeral } from '../inicio/usuario'
 import { formatarData, formatarMoeda, hojeIso, lerValor } from '../receita/formato'
 
 /** Ateste das faturas da despesa sem contrato: quem atesta é informado por nome e cargo, sem fiscal designado. */
 const props = defineProps<{ base: string }>()
 const $q = useQuasar()
 const { editar: podeEditar, completo: podeCompleto } = useAcesso('despesas')
+const geral = useAdministradorGeral()
 
 const lista = useAtestesDespesa(() => props.base)
 const execucao = useExecucao(() => props.base)
@@ -121,7 +122,7 @@ function executar(a: Ateste, qual: 'atestado' | 'reabertura' | 'exclusao') {
 function confirmar(a: Ateste, qual: 'reabertura' | 'exclusao') {
   const reabrir = qual === 'reabertura'
   $q.dialog({
-    title: reabrir ? 'Reabrir ateste?' : 'Excluir rascunho?',
+    title: reabrir ? 'Reabrir ateste?' : a.situacao === 'ATESTADO' ? 'Excluir ateste?' : 'Excluir rascunho?',
     message: reabrir
       ? `O ateste de ${a.numeroDocumento} volta a rascunho e pode ser alterado. Use só para corrigir erro.`
       : `O ateste de ${a.numeroDocumento} (${formatarCompetencia(a.competencia)}) será excluído.`,
@@ -193,10 +194,9 @@ const colunas = colunasOrdenaveis([
             <template v-if="a.situacao === 'RASCUNHO'">
               <q-btn v-if="podeEditar" flat dense round color="primary" icon="sym_r_edit" :aria-label="`Alterar ateste ${a.numeroDocumento}`" @click="abrir(a)"><q-tooltip>Alterar</q-tooltip></q-btn>
               <q-btn v-if="podeEditar" flat dense no-caps color="primary" icon="sym_r_task_alt" label="Atestar" @click="executar(a, 'atestado')" />
-              <q-btn v-if="podeCompleto" flat dense round color="primary" icon="sym_r_delete" :aria-label="`Excluir ateste ${a.numeroDocumento}`" @click="confirmar(a, 'exclusao')"><q-tooltip>Excluir</q-tooltip></q-btn>
             </template>
             <q-btn
-              v-else-if="podeCompleto && !pagoPorAteste.get(a.id)?.pago"
+              v-else-if="podeCompleto && (geral || !pagoPorAteste.get(a.id)?.pago)"
               flat
               dense
               no-caps
@@ -205,6 +205,7 @@ const colunas = colunasOrdenaveis([
               label="Reabrir"
               @click="confirmar(a, 'reabertura')"
             />
+            <q-btn v-if="geral || (podeCompleto && a.situacao === 'RASCUNHO')" flat dense round color="primary" icon="sym_r_delete" :aria-label="`Excluir ateste ${a.numeroDocumento}`" @click="confirmar(a, 'exclusao')"><q-tooltip>Excluir</q-tooltip></q-btn>
           </q-td>
         </q-tr>
       </template>

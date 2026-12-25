@@ -3,7 +3,7 @@ import { colunasOrdenaveis } from '../../componentes/ordenacao'
 import { useQuasar } from 'quasar'
 import { computed, reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
-import { useAcesso } from '../inicio/usuario'
+import { useAcesso, useAdministradorGeral } from '../inicio/usuario'
 import { type Usuario, useExcluirUsuario, usePerfis, useSalvarUsuario, useUsuarios } from './perfis'
 
 /** Usuários do GRP (login da rede) e os perfis de cada um. */
@@ -13,9 +13,19 @@ const perfis = usePerfis()
 const salvar = useSalvarUsuario()
 const excluir = useExcluirUsuario()
 const { editar: podeEditar, completo: podeExcluir } = useAcesso('perfis')
+const geral = useAdministradorGeral()
 
 const filtro = ref('')
-const opcoesPerfis = computed(() => (perfis.data.value ?? []).map((p) => ({ value: p.id, label: p.nome })))
+const opcoesPerfis = computed(() =>
+  (perfis.data.value ?? []).map((p) => ({
+    value: p.id,
+    label: p.nome,
+    disable: !!p.administradorGeral && !geral.value,
+  })),
+)
+/** Quem é Administrador Geral só pode ser alterado por outro Administrador Geral. */
+const idsGeral = computed(() => new Set((perfis.data.value ?? []).filter((p) => p.administradorGeral).map((p) => p.id)))
+const protegido = (u: Usuario) => !geral.value && u.perfis.some((p) => idsGeral.value.has(p.id))
 
 const colunas = colunasOrdenaveis([
   { name: 'nome', label: 'Nome', field: 'nome', align: 'left' as const, sortable: true },
@@ -118,8 +128,8 @@ function confirmarExclusao(u: Usuario) {
           <q-td>{{ u.perfis.map((p) => p.nome).join(', ') || 'Nenhum' }}</q-td>
           <q-td>{{ u.ativo ? 'Ativo' : 'Inativo' }}</q-td>
           <q-td class="text-right">
-            <q-btn v-if="podeEditar" flat dense no-caps color="primary" icon="sym_r_edit" label="Alterar" :aria-label="`Alterar usuário ${u.nome}`" @click="abrir(u)" />
-            <q-btn v-if="podeExcluir" flat dense round color="negative" icon="sym_r_delete" :aria-label="`Excluir usuário ${u.nome}`" @click="confirmarExclusao(u)" />
+            <q-btn v-if="podeEditar && !protegido(u)" flat dense no-caps color="primary" icon="sym_r_edit" label="Alterar" :aria-label="`Alterar usuário ${u.nome}`" @click="abrir(u)" />
+            <q-btn v-if="podeExcluir && !protegido(u)" flat dense round color="negative" icon="sym_r_delete" :aria-label="`Excluir usuário ${u.nome}`" @click="confirmarExclusao(u)" />
           </q-td>
         </q-tr>
       </template>

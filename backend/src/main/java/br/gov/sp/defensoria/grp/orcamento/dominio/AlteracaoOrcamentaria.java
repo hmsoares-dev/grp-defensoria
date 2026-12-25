@@ -1,7 +1,9 @@
 package br.gov.sp.defensoria.grp.orcamento.dominio;
 
 import br.gov.sp.defensoria.grp.comum.EntidadeAuditavel;
+import br.gov.sp.defensoria.grp.comum.Liberacao;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
+import br.gov.sp.defensoria.grp.comum.Trava;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -257,6 +259,21 @@ public class AlteracaoOrcamentaria extends EntidadeAuditavel {
         this.situacao = SituacaoAlteracao.EFETIVADA;
         this.efetivadaEm = agora;
         this.efetivadaPor = usuario;
+    }
+
+    /** Volta a rascunho: os valores deixam de contar no saldo das dotações. Só o Administrador Geral. */
+    public void reabrir() {
+        if (situacao != SituacaoAlteracao.EFETIVADA) {
+            throw new RegraNegocioException("Esta alteração ainda não foi efetivada.");
+        }
+        Liberacao.exigir(Trava.ALTERACAO_EFETIVADA, Trava.ALTERACAO_EFETIVADA.area(),
+                "Só o Administrador Geral reabre uma alteração já efetivada.",
+                "A alteração " + identificacao() + " volta a rascunho e os valores dela saem do saldo das dotações até "
+                        + "ser efetivada de novo.");
+        this.situacao = SituacaoAlteracao.RASCUNHO;
+        this.efetivadaEm = null;
+        this.efetivadaPor = null;
+        this.justificativaFontes = null;
     }
 
     /** "nº 3/2027", para mensagens. */

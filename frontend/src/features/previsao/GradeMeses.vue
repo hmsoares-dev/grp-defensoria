@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { formatarMoeda, lerValor, MESES } from '../receita/formato'
+import { useAdministradorGeral } from '../inicio/usuario'
 import { distribuir } from './previsao'
 
-/** Grade com os 12 valores mensais (texto, no formato 1.234,56). Meses fechados ficam travados. */
+/** Grade com os 12 valores mensais (texto, no formato 1.234,56). Meses fechados ficam travados (o Administrador Geral pode mexer neles). */
 const props = defineProps<{ fechados?: number[]; erro?: string | null; fundo?: string }>()
+const geral = useAdministradorGeral()
 const valores = defineModel<string[]>({ required: true })
 
 const total = computed(() =>
@@ -52,8 +54,8 @@ function atualizar(i: number, v: string | number | null) {
         input-class="text-right codigo"
         outlined
         dense
-        :bg-color="fechado(i + 1) ? undefined : (fundo ?? 'white')"
-        :disable="fechado(i + 1)"
+        :bg-color="fechado(i + 1) && !geral ? undefined : (fundo ?? 'white')"
+        :disable="fechado(i + 1) && !geral"
         :error="invalidos[i]"
         :hint="fechado(i + 1) ? 'Mês fechado' : undefined"
         hide-bottom-space

@@ -6,6 +6,7 @@ import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
 import br.gov.sp.defensoria.grp.comum.TravaDeSaldo;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestora;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestoraRepository;
+import br.gov.sp.defensoria.grp.orcamento.ExecucaoDaDespesa;
 import br.gov.sp.defensoria.grp.orcamento.aplicacao.SaldoDotacoesService.Valores;
 import br.gov.sp.defensoria.grp.orcamento.dominio.AlteracaoOrcamentaria;
 import br.gov.sp.defensoria.grp.orcamento.dominio.ClassificacaoDespesa;
@@ -43,13 +44,14 @@ public class AlteracaoOrcamentariaService {
     private final ReceitaParaOrcamento receita;
     private final SaldoDotacoesService saldos;
     private final TravaDeSaldo trava;
+    private final ExecucaoDaDespesa execucao;
     private final AuditorAware<String> auditor;
     private final Clock relogio = Clock.systemDefaultZone();
 
     public AlteracaoOrcamentariaService(LoaRepository loas, AlteracaoOrcamentariaRepository alteracoes,
                                         DotacaoInicialRepository dotacoes, ClassificacaoDespesaRepository classificacoes,
                                         UnidadeGestoraRepository unidades, ReceitaParaOrcamento receita,
-                                        SaldoDotacoesService saldos, TravaDeSaldo trava,
+                                        SaldoDotacoesService saldos, TravaDeSaldo trava, ExecucaoDaDespesa execucao,
                                         AuditorAware<String> auditor) {
         this.loas = loas;
         this.alteracoes = alteracoes;
@@ -59,6 +61,7 @@ public class AlteracaoOrcamentariaService {
         this.receita = receita;
         this.saldos = saldos;
         this.trava = trava;
+        this.execucao = execucao;
         this.auditor = auditor;
     }
 
@@ -174,6 +177,45 @@ public class AlteracaoOrcamentariaService {
             }
         }
         a.marcarEfetivada(auditor.getCurrentAuditor().orElse("sistema"), Instant.now(relogio));
+        return a;
+    }
+
+    /**
+     * Desfaz a efetivação. As dotações que perdem valor não podem já ter gasto esse valor, e a dotação criada pela
+     * alteração (crédito especial) deixa de existir.
+     */
+    public AlteracaoOrcamentaria reabrir(Long id) {
+        trava.travar(AlteracaoOrcamentaria.TABELA, id);
+        AlteracaoOrcamentaria a = alteracao(id);
+        a.reabrir();
+        List<ItemAlteracao> acrescimos = a.getItens().stream()
+                .filter(i -> i.getOperacao() == OperacaoAlteracao.ACRESCIMO).toList();
+        List<DotacaoInicial> acrescidas = acrescimos.stream().map(ItemAlteracao::getDotacao).toList();
+        trava.travar(DotacaoInicial.TABELA, acrescidas.stream().map(DotacaoInicial::getId).toList());
+        alteracoes.flush();
+        // A alteração já não conta: o disponível é o que sobra sem ela
+        saldos.valores(acrescidas).forEach((dotacaoId, v) -> {
+            if (v.disponivel().signum() < 0) {
+                String dotacao = acrescidas.stream().filter(d -> d.getId().equals(dotacaoId)).findFirst().orElseThrow()
+                        .getProgramaTrabalho();
+                throw new RegraNegocioException("A dotação " + dotacao + " já usou o valor desta alteração: sem ela, faltariam "
+                        + AlteracaoOrcamentaria.moeda(v.disponivel().negate()) + ". Anule ou exclua empenhos dessa dotação antes.");
+            }
+        });
+        for (ItemAlteracao i : acrescimos) {
+            if (!i.isDotacaoNova()) {
+                continue;
+            }
+            DotacaoInicial criada = i.getDotacao();
+            i.dotacaoDesfeita();
+            alteracoes.flush();
+            if (alteracoes.existeItemNaDotacao(criada.getId()) || !execucao.empenhosDaDotacao(criada.getId()).isEmpty()) {
+                throw new RegraNegocioException("A dotação " + criada.getProgramaTrabalho() + ", criada por esta alteração, "
+                        + "tem empenho ou está em outra alteração. Resolva isso antes de reabrir.");
+            }
+            dotacoes.delete(criada);
+        }
+        dotacoes.flush();
         return a;
     }
 

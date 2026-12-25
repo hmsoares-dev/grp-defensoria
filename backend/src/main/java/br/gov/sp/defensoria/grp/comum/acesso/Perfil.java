@@ -35,6 +35,10 @@ public class Perfil extends EntidadeAuditavel {
     @Column(name = "acesso_total", nullable = false)
     private boolean acessoTotal;
 
+    /** Passa por cima das travas do GRP, com justificativa. Só outro Administrador Geral dá ou tira este perfil. */
+    @Column(name = "administrador_geral", nullable = false)
+    private boolean administradorGeral;
+
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(schema = "comum", name = "perfil_acesso", joinColumns = @JoinColumn(name = "perfil_id"))
     @MapKeyColumn(name = "area", length = 40)
@@ -52,7 +56,7 @@ public class Perfil extends EntidadeAuditavel {
 
     void definir(String nome, String descricao, String codigo, Map<Area, Nivel> acessos) {
         if (acessoTotal) {
-            throw new RegraNegocioException("O perfil Administrador não pode ser alterado: ele tem acesso a tudo.");
+            throw new RegraNegocioException("O perfil " + this.nome + " não pode ser alterado: ele tem acesso a tudo.");
         }
         this.nome = nome.strip();
         this.descricao = descricao == null || descricao.isBlank() ? null : descricao.strip();
@@ -75,6 +79,10 @@ public class Perfil extends EntidadeAuditavel {
 
     public boolean isAcessoTotal() {
         return acessoTotal;
+    }
+
+    public boolean isAdministradorGeral() {
+        return administradorGeral;
     }
 
     /** Nível em cada módulo ou tarefa. O Administrador tem acesso completo a tudo, inclusive ao que for criado depois. */

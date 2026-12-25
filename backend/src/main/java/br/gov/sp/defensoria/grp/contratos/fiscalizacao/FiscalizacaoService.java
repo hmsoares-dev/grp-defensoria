@@ -1,10 +1,14 @@
 package br.gov.sp.defensoria.grp.contratos.fiscalizacao;
 
+import br.gov.sp.defensoria.grp.comum.Liberacao;
 import br.gov.sp.defensoria.grp.comum.RecursoNaoEncontradoException;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
+import br.gov.sp.defensoria.grp.comum.Trava;
+import br.gov.sp.defensoria.grp.comum.acesso.Area;
 import br.gov.sp.defensoria.grp.contratos.dominio.Contrato;
 import br.gov.sp.defensoria.grp.contratos.dominio.DespesaSemContrato;
 import br.gov.sp.defensoria.grp.contratos.dominio.Fornecedor;
+import br.gov.sp.defensoria.grp.contratos.dominio.Pagamento;
 import br.gov.sp.defensoria.grp.contratos.dominio.Responsavel;
 import br.gov.sp.defensoria.grp.contratos.dominio.TipoDocumentoPagamento;
 import br.gov.sp.defensoria.grp.contratos.infra.ContratoRepository;
@@ -266,9 +270,11 @@ class FiscalizacaoService {
     }
 
     Ateste atestar(Long id) {
+        trava.doAteste(id);
         Ateste a = ateste(id);
         a.atestar(indicadores.findAllByContratoIdOrderByIdAsc(a.getContrato().getId()).stream()
                 .filter(IndicadorImr::isAtivo).toList());
+        ligarPagamentosSemAteste(a, pagamentos.doContrato(a.getContrato().getId()));
         atualizarMultas(a);
         return a;
     }
@@ -276,7 +282,7 @@ class FiscalizacaoService {
     Ateste reabrirAteste(Long id) {
         trava.doAteste(id);
         Ateste a = ateste(id);
-        exigirSemPagamento(id);
+        exigirSemPagamento(id, Area.CONTRATOS);
         a.reabrir();
         atualizarMultas(a);
         return a;
@@ -304,18 +310,50 @@ class FiscalizacaoService {
     }
 
     void excluirAteste(Long id) {
+        trava.doAteste(id);
         Ateste a = ateste(id);
-        a.exigirRascunho();
-        if (pagamentos.existsByAtesteId(id)) {
-            throw new RegraNegocioException("Esta fatura tem pagamento no histórico e não pode ser excluída.");
-        }
+        liberarExclusao(a, Area.CONTRATOS);
+        List<ProcessoSancionatorio> multas = a.getDescontosMulta().stream().map(Ateste.DescontoMulta::getProcesso).toList();
         atestes.delete(a);
+        atestes.flush();
+        multas.forEach(p -> p.atualizarDescontado(descontado(p)));
     }
 
-    private void exigirSemPagamento(Long atesteId) {
+    /** Fatura atestada ou já paga só o Administrador Geral exclui; os pagamentos ficam, sem ateste. */
+    private void liberarExclusao(Ateste a, Area area) {
+        List<Pagamento> pagos = pagamentos.findAllByAtesteId(a.getId());
+        if (a.getSituacao() == Ateste.Situacao.ATESTADO || !pagos.isEmpty()) {
+            Liberacao.exigir(Trava.ATESTE_PAGO, area, pagos.isEmpty()
+                            ? "Fatura já atestada. Para mudar, peça a reabertura do ateste."
+                            : "Esta fatura tem pagamento no histórico e não pode ser excluída.",
+                    "A fatura " + a.getNumeroDocumento() + (a.getSituacao() == Ateste.Situacao.ATESTADO ? " já foi atestada" : " tem pagamento")
+                            + (pagos.isEmpty() ? "." : ": o que foi pago por ela fica como pagamento sem ateste."));
+        }
+        pagos.forEach(g -> g.ligarAteste(null));
+        pagamentos.flush();
+    }
+
+    /**
+     * Pagamento liberado antes do ateste pelo Administrador Geral se liga à fatura quando ela é atestada: sem isso, a
+     * mesma fatura poderia ser paga de novo.
+     */
+    private void ligarPagamentosSemAteste(Ateste a, List<Pagamento> doDono) {
+        doDono.stream().filter(g -> g.getAtesteId() == null && g.getTipoDocumento() == a.getTipoDocumento()
+                && g.getNumeroDocumento().equalsIgnoreCase(a.getNumeroDocumento())).forEach(g -> g.ligarAteste(a.getId()));
+        BigDecimal pago = doDono.stream().filter(g -> a.getId().equals(g.getAtesteId())).map(Pagamento::getValorPago)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (pago.compareTo(a.getValorAPagar()) > 0) {
+            throw new RegraNegocioException("Já foram pagos " + Formatos.moeda(pago) + " da fatura " + a.getNumeroDocumento()
+                    + ", mais que o valor a pagar deste ateste (" + Formatos.moeda(a.getValorAPagar())
+                    + "). Estorne a diferença em Execução financeira antes de atestar.");
+        }
+    }
+
+    private void exigirSemPagamento(Long atesteId, Area area) {
         if (pagamentos.atestePago(atesteId)) {
-            throw new RegraNegocioException("Esta fatura já tem pagamento registrado. Para mudar o ateste, estorne antes o "
-                    + "pagamento em Execução financeira.");
+            Liberacao.exigir(Trava.ATESTE_PAGO, area, "Esta fatura já tem pagamento registrado. Para mudar o ateste, "
+                    + "estorne antes o pagamento em Execução financeira.", "Esta fatura já tem pagamento registrado. "
+                    + "Enquanto o ateste estiver reaberto, o pagamento fica sem ateste.");
         }
     }
 
@@ -351,25 +389,25 @@ class FiscalizacaoService {
     }
 
     Ateste atestarDespesa(Long despesaId, Long id) {
+        trava.doAteste(id);
         Ateste a = atesteDaDespesa(despesaId, id);
         a.atestar(List.of());
+        ligarPagamentosSemAteste(a, pagamentos.daDespesa(despesaId));
         return a;
     }
 
     Ateste reabrirAtesteDespesa(Long despesaId, Long id) {
         trava.doAteste(id);
         Ateste a = atesteDaDespesa(despesaId, id);
-        exigirSemPagamento(id);
+        exigirSemPagamento(id, Area.DESPESAS);
         a.reabrir();
         return a;
     }
 
     void excluirAtesteDespesa(Long despesaId, Long id) {
+        trava.doAteste(id);
         Ateste a = atesteDaDespesa(despesaId, id);
-        a.exigirRascunho();
-        if (pagamentos.existsByAtesteId(id)) {
-            throw new RegraNegocioException("Esta fatura tem pagamento no histórico e não pode ser excluída.");
-        }
+        liberarExclusao(a, Area.DESPESAS);
         atestes.delete(a);
     }
 
@@ -494,7 +532,8 @@ class FiscalizacaoService {
     void excluirProcesso(Long id) {
         ProcessoSancionatorio p = processo(id);
         if (p.getDecisao() != null) {
-            throw new RegraNegocioException("Processo já decidido não pode ser excluído.");
+            Liberacao.exigir(Trava.PROCESSO_DECIDIDO, Area.CONTRATOS, "Processo já decidido não pode ser excluído.",
+                    "Este processo já foi decidido: a sanção sai do histórico do fornecedor no GRP.");
         }
         if (atestes.existsDescontoDoProcesso(id)) {
             throw new RegraNegocioException("A multa deste processo já foi lançada em ateste. Retire o desconto antes.");

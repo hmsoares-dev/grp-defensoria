@@ -2,7 +2,7 @@
 import { colunasOrdenaveis } from '../../componentes/ordenacao'
 import { computed, reactive, ref } from 'vue'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
-import { useAcesso } from '../inicio/usuario'
+import { useAcesso, useAdministradorGeral } from '../inicio/usuario'
 import DialogoEstorno from './DialogoEstorno.vue'
 import DialogoExclusao from './DialogoExclusao.vue'
 import {
@@ -44,6 +44,7 @@ const excluidaAgora = ref(false)
 const podeEditar = useAcesso('receita').editar
 /** Excluir lançamento é a tarefa "Exclusão de lançamentos" do perfil de acesso. */
 const podeExcluirLancamento = useAcesso('receita.exclusao').completo
+const geral = useAdministradorGeral()
 
 const unidades = useUnidadesGestoras()
 const naturezas = useNaturezas()
@@ -179,7 +180,7 @@ const colunas = colunasOrdenaveis([
                 @click="estornando = a"
               />
               <q-btn
-                v-if="podeExcluirLancamento && a.situacao !== 'ESTORNADA'"
+                v-if="podeExcluirLancamento && (geral || a.situacao !== 'ESTORNADA')"
                 flat
                 dense
                 no-caps

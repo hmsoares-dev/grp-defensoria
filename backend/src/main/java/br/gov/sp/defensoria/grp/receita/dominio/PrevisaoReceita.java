@@ -1,7 +1,9 @@
 package br.gov.sp.defensoria.grp.receita.dominio;
 
 import br.gov.sp.defensoria.grp.comum.EntidadeAuditavel;
+import br.gov.sp.defensoria.grp.comum.Liberacao;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
+import br.gov.sp.defensoria.grp.comum.Trava;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestora;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.CollectionTable;
@@ -76,7 +78,7 @@ public class PrevisaoReceita extends EntidadeAuditavel {
                            FonteRecurso fonte, ValoresMensais valores, String atoLoa, Set<Integer> mesesFechados) {
         for (int m : mesesFechados) {
             if (valores.mes(m).signum() != 0) {
-                throw new RegraNegocioException("O mês de " + ValoresMensais.MESES.get(m - 1) + " de " + exercicio
+                Liberacao.exigir(Trava.MES_FECHADO, "O mês de " + ValoresMensais.MESES.get(m - 1) + " de " + exercicio
                         + " está fechado e não pode receber valor.");
             }
         }
@@ -110,13 +112,13 @@ public class PrevisaoReceita extends EntidadeAuditavel {
                     + ultima.getDataRevisao() + ").");
         }
         if (mesesFechados.contains(data.getMonthValue())) {
-            throw new RegraNegocioException("O mês de " + ValoresMensais.MESES.get(data.getMonthValue() - 1)
+            Liberacao.exigir(Trava.MES_FECHADO, "O mês de " + ValoresMensais.MESES.get(data.getMonthValue() - 1)
                     + " está fechado. A revisão deve ter data num mês aberto.");
         }
         ValoresMensais atuais = getMesesAtuais();
         for (int m : mesesFechados) {
             if (novos.mes(m).compareTo(atuais.mes(m)) != 0) {
-                throw new RegraNegocioException("O mês de " + ValoresMensais.MESES.get(m - 1)
+                Liberacao.exigir(Trava.MES_FECHADO, "O mês de " + ValoresMensais.MESES.get(m - 1)
                         + " está fechado e o valor dele não pode mudar.");
             }
         }

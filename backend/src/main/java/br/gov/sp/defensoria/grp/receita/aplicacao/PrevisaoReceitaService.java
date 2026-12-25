@@ -1,16 +1,19 @@
 package br.gov.sp.defensoria.grp.receita.aplicacao;
 
+import br.gov.sp.defensoria.grp.comum.Liberacao;
 import br.gov.sp.defensoria.grp.comum.RecursoNaoEncontradoException;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
+import br.gov.sp.defensoria.grp.comum.Trava;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestora;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestoraRepository;
+import br.gov.sp.defensoria.grp.comum.acesso.Area;
 import br.gov.sp.defensoria.grp.receita.LoaPublicada;
 import br.gov.sp.defensoria.grp.receita.dominio.FonteRecurso;
 import br.gov.sp.defensoria.grp.receita.dominio.MesReceita;
-import br.gov.sp.defensoria.grp.receita.dominio.ValoresMensais;
 import br.gov.sp.defensoria.grp.receita.dominio.NaturezaReceita;
 import br.gov.sp.defensoria.grp.receita.dominio.PrevisaoReceita;
 import br.gov.sp.defensoria.grp.receita.dominio.RevisaoPrevisao;
+import br.gov.sp.defensoria.grp.receita.dominio.ValoresMensais;
 import br.gov.sp.defensoria.grp.receita.infra.FonteRecursoRepository;
 import br.gov.sp.defensoria.grp.receita.infra.MesReceitaRepository;
 import br.gov.sp.defensoria.grp.receita.infra.NaturezaFonteRepository;
@@ -110,8 +113,9 @@ public class PrevisaoReceitaService {
         trava.paraGravar(ano);
         // Publicada a lei, a receita estimada nela não muda. Valor zero é aceito: abre caminho para as revisões
         if (valores.total().signum() != 0 && loa.publicada(ano)) {
-            throw new RegraNegocioException("A LOA de " + ano + " já foi publicada e o valor inicial não pode mais ser "
-                    + "incluído. Cadastre com zero em todos os meses e registre o valor em uma revisão.");
+            Liberacao.exigir(Trava.LOA_PUBLICADA, Area.RECEITA, "A LOA de " + ano + " já foi publicada e o valor inicial "
+                    + "não pode mais ser incluído. Cadastre com zero em todos os meses e registre o valor em uma revisão.",
+                    "A LOA de " + ano + " já foi publicada. O valor entra como receita estimada na lei.");
         }
         String ato = n.atoLoa() == null || n.atoLoa().isBlank() ? null : n.atoLoa().trim();
         return previsoes.save(new PrevisaoReceita(ug, ano, natureza, fonte, valores,

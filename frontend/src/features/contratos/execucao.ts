@@ -154,7 +154,7 @@ export interface FaturaParaPagar {
 
 export interface Pagamento {
   id: number
-  /** Nulo só nos pagamentos anteriores à exigência do ateste. */
+  /** Nulo nos pagamentos anteriores à exigência do ateste e nos liberados pelo Administrador Geral. */
   atesteId: number | null
   programacaoDesembolsoId: number
   programacaoDesembolso: string
