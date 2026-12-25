@@ -185,10 +185,17 @@ class SaldosSimultaneosApiIT {
         long programacao = soma("SELECT id FROM contratos.programacao_desembolso WHERE nota_lancamento_id = ?", nota).longValue();
         List<Callable<Integer>> pagamentos = new ArrayList<>();
         for (int i = 0; i < AO_MESMO_TEMPO; i++) {
+            // Uma fatura para cada pagamento: aqui só a programação limita
+            String atestes = "/api/v1/despesas-sem-contrato/" + despesa + "/atestes";
+            long ateste = criar(atestes, """
+                    {"competencia":"2026-02-01","tipoDocumento":"NOTA_FISCAL","numeroDocumento":"NF %d","valorDocumento":500,
+                     "atestante":"Ana Lima, Diretora","dataAteste":"2026-02-20"}
+                    """.formatted(i));
+            enviar(atestes + "/" + ateste + "/atestado", "").andExpect(status().isOk());
             pagamentos.add(pedido("/api/v1/programacoes-desembolso/" + programacao + "/pagamentos", """
-                    {"tipoDocumento":"NOTA_FISCAL","numeroDocumento":"NF %d","dataEmissao":"2046-02-20",
-                     "dataPagamento":"2046-02-25","valorDocumento":500,"desconto":0,"valorPago":500}
-                    """.formatted(i)));
+                    {"atesteId":%d,"tipoDocumento":"NOTA_FISCAL","numeroDocumento":"NF %d",
+                     "dataPagamento":"2046-02-25","valorDocumento":500,"desconto":0}
+                    """.formatted(ateste, i)));
         }
         assertThat(juntos(pagamentos)).containsOnlyOnce(201);
     }

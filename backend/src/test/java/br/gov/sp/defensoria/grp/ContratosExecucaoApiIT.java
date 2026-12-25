@@ -142,7 +142,7 @@ class ContratosExecucaoApiIT {
                 {"tipoDocumento":"NOTA_FISCAL","numeroDocumento":"NF 123","dataPagamento":"2033-02-10","valorDocumento":100}
                 """;
         recusa("POST", pagamentos, semAteste,
-                "Escolha a fatura atestada. O pagamento de contrato só é registrado depois do ateste.");
+                "Escolha a fatura atestada. O pagamento só é registrado depois do ateste.");
         String comAteste = semAteste.replace("{", "{\"atesteId\":" + ateste + ",");
         recusa("POST", pagamentos, comAteste, "A fatura NF 123 ainda não foi atestada.");
         mvc.perform(get("/api/v1/contratos/" + contrato + "/execucao").with(consulta()))
@@ -181,7 +181,7 @@ class ContratosExecucaoApiIT {
         recusa("PUT", "/api/v1/pagamentos/" + g2, pag.formatted("51", "0"),
                 "A fatura NF 123 tem R$ 50,00 liberados pelo ateste. O valor pago de R$ 51,00 passa desse saldo.");
         recusa("PUT", "/api/v1/pagamentos/" + g2, semAteste,
-                "Escolha a fatura atestada. O pagamento de contrato só é registrado depois do ateste.");
+                "Escolha a fatura atestada. O pagamento só é registrado depois do ateste.");
 
         // ateste com pagamento não reabre
         mvc.perform(post("/api/v1/atestes/" + ateste + "/reabertura").with(administrador()))

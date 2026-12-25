@@ -294,15 +294,15 @@ class FiscalizacaoController {
                      LocalDate dataEmissao, BigDecimal valorDocumento, BigDecimal percentualGlosaImr,
                      BigDecimal valorGlosaImr, BigDecimal glosaAdicional, String motivoGlosaAdicional,
                      BigDecimal glosaTotal, BigDecimal valorAtestado, BigDecimal valorMultasDescontadas,
-                     BigDecimal valorAPagar, ResponsavelRef responsavel, String atestadoPorDirecao, LocalDate dataAteste,
-                     Ateste.Situacao situacao, String observacao, List<ResultadoDto> resultados,
+                     BigDecimal valorAPagar, ResponsavelRef responsavel, String atestadoPorDirecao, String atestante,
+                     LocalDate dataAteste, Ateste.Situacao situacao, String observacao, List<ResultadoDto> resultados,
                      List<DescontoDto> descontosMulta, Instant alteradoEm, String alteradoPor, Versao versao) {
         static AtesteDto de(Ateste a) {
             return new AtesteDto(a.getId(), a.getCompetencia(), a.getTipoDocumento(), a.getNumeroDocumento(),
                     a.getDataEmissao(), a.getValorDocumento(), a.getPercentualGlosaImr(), a.getValorGlosaImr(),
                     a.getGlosaAdicional(), a.getMotivoGlosaAdicional(), a.glosaTotal(), a.getValorAtestado(),
                     a.getValorMultasDescontadas(), a.getValorAPagar(), ResponsavelRef.de(a.getResponsavel()),
-                    a.getAtestadoPorDirecao(), a.getDataAteste(), a.getSituacao(), a.getObservacao(),
+                    a.getAtestadoPorDirecao(), a.getAtestante(), a.getDataAteste(), a.getSituacao(), a.getObservacao(),
                     a.getResultados().stream()
                             .map(r -> new ResultadoDto(r.getIndicador().getId(), r.getIndicador().getNome(),
                                     r.getIndicador().getMeta(), r.getIndicador().getUnidadeMedida(), r.getResultado(),
@@ -350,7 +350,7 @@ class FiscalizacaoController {
 
         DadosAteste dados(Direcao direcao) {
             return new DadosAteste(competencia, tipoDocumento, numeroDocumento, dataEmissao, valorDocumento,
-                    glosaAdicional, motivoGlosaAdicional, responsavelId, direcao, dataAteste, observacao,
+                    glosaAdicional, motivoGlosaAdicional, responsavelId, direcao, null, dataAteste, observacao,
                     resultados == null ? List.of() : resultados.stream()
                             .map(r -> new ResultadoInformado(r.indicadorId(), r.resultado(), r.justificativa())).toList(),
                     descontosMulta == null ? List.of() : descontosMulta.stream()

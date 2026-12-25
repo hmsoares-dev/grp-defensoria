@@ -112,7 +112,7 @@ export const TIPOS_DOCUMENTO_PAGAMENTO: Record<TipoDocumentoPagamento, string> =
   OUTROS: 'Outros',
 }
 
-/** Fatura do contrato para pagamento: atestada (com o saldo liberado) ou ainda aguardando ateste. */
+/** Fatura para pagamento: atestada (com o saldo liberado) ou ainda aguardando ateste. */
 export interface FaturaParaPagar {
   atesteId: number
   atestada: boolean
@@ -129,7 +129,7 @@ export interface FaturaParaPagar {
 
 export interface Pagamento {
   id: number
-  /** Nulo na despesa sem contrato e nos pagamentos de contrato anteriores à exigência do ateste. */
+  /** Nulo só nos pagamentos anteriores à exigência do ateste. */
   atesteId: number | null
   programacaoDesembolsoId: number
   programacaoDesembolso: string
@@ -171,7 +171,6 @@ export interface Execucao {
   notas: NotaLancamento[]
   programacoes: ProgramacaoDesembolso[]
   pagamentos: Pagamento[]
-  /** Vazio na despesa sem contrato, que não tem ateste. */
   faturas: FaturaParaPagar[]
 }
 

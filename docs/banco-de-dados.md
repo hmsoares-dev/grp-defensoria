@@ -21,8 +21,8 @@ As migrações ficam em `backend/src/main/resources/db/migration` e rodam sozinh
    e de somar o que já foi gasto, e sempre nesta ordem: documento (contrato, despesa, alteração orçamentária ou ata) e
    depois dotações. Na execução financeira use `TravaExecucao`; em outro módulo que gaste dotação,
    `OrcamentoParaContratos.travarDotacao`.
-   O pagamento de contrato também gasta o saldo do ateste (`pagamento.ateste_id`): o contrato fica travado enquanto se
-   paga e enquanto se reabre o ateste. O campo só é vazio na despesa sem contrato e em pagamentos anteriores à V40.
+   O pagamento também gasta o saldo do ateste (`pagamento.ateste_id`): o contrato ou a despesa fica travado enquanto se
+   paga e enquanto se reabre o ateste. O campo só é vazio em pagamentos anteriores à V40.
 
 ## Números que não existem
 

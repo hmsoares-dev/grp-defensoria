@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { colunasOrdenaveis } from '../../componentes/ordenacao'
 import { useQuasar } from 'quasar'
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
 import { moduloDaBase, useAcesso } from '../inicio/usuario'
@@ -22,7 +22,7 @@ import {
 
 /**
  * Pagamentos: documento (nota fiscal, fatura) pago por uma programação de desembolso.
- * No contrato, só entra fatura atestada: tipo, número e emissão vêm do ateste.
+ * Só entra fatura atestada: tipo, número e emissão vêm do ateste.
  */
 const props = defineProps<{ origem: OrigemExecucao; execucao: Execucao }>()
 const $q = useQuasar()
@@ -33,7 +33,6 @@ const excluir = useExcluirExecucao('pagamento')
 const aberto = ref(false)
 const editando = ref<Pagamento | null>(null)
 const pdId = ref<number | null>(null)
-const exigeAteste = computed(() => props.origem.tipo === 'contrato')
 const form = reactive<DadosPagamento>(vazio())
 const valorTexto = ref('')
 const descontoTexto = ref('')
@@ -51,10 +50,6 @@ function vazio(): DadosPagamento {
 const opcoesPd = computed(() =>
   props.execucao.programacoes.map((p) => ({ value: p.id, label: `${p.numeroFormatado} (${p.empenho}) · saldo ${formatarMoeda(p.valor - p.pago)}` })),
 )
-watch(pdId, (id) => {
-  const p = props.execucao.programacoes.find((x) => x.id === id)
-  if (p && !exigeAteste.value && !editando.value && !valorTexto.value) valorTexto.value = textoValor(p.valor - p.pago)
-})
 
 const nomeFatura = (f: FaturaParaPagar) => `${TIPOS_DOCUMENTO_PAGAMENTO[f.tipoDocumento]} ${f.numeroDocumento}`
 /** Saldo da fatura sem contar o pagamento que está sendo alterado. */
@@ -106,8 +101,7 @@ function abrir(g: Pagamento | null) {
 async function enviar() {
   const e: Record<string, string> = {}
   if (!pdId.value) e.pd = 'Escolha a programação de desembolso'
-  if (exigeAteste.value && !form.atesteId) e.fatura = 'Escolha a fatura atestada'
-  else if (!form.numeroDocumento.trim()) e.numeroDocumento = 'Informe o número'
+  if (!form.atesteId) e.fatura = 'Escolha a fatura atestada'
   if (!form.dataPagamento) e.dataPagamento = 'Informe a data do pagamento'
   else if (fatura.value?.dataAteste && form.dataPagamento < fatura.value.dataAteste)
     e.dataPagamento = `Ateste em ${formatarData(fatura.value.dataAteste)}`
@@ -177,7 +171,7 @@ const colunas = colunasOrdenaveis([
             <div class="texto-secundario">
               <template v-if="g.parcela">Parcela {{ g.parcela }}/{{ g.totalParcelas }}</template>
               <template v-if="g.recolhePrevidencia"> · recolhe INSS</template>
-              <div v-if="exigeAteste && !g.atesteId">Sem ateste ligado</div>
+              <div v-if="!g.atesteId">Sem ateste ligado</div>
             </div>
           </q-td>
           <q-td><span class="codigo">{{ g.programacaoDesembolso }}</span><div class="texto-secundario codigo">{{ g.empenho }}</div></q-td>
@@ -207,7 +201,7 @@ const colunas = colunasOrdenaveis([
               <p v-else>Programação de desembolso <span class="codigo">{{ editando.programacaoDesembolso }}</span></p>
               <p v-if="erros.pd" class="texto-alerta erro-campo">{{ erros.pd }}</p>
             </div>
-            <div v-if="exigeAteste" class="col-12">
+            <div class="col-12">
               <SelectPesquisavel :model-value="form.atesteId" :opcoes="opcoesFatura" rotulo="Fatura atestada *" @update:model-value="(v) => escolherFatura(v as number | null)" />
               <p v-if="erros.fatura" class="texto-alerta erro-campo">{{ erros.fatura }}</p>
               <p v-if="fatura" class="texto-secundario q-mt-xs q-mb-none">
@@ -217,18 +211,6 @@ const colunas = colunasOrdenaveis([
                 <q-icon name="sym_r_info" /><span>Nenhuma fatura atestada com valor a pagar. Conclua o ateste na aba Ateste de faturas antes de registrar o pagamento.</span>
               </p>
             </div>
-            <q-select
-              v-if="!exigeAteste"
-              v-model="form.tipoDocumento"
-              class="col-6 col-sm-4"
-              :options="Object.entries(TIPOS_DOCUMENTO_PAGAMENTO).map(([value, label]) => ({ value, label }))"
-              label="Tipo do documento *"
-              emit-value
-              map-options
-              outlined
-              dense
-            />
-            <q-input v-if="!exigeAteste" v-model="form.numeroDocumento" class="col-6 col-sm-4" label="Número do documento *" outlined dense maxlength="30" :error="!!erros.numeroDocumento" :error-message="erros.numeroDocumento" />
             <q-input v-model="form.ordemBancaria" class="col-12 col-sm-4" label="Ordem bancária" outlined dense maxlength="20" />
             <q-input v-if="!fatura?.dataEmissao" v-model="form.dataEmissao" class="col-6 col-sm-4" type="date" stack-label label="Emissão" outlined dense />
             <q-input v-model="form.dataVencimento" class="col-6 col-sm-4" type="date" stack-label label="Vencimento" outlined dense />

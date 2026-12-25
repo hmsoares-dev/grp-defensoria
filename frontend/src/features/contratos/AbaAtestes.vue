@@ -9,11 +9,13 @@ import { useResponsaveis } from './contratos'
 import { TIPOS_DOCUMENTO_PAGAMENTO, type TipoDocumentoPagamento, useExecucao } from './execucao'
 import {
   type Ateste,
+  competenciaIso,
   descreverAutor,
   formatarCompetencia,
   formatarPercentual,
   glosaDaFaixa,
   lerNumero,
+  mesAnterior,
   PELA_DIRECAO,
   useAcaoAteste,
   useAtestes,
@@ -65,19 +67,6 @@ const descontos = ref<{ processoId: number; texto: string }[]>([])
 const editando = ref<Ateste | null>(null)
 const erros = ref<Record<string, string>>({})
 const erroGeral = ref<string | null>(null)
-
-function mesAnterior(): string {
-  const d = new Date()
-  d.setDate(1)
-  d.setMonth(d.getMonth() - 1)
-  return `${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`
-}
-
-/** "11/2026" → "2026-11-01"; null se inválido. */
-function competenciaIso(texto: string): string | null {
-  const m = /^(\d{2})\/(\d{4})$/.exec(texto)
-  return m && Number(m[1]) >= 1 && Number(m[1]) <= 12 ? `${m[2]}-${m[1]}-01` : null
-}
 
 /** Multas cobradas por desconto que ainda têm saldo (ou já lançadas neste ateste). */
 const multasDoAteste = computed(() =>

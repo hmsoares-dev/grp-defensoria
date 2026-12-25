@@ -74,7 +74,7 @@ cd frontend && npm test          # componentes Vue (Vitest)
 | Licitações | `/licitacoes` | Processos de contratação com ETP, TR, pesquisa de preços (IN SEGES 65/2021), fases, resultado e publicação no PNCP |
 | Contratos | `/contratos` | Contratos, aditivos e reajustes, execução financeira (empenho, NL, PD, pagamento), gestores e fiscais, ocorrências, IMR/glosas, ateste (só fatura atestada pode ser paga) e sanções |
 | Atas de Registro de Preço | `/atas` | Atas, itens, pedidos de consumo e contratos a partir da ata |
-| Despesa sem contrato | `/despesas` | Despesas sem contrato com a mesma execução financeira dos contratos |
+| Despesa sem contrato | `/despesas` | Despesas sem contrato com a mesma execução financeira dos contratos e ateste próprio (nome e cargo de quem atesta) |
 | Obras | `/obras` | Cadastro no padrão TCE-SP, FARO, termo aditivo, cronograma, medições, diário, recebimento e arquivos JSON do Audesp |
 | Frota | `/frota` | Atestados das Unidades, veículos, revisões e reparos, painel do DIM |
 | Imóveis e Unidades | `/imoveis` | Locações, contas, AVCB/alvarás, vistorias, gastos de adaptação e custo por Unidade |

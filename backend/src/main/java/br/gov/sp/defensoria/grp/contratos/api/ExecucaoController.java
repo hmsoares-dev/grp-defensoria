@@ -95,7 +95,7 @@ class ExecucaoController {
                           String observacao, Instant alteradoEm, String alteradoPor, Versao versao) {
     }
 
-    /** Fatura do contrato para pagamento: atestada (com o saldo liberado) ou ainda aguardando ateste. */
+    /** Fatura para pagamento: atestada (com o saldo liberado) ou ainda aguardando ateste. */
     record FaturaDto(Long atesteId, boolean atestada, LocalDate competencia, TipoDocumentoPagamento tipoDocumento,
                      String numeroDocumento, LocalDate dataEmissao, LocalDate dataAteste, BigDecimal valorDocumento,
                      BigDecimal valorAPagar, BigDecimal pago, BigDecimal saldo) {

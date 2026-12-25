@@ -3,6 +3,7 @@ package br.gov.sp.defensoria.grp.contratos.fiscalizacao;
 import br.gov.sp.defensoria.grp.comum.EntidadeAuditavel;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
 import br.gov.sp.defensoria.grp.contratos.dominio.Contrato;
+import br.gov.sp.defensoria.grp.contratos.dominio.DespesaSemContrato;
 import br.gov.sp.defensoria.grp.contratos.dominio.Responsavel;
 import br.gov.sp.defensoria.grp.contratos.dominio.TipoDocumentoPagamento;
 import jakarta.persistence.CollectionTable;
@@ -23,9 +24,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Ateste de uma fatura ou nota fiscal do contrato: avaliação do IMR no mês (glosa calculada pelas faixas),
+ * Ateste de uma fatura ou nota fiscal do contrato ou da despesa sem contrato. No contrato: avaliação do IMR no mês (glosa calculada pelas faixas),
  * glosa adicional com motivo e o valor atestado para pagamento. Depois de atestado, fica travado; só quem tem
- * acesso completo a Contratos reabre.
+ * acesso completo ao módulo reabre. A despesa sem contrato não tem IMR, multas nem fiscal designado: quem atesta é
+ * informado por nome e cargo.
  */
 @Entity
 @Table(schema = "contratos", name = "ateste")
@@ -91,9 +93,14 @@ public class Ateste extends EntidadeAuditavel {
         public BigDecimal getValor() { return valor; }
     }
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    /** Contrato ou despesa: sempre um dos dois. */
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "contrato_id", updatable = false)
     private Contrato contrato;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "despesa_id", updatable = false)
+    private DespesaSemContrato despesa;
 
     /** Mês de referência do serviço (sempre dia 1). */
     @Column(nullable = false)
@@ -135,6 +142,10 @@ public class Ateste extends EntidadeAuditavel {
     @Column(name = "atestado_por_direcao", length = 100)
     private String atestadoPorDirecao;
 
+    /** Nome e cargo de quem atestou; só na despesa sem contrato. */
+    @Column(length = 200)
+    private String atestante;
+
     @Column(name = "data_ateste")
     private LocalDate dataAteste;
 
@@ -163,7 +174,7 @@ public class Ateste extends EntidadeAuditavel {
     public record Dados(LocalDate competencia, TipoDocumentoPagamento tipoDocumento, String numeroDocumento,
                         LocalDate dataEmissao, BigDecimal valorDocumento, BigDecimal glosaAdicional,
                         String motivoGlosaAdicional, Responsavel responsavel, String atestadoPorDirecao,
-                        LocalDate dataAteste, String observacao, List<Resultado> resultados,
+                        String atestante, LocalDate dataAteste, String observacao, List<Resultado> resultados,
                         List<DescontoMulta> descontosMulta) {
     }
 
@@ -172,6 +183,11 @@ public class Ateste extends EntidadeAuditavel {
 
     Ateste(Contrato contrato, Dados d, LocalDate hoje) {
         this.contrato = contrato;
+        definir(d, hoje);
+    }
+
+    Ateste(DespesaSemContrato despesa, Dados d, LocalDate hoje) {
+        this.despesa = despesa;
         definir(d, hoje);
     }
 
@@ -206,6 +222,7 @@ public class Ateste extends EntidadeAuditavel {
         this.motivoGlosaAdicional = adicional.signum() > 0 ? d.motivoGlosaAdicional().trim() : null;
         this.responsavel = d.responsavel();
         this.atestadoPorDirecao = d.responsavel() == null ? d.atestadoPorDirecao() : null;
+        this.atestante = despesa == null || d.atestante() == null || d.atestante().isBlank() ? null : d.atestante().trim();
         this.dataAteste = d.dataAteste();
         this.observacao = d.observacao() == null || d.observacao().isBlank() ? null : d.observacao().trim();
         this.resultados.clear();
@@ -218,7 +235,7 @@ public class Ateste extends EntidadeAuditavel {
     /** Glosa do IMR = soma dos percentuais das faixas (limitada à glosa máxima do contrato) sobre o valor do documento. */
     private void calcular() {
         BigDecimal soma = resultados.stream().map(Resultado::getPercentualGlosa).reduce(BigDecimal.ZERO, BigDecimal::add);
-        BigDecimal maximo = contrato.getGlosaMaximaPercentual();
+        BigDecimal maximo = contrato == null ? null : contrato.getGlosaMaximaPercentual();
         this.percentualGlosaImr = maximo != null && soma.compareTo(maximo) > 0 ? maximo : soma;
         this.valorGlosaImr = valorDocumento.multiply(percentualGlosaImr).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
         this.valorAtestado = valorDocumento.subtract(valorGlosaImr).subtract(glosaAdicional);
@@ -237,7 +254,8 @@ public class Ateste extends EntidadeAuditavel {
     /** Fecha o ateste: exige quem atesta (designado na data), a data e o resultado de todos os indicadores ativos. */
     void atestar(List<IndicadorImr> indicadoresAtivos) {
         exigirRascunho();
-        if (responsavel == null && atestadoPorDirecao == null || dataAteste == null) {
+        boolean semAutor = despesa != null ? atestante == null : responsavel == null && atestadoPorDirecao == null;
+        if (semAutor || dataAteste == null) {
             throw new RegraNegocioException("Informe quem atesta e a data do ateste.");
         }
         if (responsavel != null && !responsavel.vigenteEm(dataAteste)) {
@@ -270,6 +288,8 @@ public class Ateste extends EntidadeAuditavel {
     }
 
     public Contrato getContrato() { return contrato; }
+    public DespesaSemContrato getDespesa() { return despesa; }
+    public String getAtestante() { return atestante; }
     public LocalDate getCompetencia() { return competencia; }
     public TipoDocumentoPagamento getTipoDocumento() { return tipoDocumento; }
     public String getNumeroDocumento() { return numeroDocumento; }

@@ -22,7 +22,7 @@ public class Pagamento extends EntidadeAuditavel {
     @JoinColumn(name = "programacao_desembolso_id", updatable = false)
     private ProgramacaoDesembolso programacaoDesembolso;
 
-    /** Ateste da fatura paga. Vazio na despesa sem contrato e nos pagamentos anteriores à V40. */
+    /** Ateste da fatura paga. Vazio só nos pagamentos anteriores à V40. */
     @Column(name = "ateste_id")
     private Long atesteId;
 

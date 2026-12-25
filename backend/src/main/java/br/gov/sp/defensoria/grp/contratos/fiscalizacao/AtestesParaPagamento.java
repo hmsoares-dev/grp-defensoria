@@ -12,7 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 public class AtestesParaPagamento {
 
-    public record AtesteParaPagar(Long id, Long contratoId, boolean atestado, LocalDate competencia,
+    public record AtesteParaPagar(Long id, Long contratoId, Long despesaId, boolean atestado, LocalDate competencia,
                                   TipoDocumentoPagamento tipoDocumento, String numeroDocumento, LocalDate dataEmissao,
                                   LocalDate dataAteste, BigDecimal valorDocumento, BigDecimal valorAPagar) {
     }
@@ -30,12 +30,19 @@ public class AtestesParaPagamento {
     }
 
     @Transactional(readOnly = true)
+    public List<AtesteParaPagar> daDespesa(Long despesaId) {
+        return atestes.findAllByDespesaIdOrderByCompetenciaDescIdDesc(despesaId).stream()
+                .map(AtestesParaPagamento::de).toList();
+    }
+
+    @Transactional(readOnly = true)
     public Optional<AtesteParaPagar> porId(Long id) {
         return atestes.findById(id).map(AtestesParaPagamento::de);
     }
 
     private static AtesteParaPagar de(Ateste a) {
-        return new AtesteParaPagar(a.getId(), a.getContrato().getId(), a.getSituacao() == Ateste.Situacao.ATESTADO,
+        return new AtesteParaPagar(a.getId(), a.getContrato() == null ? null : a.getContrato().getId(),
+                a.getDespesa() == null ? null : a.getDespesa().getId(), a.getSituacao() == Ateste.Situacao.ATESTADO,
                 a.getCompetencia(), a.getTipoDocumento(), a.getNumeroDocumento(), a.getDataEmissao(), a.getDataAteste(),
                 a.getValorDocumento(), a.getValorAPagar());
     }

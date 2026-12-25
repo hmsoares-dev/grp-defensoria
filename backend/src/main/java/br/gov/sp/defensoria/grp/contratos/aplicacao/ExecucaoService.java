@@ -90,7 +90,7 @@ public class ExecucaoService {
 
     /**
      * Tudo o que a aba "Execução financeira" mostra, com as dotações já resolvidas.
-     * atestes: faturas do contrato, atestadas ou não (vazio na despesa sem contrato).
+     * atestes: faturas do contrato ou da despesa, atestadas ou não.
      * limite: valor atualizado do contrato; null na despesa sem contrato (sem teto).
      */
     public record Execucao(BigDecimal limite, List<Empenho> empenhos, List<NotaLancamento> notas,
@@ -111,7 +111,8 @@ public class ExecucaoService {
     public Execucao execucaoDespesa(Long despesaId) {
         DespesaSemContrato d = despesa(despesaId);
         return montar(d, empenhos.findAllByDespesaIdOrderByAnoAscNumeroAsc(despesaId), notas.daDespesa(despesaId),
-                programacoes.daDespesa(despesaId), pagamentos.daDespesa(despesaId), List.of());
+                programacoes.daDespesa(despesaId), pagamentos.daDespesa(despesaId),
+                atestes.daDespesa(despesaId));
     }
 
     private Execucao montar(ProcessoFinanceiro origem, List<Empenho> es, List<NotaLancamento> nls,
@@ -414,21 +415,17 @@ public class ExecucaoService {
         pagamentos.delete(pagamento(id));
     }
 
-    /** Pagamento de contrato exige a fatura atestada; a despesa sem contrato não tem ateste (devolve null). */
+    /** Pagamento só de fatura atestada, do mesmo contrato ou da mesma despesa. */
     private AtesteParaPagar atesteDoPagamento(ProgramacaoDesembolso p, Pagamento.Dados d) {
-        if (!(p.getNotaLancamento().getEmpenho().getOrigem() instanceof Contrato c)) {
-            if (d.atesteId() != null) {
-                throw new RegraNegocioException("Despesa sem contrato não tem ateste de fatura.");
-            }
-            return null;
-        }
         if (d.atesteId() == null) {
-            throw new RegraNegocioException("Escolha a fatura atestada. O pagamento de contrato só é registrado depois do ateste.");
+            throw new RegraNegocioException("Escolha a fatura atestada. O pagamento só é registrado depois do ateste.");
         }
         AtesteParaPagar a = atestes.porId(d.atesteId())
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Ateste não encontrado."));
-        if (!a.contratoId().equals(c.getId())) {
-            throw new RegraNegocioException("A fatura escolhida não é deste contrato.");
+        ProcessoFinanceiro origem = p.getNotaLancamento().getEmpenho().getOrigem();
+        boolean contrato = origem instanceof Contrato;
+        if (!origem.getId().equals(contrato ? a.contratoId() : a.despesaId())) {
+            throw new RegraNegocioException("A fatura escolhida não é " + (contrato ? "deste contrato." : "desta despesa."));
         }
         if (!a.atestado()) {
             throw new RegraNegocioException("A fatura " + a.numeroDocumento() + " ainda não foi atestada.");
@@ -442,9 +439,6 @@ public class ExecucaoService {
 
     /** O documento pago é o atestado: tipo, número e emissão vêm do ateste. */
     private static Pagamento.Dados comDocumentoDo(AtesteParaPagar a, Pagamento.Dados d) {
-        if (a == null) {
-            return d;
-        }
         return new Pagamento.Dados(a.id(), a.tipoDocumento(), a.numeroDocumento(),
                 a.dataEmissao() != null ? a.dataEmissao() : d.dataEmissao(), d.dataVencimento(), d.dataPagamento(),
                 d.parcela(), d.totalParcelas(), d.valorDocumento(), d.desconto(), d.recolhePrevidencia(),
@@ -453,9 +447,6 @@ public class ExecucaoService {
 
     /** A soma dos pagamentos da fatura não passa do valor a pagar do ateste (já sem glosas e multas). */
     private void exigirDentroDoAteste(AtesteParaPagar a, Pagamento g, Long excetoId) {
-        if (a == null) {
-            return;
-        }
         BigDecimal outros = soma(pagamentos.findAllByAtesteId(a.id()).stream()
                 .filter(x -> excetoId == null || !x.getId().equals(excetoId)).toList(), Pagamento::getValorPago);
         BigDecimal saldo = a.valorAPagar().subtract(outros).max(BigDecimal.ZERO);

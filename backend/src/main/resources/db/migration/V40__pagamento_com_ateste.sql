@@ -1,10 +1,20 @@
--- Pagamento de contrato só com a fatura atestada: cada pagamento aponta para o ateste.
--- Fica vazio na despesa sem contrato (não tem ateste) e nos pagamentos de contrato anteriores a esta regra.
+-- Pagamento só com a fatura atestada, no contrato e na despesa sem contrato (pedido de Henrique, 25/12/2026).
+
+-- 1) Ateste também na despesa sem contrato: pertence a um contrato ou a uma despesa.
+--    A despesa não tem gestor nem fiscal designado: quem atesta é informado por nome e cargo.
+ALTER TABLE contratos.ateste ALTER COLUMN contrato_id DROP NOT NULL;
+ALTER TABLE contratos.ateste ADD COLUMN despesa_id BIGINT REFERENCES contratos.despesa_sem_contrato (id);
+ALTER TABLE contratos.ateste ADD COLUMN atestante VARCHAR(200);
+ALTER TABLE contratos.ateste ADD CONSTRAINT ck_ateste_dono CHECK (num_nonnulls(contrato_id, despesa_id) = 1);
+ALTER TABLE contratos.ateste ADD CONSTRAINT uq_ateste_documento_despesa UNIQUE (despesa_id, tipo_documento, numero_documento);
+COMMENT ON COLUMN contratos.ateste.atestante IS 'Nome e cargo de quem atestou a despesa sem contrato';
+
+-- 2) Cada pagamento aponta para o ateste. Fica vazio só nos pagamentos anteriores a esta regra.
 ALTER TABLE contratos.pagamento ADD COLUMN ateste_id BIGINT REFERENCES contratos.ateste (id);
 CREATE INDEX ix_pagamento_ateste ON contratos.pagamento (ateste_id);
-COMMENT ON COLUMN contratos.pagamento.ateste_id IS 'Ateste da fatura paga; obrigatório nos pagamentos de contrato desde a V40';
+COMMENT ON COLUMN contratos.pagamento.ateste_id IS 'Ateste da fatura paga; obrigatório nos pagamentos desde a V40';
 
--- Pagamentos já registrados do mesmo documento, para a fatura não aparecer como ainda a pagar
+-- 3) Pagamentos já registrados do mesmo documento, para a fatura não aparecer como ainda a pagar
 UPDATE contratos.pagamento g
    SET ateste_id = a.id
   FROM contratos.programacao_desembolso p
