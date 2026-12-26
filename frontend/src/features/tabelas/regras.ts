@@ -2,6 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, type MaybeRefOrGetter, toValue } from 'vue'
 import { deleteJson, getJson, postJson } from '../../api/cliente'
 import { formatarMoeda, hojeIso } from '../receita/formato'
+import type { NomeTema } from '../../tema/temas'
+import { CHAVE_USUARIO } from '../inicio/usuario'
 
 /** Regras que o Administrador muda sem alterar o código, com vigência e histórico (enum RegraSistema na API). */
 export interface OpcaoRegra {
@@ -18,6 +20,13 @@ export interface NumeroRegra {
   unidade: string
   /** Ex.: "%", "dias úteis", "R$". */
   textoUnidade: string
+}
+
+/** Cor de um tema (#RRGGBB) e as outras cores do mesmo tema que aparecem junto com ela. */
+export interface CorRegra {
+  tema: NomeTema
+  chave: string
+  pares: { regra: string; minimo: number }[]
 }
 
 export interface VigenciaRegra {
@@ -39,6 +48,8 @@ export interface RegraSistema {
   opcoes: OpcaoRegra[]
   /** Nulo na regra de escolher uma opção. */
   numero?: NumeroRegra | null
+  /** Só na regra de escolher a cor de um tema. */
+  cor?: CorRegra | null
   /** Da mais nova para a mais antiga. */
   vigencias: VigenciaRegra[]
 }
@@ -57,7 +68,11 @@ export function useMudarRegra() {
   return useMutation({
     mutationFn: ({ codigo, dados }: { codigo: string; dados: { valor: string; inicio: string; motivo: string } }) =>
       postJson<VigenciaRegra>(`/regras-sistema/${codigo}/vigencias`, dados),
-    onSuccess: () => cliente.invalidateQueries({ queryKey: CHAVE }),
+    onSuccess: async () => {
+      await cliente.invalidateQueries({ queryKey: CHAVE })
+      // as cores e os temas disponíveis chegam às telas junto com o usuário
+      void cliente.invalidateQueries({ queryKey: CHAVE_USUARIO })
+    },
   })
 }
 
@@ -76,9 +91,10 @@ export function numeroComUnidade(n: NumeroRegra, valor: number): string {
   return n.unidade === 'PERCENTUAL' ? `${texto}%` : `${texto} ${n.textoUnidade}`
 }
 
-/** A opção escolhida ou, na regra de número, o número com a unidade. */
+/** A opção escolhida ou, na regra de número, o número com a unidade; na de cor, o código da cor. */
 export function opcaoDe(regra: RegraSistema, valor: string | undefined): OpcaoRegra {
   if (regra.numero) return { valor: valor ?? '', nome: valor ? numeroComUnidade(regra.numero, Number(valor)) : '—', explicacao: '' }
+  if (regra.cor) return { valor: valor ?? '', nome: valor ?? '—', explicacao: '' }
   return regra.opcoes.find((o) => o.valor === valor) ?? regra.opcoes[0]
 }
 

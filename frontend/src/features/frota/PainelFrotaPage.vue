@@ -197,7 +197,7 @@ const { linhas: gastosPorUnidade, ordenacao: ordenacaoGastos } = useOrdenacao(()
 .pequeno { font-size: 0.8rem; }
 .tabela-rolagem { overflow-x: auto; }
 .alertas { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.35rem; }
-.link { color: var(--grp-texto-verde, #3E6B1F); font-weight: 600; }
+.link { color: var(--grp-texto-verde); font-weight: 600; }
 .vazio {
   border: 1px dashed var(--grp-interface);
   border-radius: 8px;

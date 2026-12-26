@@ -317,7 +317,7 @@ async function baixarWord() {
 .titulo-secao { font-size: 1.05rem; font-weight: 600; margin: 0 0 0.5rem; }
 .linha { padding: 0.5rem 0; border-bottom: 1px dashed var(--grp-interface); }
 .pequeno { font-size: 0.8rem; }
-.link { color: var(--grp-texto-verde, #3E6B1F); font-weight: 600; }
+.link { color: var(--grp-texto-verde); font-weight: 600; }
 .vazio {
   border: 1px dashed var(--grp-interface);
   border-radius: 8px;

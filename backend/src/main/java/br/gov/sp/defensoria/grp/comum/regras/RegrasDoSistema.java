@@ -2,11 +2,15 @@ package br.gov.sp.defensoria.grp.comum.regras;
 
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.text.NumberFormat;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.Collection;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,6 +40,17 @@ public class RegrasDoSistema {
         return new BigDecimal(valor(regra, data));
     }
 
+    /** O que cada regra manda na data, numa consulta só. */
+    @Transactional(readOnly = true)
+    public Map<RegraSistema, String> valores(Collection<RegraSistema> regras, LocalDate data) {
+        Map<RegraSistema, String> valores = new EnumMap<>(RegraSistema.class);
+        regras.forEach(r -> valores.put(r, r.padrao()));
+        // da mais antiga para a mais nova: a última que já começou é a que vale
+        vigencias.findByRegraInAndInicioLessThanEqualOrderByInicio(regras, data)
+                .forEach(v -> valores.put(v.getRegra(), v.getValor()));
+        return valores;
+    }
+
     @Transactional(readOnly = true)
     public int inteiro(RegraSistema regra, LocalDate data) {
         return numero(regra, data).intValueExact();
@@ -54,6 +69,9 @@ public class RegrasDoSistema {
     VigenciaRegra mudar(RegraSistema regra, String informado, LocalDate inicio, String motivo) {
         String valor = regra.normalizar(informado);
         if (valor == null) {
+            if (regra.cor() != null) {
+                throw new RegraNegocioException("Informe a cor no formato #RRGGBB, como #12493C.");
+            }
             throw new RegraNegocioException(regra.numero() == null ? "Opção inválida para esta regra."
                     : "Informe um número de " + texto(regra.numero().minimo()) + " a " + texto(regra.numero().maximo())
                             + (regra.numero().casas() == 0 ? ", sem casas decimais." : ", com até 2 casas decimais."));
@@ -76,6 +94,7 @@ public class RegrasDoSistema {
                 throw new RegraNegocioException("Esta já é a regra atual.");
             }
             exigirMinimoAteMaximo(regra, valor, inicio);
+            exigirContraste(regra, valor, inicio);
             atual.encerrar(inicio.minusDays(1));
             // grava o fim antes da nova linha: o banco só aceita uma vigência em aberto por regra
             vigencias.saveAndFlush(atual);
@@ -101,6 +120,32 @@ public class RegrasDoSistema {
                 if (ehTeto ? novo.compareTo(v) > 0 : novo.compareTo(v) < 0) {
                     throw new RegraNegocioException("O valor não pode ficar " + (ehTeto ? "acima" : "abaixo") + " de " + texto(v)
                             + ", definido em “" + outra.nome() + "”. Mude antes essa outra regra.");
+                }
+            }
+        }
+    }
+
+    /** A cor continua legível sobre as outras do tema, no dia em que começa e depois das mudanças já marcadas nas outras. */
+    private void exigirContraste(RegraSistema regra, String valor, LocalDate inicio) {
+        RegraSistema.Cor cor = regra.cor();
+        if (cor == null) {
+            return;
+        }
+        for (RegraSistema outra : cor.tema().cores()) {
+            double minimo = cor.papel().contrasteMinimo(outra.cor().papel(), cor.tema());
+            if (minimo == 0) {
+                continue;
+            }
+            LocalDate ultima = vigencias.findFirstByRegraOrderByInicioDesc(outra).map(VigenciaRegra::getInicio).orElse(inicio);
+            for (LocalDate dia : List.of(inicio, ultima.isAfter(inicio) ? ultima : inicio)) {
+                String corOutra = valor(outra, dia);
+                double contraste = PapelCor.contraste(valor, corOutra);
+                if (contraste < minimo) {
+                    // arredonda para baixo: 4,49 não pode aparecer como 4,5 num aviso que pede 4,5
+                    BigDecimal mostrado = BigDecimal.valueOf(contraste).setScale(1, RoundingMode.DOWN);
+                    throw new RegraNegocioException("Esta cor fica difícil de ler junto com “" + outra.nome() + "” (" + corOutra
+                            + "): o contraste é " + texto(mostrado) + " e o mínimo é " + texto(BigDecimal.valueOf(minimo))
+                            + ". Escolha um tom mais claro ou mais escuro.");
                 }
             }
         }

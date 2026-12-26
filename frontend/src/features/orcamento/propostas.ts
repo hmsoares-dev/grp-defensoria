@@ -1,15 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { type MaybeRefOrGetter, toValue } from 'vue'
 import { getJson, putJson, VERSAO_NOVA } from '../../api/cliente'
+import { cores } from '../../tema/temas'
 import type { Ref } from '../receita/arrecadacao'
 
 /** As três etapas do orçamento, na ordem em que acontecem. */
 export type Etapa = 'pos' | 'ploa' | 'loa'
 
-export const ETAPAS: { chave: Etapa; sigla: string; nome: string; cor: string }[] = [
-  { chave: 'pos', sigla: 'POS', nome: 'Proposta Orçamentária Setorial (Defensoria)', cor: '#257de0' },
-  { chave: 'ploa', sigla: 'PLOA', nome: 'Projeto da LOA (Governo → ALESP)', cor: '#f47230' },
-  { chave: 'loa', sigla: 'LOA', nome: 'Lei aprovada', cor: '#00b894' },
+/** A cor acompanha o tema: ler dentro do computed ou do template, sem copiar o objeto. */
+export const ETAPAS: { chave: Etapa; sigla: string; nome: string; readonly cor: string }[] = [
+  { chave: 'pos', sigla: 'POS', nome: 'Proposta Orçamentária Setorial (Defensoria)', get cor() { return cores.azul } },
+  { chave: 'ploa', sigla: 'PLOA', nome: 'Projeto da LOA (Governo → ALESP)', get cor() { return cores.laranja } },
+  { chave: 'loa', sigla: 'LOA', nome: 'Lei aprovada', get cor() { return cores.turquesa } },
 ]
 
 /** Uma dotação nas três etapas. null = a etapa não tem a dotação (ou o valor ainda não foi informado). */

@@ -26,6 +26,6 @@ const altura = computed(() => `${alturaGrafico(props.tipo, props.linhas.length)}
   border: 1px solid var(--grp-borda);
   border-radius: 8px;
   padding: 1rem;
-  background: #fff;
+  background: var(--grp-fundo);
 }
 </style>

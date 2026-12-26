@@ -2,6 +2,8 @@ import type { EChartsOption } from 'echarts'
 import { format } from 'echarts/core'
 import { formatarMoeda } from '../receita/formato'
 import { ETAPAS, type LinhaComparada } from './propostas'
+import { dicaGrafico, textoGrafico } from '../../tema/graficos'
+import { cores } from '../../tema/temas'
 
 export type TipoGrafico = 'colunas' | 'barras' | 'evolucao' | 'variacao' | 'cascata' | 'rosca'
 
@@ -14,17 +16,6 @@ export const TIPOS_GRAFICO: { value: TipoGrafico; label: string; icone: string; 
   { value: 'rosca', label: 'Participação (rosca)', icone: 'sym_r_donut_large', ajuda: 'Quanto cada item representa do total em cada etapa.' },
 ]
 
-/**
- * Paleta categórica para itens (validada para daltonismo); ordem fixa, sem repetir. Começa por cores que não são
- * as de POS/PLOA/LOA, para não confundir item com etapa.
- */
-const CATEGORICAS = ['#6a4ce2', '#f2a600', '#008a17', '#ee7fac', '#257de0', '#ec4647', '#00b894', '#f47230']
-const OUTROS = '#9aa39e'
-const TEXTO = '#1F2A24'
-const TEXTO_SECUNDARIO = '#5b6660'
-const GRADE = '#e3e8e4'
-const AUMENTO = '#3E6B1F'
-const CORTE = '#A1260D'
 
 const compacto = new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 })
 const eixoValor = (v: number) => (v === 0 ? '0' : `R$ ${compacto.format(v)}`)
@@ -33,28 +24,28 @@ const sinal = (v: number) => `${v > 0 ? '+ ' : v < 0 ? '− ' : ''}${formatarMoe
 /** Os textos dos cadastros entram na dica como texto, nunca como HTML. */
 const texto = (s: string) => format.encodeHTML(s)
 
-const base: EChartsOption = {
-  textStyle: { fontFamily: 'Figtree Variable, Figtree, sans-serif', color: TEXTO },
+const base = (): EChartsOption => ({
+  textStyle: textoGrafico(),
   animationDuration: 300,
-}
+})
 
-const eixoNumerico = {
+const eixoNumerico = () => ({
   type: 'value' as const,
-  axisLabel: { formatter: eixoValor, color: TEXTO_SECUNDARIO },
-  splitLine: { lineStyle: { color: GRADE } },
-}
+  axisLabel: { formatter: eixoValor, color: cores.textoSecundario },
+  splitLine: { lineStyle: { color: cores.divisoria } },
+})
 
 const eixoCategorias = (nomes: string[]) => ({
   type: 'category' as const,
   data: nomes,
-  axisLabel: { color: TEXTO, width: 140, overflow: 'truncate' as const },
-  axisLine: { lineStyle: { color: GRADE } },
+  axisLabel: { color: cores.texto, width: 140, overflow: 'truncate' as const },
+  axisLine: { lineStyle: { color: cores.divisoria } },
   axisTick: { show: false },
 })
 
-const legenda = { top: 0, left: 0, right: 0, icon: 'roundRect', textStyle: { color: TEXTO } }
+const legenda = () => ({ top: 0, left: 0, right: 0, icon: 'roundRect', textStyle: { color: cores.texto } })
 /** Legenda de itens: quebra em várias linhas e corta nomes longos (o nome inteiro aparece ao passar o mouse). */
-const legendaItens = { ...legenda, tooltip: { show: true }, textStyle: { color: TEXTO, width: 230, overflow: 'truncate' as const } }
+const legendaItens = () => ({ ...legenda(), tooltip: { show: true }, textStyle: { color: cores.texto, width: 230, overflow: 'truncate' as const } })
 
 /** Rótulo curto do item (código e parte da descrição) para os eixos. */
 export function nomeCurto(l: LinhaComparada): string {
@@ -76,6 +67,7 @@ export function principais(linhas: LinhaComparada[], limite = 8): LinhaComparada
 
 function tooltipEtapas(linhas: LinhaComparada[]) {
   return {
+    ...dicaGrafico(),
     trigger: 'axis' as const,
     axisPointer: { type: 'shadow' as const },
     formatter: (params: unknown) => {
@@ -94,12 +86,12 @@ function colunas(linhas: LinhaComparada[], horizontal: boolean): EChartsOption {
   const nomes = linhas.map(nomeCurto)
   const muitas = linhas.length > 12
   return {
-    ...base,
-    legend: legenda,
+    ...base(),
+    legend: legenda(),
     tooltip: tooltipEtapas(linhas),
     grid: { left: horizontal ? 160 : 70, right: 24, top: 40, bottom: !horizontal && muitas ? 70 : 40, containLabel: !horizontal },
-    xAxis: horizontal ? eixoNumerico : { ...eixoCategorias(nomes), axisLabel: { color: TEXTO, width: 110, overflow: 'truncate', interval: 0, rotate: linhas.length > 5 ? 30 : 0 } },
-    yAxis: horizontal ? { ...eixoCategorias(nomes), inverse: true } : eixoNumerico,
+    xAxis: horizontal ? eixoNumerico() : { ...eixoCategorias(nomes), axisLabel: { color: cores.texto, width: 110, overflow: 'truncate', interval: 0, rotate: linhas.length > 5 ? 30 : 0 } },
+    yAxis: horizontal ? { ...eixoCategorias(nomes), inverse: true } : eixoNumerico(),
     dataZoom: !horizontal && muitas ? [{ type: 'slider', bottom: 10, height: 18, startValue: 0, endValue: 11 }] : undefined,
     series: ETAPAS.map((e) => ({
       name: e.sigla,
@@ -112,19 +104,22 @@ function colunas(linhas: LinhaComparada[], horizontal: boolean): EChartsOption {
   }
 }
 
+const coresDosItens = (itens: LinhaComparada[]) => itens.map((l, i) => (l.chave === 'outros' ? cores.outros : cores.categoricas[i]))
+
 function evolucao(linhas: LinhaComparada[]): EChartsOption {
   const itens = principais(linhas)
   return {
-    ...base,
-    color: itens.map((l, i) => (l.chave === 'outros' ? OUTROS : CATEGORICAS[i])),
-    legend: legendaItens,
+    ...base(),
+    color: coresDosItens(itens),
+    legend: legendaItens(),
     tooltip: {
+      ...dicaGrafico(),
       trigger: 'axis',
       valueFormatter: (v) => formatarMoeda(Number(v)),
     },
     grid: { left: 70, right: 24, top: 90, bottom: 30, containLabel: true },
     xAxis: { ...eixoCategorias(ETAPAS.map((e) => e.sigla)), boundaryGap: false },
-    yAxis: eixoNumerico,
+    yAxis: eixoNumerico(),
     series: itens.map((l) => ({
       name: nomeCurto(l),
       type: 'line' as const,
@@ -142,11 +137,11 @@ function variacaoEntreEtapas(linhas: LinhaComparada[]): EChartsOption {
     { name: 'ALESP (LOA − PLOA)', cor: ETAPAS[2].cor, valor: (l: LinhaComparada) => l.loa - l.ploa },
   ]
   return {
-    ...base,
-    legend: legenda,
-    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, valueFormatter: (v) => sinal(Number(v)) },
+    ...base(),
+    legend: legenda(),
+    tooltip: { ...dicaGrafico(), trigger: 'axis', axisPointer: { type: 'shadow' }, valueFormatter: (v) => sinal(Number(v)) },
     grid: { left: 160, right: 24, top: 40, bottom: 30 },
-    xAxis: eixoNumerico,
+    xAxis: eixoNumerico(),
     yAxis: { ...eixoCategorias(nomes), inverse: true },
     series: series.map((s) => ({
       name: s.name,
@@ -155,7 +150,7 @@ function variacaoEntreEtapas(linhas: LinhaComparada[]): EChartsOption {
       itemStyle: { color: s.cor, borderRadius: 4 },
       barGap: '10%',
       barMaxWidth: 22,
-      markLine: { silent: true, symbol: 'none', lineStyle: { color: TEXTO_SECUNDARIO }, data: [{ xAxis: 0 }], label: { show: false } },
+      markLine: { silent: true, symbol: 'none', lineStyle: { color: cores.textoSecundario }, data: [{ xAxis: 0 }], label: { show: false } },
     })),
   }
 }
@@ -167,14 +162,15 @@ function cascata(linhas: LinhaComparada[]): EChartsOption {
   const loa = linhas.reduce((s, l) => s + l.loa, 0)
   const passos = [
     { nome: 'POS', base: 0, valor: pos, cor: ETAPAS[0].cor, texto: formatarMoeda(pos) },
-    { nome: 'Ajuste do Governo', base: Math.min(pos, ploa), valor: Math.abs(ploa - pos), cor: ploa < pos ? CORTE : AUMENTO, texto: sinal(ploa - pos) },
+    { nome: 'Ajuste do Governo', base: Math.min(pos, ploa), valor: Math.abs(ploa - pos), cor: ploa < pos ? cores.alerta : cores.textoVerde, texto: sinal(ploa - pos) },
     { nome: 'PLOA', base: 0, valor: ploa, cor: ETAPAS[1].cor, texto: formatarMoeda(ploa) },
-    { nome: 'Ajuste da ALESP', base: Math.min(ploa, loa), valor: Math.abs(loa - ploa), cor: loa < ploa ? CORTE : AUMENTO, texto: sinal(loa - ploa) },
+    { nome: 'Ajuste da ALESP', base: Math.min(ploa, loa), valor: Math.abs(loa - ploa), cor: loa < ploa ? cores.alerta : cores.textoVerde, texto: sinal(loa - ploa) },
     { nome: 'LOA', base: 0, valor: loa, cor: ETAPAS[2].cor, texto: formatarMoeda(loa) },
   ]
   return {
-    ...base,
+    ...base(),
     tooltip: {
+      ...dicaGrafico(),
       trigger: 'axis',
       axisPointer: { type: 'shadow' },
       formatter: (params: unknown) => {
@@ -184,7 +180,7 @@ function cascata(linhas: LinhaComparada[]): EChartsOption {
     },
     grid: { left: 70, right: 24, top: 30, bottom: 30, containLabel: true },
     xAxis: eixoCategorias(passos.map((p) => p.nome)),
-    yAxis: eixoNumerico,
+    yAxis: eixoNumerico(),
     series: [
       { type: 'bar', stack: 'cascata', silent: true, itemStyle: { color: 'transparent' }, data: passos.map((p) => p.base) },
       {
@@ -195,7 +191,7 @@ function cascata(linhas: LinhaComparada[]): EChartsOption {
         label: {
           show: true,
           position: 'top',
-          color: TEXTO,
+          color: cores.texto,
           fontWeight: 600,
           formatter: (p: { dataIndex: number }) => passos[p.dataIndex].texto,
         },
@@ -206,12 +202,12 @@ function cascata(linhas: LinhaComparada[]): EChartsOption {
 
 function rosca(linhas: LinhaComparada[]): EChartsOption {
   const itens = principais(linhas)
-  const cores = itens.map((l, i) => (l.chave === 'outros' ? OUTROS : CATEGORICAS[i]))
   return {
-    ...base,
-    color: cores,
-    legend: { ...legendaItens, top: 'auto', bottom: 0 },
+    ...base(),
+    color: coresDosItens(itens),
+    legend: { ...legendaItens(), top: 'auto', bottom: 0 },
     tooltip: {
+      ...dicaGrafico(),
       trigger: 'item',
       formatter: (p: unknown) => {
         const x = p as { seriesName: string; name: string; value: number; percent: number }
@@ -223,14 +219,14 @@ function rosca(linhas: LinhaComparada[]): EChartsOption {
       left: `${17 + i * 33}%`,
       top: '38%',
       textAlign: 'center',
-      textStyle: { fontSize: 16, fontWeight: 700, color: TEXTO },
+      textStyle: { fontSize: 16, fontWeight: 700, color: cores.texto },
     })),
     series: ETAPAS.map((e, i) => ({
       name: e.sigla,
       type: 'pie' as const,
       radius: ['38%', '62%'],
       center: [`${17 + i * 33}%`, '41%'],
-      itemStyle: { borderColor: '#fff', borderWidth: 2, borderRadius: 4 },
+      itemStyle: { borderColor: cores.fundo, borderWidth: 2, borderRadius: 4 },
       label: { show: false },
       data: itens.map((l) => ({ name: nomeCurto(l), value: l[e.chave] })),
     })),

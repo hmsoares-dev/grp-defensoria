@@ -262,5 +262,5 @@ function confirmarExclusao(i: Indicador) {
 .acoes { white-space: nowrap; }
 .faixas { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
 .faixas th { text-align: left; font-weight: 600; border-bottom: 2px solid var(--grp-interface); padding: 0.2rem 0.4rem; }
-.faixas td { border-bottom: 1px solid #e3e8e0; padding: 0.2rem 0.4rem; }
+.faixas td { border-bottom: 1px solid var(--grp-divisoria); padding: 0.2rem 0.4rem; }
 </style>

@@ -229,8 +229,8 @@ const { linhas: atestesAnteriores, ordenacao: ordenacaoAtestes } = useOrdenacao(
 .secao { font-size: 1.05rem; margin: 1.25rem 0 0.4rem; color: var(--grp-primario); border-bottom: 1px solid var(--grp-interface); padding-bottom: 0.2rem; }
 .tabela { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 .tabela th { text-align: left; font-weight: 600; vertical-align: top; padding: 0.3rem 0.5rem; border-bottom: 2px solid var(--grp-interface); }
-.tabela tbody th { border-bottom: 1px solid #e3e8e0; width: 12rem; }
-.tabela td { padding: 0.3rem 0.5rem; border-bottom: 1px solid #e3e8e0; vertical-align: top; }
+.tabela tbody th { border-bottom: 1px solid var(--grp-divisoria); width: 12rem; }
+.tabela td { padding: 0.3rem 0.5rem; border-bottom: 1px solid var(--grp-divisoria); vertical-align: top; }
 .rodape { margin-top: 1.5rem; font-size: 0.8rem; }
 @media print {
   .nao-imprimir { display: none !important; }

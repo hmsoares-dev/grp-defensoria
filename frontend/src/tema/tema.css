@@ -115,3 +115,41 @@ th.th-ordenavel:hover .q-table__sort-icon,
 th.th-ordenavel:focus-visible .q-table__sort-icon { opacity: 0.64; }
 th.th-ordenavel.sorted .q-table__sort-icon { opacity: 0.86; }
 th.th-ordenavel.sort-desc .q-table__sort-icon { transform: rotate(180deg); }
+
+/* ---------- Temas (ver temas.ts) ---------- */
+
+body.body--dark { color: var(--grp-texto); background: var(--grp-fundo); }
+
+/* O Quasar põe texto branco sobre as cores de marca; aqui vale a cor do tema (branca no claro) */
+.bg-primary, .bg-negative, .bg-positive, .bg-info, .bg-warning, .bg-accent {
+  color: var(--grp-texto-sobre-primario) !important;
+}
+.q-checkbox__svg { color: var(--grp-texto-sobre-primario); }
+.bg-white { background: var(--grp-fundo) !important; }
+
+/* Cores fixas do Quasar usadas em selos, ícones e trilhos de progresso */
+.body--dark .text-grey-6, .body--dark .text-grey-7, .body--dark .text-grey-8 { color: var(--grp-texto-secundario) !important; }
+.body--dark .bg-grey-6, .body--dark .bg-grey-7, .body--dark .bg-grey-8 {
+  background: var(--grp-fundo-creme) !important;
+  color: var(--grp-texto) !important;
+  outline: 1px solid var(--grp-texto-secundario);
+}
+.body--dark .text-orange-9 { color: var(--grp-atencao) !important; }
+.body--dark .bg-orange-9 { background: var(--grp-atencao) !important; color: var(--grp-texto-sobre-primario) !important; }
+.body--dark .text-grey-3 { color: var(--grp-borda) !important; }
+.body--dark .bg-grey-3 { background: var(--grp-borda) !important; }
+
+/* Sobre fundo escuro a sombra não aparece: o contorno separa janelas e menus da tela */
+.body--dark .q-dialog__inner > .q-card, .body--dark .q-menu, .body--dark .q-tooltip { border: 1px solid var(--grp-borda); }
+.body--dark .q-tooltip { background: var(--grp-fundo-creme); color: var(--grp-texto); }
+
+[data-tema='alto-contraste'] {
+  /* links sublinhados e foco mais grosso: nada depende só da cor */
+  a:not(.q-btn, .q-item, .q-tab, .modulo, .linha) { text-decoration: underline; }
+  :focus-visible { outline-width: 3px; }
+  .q-card--bordered, .q-table--bordered, .q-separator, .q-table th, .q-table td { border-color: var(--grp-borda); }
+  .q-field--outlined .q-field__control:before { border-color: var(--grp-borda); }
+  .q-field__label, .q-field__bottom, .q-item__label--caption, .q-table__bottom { color: var(--grp-texto-secundario); }
+  .q-field__append, .q-field__prepend, .q-field__native::placeholder { color: var(--grp-texto-secundario); opacity: 1; }
+  .disabled, [disabled] { opacity: 0.75 !important; }
+}

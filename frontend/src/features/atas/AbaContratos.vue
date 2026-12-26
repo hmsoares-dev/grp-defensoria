@@ -115,5 +115,5 @@ const { linhas: contratos, ordenacao } = useOrdenacao(() => lista.data.value, {
 .pequeno { font-size: 0.75rem; }
 .tabela-simples { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 .tabela-simples th { text-align: left; color: var(--grp-primario); border-bottom: 1px solid var(--grp-interface); padding: 0.4rem; }
-.tabela-simples td { border-bottom: 1px solid #e6eadf; padding: 0.4rem; vertical-align: top; }
+.tabela-simples td { border-bottom: 1px solid var(--grp-divisoria); padding: 0.4rem; vertical-align: top; }
 </style>

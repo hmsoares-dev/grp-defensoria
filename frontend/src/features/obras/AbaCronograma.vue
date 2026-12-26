@@ -260,7 +260,7 @@ async function gravar() {
 .avisos { margin: 0; padding-left: 0; list-style: none; }
 .avisos li { margin: 0.25rem 0; }
 .tabela-rolagem { overflow-x: auto; }
-.fixa { position: sticky; left: 0; background: #fff; z-index: 1; min-width: 220px; white-space: normal; }
+.fixa { position: sticky; left: 0; background: var(--grp-fundo); z-index: 1; min-width: 220px; white-space: normal; }
 .celula { min-width: 120px; }
 .entrada {
   width: 110px;
@@ -271,8 +271,8 @@ async function gravar() {
   font: inherit;
 }
 .entrada:focus { outline: 2px solid var(--q-primary); outline-offset: 1px; }
-.medido { font-size: 0.75rem; color: var(--grp-texto-verde, #3E6B1F); }
-.diferente { color: var(--grp-alerta, #A1260D); font-weight: 600; }
+.medido { font-size: 0.75rem; color: var(--grp-texto-verde); }
+.diferente { color: var(--grp-alerta); font-weight: 600; }
 .linha-total td { font-weight: 700; border-top: 2px solid var(--grp-interface); }
 .vazio {
   border: 1px dashed var(--grp-interface);

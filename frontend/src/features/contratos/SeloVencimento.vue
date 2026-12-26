@@ -30,13 +30,13 @@ const classe = computed(() => (props.alerta ? `selo--${props.alerta.toLowerCase(
 .selo--vencido,
 .selo--faixa-1 {
   color: var(--grp-alerta);
-  background: #fdf1ee;
+  background: color-mix(in srgb, var(--grp-alerta) 6%, var(--grp-fundo));
 }
 .selo--faixa-2 {
-  border-color: #b26b00;
-  background: #fff6e5;
+  border-color: var(--grp-atencao);
+  background: color-mix(in srgb, var(--grp-atencao) 10%, var(--grp-fundo));
 }
-.selo--faixa-2 .q-icon { color: #b26b00; }
+.selo--faixa-2 .q-icon { color: var(--grp-atencao); }
 .selo--faixa-3 {
   border-color: var(--grp-interface);
   background: var(--grp-fundo-creme);

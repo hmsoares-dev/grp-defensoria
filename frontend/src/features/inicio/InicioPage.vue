@@ -149,7 +149,7 @@ function desafixar(id: string) {
   text-decoration: none;
   transition: border-color 0.15s, box-shadow 0.15s;
 }
-.modulo:hover { border-color: var(--grp-interface); box-shadow: 0 2px 8px rgb(18 73 60 / 0.12); }
+.modulo:hover { border-color: var(--grp-interface); box-shadow: 0 2px 8px color-mix(in srgb, var(--grp-primario) 12%, transparent); }
 .modulo__nome { color: var(--grp-primario); font-weight: 700; font-size: 1.15rem; }
 .modulo__descricao { color: var(--grp-texto-secundario); font-size: 0.9rem; }
 .modulo__abrir { color: var(--grp-texto-verde); font-weight: 600; font-size: 0.9rem; margin-top: 0.25rem; }

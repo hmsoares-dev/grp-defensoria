@@ -335,7 +335,7 @@ async function encerrar() {
 .subtitulo { font-size: 1rem; font-weight: 600; margin: 0 0 0.5rem; color: var(--q-primary); }
 .campos { border: 0; padding: 0; margin: 0; }
 .bloco { border: 1px solid var(--grp-interface); border-radius: 8px; padding: 1rem; }
-.pendencias { border-left: 4px solid #a1260d; padding: 0.5rem 1rem; background: #fff8f5; border-radius: 4px; }
+.pendencias { border-left: 4px solid var(--grp-alerta); padding: 0.5rem 1rem; background: color-mix(in srgb, var(--grp-alerta) 6%, var(--grp-fundo)); border-radius: 4px; }
 .situacao { padding: 0.75rem 1rem; border-radius: 8px; border-left: 4px solid var(--grp-interface); }
 .linha-tempo { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .etapa {
@@ -344,8 +344,8 @@ async function encerrar() {
   gap: 0.4rem;
   padding: 0.3rem 0.75rem 0.3rem 0.3rem;
   border-radius: 999px;
-  border: 1px solid #ccd5c8;
-  color: #5d6b62;
+  border: 1px solid var(--grp-borda);
+  color: var(--grp-texto-secundario);
   font-size: 0.85rem;
 }
 .etapa .bolinha {
@@ -355,11 +355,11 @@ async function encerrar() {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: #eef1ec;
+  background: var(--grp-preenchimento);
   font-weight: 600;
 }
-.etapa.feita { border-color: var(--grp-interface); color: #1f2a24; }
-.etapa.feita .bolinha { background: var(--grp-interface); color: white; }
-.etapa.atual { border-color: var(--q-primary); background: var(--q-primary); color: white; }
-.etapa.atual .bolinha { background: white; color: var(--q-primary); }
+.etapa.feita { border-color: var(--grp-interface); color: var(--grp-texto); }
+.etapa.feita .bolinha { background: var(--grp-interface); color: var(--grp-fundo); }
+.etapa.atual { border-color: var(--q-primary); background: var(--q-primary); color: var(--grp-texto-sobre-primario); }
+.etapa.atual .bolinha { background: var(--grp-texto-sobre-primario); color: var(--q-primary); }
 </style>

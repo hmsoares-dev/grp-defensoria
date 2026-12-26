@@ -334,7 +334,7 @@ const { linhas: medicoesOrdenadas, ordenacao } = useOrdenacao(() => medicoes.dat
 .linha-total td { font-weight: 700; border-top: 2px solid var(--grp-interface); }
 .quebra { white-space: normal; min-width: 240px; }
 .selecionada td { background: var(--grp-fundo-creme); }
-.excedido td { color: var(--grp-alerta, #A1260D); font-weight: 600; }
+.excedido td { color: var(--grp-alerta); font-weight: 600; }
 .entrada {
   width: 100px;
   text-align: right;
