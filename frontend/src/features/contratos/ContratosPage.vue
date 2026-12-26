@@ -208,7 +208,7 @@ const colunas = colunasOrdenaveis([
 </template>
 
 <style scoped>
-.valor-original { font-family: Figtree, sans-serif; font-size: 0.75rem; }
+.valor-original { font-family: var(--grp-letra); font-size: 0.75rem; }
 .filtros {
   padding: 1rem;
   border-radius: 8px;

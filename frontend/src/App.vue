@@ -5,18 +5,20 @@ import SeletorTema from './componentes/SeletorTema.vue'
 import { MODULOS, moduloDaRota, type ChaveModulo } from './features/inicio/modulos'
 import { simularPerfil } from './api/cliente'
 import { temNivel, useUsuarioAtual } from './features/inicio/usuario'
+import { aplicarLetra } from './tema/letras'
 import { aplicarTema, type NomeTema } from './tema/temas'
 
 const route = useRoute()
 const usuario = useUsuarioAtual()
 
-/** Tema escolhido pelo usuário, com as cores em vigor. Troca também quando o Administrador muda uma cor em Tabelas. */
+/** Tema escolhido pelo usuário, com as cores e a letra em vigor. Troca também quando o Administrador as muda em Tabelas. */
 watch(
   () => usuario.data.value?.aparencia,
   (a) => {
     if (!a) return
     const coresDe = (tema: NomeTema) => a.temas.find((t) => t.codigo === tema)?.cores
     aplicarTema(a.tema, coresDe(a.tema), coresDe('CLARO'))
+    aplicarLetra(a.letra)
   },
   { immediate: true },
 )

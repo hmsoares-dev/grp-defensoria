@@ -5,6 +5,7 @@ import br.gov.sp.defensoria.grp.comum.acesso.AcessoUsuario;
 import br.gov.sp.defensoria.grp.comum.acesso.Area;
 import br.gov.sp.defensoria.grp.comum.acesso.Nivel;
 import br.gov.sp.defensoria.grp.comum.acesso.ServicoAcesso;
+import br.gov.sp.defensoria.grp.comum.regras.LetraTela;
 import br.gov.sp.defensoria.grp.comum.regras.RegraSistema;
 import br.gov.sp.defensoria.grp.comum.regras.RegrasDoSistema;
 import br.gov.sp.defensoria.grp.comum.regras.TemaTela;
@@ -63,8 +64,11 @@ class UsuarioAtualController {
     record TemaDto(TemaTela codigo, String nome, Map<String, String> cores) {
     }
 
-    /** @param tema o que vale para o usuário: o que ele escolheu, ou o claro se não escolheu ou se deixou de estar disponível */
-    record AparenciaDto(TemaTela tema, List<TemaDto> temas) {
+    /**
+     * @param tema o que vale para o usuário: o que ele escolheu, ou o claro se não escolheu ou se deixou de estar disponível
+     * @param letra tipo de fonte das telas, igual para todos: é regra do sistema
+     */
+    record AparenciaDto(TemaTela tema, List<TemaDto> temas, LetraTela letra) {
     }
 
     record TemaRequest(@NotNull(message = "Informe o tema") TemaTela tema) {
@@ -140,7 +144,8 @@ class UsuarioAtualController {
         List<TemaDto> temas = temasDisponiveis();
         TemaTela tema = preferenciasTema.findById(login).map(PreferenciaTema::tema)
                 .filter(t -> temas.stream().anyMatch(d -> d.codigo() == t)).orElse(TemaTela.CLARO);
-        return new AparenciaDto(tema, temas);
+        return new AparenciaDto(tema, temas,
+                LetraTela.valueOf(regras.valor(RegraSistema.LETRA_DAS_TELAS, LocalDate.now())));
     }
 
     private UsuarioDto montar(AcessoUsuario acesso, PreferenciaTelaInicial p) {

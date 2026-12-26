@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, type MaybeRefOrGetter, toValue } from 'vue'
 import { getJson, putJson } from '../../api/cliente'
+import type { NomeLetra } from '../../tema/letras'
 import type { CoresTema, NomeTema } from '../../tema/temas'
 import type { ChaveModulo } from './modulos'
 
@@ -16,6 +17,8 @@ export interface Aparencia {
   tema: NomeTema
   /** Temas que ele pode escolher, com as cores em vigor. */
   temas: { codigo: NomeTema; nome: string; cores: Partial<CoresTema> }[]
+  /** Tipo de fonte das telas, igual para todos: o Administrador muda em Tabelas. */
+  letra?: NomeLetra
 }
 
 /** Níveis de acesso de um perfil em cada módulo ou tarefa (módulo Perfis de acesso). */

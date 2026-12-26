@@ -251,6 +251,8 @@ public enum RegraSistema {
     GERAL_EXCLUSAO_LICITACAO(Trava.EXCLUSAO_LICITACAO),
     GERAL_PNCP_PUBLICADO(Trava.PNCP_PUBLICADO),
 
+    LETRA_DAS_TELAS(Opcoes.GRUPO_APARENCIA, "Tipo de fonte das telas",
+            "A letra usada em todas as telas e na impressão, para todos os usuários.", LetraTela.opcoes()),
     TEMA_ESCURO_DISPONIVEL(Opcoes.GRUPO_APARENCIA, "Tema escuro",
             "Se cada usuário pode escolher o tema escuro, no botão de aparência no alto da tela.", Opcoes.DISPONIBILIDADE),
     TEMA_ALTO_CONTRASTE_DISPONIVEL(Opcoes.GRUPO_APARENCIA, "Tema de alto contraste",
