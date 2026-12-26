@@ -162,6 +162,31 @@ export function useAtualizarCatalogo() {
   return useMudanca(() => postJson<Record<TipoItem, number>>('/pca/catalogo', {}))
 }
 
+/** PDM: Padrão Descritivo de Material do CATMAT. */
+export interface Pdm {
+  codigo: string
+  nome: string
+  classeCodigo: string
+  classeNome: string
+}
+
+export interface SituacaoPdm {
+  total: number
+  atualizadoEm: string | null
+}
+
+export function useSituacaoPdm() {
+  return useQuery({ queryKey: ['licitacoes', 'pdm'], queryFn: () => getJson<SituacaoPdm>('/pca/catalogo/pdm/situacao'), staleTime: 300_000 })
+}
+
+export function pesquisarPdm(busca: string, classe: string | null) {
+  return getJson<Pdm[]>(`/pca/catalogo/pdm?${new URLSearchParams({ busca, classe: classe ?? '' })}`)
+}
+
+export function useAtualizarPdm() {
+  return useMudanca(() => postJson<SituacaoPdm>('/pca/catalogo/pdm', {}))
+}
+
 // ---------- Demandas (DFD) ----------
 
 /** Tamanho da descrição sucinta do objeto no DFD do Compras.gov.br. */

@@ -6,6 +6,7 @@ import br.gov.sp.defensoria.grp.comum.UnidadeGestora;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestoraRepository;
 import br.gov.sp.defensoria.grp.licitacoes.aplicacao.DominioPncpService.Tabela;
 import br.gov.sp.defensoria.grp.licitacoes.dominio.Demanda;
+import br.gov.sp.defensoria.grp.licitacoes.dominio.Enums.TipoItem;
 import br.gov.sp.defensoria.grp.licitacoes.dominio.Enums.SituacaoDemanda;
 import br.gov.sp.defensoria.grp.licitacoes.dominio.Enums.SituacaoItem;
 import br.gov.sp.defensoria.grp.licitacoes.dominio.Enums.SituacaoPncpItem;
@@ -55,11 +56,13 @@ public class PlanejamentoService {
     private final EnviosEmAberto enviosEmAberto;
     private final UnidadePncpRepository unidadesPncp;
     private final CatalogoComprasService catalogo;
+    private final CatalogoPdmService pdms;
 
     PlanejamentoService(DemandaRepository demandas, PcaRepository pcas, ItemPcaRepository itensPca,
                         ItemProcessoRepository itensProcesso, UnidadeGestoraRepository unidades,
                         DominioPncpService dominio, AuditorAware<String> auditor, EnviosEmAberto enviosEmAberto,
-                        UnidadePncpRepository unidadesPncp, CatalogoComprasService catalogo) {
+                        UnidadePncpRepository unidadesPncp, CatalogoComprasService catalogo,
+                        CatalogoPdmService pdms) {
         this.demandas = demandas;
         this.pcas = pcas;
         this.itensPca = itensPca;
@@ -70,6 +73,7 @@ public class PlanejamentoService {
         this.enviosEmAberto = enviosEmAberto;
         this.unidadesPncp = unidadesPncp;
         this.catalogo = catalogo;
+        this.pdms = pdms;
     }
 
     String login() {
@@ -128,7 +132,7 @@ public class PlanejamentoService {
         return n;
     }
 
-    /** Confere a categoria de cada item e acha o código da classe ou do grupo pelo nome, quando só ele veio. */
+    /** Confere a categoria de cada item e completa a classe, o grupo e o PDM quando só veio o nome (ou só o código). */
     private List<ItemDemanda.Dados> completar(List<ItemDemanda.Dados> itens, Demanda atual) {
         if (itens == null || itens.isEmpty()) {
             return List.of();
@@ -141,11 +145,19 @@ public class PlanejamentoService {
             String codigo = i.classificacaoSuperiorCodigo() == null || i.classificacaoSuperiorCodigo().isBlank()
                     ? CatalogoComprasService.codigoPeloNome(classes, i.tipo(), i.classificacaoSuperiorNome())
                     : i.classificacaoSuperiorCodigo();
-            r.add(new ItemDemanda.Dados(i.tipo(), i.categoriaPca(), codigo, i.classificacaoSuperiorNome(), i.pdmCodigo(),
-                    i.pdmDescricao(), i.codigoCatalogo(), i.descricao(), i.unidadeFornecimento(), i.quantidade(),
+            CatalogoPdmService.Pdm pdm = pdm(i.tipo(), i.pdmCodigo(), i.pdmDescricao(), codigo);
+            r.add(new ItemDemanda.Dados(i.tipo(), i.categoriaPca(), codigo, i.classificacaoSuperiorNome(),
+                    pdm == null ? i.pdmCodigo() : pdm.codigo(), pdm == null ? i.pdmDescricao() : pdm.nome(), i.codigoCatalogo(), i.descricao(), i.unidadeFornecimento(), i.quantidade(),
                     i.valorUnitario()));
         }
         return r;
+    }
+
+    /** O PDM do catálogo, quando falta o código ou o nome dele; nulo se não há o que completar ou não se achou um só. */
+    private CatalogoPdmService.Pdm pdm(TipoItem tipo, String codigo, String nome, String classe) {
+        boolean semCodigo = codigo == null || codigo.isBlank();
+        boolean semNome = nome == null || nome.isBlank();
+        return tipo == TipoItem.MATERIAL && semCodigo != semNome ? pdms.achar(codigo, nome, classe) : null;
     }
 
     private Set<Demanda> relacionadas(List<Long> ids, Demanda atual) {
@@ -351,7 +363,9 @@ public class PlanejamentoService {
         if (codigo == null) {
             codigo = CatalogoComprasService.codigoPeloNome(catalogo.classes(), d.tipo(), d.classificacaoSuperiorNome());
         }
-        i.alterar(d.comClasse(codigo));
+        CatalogoPdmService.Pdm pdm = pdm(d.tipo(), d.pdmCodigo(), d.pdmDescricao(), codigo);
+        ItemPca.Dados dados = d.comClasse(codigo);
+        i.alterar(pdm == null ? dados : dados.comPdm(pdm.codigo(), pdm.nome()));
         return itensPca.save(i);
     }
 

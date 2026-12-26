@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/vue'
+import { fireEvent, screen, waitFor } from '@testing-library/vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderizar, usuarioTeste } from '../../test/renderizar'
 import { urlModeloDemandas, urlPlanilhaDemandas } from '../licitacoes/licitacoes'
@@ -64,5 +64,33 @@ describe('planilhas do PCA', () => {
     // Sem catálogo de serviços, o grupo é digitado
     await fireEvent.click(await screen.findByText('Adicionar serviço'))
     expect(await screen.findByLabelText('Grupo (nome) *')).toBeTruthy()
+  })
+
+  it('DFD: pesquisa o PDM e preenche código, nome e classe', async () => {
+    const pedidos: string[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      const u = String(url)
+      if (u.endsWith('/usuario-atual')) return new Response(JSON.stringify(usuarioTeste('GESTOR', 'teste', { acessos: { pca: 'COMPLETO', 'pca.demandas': 'COMPLETO' } })))
+      if (u.endsWith('/pca/catalogo')) return new Response(JSON.stringify([{ tipo: 'MATERIAL', codigo: '7040', nome: 'EQUIPAMENTOS DE ENTRADA DE DADOS' }]))
+      if (u.endsWith('/pdm/situacao')) return new Response(JSON.stringify({ total: 1, atualizadoEm: null }))
+      if (u.includes('/catalogo/pdm?')) {
+        pedidos.push(u)
+        return new Response(JSON.stringify([{ codigo: '13836', nome: 'EQUIPAMENTO VIDEOCONFERÊNCIA', classeCodigo: '7040', classeNome: 'EQUIPAMENTOS DE ENTRADA DE DADOS' }]))
+      }
+      if (u.endsWith('/licitacoes/dominios')) return new Response(JSON.stringify({ tabelas: {}, secoes: [] }))
+      return new Response('[]')
+    })
+    await renderizar(DemandaPage)
+    const campo = (await screen.findByLabelText('PDM (pesquise pelo nome ou código)')) as HTMLInputElement
+    // Os campos só aceitam foco depois que o acesso do usuário chega
+    await waitFor(() => {
+      campo.focus()
+      expect(document.activeElement).toBe(campo)
+    })
+    await fireEvent.update(campo, 'video')
+    await fireEvent.click(await screen.findByText('EQUIPAMENTO VIDEOCONFERÊNCIA (13836)'))
+    expect(pedidos.some((u) => u.includes('busca=video'))).toBe(true)
+    expect(campo.value).toBe('EQUIPAMENTO VIDEOCONFERÊNCIA (13836)')
+    expect((screen.getByLabelText('Classe *') as HTMLInputElement).value).toBe('EQUIPAMENTOS DE ENTRADA DE DADOS (7040)')
   })
 })

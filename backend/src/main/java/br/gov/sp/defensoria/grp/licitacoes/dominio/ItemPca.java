@@ -29,6 +29,12 @@ public class ItemPca extends EntidadeAuditavel {
                         BigDecimal valorUnitario, BigDecimal valorOrcamentoExercicio, LocalDate dataDesejada,
                         String unidadeRequisitante, String grupoContratacaoCodigo, String grupoContratacaoNome,
                         String justificativa) {
+        public Dados comPdm(String codigo, String nome) {
+            return new Dados(categoriaPca, catalogo, tipo, classificacaoSuperiorCodigo, classificacaoSuperiorNome, codigo, nome,
+                    codigoItem, descricao, unidadeFornecimento, quantidade, valorUnitario, valorOrcamentoExercicio,
+                    dataDesejada, unidadeRequisitante, grupoContratacaoCodigo, grupoContratacaoNome, justificativa);
+        }
+
         public Dados comClasse(String codigo) {
             return new Dados(categoriaPca, catalogo, tipo, codigo, classificacaoSuperiorNome, pdmCodigo, pdmDescricao,
                     codigoItem, descricao, unidadeFornecimento, quantidade, valorUnitario, valorOrcamentoExercicio,

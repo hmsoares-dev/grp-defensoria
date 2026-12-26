@@ -154,9 +154,10 @@ public class RegrasDeAcesso implements AuthorizationManager<RequestAuthorization
             regra(POST, fixo(EDICAO, PCA_REABERTURA), "/api/v1/pca/planos/*/reabertura-publicado"),
             regra(POST, fixo(EDICAO, PCA_APROVACAO), "/api/v1/pca/demandas/*/analise", "/api/v1/pca/planos/*/aprovacao",
                     "/api/v1/pca/planos/*/reabertura", "/api/v1/pca/planos/*/pncp", "/api/v1/pca/catalogo",
+                    "/api/v1/pca/catalogo/pdm",
                     "/api/v1/pca/planos/*/pncp/envios/*/conferencia"),
             regra(QUALQUER, modulo(List.of(PCA, PCA_DEMANDAS), List.of()), "/api/v1/pca/demandas", "/api/v1/pca/demandas/**",
-                    "/api/v1/pca/catalogo"),
+                    "/api/v1/pca/catalogo", "/api/v1/pca/catalogo/**"),
             regra(QUALQUER, modulo(List.of(PCA), List.of(LICITACOES)), "/api/v1/pca/**"),
 
             // Licitações: processos e envio das contratações ao PNCP. O cadastro da UG no PNCP serve aos dois módulos.

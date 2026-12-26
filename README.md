@@ -104,8 +104,9 @@ Cada perfil tem um "grupo no login" para ligá-lo a um grupo do AD. As regras de
 - **PNCP:** o PCA (módulo PCA) e cada processo (módulo Licitações) têm a aba PNCP com a prévia do que será enviado
   e o histórico de envios. O servidor usa `GRP_PNCP_AMBIENTE` (`TREINAMENTO`, padrão, ou `PRODUCAO`),
   `GRP_PNCP_USUARIO` e `GRP_PNCP_SENHA` (usuário de sistema do órgão no PNCP). O CNPJ e o código de cada UG no
-  PNCP (a UASG do Compras.gov.br) ficam em Licitações → Integração com o PNCP, onde também se carregam as classes de
-  material e os grupos de serviço do Compras.gov.br (dados abertos), obrigatórios em cada item do PCA.
+  PNCP (a UASG do Compras.gov.br) ficam em Licitações → Integração com o PNCP, onde também se carregam do Compras.gov.br (dados
+  abertos) as classes de material e os grupos de serviço, obrigatórios em cada item do PCA, e os PDMs (Padrão
+  Descritivo de Material) para a pesquisa do código.
 - **Anexos e arquivos guardados:** só PDF, Word, Excel (ou os equivalentes do LibreOffice) e imagem PNG ou JPG. Toda
   tela que guarda arquivo passa por `ArquivoRecebido.conferir`, que olha o conteúdo e define o tipo, e devolve o arquivo
   por `ArquivoGuardado`. No frontend, use `ARQUIVOS_ACEITOS` de `componentes/arquivos.ts`.

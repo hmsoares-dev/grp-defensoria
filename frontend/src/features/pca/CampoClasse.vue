@@ -10,6 +10,8 @@ const props = defineProps<{ tipo: TipoItem }>()
 const codigo = defineModel<string | null>('codigo', { default: null })
 const nome = defineModel<string | null>('nome', { default: null })
 
+const emit = defineEmits<{ trocar: [] }>()
+
 const catalogo = useCatalogo()
 const rotulo = computed(() => (props.tipo === 'MATERIAL' ? 'Classe' : 'Grupo'))
 const doTipo = computed(() => (catalogo.data.value ?? []).filter((c) => c.tipo === props.tipo))
@@ -35,6 +37,7 @@ function filtrar(valor: string, atualizar: (fn: () => void) => void) {
 }
 
 function escolher(o: { value: string; nome: string } | null) {
+  if ((o?.value ?? null) !== codigo.value) emit('trocar')
   codigo.value = o?.value ?? null
   nome.value = o?.nome ?? null
 }

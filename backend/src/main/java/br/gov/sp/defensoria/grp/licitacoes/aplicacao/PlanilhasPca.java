@@ -510,6 +510,7 @@ public final class PlanilhasPca {
                     "• Descrição sucinta do objeto: até 200 caracteres, o limite do DFD.",
                     "• Classe ou grupo: a classe do material (CATMAT) ou o grupo do serviço (CATSER), como aparece no DFD. "
                             + "O código pode ficar em branco se o nome for igual ao do catálogo.",
+                    "• PDM (só para material): o nome, como no Compras.gov.br, ou só o código (ex.: 13836). O GRP completa o outro.",
                     "• Responsáveis: separe por ponto e vírgula; o cargo vai depois de uma vírgula.",
                     "• Categoria do item no PNCP: em branco, fica Material ou Serviço, conforme o tipo.",
                     "• Colunas com * são obrigatórias; as outras podem até ser retiradas. Apague as linhas de exemplo antes de importar.",
