@@ -59,8 +59,54 @@ JOIN (VALUES ('001.001.001', '1.500.10'), ('002.001.055', '1.760.20'), ('003.001
 JOIN fonte_a_renomear r ON r.codigo = a.novo
 ON CONFLICT DO NOTHING;
 
--- Decisão de Henrique (26/12/2026): os códigos que não estão no demonstrativo saem do GRP. O que já foi usado em
--- lançamento, previsão ou orçamento não pode ser apagado sem mexer nesses registros: só fica inativo.
+-- Decisão de Henrique (26/12/2026) sobre os dois códigos antigos em uso: as receitas da 001.001.001 passam para a
+-- 1.500.10 e as dotações da 179.920.007 para a 1.760.20. A auditoria guarda a fonte anterior de cada registro.
+INSERT INTO comum.evento_auditoria (ocorrido_em, usuario, modulo, tipo, objeto, tabela, registro_id, descricao, motivo, alteracoes)
+SELECT now(), 'migracao', 'receita', 'ALTERACAO', 'Receita arrecadada', 'receita.arrecadacao', CAST(a.id AS VARCHAR(40)),
+       'Receita arrecadada nº ' || a.id, 'Fonte trocada porque a 001.001.001 saiu do GRP.',
+       '[{"campo":"Fonte","antes":"001.001.001","depois":"1.500.10"}]'
+FROM receita.arrecadacao a JOIN receita.fonte_recurso f ON f.id = a.fonte_id AND f.codigo = '001.001.001';
+
+UPDATE receita.arrecadacao a
+SET fonte_id = r.id, versao = a.versao + 1, alterado_em = now(), alterado_por = 'migracao'
+FROM receita.fonte_recurso f, fonte_a_renomear r
+WHERE f.id = a.fonte_id AND f.codigo = '001.001.001' AND r.codigo = '1.500.10';
+
+-- "igual_id": dotação da mesma classificação que já está na 1.760.20; a lei não aceita duas, então os valores se somam
+CREATE TEMPORARY TABLE dotacao_a_mudar ON COMMIT DROP AS
+SELECT d.id, d.valor, r.id AS fonte_nova, i.id AS igual_id, i.valor AS valor_igual
+FROM orcamento.dotacao_inicial d
+JOIN receita.fonte_recurso f ON f.id = d.fonte_id AND f.codigo = '179.920.007'
+JOIN fonte_a_renomear r ON r.codigo = '1.760.20'
+LEFT JOIN orcamento.dotacao_inicial i ON i.fonte_id = r.id AND i.loa_id = d.loa_id
+     AND i.unidade_gestora_id = d.unidade_gestora_id AND i.funcao_id = d.funcao_id AND i.subfuncao_id = d.subfuncao_id
+     AND i.programa_id = d.programa_id AND i.acao_id = d.acao_id AND i.natureza_id = d.natureza_id;
+
+INSERT INTO comum.evento_auditoria (ocorrido_em, usuario, modulo, tipo, objeto, tabela, registro_id, descricao, motivo, alteracoes)
+SELECT now(), 'migracao', 'orcamento', 'ALTERACAO', 'Dotação da LOA', 'orcamento.dotacao_inicial', CAST(id AS VARCHAR(40)),
+       'Dotação da LOA nº ' || id || ' (R$ ' || valor || ')'
+       || CASE WHEN igual_id IS NULL THEN '' ELSE ', somada à dotação nº ' || igual_id END,
+       'Fonte trocada porque a 179.920.007 saiu do GRP.',
+       '[{"campo":"Fonte","antes":"179.920.007","depois":"1.760.20"}]'
+FROM dotacao_a_mudar;
+INSERT INTO comum.evento_auditoria (ocorrido_em, usuario, modulo, tipo, objeto, tabela, registro_id, descricao, motivo, alteracoes)
+SELECT now(), 'migracao', 'orcamento', 'ALTERACAO', 'Dotação da LOA', 'orcamento.dotacao_inicial', CAST(igual_id AS VARCHAR(40)),
+       'Dotação da LOA nº ' || igual_id, 'Recebeu o valor da dotação nº ' || id || ', que era da fonte 179.920.007.',
+       '[{"campo":"Valor","antes":"' || valor_igual || '","depois":"' || (valor_igual + valor) || '"}]'
+FROM dotacao_a_mudar WHERE igual_id IS NOT NULL;
+
+UPDATE orcamento.dotacao_inicial d
+SET fonte_id = m.fonte_nova, versao = d.versao + 1, alterado_em = now(), alterado_por = 'migracao'
+FROM dotacao_a_mudar m WHERE m.id = d.id AND m.igual_id IS NULL;
+UPDATE orcamento.dotacao_inicial d
+SET valor = d.valor + m.valor, versao = d.versao + 1, alterado_em = now(), alterado_por = 'migracao'
+FROM dotacao_a_mudar m WHERE m.igual_id = d.id;
+UPDATE orcamento.alteracao_item x SET dotacao_id = m.igual_id FROM dotacao_a_mudar m WHERE x.dotacao_id = m.id AND m.igual_id IS NOT NULL;
+UPDATE contratos.empenho x SET dotacao_id = m.igual_id FROM dotacao_a_mudar m WHERE x.dotacao_id = m.id AND m.igual_id IS NOT NULL;
+DELETE FROM orcamento.dotacao_inicial WHERE id IN (SELECT id FROM dotacao_a_mudar WHERE igual_id IS NOT NULL);
+
+-- Decisão de Henrique (26/12/2026): os códigos que não estão no demonstrativo saem do GRP. Se algum outro
+-- já tiver sido usado em lançamento, previsão ou orçamento, ele não é apagado: só fica inativo.
 CREATE TEMPORARY TABLE fonte_fora ON COMMIT DROP AS
 SELECT f.id, f.codigo, f.descricao,
        EXISTS (SELECT 1 FROM receita.arrecadacao x WHERE x.fonte_id = f.id)
