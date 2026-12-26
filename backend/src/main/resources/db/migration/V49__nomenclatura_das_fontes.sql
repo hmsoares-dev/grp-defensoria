@@ -26,22 +26,15 @@ INSERT INTO receita.nomenclatura_fonte (fonte_id, codigo, descricao, inicio, mot
 SELECT id, codigo, descricao, DATE '2000-01-01', 'Nome trazido do sistema anterior.', 'migracao'
 FROM receita.fonte_recurso;
 
--- "descricao" vazia mantém a que existe. As que começam com 2 (superávit) e a 1.799.20 não estão no demonstrativo:
--- só o código segue o mesmo padrão, e o superávit usa o nome da fonte correspondente.
 CREATE TEMPORARY TABLE nova_nomenclatura (atual VARCHAR(30), codigo VARCHAR(30), descricao VARCHAR(300)) ON COMMIT DROP;
 INSERT INTO nova_nomenclatura VALUES
     ('150.010.001', '1.500.10', 'Recursos não Vinculados de Impostos'),
     ('175.930.066', '1.759.30', 'Recursos Vinculados a Fundos'),
-    ('176.020.002', '1.760.20', 'Recursos de Emolumentos, Taxas e Custas'),
-    ('179.920.007', '1.799.20', NULL),
-    ('250.010.001', '2.500.10', 'Recursos não Vinculados de Impostos - Superávit financeiro'),
-    ('275.930.066', '2.759.30', 'Recursos Vinculados a Fundos - Superávit financeiro'),
-    ('276.020.002', '2.760.20', 'Recursos de Emolumentos, Taxas e Custas - Superávit financeiro'),
-    ('279.920.007', '2.799.20', NULL);
+    ('176.020.002', '1.760.20', 'Recursos de Emolumentos, Taxas e Custas');
 
 -- A importação da LOA pode já ter criado a fonte com o código novo: nesse caso é ela que recebe o nome
 CREATE TEMPORARY TABLE fonte_a_renomear ON COMMIT DROP AS
-SELECT DISTINCT ON (m.codigo) f.id, m.codigo, COALESCE(m.descricao, f.descricao) AS descricao
+SELECT DISTINCT ON (m.codigo) f.id, m.codigo, m.descricao
 FROM nova_nomenclatura m
 JOIN receita.fonte_recurso f ON f.codigo IN (m.codigo, m.atual)
 ORDER BY m.codigo, (f.codigo = m.codigo) DESC;
@@ -55,33 +48,46 @@ SELECT id, codigo, descricao, CURRENT_DATE,
        'migracao'
 FROM fonte_a_renomear;
 
--- Os códigos antigos que têm equivalente saem das escolhas, se não estiverem no orçamento nem na previsão
-CREATE TEMPORARY TABLE codigo_antigo (antigo VARCHAR(30), novo VARCHAR(30)) ON COMMIT DROP;
-INSERT INTO codigo_antigo VALUES
-    ('001.001.001', '1.500.10'), ('002.001.055', '1.760.20'), ('003.001.055', '1.760.20'),
-    ('003.001.114', '1.759.30'), ('002.002.541', '1.799.20'), ('041.001.001', '2.500.10'),
-    ('042.001.055', '2.760.20'), ('043.001.114', '2.759.30');
--- Quando a importação já tinha criado o código novo, a de 9 números equivalente também é antiga
-INSERT INTO codigo_antigo SELECT atual, codigo FROM nova_nomenclatura;
+-- Os filtros de receita que usam um código antigo passam a usar a fonte equivalente do demonstrativo
+INSERT INTO receita.filtro_receita_item (filtro_id, fonte_id, natureza_id)
+SELECT DISTINCT i.filtro_id, r.id, i.natureza_id
+FROM receita.filtro_receita_item i
+JOIN receita.fonte_recurso f ON f.id = i.fonte_id
+JOIN (VALUES ('001.001.001', '1.500.10'), ('002.001.055', '1.760.20'), ('003.001.055', '1.760.20'),
+             ('003.001.114', '1.759.30'), ('150.010.001', '1.500.10'), ('175.930.066', '1.759.30'),
+             ('176.020.002', '1.760.20')) AS a (antigo, novo) ON a.antigo = f.codigo
+JOIN fonte_a_renomear r ON r.codigo = a.novo
+ON CONFLICT DO NOTHING;
+
+-- Decisão de Henrique (26/12/2026): os códigos que não estão no demonstrativo saem do GRP. O que já foi usado em
+-- lançamento, previsão ou orçamento não pode ser apagado sem mexer nesses registros: só fica inativo.
+CREATE TEMPORARY TABLE fonte_fora ON COMMIT DROP AS
+SELECT f.id, f.codigo, f.descricao,
+       EXISTS (SELECT 1 FROM receita.arrecadacao x WHERE x.fonte_id = f.id)
+       OR EXISTS (SELECT 1 FROM receita.previsao_receita x WHERE x.fonte_id = f.id)
+       OR EXISTS (SELECT 1 FROM receita.natureza_fonte x WHERE x.fonte_id = f.id)
+       OR EXISTS (SELECT 1 FROM orcamento.dotacao_inicial x WHERE x.fonte_id = f.id)
+       OR EXISTS (SELECT 1 FROM orcamento.proposta_orcamentaria x WHERE x.fonte_id = f.id)
+       OR EXISTS (SELECT 1 FROM orcamento.alteracao_item x WHERE x.fonte_id = f.id) AS usada
+FROM receita.fonte_recurso f
+WHERE f.id NOT IN (SELECT id FROM fonte_a_renomear);
+
+DELETE FROM receita.filtro_receita_item WHERE fonte_id IN (SELECT id FROM fonte_fora);
+
+INSERT INTO comum.evento_auditoria (ocorrido_em, usuario, modulo, tipo, objeto, tabela, registro_id, descricao, motivo)
+SELECT now(), 'migracao', 'tabelas', CASE WHEN usada THEN 'ALTERACAO' ELSE 'EXCLUSAO' END, 'Fonte de recurso',
+       'receita.fonte_recurso', CAST(id AS VARCHAR(40)),
+       LEFT('Fonte de recurso nº ' || id || ' (' || codigo || ' - ' || descricao || ')', 500),
+       CASE WHEN usada THEN 'Desativada' ELSE 'Excluída' END
+       || ' porque não está no demonstrativo da Proposta Orçamentária Setorial de 2027.'
+FROM fonte_fora
+ORDER BY codigo;
 
 UPDATE receita.fonte_recurso f
 SET ativa = FALSE, versao = f.versao + 1, alterado_em = now(), alterado_por = 'migracao'
-FROM receita.nomenclatura_fonte n
-JOIN codigo_antigo a ON a.antigo = n.codigo
-WHERE n.fonte_id = f.id AND n.fim IS NULL AND f.ativa
-  AND NOT EXISTS (SELECT 1 FROM receita.previsao_receita x WHERE x.fonte_id = f.id)
-  AND NOT EXISTS (SELECT 1 FROM orcamento.dotacao_inicial x WHERE x.fonte_id = f.id)
-  AND NOT EXISTS (SELECT 1 FROM orcamento.proposta_orcamentaria x WHERE x.fonte_id = f.id)
-  AND NOT EXISTS (SELECT 1 FROM orcamento.alteracao_item x WHERE x.fonte_id = f.id);
+FROM fonte_fora x WHERE x.id = f.id AND x.usada AND f.ativa;
 
--- Os filtros de receita que usam um código antigo passam a pegar também a fonte nova equivalente
-INSERT INTO receita.filtro_receita_item (filtro_id, fonte_id, natureza_id)
-SELECT DISTINCT i.filtro_id, novo.fonte_id, i.natureza_id
-FROM receita.filtro_receita_item i
-JOIN receita.nomenclatura_fonte velho ON velho.fonte_id = i.fonte_id AND velho.fim IS NULL
-JOIN codigo_antigo a ON a.antigo = velho.codigo
-JOIN receita.nomenclatura_fonte novo ON novo.codigo = a.novo AND novo.fim IS NULL
-ON CONFLICT DO NOTHING;
+DELETE FROM receita.fonte_recurso WHERE id IN (SELECT id FROM fonte_fora WHERE NOT usada);
 
 -- O nome e o código agora vêm só da tabela acima
 ALTER TABLE receita.fonte_recurso DROP COLUMN codigo, DROP COLUMN descricao;

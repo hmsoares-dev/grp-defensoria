@@ -224,7 +224,7 @@ class CadastroClassificacaoApiIT {
                 .andExpect(jsonPath("$[?(@.codigo == '1.759.30')].descricao").value("Recursos Vinculados a Fundos"))
                 .andExpect(jsonPath("$[?(@.codigo == '1.760.20')].descricao").value("Recursos de Emolumentos, Taxas e Custas"))
                 .andExpect(jsonPath("$[?(@.codigo == '1.760.20')].nomenclaturas[1].codigo").value("176.020.002"))
-                .andExpect(jsonPath("$[?(@.codigo == '002.001.055')].ativa").value(false));
+                .andExpect(jsonPath("$[?(@.codigo in ['001.001.001', '002.001.055', '043.001.078', '1.799.20', '2.500.10'])]").isEmpty());
     }
 
     @Test
