@@ -2,6 +2,7 @@
 import { useQuasar } from 'quasar'
 import { computed, reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
+import { FAMILIAS, type NomeLetra } from '../../tema/letras'
 import { contraste } from '../../tema/temas'
 import { colunasOrdenaveis } from '../../componentes/ordenacao'
 import { formatarData, hojeIso, lerValor } from '../receita/formato'
@@ -211,7 +212,8 @@ const colunas = (r: RegraSistema) =>
               <q-item v-for="o in editando.opcoes" :key="o.valor" tag="label" class="q-px-none">
                 <q-item-section avatar top><q-radio v-model="form.valor" :val="o.valor" :aria-label="o.nome" color="primary" /></q-item-section>
                 <q-item-section>
-                  <q-item-label>{{ o.nome }}</q-item-label>
+                  <!-- cada tipo de fonte aparece na própria letra -->
+                  <q-item-label :style="{ fontFamily: FAMILIAS[o.valor as NomeLetra] }">{{ o.nome }}</q-item-label>
                   <q-item-label class="texto-secundario">{{ o.explicacao }}</q-item-label>
                 </q-item-section>
               </q-item>

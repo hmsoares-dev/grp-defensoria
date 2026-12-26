@@ -197,7 +197,7 @@ const colunas = colunasOrdenaveis([
   border: 1px solid var(--grp-interface);
 }
 .legenda { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; font-size: 0.85rem; }
-.pequeno { font-size: 0.75rem; font-family: Figtree, sans-serif; }
+.pequeno { font-size: 0.75rem; font-family: var(--grp-letra); }
 .quebra { white-space: normal; min-width: 180px; }
 .vazio {
   border: 1px dashed var(--grp-interface);

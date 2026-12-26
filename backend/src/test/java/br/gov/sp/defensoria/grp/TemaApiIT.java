@@ -23,7 +23,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
-/** Tema das telas: a escolha de cada usuário e as cores ajustáveis em Tabelas. */
+/** Tema das telas: a escolha de cada usuário, e as cores e o tipo de fonte ajustáveis em Tabelas. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(ClassificacaoApiIT.Banco.class)
@@ -37,7 +37,7 @@ class TemaApiIT {
     @AfterEach
     void voltarAoInicio() {
         jdbc.update("DELETE FROM comum.regra_vigencia WHERE criado_por <> 'migracao'");
-        jdbc.update("UPDATE comum.regra_vigencia SET fim = NULL WHERE regra LIKE 'TEMA_%'");
+        jdbc.update("UPDATE comum.regra_vigencia SET fim = NULL WHERE regra LIKE 'TEMA_%' OR regra = 'LETRA_DAS_TELAS'");
     }
 
     private static RequestPostProcessor usuario(String login, String perfil) {
@@ -88,6 +88,20 @@ class TemaApiIT {
                 .andExpect(jsonPath("$.detail").value(containsString("não está disponível")));
         voltarAoInicio();
         consultar("tema.tres").andExpect(jsonPath("$.aparencia.tema").value("ESCURO"));
+    }
+
+    @Test
+    void soOAdministradorMudaOTipoDeFonteEValeParaTodos() throws Exception {
+        LocalDate hoje = LocalDate.now();
+        consultar("letra.um").andExpect(jsonPath("$.aparencia.letra").value("FIGTREE"));
+        mvc.perform(post("/api/v1/regras-sistema/LETRA_DAS_TELAS/vigencias").with(usuario("letra.um", "CONSULTA"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"valor\":\"ARIAL\",\"inicio\":\"%s\",\"motivo\":\"Teste\"}".formatted(hoje)))
+                .andExpect(status().isForbidden());
+        mudar("LETRA_DAS_TELAS", "GOTICA", hoje).andExpect(status().isUnprocessableContent());
+        mudar("LETRA_DAS_TELAS", "ATKINSON", hoje).andExpect(status().isCreated());
+        consultar("letra.um").andExpect(jsonPath("$.aparencia.letra").value("ATKINSON"));
+        consultar("letra.dois").andExpect(jsonPath("$.aparencia.letra").value("ATKINSON"));
     }
 
     @Test

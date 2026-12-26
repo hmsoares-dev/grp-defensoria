@@ -140,7 +140,7 @@ function abrir(d: Demanda) {
 </template>
 
 <style scoped>
-.pequeno { font-size: 0.75rem; font-family: Figtree, sans-serif; }
+.pequeno { font-size: 0.75rem; font-family: var(--grp-letra); }
 .quebra { white-space: normal; min-width: 240px; }
 .vazio {
   border: 1px dashed var(--grp-interface);

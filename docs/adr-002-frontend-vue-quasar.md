@@ -8,7 +8,7 @@ O frontend passa de React para **Vue 3 + Quasar 2**, com build **Vite** e **Type
 
 ## Padrão visual
 
-- Fonte: Figtree (empacotada no app, sem depender de CDN).
+- Fonte: Figtree como padrão. O Administrador pode trocar a de todas as telas em Tabelas > Regras do sistema > Aparência, entre as de `frontend/src/tema/letras.ts` (empacotadas no app, sem depender de CDN). Em tela, herdar a fonte ou usar `var(--grp-letra)`; em gráfico, `textoGrafico()`.
 - Ícones: Material Symbols Rounded (`icon="sym_r_..."`).
 - Tema claro (`frontend/src/tema/temas.ts`):
   - Verde institucional `#12493C`: botão primário com texto branco, contorno de foco e títulos.

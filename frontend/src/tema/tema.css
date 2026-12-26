@@ -1,7 +1,7 @@
-/* Padrão visual da Defensoria. As cores vêm de src/tema/temas.ts (variáveis --grp-*). */
+/* Padrão visual da Defensoria. As cores vêm de src/tema/temas.ts (variáveis --grp-*) e a letra, de letras.ts. */
 
 body {
-  font-family: 'Figtree Variable', 'Figtree', system-ui, sans-serif;
+  font-family: var(--grp-letra);
   color: var(--grp-texto);
   background: var(--grp-fundo);
 }
