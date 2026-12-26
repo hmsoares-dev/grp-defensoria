@@ -5,13 +5,14 @@ import br.gov.sp.defensoria.grp.comum.RecursoNaoEncontradoException;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
 import br.gov.sp.defensoria.grp.comum.Trava;
 import br.gov.sp.defensoria.grp.comum.acesso.Area;
+import br.gov.sp.defensoria.grp.comum.regras.ListaSistema;
+import br.gov.sp.defensoria.grp.comum.regras.ListasDoSistema;
 import br.gov.sp.defensoria.grp.contratos.dominio.Contrato;
 import br.gov.sp.defensoria.grp.contratos.dominio.DespesaSemContrato;
 import br.gov.sp.defensoria.grp.contratos.dominio.Fornecedor;
 import br.gov.sp.defensoria.grp.contratos.dominio.NotaLancamento;
 import br.gov.sp.defensoria.grp.contratos.dominio.Pagamento;
 import br.gov.sp.defensoria.grp.contratos.dominio.Responsavel;
-import br.gov.sp.defensoria.grp.contratos.dominio.TipoDocumentoPagamento;
 import br.gov.sp.defensoria.grp.contratos.infra.ContratoRepository;
 import br.gov.sp.defensoria.grp.contratos.infra.DespesaSemContratoRepository;
 import br.gov.sp.defensoria.grp.contratos.infra.FornecedorRepository;
@@ -48,6 +49,7 @@ class FiscalizacaoService {
     private final PagamentoRepository pagamentos;
     private final DespesaSemContratoRepository despesas;
     private final NotaLancamentoRepository notas;
+    private final ListasDoSistema listas;
     private final TravaExecucao trava;
     private final RegrasSancao regrasSancao;
     private final Clock relogio;
@@ -57,10 +59,11 @@ class FiscalizacaoService {
                         IndicadorImrRepository indicadores, AtesteRepository atestes,
                         ProcessoSancionatorioRepository processos, PagamentoRepository pagamentos,
                         DespesaSemContratoRepository despesas, TravaExecucao trava, RegrasSancao regrasSancao,
-                        NotaLancamentoRepository notas,
+                        NotaLancamentoRepository notas, ListasDoSistema listas,
                         Optional<Clock> relogio) {
         this.regrasSancao = regrasSancao;
         this.notas = notas;
+        this.listas = listas;
         this.contratos = contratos;
         this.responsaveis = responsaveis;
         this.fornecedores = fornecedores;
@@ -236,7 +239,7 @@ class FiscalizacaoService {
     record ResultadoInformado(Long indicadorId, BigDecimal resultado, String justificativa) {
     }
 
-    record DadosAteste(LocalDate competencia, TipoDocumentoPagamento tipoDocumento, String numeroDocumento,
+    record DadosAteste(LocalDate competencia, String tipoDocumento, String numeroDocumento,
                        LocalDate dataEmissao, BigDecimal valorDocumento, BigDecimal glosaAdicional,
                        String motivoGlosaAdicional, Long responsavelId, Direcao direcao, String atestante, LocalDate dataAteste,
                        String observacao, List<ResultadoInformado> resultados, List<DescontoInformado> descontosMulta) {
@@ -259,15 +262,23 @@ class FiscalizacaoService {
 
     Ateste incluirAteste(Long contratoId, DadosAteste d) {
         Contrato c = contrato(contratoId);
+        exigirTipoDocumento(d, null);
         exigirDocumentoUnico(contratoId, d, -1L);
         return atestes.save(new Ateste(c, dados(c, d, null, -1L), hoje()));
     }
 
     Ateste alterarAteste(Long id, DadosAteste d) {
         Ateste a = ateste(id);
+        exigirTipoDocumento(d, a.getTipoDocumento());
         exigirDocumentoUnico(a.getContrato().getId(), d, id);
         a.alterar(dados(a.getContrato(), d, a.getAtestadoPorDirecao(), id), hoje());
         return a;
+    }
+
+    /** O tipo precisa estar na lista (Tabelas, Listas do sistema) hoje ou na emissão do documento. */
+    private void exigirTipoDocumento(DadosAteste d, String anterior) {
+        listas.exigir(ListaSistema.DOCUMENTO_PAGAMENTO, d.tipoDocumento(), anterior, d.dataEmissao(),
+                "Este tipo de documento não está em uso (Tabelas, Listas do sistema).");
     }
 
     private void exigirDocumentoUnico(Long contratoId, DadosAteste d, Long id) {
@@ -357,7 +368,7 @@ class FiscalizacaoService {
                     + a.getNumeroDocumento() + ", mais que o valor atestado (" + Formatos.moeda(a.getValorAtestado())
                     + "). Estorne a diferença na nota de lançamento antes de atestar.");
         }
-        doDono.stream().filter(g -> g.getAtesteId() == null && g.getTipoDocumento() == a.getTipoDocumento()
+        doDono.stream().filter(g -> g.getAtesteId() == null && g.getTipoDocumento().equals(a.getTipoDocumento())
                 && g.getNumeroDocumento().equalsIgnoreCase(a.getNumeroDocumento())).forEach(g -> g.ligarAteste(a.getId()));
         BigDecimal pago = doDono.stream().filter(g -> a.getId().equals(g.getAtesteId())).map(Pagamento::getValorPago)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -402,12 +413,14 @@ class FiscalizacaoService {
 
     Ateste incluirAtesteDespesa(Long despesaId, DadosAteste d) {
         DespesaSemContrato despesa = despesa(despesaId);
+        exigirTipoDocumento(d, null);
         exigirDocumentoUnicoNaDespesa(despesaId, d, -1L);
         return atestes.save(new Ateste(despesa, dadosDespesa(d), hoje()));
     }
 
     Ateste alterarAtesteDespesa(Long despesaId, Long id, DadosAteste d) {
         Ateste a = atesteDaDespesa(despesaId, id);
+        exigirTipoDocumento(d, a.getTipoDocumento());
         exigirDocumentoUnicoNaDespesa(despesaId, d, id);
         a.alterar(dadosDespesa(d), hoje());
         return a;

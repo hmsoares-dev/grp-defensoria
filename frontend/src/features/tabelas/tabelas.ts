@@ -25,7 +25,6 @@ export type TipoTabela =
   | 'CATEGORIA_PARCERIA'
   | 'SETOR_PARCERIA'
   | 'EVENTO_PAGAMENTO'
-  | 'TIPO_DOCUMENTO_PAGAMENTO'
 
 export const TIPOS_TABELA: Record<TipoTabela, { titulo: string; singular: string; rota: string; icone: string }> = {
   MODULO: { titulo: 'Módulos', singular: 'módulo', rota: '/tabelas/modulos', icone: 'sym_r_widgets' },
@@ -57,12 +56,6 @@ export const TIPOS_TABELA: Record<TipoTabela, { titulo: string; singular: string
   },
   SETOR_PARCERIA: { titulo: 'Setores de parceria', singular: 'setor de parceria', rota: '/tabelas/setores-parceria', icone: 'sym_r_hub' },
   EVENTO_PAGAMENTO: { titulo: 'Eventos de pagamento', singular: 'evento de pagamento', rota: '/tabelas/eventos-pagamento', icone: 'sym_r_event' },
-  TIPO_DOCUMENTO_PAGAMENTO: {
-    titulo: 'Tipos de documento de pagamento',
-    singular: 'tipo de documento',
-    rota: '/tabelas/tipos-documento-pagamento',
-    icone: 'sym_r_receipt_long',
-  },
 }
 
 export interface ItemTabela {

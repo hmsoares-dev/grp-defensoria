@@ -112,7 +112,7 @@ function dispensar() {
       <div v-for="s in secoes" :key="s.chave" class="secao">
         <div class="row items-baseline q-gutter-x-sm">
           <strong>{{ s.inciso }} · {{ s.titulo }}</strong>
-          <q-badge v-if="s.obrigatoria" color="primary" label="obrigatória" />
+          <q-badge v-if="doc?.obrigatorias.includes(s.chave)" color="primary" label="obrigatória" />
           <q-badge v-if="doc?.faltando.includes(s.chave)" color="negative" label="falta preencher" />
         </div>
         <div class="texto-secundario pequeno">{{ s.ajuda }}</div>

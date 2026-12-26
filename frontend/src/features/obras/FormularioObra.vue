@@ -42,18 +42,18 @@ function escolherContrato(c: ContratoObra) {
 }
 
 // ---------- Listas ----------
-const opcoesCategoria = computed(() => opcoesDominio(dominios.data.value?.categoria, false))
+const opcoesCategoria = computed(() => opcoesDominio(dominios.data.value?.categoria, { comCodigo: false, atual: props.obra?.categoria }))
 /** Obras: tipos 101 a 199; serviços de engenharia: 201 a 299. */
 const opcoesTipoObra = computed(() =>
-  opcoesDominio(dominios.data.value?.tipoObraServico, false).filter((o) =>
+  opcoesDominio(dominios.data.value?.tipoObraServico, { comCodigo: false, atual: props.obra?.tipoObraServico }).filter((o) =>
     form.categoria === 9 ? o.value >= 200 : o.value < 200,
   ),
 )
-const opcoesRegime = computed(() => opcoesDominio(dominios.data.value?.regimeExecucao, false))
-const opcoesArea = computed(() => opcoesDominio(dominios.data.value?.areaAtuacao, false))
-const opcoesFonte = computed(() => opcoesDominio(dominios.data.value?.fonteRecurso))
-const opcoesTipoContrato = computed(() => opcoesDominio(dominios.data.value?.tipoContrato, false))
-const opcoesTipoObjeto = computed(() => opcoesDominio(dominios.data.value?.tipoObjeto, false))
+const opcoesRegime = computed(() => opcoesDominio(dominios.data.value?.regimeExecucao, { comCodigo: false, atual: props.obra?.regimeExecucao }))
+const opcoesArea = computed(() => opcoesDominio(dominios.data.value?.areaAtuacao, { comCodigo: false, atual: props.obra?.areaAtuacao }))
+const opcoesFonte = computed(() => opcoesDominio(dominios.data.value?.fonteRecurso, { atual: props.obra?.fonteRecursoAudesp }))
+const opcoesTipoContrato = computed(() => opcoesDominio(dominios.data.value?.tipoContrato, { comCodigo: false, atual: props.obra?.tipoContrato }))
+const opcoesTipoObjeto = computed(() => opcoesDominio(dominios.data.value?.tipoObjeto, { comCodigo: false, atual: props.obra?.tipoObjeto }))
 const opcoesTipoPessoa = [
   { value: 'PJ', label: 'Pessoa jurídica' },
   { value: 'PF', label: 'Pessoa física' },

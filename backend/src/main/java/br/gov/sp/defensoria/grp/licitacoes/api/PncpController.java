@@ -66,7 +66,7 @@ class PncpController {
     record UnidadeRequest(String cnpjOrgao, String codigoUnidade) {
     }
 
-    record SecaoDto(String chave, String tipo, String inciso, String titulo, boolean obrigatoria, String ajuda) {
+    record SecaoDto(String chave, String tipo, String inciso, String titulo, String ajuda) {
     }
 
     record DominiosDto(Map<Tabela, List<Codigo>> tabelas, List<SecaoDto> secoes) {
@@ -85,7 +85,7 @@ class PncpController {
     @Transactional(readOnly = true)
     DominiosDto dominios() {
         return new DominiosDto(dominios.todas(), Arrays.stream(SecaoDocumento.values())
-                .map(s -> new SecaoDto(s.name(), s.tipo().name(), s.inciso(), s.titulo(), s.obrigatoria(), s.ajuda())).toList());
+                .map(s -> new SecaoDto(s.name(), s.tipo().name(), s.inciso(), s.titulo(), s.ajuda())).toList());
     }
 
     @GetMapping("/pncp")

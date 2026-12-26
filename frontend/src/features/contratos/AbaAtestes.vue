@@ -6,7 +6,8 @@ import { ErroApi } from '../../api/cliente'
 import { useAcesso, useAdministradorGeral } from '../inicio/usuario'
 import { formatarData, formatarMoeda, hojeIso, lerValor } from '../receita/formato'
 import { useResponsaveis } from './contratos'
-import { TIPOS_DOCUMENTO_PAGAMENTO, type TipoDocumentoPagamento, useExecucao } from './execucao'
+import { useTiposDocumento } from '../tabelas/listas'
+import { type TipoDocumentoPagamento, useExecucao } from './execucao'
 import {
   type Ateste,
   competenciaIso,
@@ -45,6 +46,8 @@ const excluir = useExcluirAteste(() => props.contratoId)
 const processos = useProcessos(() => props.contratoId)
 
 const indicadoresAtivos = computed(() => (imr.data.value?.indicadores ?? []).filter((i) => i.ativo))
+
+const tipos = useTiposDocumento()
 
 // ---- Formulário ----
 const aberto = ref(false)
@@ -291,7 +294,7 @@ const colunas = colunasOrdenaveis([
       <template #body="{ row: a }: { row: Ateste }">
         <q-tr>
           <q-td>{{ formatarCompetencia(a.competencia) }}</q-td>
-          <q-td>{{ TIPOS_DOCUMENTO_PAGAMENTO[a.tipoDocumento] }} <span class="codigo">{{ a.numeroDocumento }}</span></q-td>
+          <q-td>{{ tipos.nome(a.tipoDocumento, a.dataEmissao) }} <span class="codigo">{{ a.numeroDocumento }}</span></q-td>
           <q-td class="text-right codigo">{{ formatarMoeda(a.valorDocumento) }}</q-td>
           <q-td class="text-right codigo">
             {{ a.glosaTotal ? formatarMoeda(a.glosaTotal) : '—' }}
@@ -383,7 +386,7 @@ const colunas = colunasOrdenaveis([
               dense
               emit-value
               map-options
-              :options="Object.entries(TIPOS_DOCUMENTO_PAGAMENTO).map(([value, label]) => ({ value, label }))"
+              :options="tipos.opcoes(form.tipoDocumento, form.dataEmissao)"
             />
             <q-input
               v-model="form.numeroDocumento"

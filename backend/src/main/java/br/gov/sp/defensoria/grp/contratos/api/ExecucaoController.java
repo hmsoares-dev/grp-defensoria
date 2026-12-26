@@ -10,7 +10,6 @@ import br.gov.sp.defensoria.grp.contratos.dominio.MovimentoExecucao;
 import br.gov.sp.defensoria.grp.contratos.dominio.NotaLancamento;
 import br.gov.sp.defensoria.grp.contratos.dominio.Pagamento;
 import br.gov.sp.defensoria.grp.contratos.dominio.ProgramacaoDesembolso;
-import br.gov.sp.defensoria.grp.contratos.dominio.TipoDocumentoPagamento;
 import br.gov.sp.defensoria.grp.contratos.fiscalizacao.AtestesParaPagamento.AtesteParaPagar;
 import br.gov.sp.defensoria.grp.orcamento.OrcamentoParaContratos.Dotacao;
 import jakarta.validation.Valid;
@@ -118,7 +117,7 @@ class ExecucaoController {
     }
 
     /** Fatura para pagamento: atestada (com o saldo liberado) ou ainda aguardando ateste. */
-    record FaturaDto(Long atesteId, boolean atestada, LocalDate competencia, TipoDocumentoPagamento tipoDocumento,
+    record FaturaDto(Long atesteId, boolean atestada, LocalDate competencia, String tipoDocumento,
                      String numeroDocumento, LocalDate dataEmissao, LocalDate dataAteste, BigDecimal valorDocumento,
                      BigDecimal valorAtestado, BigDecimal liquidado, BigDecimal saldoALiquidar,
                      BigDecimal valorAPagar, BigDecimal pago, BigDecimal saldo) {
@@ -129,7 +128,7 @@ class ExecucaoController {
 
     /** retencoes e valorRetido: vigentes, já sem a parte estornada. valorLiquido: o que o fornecedor recebe. */
     record PagamentoDto(Long id, Long atesteId, Long programacaoDesembolsoId, String programacaoDesembolso, String empenho,
-                        TipoDocumentoPagamento tipoDocumento, String numeroDocumento, LocalDate dataEmissao,
+                        String tipoDocumento, String numeroDocumento, LocalDate dataEmissao,
                         LocalDate dataVencimento, LocalDate dataPagamento, Integer parcela, Integer totalParcelas,
                         BigDecimal valorDocumento, BigDecimal desconto, BigDecimal valorPago,
                         List<RetencaoDto> retencoes, BigDecimal valorRetido, BigDecimal valorLiquido,
@@ -387,7 +386,7 @@ class ExecucaoController {
 
     record PagamentoRequest(
             Long atesteId,
-            @NotNull(message = "Informe o tipo do documento") TipoDocumentoPagamento tipoDocumento,
+            @NotBlank(message = "Informe o tipo do documento") String tipoDocumento,
             @NotBlank(message = "Informe o número do documento")
             @Size(max = 30, message = "No máximo 30 caracteres") String numeroDocumento,
             LocalDate dataEmissao,

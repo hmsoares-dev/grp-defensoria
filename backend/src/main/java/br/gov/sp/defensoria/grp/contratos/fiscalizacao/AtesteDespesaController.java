@@ -1,6 +1,5 @@
 package br.gov.sp.defensoria.grp.contratos.fiscalizacao;
 
-import br.gov.sp.defensoria.grp.contratos.dominio.TipoDocumentoPagamento;
 import br.gov.sp.defensoria.grp.contratos.fiscalizacao.FiscalizacaoController.AtesteDto;
 import br.gov.sp.defensoria.grp.contratos.fiscalizacao.FiscalizacaoService.DadosAteste;
 import jakarta.validation.Valid;
@@ -37,7 +36,7 @@ class AtesteDespesaController {
 
     record AtesteDespesaRequest(
             @NotNull(message = "Informe o mês de referência") LocalDate competencia,
-            @NotNull(message = "Informe o tipo de documento") TipoDocumentoPagamento tipoDocumento,
+            @NotBlank(message = "Informe o tipo de documento") String tipoDocumento,
             @NotBlank(message = "Informe o número do documento") @Size(max = 30, message = "No máximo 30 caracteres") String numeroDocumento,
             LocalDate dataEmissao,
             @NotNull(message = "Informe o valor do documento") @DecimalMin(value = "0.01", message = "Valor inválido")

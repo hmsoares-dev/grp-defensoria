@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, type MaybeRefOrGetter, toValue } from 'vue'
 import { deleteJson, getJson, postJson } from '../../api/cliente'
-import { formatarMoeda } from '../receita/formato'
+import { formatarMoeda, hojeIso } from '../receita/formato'
 
 /** Regras que o Administrador muda sem alterar o código, com vigência e histórico (enum RegraSistema na API). */
 export interface OpcaoRegra {
@@ -102,4 +102,19 @@ export function useValorRegra(codigo: string, data: MaybeRefOrGetter<string | nu
 export function useNumeroRegra(codigo: string, data: MaybeRefOrGetter<string | null | undefined>) {
   const valor = useValorRegra(codigo, data)
   return computed(() => (valor.value === null ? null : Number(valor.value)))
+}
+
+/** Tamanho máximo dos arquivos do módulo (contratos, atas, despesas, licitacoes, orcamento). A API confere de novo. */
+export function useTamanhoMaximo(modulo: MaybeRefOrGetter<string>) {
+  const consulta = useRegrasSistema()
+  const mb = computed(() => {
+    const regra = consulta.data.value?.regras?.find((r) => r.codigo === `ARQUIVO_${toValue(modulo).toUpperCase()}`)
+    const valor = regra && vigenteEm(regra, hojeIso())?.valor
+    return valor ? Number(valor) : null
+  })
+  return {
+    /** " (até 20 MB)"; vazio enquanto carrega. */
+    ate: computed(() => (mb.value ? ` (até ${mb.value} MB)` : '')),
+    erro: (arquivo: File) => (mb.value && arquivo.size > mb.value * 1024 * 1024 ? `O arquivo passa de ${mb.value} MB` : null),
+  }
 }

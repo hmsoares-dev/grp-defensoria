@@ -385,6 +385,12 @@ class SaldosSimultaneosApiIT {
                 .andExpect(jsonPath("$.confirmar").value(true))
                 .andExpect(jsonPath("$.detail").value(allOf(startsWith("Esta alteração troca a fonte de recurso"),
                         containsString("a fonte 092.009.009 perde"), containsString("a fonte 001.001.001 ganha"))));
+        // Regra em Tabelas pode bloquear sempre, mesmo com justificativa
+        RegraDeTeste.com(jdbc, "ORCAMENTO_TROCA_DE_FONTE", "BLOQUEIA", () ->
+                enviar(url, "{\"justificativaFontes\":\"Autorizado pelo Decreto 80.001, art. 3º\"}")
+                        .andExpect(status().isUnprocessableContent())
+                        .andExpect(jsonPath("$.detail").value(allOf(startsWith("Esta alteração troca a fonte de recurso"),
+                                containsString("Corrija os itens")))));
         enviar(url, "{\"justificativaFontes\":\"  ok \"}").andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.detail").value(startsWith("Explique por que a fonte")));
         mvc.perform(get("/api/v1/alteracoes-orcamentarias/{id}", id).with(administrador()))

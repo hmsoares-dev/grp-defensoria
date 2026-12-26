@@ -137,12 +137,8 @@ export interface ProgramacaoDesembolso {
   movimentos: MovimentoExecucao[]
 }
 
-export type TipoDocumentoPagamento = 'NOTA_FISCAL' | 'FATURA' | 'OUTROS'
-export const TIPOS_DOCUMENTO_PAGAMENTO: Record<TipoDocumentoPagamento, string> = {
-  NOTA_FISCAL: 'Nota fiscal',
-  FATURA: 'Fatura',
-  OUTROS: 'Outros',
-}
+/** Código do tipo na lista de Tabelas, Listas do sistema (useTiposDocumento traz o nome). */
+export type TipoDocumentoPagamento = string
 
 /** Fatura para pagamento: atestada (com o saldo liberado) ou ainda aguardando ateste. */
 export interface FaturaParaPagar {

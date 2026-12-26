@@ -127,7 +127,6 @@ export interface SecaoDoc {
   tipo: TipoDocumento
   inciso: string
   titulo: string
-  obrigatoria: boolean
   ajuda: string
 }
 
@@ -817,6 +816,8 @@ export interface Documento {
   concluidoEm: string | null
   concluidoPor: string | null
   secoes: Record<string, string>
+  /** Seções exigidas na data do documento: as da lei e as que a Defensoria exige em Tabelas. */
+  obrigatorias: string[]
   faltando: string[]
   /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
   versao: string

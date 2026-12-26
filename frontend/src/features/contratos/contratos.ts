@@ -708,8 +708,6 @@ export interface Anexo {
   versao: string
 }
 
-export const TAMANHO_MAXIMO_ANEXO = 20 * 1024 * 1024
-
 export function formatarTamanho(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toLocaleString('pt-BR', { maximumFractionDigits: 0 })} KB`

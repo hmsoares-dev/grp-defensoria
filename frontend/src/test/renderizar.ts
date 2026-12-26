@@ -1,9 +1,9 @@
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import { render } from '@testing-library/vue'
-import { Dialog, Notify, Quasar } from 'quasar'
-import quasarLang from 'quasar/lang/pt-BR'
+import { Quasar } from 'quasar'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import type { Component } from 'vue'
+import { opcoesQuasar } from '../quasar'
 
 /** Monta um componente com Quasar, Vue Query e um roteador em memória (para testes). */
 export async function renderizar(componente: Component, opcoes: { props?: Record<string, unknown>; rota?: string } = {}) {
@@ -20,7 +20,7 @@ export async function renderizar(componente: Component, opcoes: { props?: Record
   await router.isReady()
   const r = render(componente, {
     props: opcoes.props,
-    global: { plugins: [[Quasar, { lang: quasarLang, plugins: { Dialog, Notify } }], [VueQueryPlugin, { queryClient }], router] },
+    global: { plugins: [[Quasar, opcoesQuasar], [VueQueryPlugin, { queryClient }], router] },
   })
   return { ...r, router }
 }

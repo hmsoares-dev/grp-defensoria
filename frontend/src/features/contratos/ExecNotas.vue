@@ -7,6 +7,7 @@ import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
 import { moduloDaBase, useAcesso, useAdministradorGeral } from '../inicio/usuario'
 import { formatarData, formatarMoeda, hojeIso, MESES } from '../receita/formato'
 import { useValorRegra } from '../tabelas/regras'
+import { useTiposDocumento } from '../tabelas/listas'
 import { formatarCompetencia } from './fiscalizacao'
 import MovimentosDocumento from './MovimentosDocumento.vue'
 import {
@@ -17,7 +18,6 @@ import {
   lerNumeroOuNulo,
   type NotaLancamento,
   textoValor,
-  TIPOS_DOCUMENTO_PAGAMENTO,
   useExcluirExecucao,
   useSalvarExecucao,
   valorOriginal,
@@ -44,7 +44,8 @@ const erros = ref<Record<string, string>>({})
 const erroGeral = ref<string | null>(null)
 
 const exigeAteste = computed(() => regraOrdem.value === 'EXIGE')
-const nomeFatura = (f: FaturaParaPagar) => `${TIPOS_DOCUMENTO_PAGAMENTO[f.tipoDocumento]} ${f.numeroDocumento}`
+const tipos = useTiposDocumento()
+const nomeFatura = (f: FaturaParaPagar) => `${tipos.nome(f.tipoDocumento, f.dataEmissao)} ${f.numeroDocumento}`
 /** Valor atestado ainda não liquidado, sem contar a nota que está sendo alterada. */
 const saldoFatura = (f: FaturaParaPagar) =>
   Math.round((f.saldoALiquidar + (editando.value?.atesteId === f.atesteId ? editando.value.valor : 0)) * 100) / 100

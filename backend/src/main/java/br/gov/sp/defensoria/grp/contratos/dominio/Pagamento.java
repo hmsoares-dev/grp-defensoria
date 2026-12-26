@@ -7,8 +7,6 @@ import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Embeddable;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
@@ -57,9 +55,8 @@ public class Pagamento extends EntidadeAuditavel {
     @Column(name = "ateste_id")
     private Long atesteId;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "tipo_documento", nullable = false, length = 20)
-    private TipoDocumentoPagamento tipoDocumento;
+    @Column(name = "tipo_documento", nullable = false, length = 30)
+    private String tipoDocumento;
 
     @Column(name = "numero_documento", nullable = false, length = 30)
     private String numeroDocumento;
@@ -100,7 +97,7 @@ public class Pagamento extends EntidadeAuditavel {
     @CollectionTable(schema = "contratos", name = "retencao_pagamento", joinColumns = @JoinColumn(name = "pagamento_id"))
     private List<Retencao> retencoes = new ArrayList<>();
 
-    public record Dados(Long atesteId, TipoDocumentoPagamento tipoDocumento, String numeroDocumento, LocalDate dataEmissao,
+    public record Dados(Long atesteId, String tipoDocumento, String numeroDocumento, LocalDate dataEmissao,
                         LocalDate dataVencimento, LocalDate dataPagamento, Integer parcela, Integer totalParcelas,
                         BigDecimal valorDocumento, BigDecimal desconto, boolean recolhePrevidencia,
                         String ordemBancaria, String observacao, List<Retencao> retencoes) {
@@ -194,7 +191,7 @@ public class Pagamento extends EntidadeAuditavel {
     public List<Retencao> getRetencoes() { return List.copyOf(retencoes); }
     public ProgramacaoDesembolso getProgramacaoDesembolso() { return programacaoDesembolso; }
     public Long getAtesteId() { return atesteId; }
-    public TipoDocumentoPagamento getTipoDocumento() { return tipoDocumento; }
+    public String getTipoDocumento() { return tipoDocumento; }
     public String getNumeroDocumento() { return numeroDocumento; }
     public LocalDate getDataEmissao() { return dataEmissao; }
     public LocalDate getDataVencimento() { return dataVencimento; }

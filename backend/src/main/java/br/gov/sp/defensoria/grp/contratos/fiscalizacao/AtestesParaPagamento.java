@@ -1,6 +1,5 @@
 package br.gov.sp.defensoria.grp.contratos.fiscalizacao;
 
-import br.gov.sp.defensoria.grp.contratos.dominio.TipoDocumentoPagamento;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -13,7 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class AtestesParaPagamento {
 
     public record AtesteParaPagar(Long id, Long contratoId, Long despesaId, boolean atestado, LocalDate competencia,
-                                  TipoDocumentoPagamento tipoDocumento, String numeroDocumento, LocalDate dataEmissao,
+                                  String tipoDocumento, String numeroDocumento, LocalDate dataEmissao,
                                   LocalDate dataAteste, BigDecimal valorDocumento, BigDecimal valorAtestado,
                                   BigDecimal valorAPagar) {
     }

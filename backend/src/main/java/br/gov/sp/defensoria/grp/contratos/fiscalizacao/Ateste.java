@@ -5,7 +5,6 @@ import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
 import br.gov.sp.defensoria.grp.contratos.dominio.Contrato;
 import br.gov.sp.defensoria.grp.contratos.dominio.DespesaSemContrato;
 import br.gov.sp.defensoria.grp.contratos.dominio.Responsavel;
-import br.gov.sp.defensoria.grp.contratos.dominio.TipoDocumentoPagamento;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
@@ -106,9 +105,8 @@ public class Ateste extends EntidadeAuditavel {
     @Column(nullable = false)
     private LocalDate competencia;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "tipo_documento", nullable = false, length = 20)
-    private TipoDocumentoPagamento tipoDocumento;
+    @Column(name = "tipo_documento", nullable = false, length = 30)
+    private String tipoDocumento;
 
     @Column(name = "numero_documento", nullable = false, length = 30)
     private String numeroDocumento;
@@ -171,7 +169,7 @@ public class Ateste extends EntidadeAuditavel {
     @CollectionTable(schema = "contratos", name = "resultado_ateste", joinColumns = @JoinColumn(name = "ateste_id"))
     private List<Resultado> resultados = new ArrayList<>();
 
-    public record Dados(LocalDate competencia, TipoDocumentoPagamento tipoDocumento, String numeroDocumento,
+    public record Dados(LocalDate competencia, String tipoDocumento, String numeroDocumento,
                         LocalDate dataEmissao, BigDecimal valorDocumento, BigDecimal glosaAdicional,
                         String motivoGlosaAdicional, Responsavel responsavel, String atestadoPorDirecao,
                         String atestante, LocalDate dataAteste, String observacao, List<Resultado> resultados,
@@ -291,7 +289,7 @@ public class Ateste extends EntidadeAuditavel {
     public DespesaSemContrato getDespesa() { return despesa; }
     public String getAtestante() { return atestante; }
     public LocalDate getCompetencia() { return competencia; }
-    public TipoDocumentoPagamento getTipoDocumento() { return tipoDocumento; }
+    public String getTipoDocumento() { return tipoDocumento; }
     public String getNumeroDocumento() { return numeroDocumento; }
     public LocalDate getDataEmissao() { return dataEmissao; }
     public BigDecimal getValorDocumento() { return valorDocumento; }

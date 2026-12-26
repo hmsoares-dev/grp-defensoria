@@ -52,7 +52,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class ContratosService {
 
     /** Tamanho máximo de um anexo (o mesmo limite do multipart no application.yml). */
-    public static final long TAMANHO_MAXIMO_ANEXO = 20L * 1024 * 1024;
 
     private final ContratoRepository contratos;
     private final FornecedorRepository fornecedores;
@@ -424,9 +423,8 @@ public class ContratosService {
     /** Anexo de um contrato ou de uma despesa sem contrato. */
     public Anexo incluirAnexo(ProcessoFinanceiro origem, String titulo, Long tipoAnexoId, String nomeArquivo,
                               byte[] conteudo) {
-        if (conteudo != null && conteudo.length > TAMANHO_MAXIMO_ANEXO) {
-            throw new RegraNegocioException("O arquivo passa de 20 MB.");
-        }
+        regras.conferirTamanho(origem instanceof Contrato ? RegraSistema.ARQUIVO_CONTRATOS : RegraSistema.ARQUIVO_DESPESAS,
+                conteudo);
         ArquivoRecebido a = ArquivoRecebido.conferir(nomeArquivo, conteudo);
         return anexos.save(new Anexo(origem, titulo, itemApoio(tipoAnexoId), a.nome(), a.tipoConteudo(), a.conteudo()));
     }

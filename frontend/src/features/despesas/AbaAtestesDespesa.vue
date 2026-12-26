@@ -3,7 +3,8 @@ import { useQuasar } from 'quasar'
 import { computed, reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
 import { colunasOrdenaveis } from '../../componentes/ordenacao'
-import { TIPOS_DOCUMENTO_PAGAMENTO, type TipoDocumentoPagamento, useExecucao } from '../contratos/execucao'
+import { useTiposDocumento } from '../tabelas/listas'
+import { type TipoDocumentoPagamento, useExecucao } from '../contratos/execucao'
 import {
   type Ateste,
   competenciaIso,
@@ -28,6 +29,7 @@ const pagoPorAteste = computed(() => new Map((execucao.data.value?.faturas ?? []
 const salvar = useSalvarAtesteDespesa(() => props.base)
 const acao = useAcaoAtesteDespesa(() => props.base)
 
+const tipos = useTiposDocumento()
 const aberto = ref(false)
 const editandoId = ref<number | null>(null)
 const editandoVersao = ref<string | null>(null)
@@ -172,7 +174,7 @@ const colunas = colunasOrdenaveis([
       <template #body="{ row: a }: { row: Ateste }">
         <q-tr>
           <q-td>{{ formatarCompetencia(a.competencia) }}</q-td>
-          <q-td>{{ TIPOS_DOCUMENTO_PAGAMENTO[a.tipoDocumento] }} <span class="codigo">{{ a.numeroDocumento }}</span></q-td>
+          <q-td>{{ tipos.nome(a.tipoDocumento, a.dataEmissao) }} <span class="codigo">{{ a.numeroDocumento }}</span></q-td>
           <q-td class="text-right codigo">{{ formatarMoeda(a.valorDocumento) }}</q-td>
           <q-td class="text-right codigo">{{ a.glosaAdicional ? formatarMoeda(a.glosaAdicional) : '—' }}</q-td>
           <q-td class="text-right codigo">
@@ -227,7 +229,7 @@ const colunas = colunasOrdenaveis([
               dense
               emit-value
               map-options
-              :options="Object.entries(TIPOS_DOCUMENTO_PAGAMENTO).map(([value, label]) => ({ value, label }))"
+              :options="tipos.opcoes(form.tipoDocumento, form.dataEmissao)"
             />
             <q-input v-model="form.numeroDocumento" class="col-6 col-sm-3" label="Número *" outlined dense maxlength="30" :error="!!erros.numeroDocumento" :error-message="erros.numeroDocumento" />
             <q-input v-model="form.dataEmissao" class="col-6 col-sm-3" type="date" stack-label label="Emissão" outlined dense />

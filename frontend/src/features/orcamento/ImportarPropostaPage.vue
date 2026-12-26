@@ -5,6 +5,7 @@ import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ErroApi } from '../../api/cliente'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
+import { useTamanhoMaximo } from '../tabelas/regras'
 import { opcoes, useFontes, useUnidadesGestoras } from '../receita/arrecadacao'
 import { formatarMoeda, lerValor } from '../receita/formato'
 import {
@@ -12,7 +13,6 @@ import {
   type EtapaArquivo,
   type PreviaProposta,
   type ResultadoImportacaoProposta,
-  TAMANHO_MAXIMO_ARQUIVO_LOA,
   URL_MODELO_PLANILHA_POS,
   useGravarImportacaoProposta,
   useGuardarArquivoProposta,
@@ -38,6 +38,7 @@ const opcoesUg = computed(() => opcoes(unidades.data.value, (u) => u.nome))
 const arquivo = ref<File | null>(null)
 const unidadeOrcamentaria = ref('42001')
 const erroLeitura = ref<string | null>(null)
+const tamanho = useTamanhoMaximo('orcamento')
 const ehPdf = computed(() => !arquivo.value || /\.pdf$/i.test(arquivo.value.name))
 
 // ---------- Passo 2: conferir e corrigir ----------
@@ -75,10 +76,8 @@ async function lerArquivo() {
     erroLeitura.value = aceitaPlanilha.value ? 'Escolha o PDF ou a planilha da POS.' : `Escolha o arquivo PDF da ${sigla.value}.`
     return
   }
-  if (arquivo.value.size > TAMANHO_MAXIMO_ARQUIVO_LOA) {
-    erroLeitura.value = 'O arquivo passa de 60 MB.'
-    return
-  }
+  erroLeitura.value = tamanho.erro(arquivo.value)
+  if (erroLeitura.value) return
   try {
     const p = await ler.mutateAsync({
       etapa: props.etapa,

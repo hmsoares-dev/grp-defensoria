@@ -25,6 +25,11 @@ public enum RegraSistema {
     RECEITA_ESTORNO_ANO_ANTERIOR(Area.RECEITA, "Estorno de receita de ano anterior",
             "Em que ano conta o estorno feito em ano diferente do da receita.", Opcoes.ANO_ANTERIOR.subList(0, 2)),
 
+    ORCAMENTO_TROCA_DE_FONTE(Area.ORCAMENTO, "Troca de fonte de recurso em créditos e remanejamentos",
+            "O que acontece ao efetivar uma alteração em que o valor sai de uma fonte e entra em outra.", Opcoes.TROCA_DE_FONTE),
+    ARQUIVO_ORCAMENTO(Area.ORCAMENTO, "Tamanho máximo dos arquivos",
+            "Vale para os arquivos da LOA, da POS e da PLOA. O servidor aceita até 60 MB.", Numero.inteiro("60", "1", "60", Unidade.MB)),
+
     DESPESA_ATESTE_ANTES_DA_LIQUIDACAO(Area.CONTRATOS, "Ateste antes da liquidação",
             "Ordem da despesa: empenho, ateste, liquidação e pagamento. Vale para contratos e despesas sem contrato, pela data da nota de lançamento.",
             Opcoes.ATESTE_LIQUIDACAO),
@@ -68,6 +73,8 @@ public enum RegraSistema {
     CONTRATO_AVISO_VENCIMENTO_4(Area.CONTRATOS, "Aviso de vencimento: cinza",
             "Depois do verde, até quantos dias antes fica em cinza. Antes disso não há aviso, nem na Tela inicial.",
             Numero.inteiro("150", "1", "1095", Unidade.DIAS)),
+    ARQUIVO_CONTRATOS(Area.CONTRATOS, "Tamanho máximo dos arquivos",
+            "Arquivo maior que isso não é aceito. O servidor aceita até 60 MB.", Numero.inteiro("20", "1", "60", Unidade.MB)),
 
     ATA_AVISO_VENCIMENTO_1(Area.ATAS, "Aviso de vencimento: vermelho",
             "Até quantos dias antes do vencimento a ata em execução aparece em vermelho.",
@@ -81,6 +88,11 @@ public enum RegraSistema {
     ATA_AVISO_VENCIMENTO_4(Area.ATAS, "Aviso de vencimento: cinza",
             "Depois do verde, até quantos dias antes fica em cinza. Antes disso não há aviso, nem na Tela inicial.",
             Numero.inteiro("150", "1", "1095", Unidade.DIAS)),
+    ARQUIVO_ATAS(Area.ATAS, "Tamanho máximo dos arquivos",
+            "Arquivo maior que isso não é aceito. O servidor aceita até 60 MB.", Numero.inteiro("20", "1", "60", Unidade.MB)),
+
+    ARQUIVO_DESPESAS(Area.DESPESAS, "Tamanho máximo dos arquivos",
+            "Arquivo maior que isso não é aceito. O servidor aceita até 60 MB.", Numero.inteiro("20", "1", "60", Unidade.MB)),
 
     LICITACAO_MINIMO_PRECOS(Area.LICITACOES, "Mínimo de preços na pesquisa",
             "Com menos preços válidos que isso, o item pede justificativa (IN SEGES 65/2021, art. 6º, § 5º).",
@@ -104,6 +116,55 @@ public enum RegraSistema {
     LICITACAO_PRECO_FORA_DA_MEDIA(Area.LICITACOES, "Preço que destoa dos demais",
             "Na pesquisa com 3 preços ou mais, o GRP marca o preço que fica acima ou abaixo da mediana por mais que este percentual.",
             Numero.percentual("50", "1", "100")),
+    LICITACAO_EXIGE_ETP_LICITACAO(Area.LICITACOES, "Licitação: Estudo Técnico Preliminar (ETP)",
+            "Se a contratação precisa do ETP concluído (ou dispensado com justificativa) para sair da fase preparatória.", Opcoes.EXIGENCIA),
+    LICITACAO_EXIGE_TR_LICITACAO(Area.LICITACOES, "Licitação: Termo de Referência",
+            "Se a contratação precisa do Termo de Referência concluído para sair da fase preparatória.", Opcoes.EXIGENCIA),
+    LICITACAO_EXIGE_PARECER_LICITACAO(Area.LICITACOES, "Licitação: parecer jurídico",
+            "Se a contratação precisa do parecer jurídico para sair da fase preparatória (Lei 14.133/2021, art. 53).", Opcoes.EXIGENCIA),
+    LICITACAO_EXIGE_DOTACAO_LICITACAO(Area.LICITACOES, "Licitação: disponibilidade orçamentária",
+            "Se a contratação precisa da dotação, reserva ou pré-empenho para sair da fase preparatória.", Opcoes.EXIGENCIA),
+    LICITACAO_EXIGE_AUTORIZACAO_LICITACAO(Area.LICITACOES, "Licitação: autorização da autoridade",
+            "Se a contratação precisa da autorização da autoridade competente para sair da fase preparatória.", Opcoes.EXIGENCIA),
+    LICITACAO_EXIGE_ETP_DISPENSA(Area.LICITACOES, "Dispensa: Estudo Técnico Preliminar (ETP)",
+            "Se a contratação precisa do ETP concluído (ou dispensado com justificativa) para sair da fase preparatória.", Opcoes.EXIGENCIA),
+    LICITACAO_EXIGE_TR_DISPENSA(Area.LICITACOES, "Dispensa: Termo de Referência",
+            "Se a contratação precisa do Termo de Referência concluído para sair da fase preparatória.", Opcoes.EXIGENCIA),
+    LICITACAO_EXIGE_PARECER_DISPENSA(Area.LICITACOES, "Dispensa: parecer jurídico",
+            "Se a contratação precisa do parecer jurídico para sair da fase preparatória (Lei 14.133/2021, art. 53).", Opcoes.EXIGENCIA),
+    LICITACAO_EXIGE_DOTACAO_DISPENSA(Area.LICITACOES, "Dispensa: disponibilidade orçamentária",
+            "Se a contratação precisa da dotação, reserva ou pré-empenho para sair da fase preparatória.", Opcoes.EXIGENCIA),
+    LICITACAO_EXIGE_AUTORIZACAO_DISPENSA(Area.LICITACOES, "Dispensa: autorização da autoridade",
+            "Se a contratação precisa da autorização da autoridade competente para sair da fase preparatória.", Opcoes.EXIGENCIA),
+    LICITACAO_EXIGE_ETP_INEXIGIBILIDADE(Area.LICITACOES, "Inexigibilidade: Estudo Técnico Preliminar (ETP)",
+            "Se a contratação precisa do ETP concluído (ou dispensado com justificativa) para sair da fase preparatória.", Opcoes.EXIGENCIA),
+    LICITACAO_EXIGE_TR_INEXIGIBILIDADE(Area.LICITACOES, "Inexigibilidade: Termo de Referência",
+            "Se a contratação precisa do Termo de Referência concluído para sair da fase preparatória.", Opcoes.EXIGENCIA),
+    LICITACAO_EXIGE_PARECER_INEXIGIBILIDADE(Area.LICITACOES, "Inexigibilidade: parecer jurídico",
+            "Se a contratação precisa do parecer jurídico para sair da fase preparatória (Lei 14.133/2021, art. 53).", Opcoes.EXIGENCIA),
+    LICITACAO_EXIGE_DOTACAO_INEXIGIBILIDADE(Area.LICITACOES, "Inexigibilidade: disponibilidade orçamentária",
+            "Se a contratação precisa da dotação, reserva ou pré-empenho para sair da fase preparatória.", Opcoes.EXIGENCIA),
+    LICITACAO_EXIGE_AUTORIZACAO_INEXIGIBILIDADE(Area.LICITACOES, "Inexigibilidade: autorização da autoridade",
+            "Se a contratação precisa da autorização da autoridade competente para sair da fase preparatória.", Opcoes.EXIGENCIA),
+    LICITACAO_SECAO_ETP_PREVISAO_PCA(Area.LICITACOES, "Seção do ETP: II - Previsão no Plano de Contratações Anual",
+            "A lei não obriga (art. 18, § 2º). Se for obrigatória, o ETP só é concluído com ela preenchida.", Opcoes.SECAO),
+    LICITACAO_SECAO_ETP_REQUISITOS(Area.LICITACOES, "Seção do ETP: III - Requisitos da contratação",
+            "A lei não obriga (art. 18, § 2º). Se for obrigatória, o ETP só é concluído com ela preenchida.", Opcoes.SECAO),
+    LICITACAO_SECAO_ETP_MERCADO(Area.LICITACOES, "Seção do ETP: V - Levantamento de mercado",
+            "A lei não obriga (art. 18, § 2º). Se for obrigatória, o ETP só é concluído com ela preenchida.", Opcoes.SECAO),
+    LICITACAO_SECAO_ETP_SOLUCAO(Area.LICITACOES, "Seção do ETP: VII - Descrição da solução como um todo",
+            "A lei não obriga (art. 18, § 2º). Se for obrigatória, o ETP só é concluído com ela preenchida.", Opcoes.SECAO),
+    LICITACAO_SECAO_ETP_RESULTADOS(Area.LICITACOES, "Seção do ETP: IX - Resultados pretendidos",
+            "A lei não obriga (art. 18, § 2º). Se for obrigatória, o ETP só é concluído com ela preenchida.", Opcoes.SECAO),
+    LICITACAO_SECAO_ETP_PROVIDENCIAS(Area.LICITACOES, "Seção do ETP: X - Providências prévias ao contrato",
+            "A lei não obriga (art. 18, § 2º). Se for obrigatória, o ETP só é concluído com ela preenchida.", Opcoes.SECAO),
+    LICITACAO_SECAO_ETP_CORRELATAS(Area.LICITACOES, "Seção do ETP: XI - Contratações correlatas e/ou interdependentes",
+            "A lei não obriga (art. 18, § 2º). Se for obrigatória, o ETP só é concluído com ela preenchida.", Opcoes.SECAO),
+    LICITACAO_SECAO_ETP_IMPACTOS(Area.LICITACOES, "Seção do ETP: XII - Possíveis impactos ambientais e medidas mitigadoras",
+            "A lei não obriga (art. 18, § 2º). Se for obrigatória, o ETP só é concluído com ela preenchida.", Opcoes.SECAO),
+    ARQUIVO_LICITACOES(Area.LICITACOES, "Tamanho máximo dos arquivos",
+            "Arquivo maior que isso não é aceito. O servidor aceita até 60 MB.", Numero.inteiro("30", "1", "60", Unidade.MB)),
+
 
     PCA_AVISO_SEM_PROCESSO(Area.PCA, "Aviso de item sem processo de contratação",
             "Quantos dias antes da data desejada o painel avisa que o item do PCA ainda não tem processo.",
@@ -195,7 +256,8 @@ public enum RegraSistema {
     public enum Unidade {
         PERCENTUAL("%"), DIAS_UTEIS("dias úteis"), DIAS_CORRIDOS("dias corridos"), MESES("meses"), ANOS("anos"),
         REAIS("R$"), PRECOS("preços"),
-        DIAS("dias"), KM("km"), PONTOS("pontos percentuais"), DIA_DO_MES("dia do mês");
+        DIAS("dias"), KM("km"), PONTOS("pontos percentuais"), DIA_DO_MES("dia do mês"),
+        MB("MB");
 
         private final String texto;
 
@@ -248,6 +310,18 @@ public enum RegraSistema {
                         "A nota de lançamento só é registrada depois do ateste e até o valor atestado."),
                 new Opcao(RegraSistema.NAO_EXIGE, "A liquidação pode vir antes do ateste",
                         "A nota de lançamento não pede a fatura. O pagamento continua exigindo o ateste."));
+        static final List<Opcao> EXIGENCIA = List.of(
+                new Opcao(RegraSistema.OBRIGATORIO, "Obrigatório", "Sem isso, a contratação não sai da fase preparatória."),
+                new Opcao(RegraSistema.AVISO, "Só aviso", "O GRP avisa que falta, mas deixa seguir."),
+                new Opcao(RegraSistema.NAO_SE_APLICA, "Não se aplica", "O GRP não cobra nem avisa."));
+        static final List<Opcao> SECAO = List.of(
+                new Opcao(RegraSistema.OPCIONAL, "Opcional", "Pode ficar em branco."),
+                new Opcao(RegraSistema.OBRIGATORIO, "Obrigatória", "Precisa estar preenchida para concluir o ETP."));
+        static final List<Opcao> TROCA_DE_FONTE = List.of(
+                new Opcao(RegraSistema.ACEITA, "Aceita com justificativa",
+                        "O GRP mostra a diferença, e quem efetiva explica qual norma autoriza a troca."),
+                new Opcao(RegraSistema.BLOQUEIA, "Bloqueia sempre",
+                        "A alteração só é efetivada quando o valor sai e entra na mesma fonte."));
         static final String GRUPO_GERAL = "Administrador Geral";
         static final List<Opcao> JUSTIFICATIVA = List.of(
                 new Opcao("10", "10 letras", "Aceita uma justificativa curta."),
@@ -263,6 +337,13 @@ public enum RegraSistema {
     public static final String NAO_EXIGE = "NAO_EXIGE";
     public static final String PERMITE = "PERMITE";
     public static final String NAO_PERMITE = "NAO_PERMITE";
+
+    public static final String OBRIGATORIO = "OBRIGATORIO";
+    public static final String AVISO = "AVISO";
+    public static final String NAO_SE_APLICA = "NAO_SE_APLICA";
+    public static final String OPCIONAL = "OPCIONAL";
+    public static final String ACEITA = "ACEITA";
+    public static final String BLOQUEIA = "BLOQUEIA";
 
     private final String grupo;
     private final String nome;

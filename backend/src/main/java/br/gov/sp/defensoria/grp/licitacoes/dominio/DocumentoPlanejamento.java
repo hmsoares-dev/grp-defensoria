@@ -2,6 +2,7 @@ package br.gov.sp.defensoria.grp.licitacoes.dominio;
 
 import br.gov.sp.defensoria.grp.comum.EntidadeAuditavel;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
+import br.gov.sp.defensoria.grp.comum.regras.RegraSistema;
 import br.gov.sp.defensoria.grp.licitacoes.dominio.Enums.SituacaoDocumento;
 import br.gov.sp.defensoria.grp.licitacoes.dominio.Enums.TipoDocumento;
 import jakarta.persistence.CollectionTable;
@@ -19,6 +20,7 @@ import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 
 /**
  * Estudo Técnico Preliminar ou Termo de Referência do processo, com o texto de cada seção exigida pela lei.
@@ -93,14 +95,19 @@ public class DocumentoPlanejamento extends EntidadeAuditavel {
         secoes.putAll(novas);
     }
 
-    /** Seções obrigatórias ainda vazias. */
-    public List<SecaoDocumento> faltando() {
-        return SecaoDocumento.de(tipo).stream().filter(s -> s.obrigatoria() && !secoes.containsKey(s)).toList();
+    /** @param regras o que vale na data do documento: hoje no rascunho, a data da conclusão depois dela */
+    public List<SecaoDocumento> obrigatorias(Function<RegraSistema, String> regras) {
+        return SecaoDocumento.de(tipo).stream().filter(s -> s.obrigatoria(regras)).toList();
     }
 
-    public void concluir(String login) {
+    /** Seções obrigatórias ainda vazias. */
+    public List<SecaoDocumento> faltando(Function<RegraSistema, String> regras) {
+        return obrigatorias(regras).stream().filter(s -> !secoes.containsKey(s)).toList();
+    }
+
+    public void concluir(String login, Function<RegraSistema, String> regras) {
         exigirRascunho();
-        List<SecaoDocumento> f = faltando();
+        List<SecaoDocumento> f = faltando(regras);
         if (!f.isEmpty()) {
             throw new RegraNegocioException("Preencha as seções obrigatórias do " + tipo + ": "
                     + String.join("; ", f.stream().map(s -> s.inciso() + " - " + s.titulo()).toList()) + ".");

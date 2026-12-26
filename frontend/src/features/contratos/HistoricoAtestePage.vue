@@ -4,7 +4,7 @@ import { chaveNumeroAno, useOrdenacao } from '../../componentes/ordenacao'
 import { computed } from 'vue'
 import { formatarData, formatarMoeda } from '../receita/formato'
 import { formatarDocumento } from './contratos'
-import { TIPOS_DOCUMENTO_PAGAMENTO } from './execucao'
+import { useTiposDocumento } from '../tabelas/listas'
 import {
   descreverAutor,
   FASES,
@@ -19,6 +19,7 @@ import {
 
 /** Histórico do contrato no mês da fatura, para instruir e anexar ao ateste (pode ser impresso ou salvo em PDF). */
 const props = defineProps<{ id: number; atesteId: number }>()
+const tipos = useTiposDocumento()
 const consulta = useHistoricoAteste(() => props.atesteId)
 const h = computed(() => consulta.data.value ?? null)
 
@@ -101,7 +102,7 @@ const { linhas: atestesAnteriores, ordenacao: ordenacaoAtestes } = useOrdenacao(
       <h2 class="secao">1. Documento atestado</h2>
       <table class="tabela">
         <tbody>
-          <tr><th>Documento</th><td>{{ TIPOS_DOCUMENTO_PAGAMENTO[h.ateste.tipoDocumento] }} {{ h.ateste.numeroDocumento }}<template v-if="h.ateste.dataEmissao">, emitido em {{ formatarData(h.ateste.dataEmissao) }}</template></td></tr>
+          <tr><th>Documento</th><td>{{ tipos.nome(h.ateste.tipoDocumento, h.ateste.dataEmissao) }} {{ h.ateste.numeroDocumento }}<template v-if="h.ateste.dataEmissao">, emitido em {{ formatarData(h.ateste.dataEmissao) }}</template></td></tr>
           <tr><th>Período do serviço</th><td>{{ formatarData(h.inicioCompetencia) }} a {{ formatarData(h.fimCompetencia) }}</td></tr>
           <tr><th>Valor do documento</th><td class="codigo">{{ formatarMoeda(h.ateste.valorDocumento) }}</td></tr>
           <tr><th>Glosa do IMR</th><td><span class="codigo">{{ formatarPercentual(h.ateste.percentualGlosaImr) }} = {{ formatarMoeda(h.ateste.valorGlosaImr) }}</span>

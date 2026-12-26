@@ -41,6 +41,15 @@ public class RegrasDoSistema {
         return numero(regra, data).intValueExact();
     }
 
+    /** Recusa o arquivo maior que o limite do módulo na data de hoje ({@link RegraSistema.Unidade#MB}). */
+    @Transactional(readOnly = true)
+    public void conferirTamanho(RegraSistema limite, byte[] conteudo) {
+        int mb = inteiro(limite, LocalDate.now());
+        if (conteudo != null && conteudo.length > mb * 1024L * 1024L) {
+            throw new RegraNegocioException("O arquivo passa de " + mb + " MB.");
+        }
+    }
+
     /** Passa a valer a partir de "inicio"; a que valia termina na véspera e fica no histórico. */
     VigenciaRegra mudar(RegraSistema regra, String informado, LocalDate inicio, String motivo) {
         String valor = regra.normalizar(informado);

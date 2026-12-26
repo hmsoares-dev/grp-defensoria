@@ -37,6 +37,7 @@ final class Descricoes {
     private static final Map<String, String> OBJETOS = Map.ofEntries(
             Map.entry("UnidadeGestora", "Unidade Gestora"),
             Map.entry("VigenciaRegra", "Regra do sistema"),
+            Map.entry("ItemLista", "Item de lista do sistema"),
             Map.entry("DiaNaoUtil", "Dia sem expediente"),
             // Receita
             Map.entry("Arrecadacao", "Receita arrecadada"),

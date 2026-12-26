@@ -9,7 +9,6 @@ import br.gov.sp.defensoria.grp.contratos.dominio.Contrato;
 import br.gov.sp.defensoria.grp.contratos.dominio.Fornecedor;
 import br.gov.sp.defensoria.grp.contratos.dominio.PapelResponsavel;
 import br.gov.sp.defensoria.grp.contratos.dominio.Responsavel;
-import br.gov.sp.defensoria.grp.contratos.dominio.TipoDocumentoPagamento;
 import br.gov.sp.defensoria.grp.contratos.fiscalizacao.FiscalizacaoService.DadosAteste;
 import br.gov.sp.defensoria.grp.contratos.fiscalizacao.FiscalizacaoService.DadosOcorrencia;
 import br.gov.sp.defensoria.grp.contratos.fiscalizacao.FiscalizacaoService.DadosProcesso;
@@ -292,7 +291,7 @@ class FiscalizacaoController {
                         BigDecimal percentualGlosa, String justificativa) {
     }
 
-    record AtesteDto(Long id, LocalDate competencia, TipoDocumentoPagamento tipoDocumento, String numeroDocumento,
+    record AtesteDto(Long id, LocalDate competencia, String tipoDocumento, String numeroDocumento,
                      LocalDate dataEmissao, BigDecimal valorDocumento, BigDecimal percentualGlosaImr,
                      BigDecimal valorGlosaImr, BigDecimal glosaAdicional, String motivoGlosaAdicional,
                      BigDecimal glosaTotal, BigDecimal valorAtestado, BigDecimal valorMultasDescontadas,
@@ -335,7 +334,7 @@ class FiscalizacaoController {
 
     record AtesteRequest(
             @NotNull(message = "Informe o mês de referência") LocalDate competencia,
-            @NotNull(message = "Informe o tipo de documento") TipoDocumentoPagamento tipoDocumento,
+            @NotBlank(message = "Informe o tipo de documento") String tipoDocumento,
             @NotBlank(message = "Informe o número do documento") @Size(max = 30, message = "No máximo 30 caracteres") String numeroDocumento,
             LocalDate dataEmissao,
             @NotNull(message = "Informe o valor do documento") @DecimalMin(value = "0.01", message = "Valor inválido")

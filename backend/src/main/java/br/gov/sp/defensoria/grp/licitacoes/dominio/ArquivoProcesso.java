@@ -14,7 +14,6 @@ import java.time.Instant;
 @Table(schema = "licitacoes", name = "arquivo")
 public class ArquivoProcesso extends EntidadeAuditavel {
 
-    public static final long TAMANHO_MAXIMO = 30L * 1024 * 1024;
 
     @Column(name = "processo_id", nullable = false, updatable = false)
     private Long processoId;
@@ -56,9 +55,6 @@ public class ArquivoProcesso extends EntidadeAuditavel {
         this.tipoConteudo = tipoConteudo == null || tipoConteudo.isBlank() ? "application/octet-stream" : tipoConteudo;
         if (conteudo == null || conteudo.length == 0) {
             throw new RegraNegocioException("O arquivo está vazio.");
-        }
-        if (conteudo.length > TAMANHO_MAXIMO) {
-            throw new RegraNegocioException("O arquivo tem mais de 30 MB.");
         }
         this.conteudo = conteudo;
         this.tamanho = conteudo.length;

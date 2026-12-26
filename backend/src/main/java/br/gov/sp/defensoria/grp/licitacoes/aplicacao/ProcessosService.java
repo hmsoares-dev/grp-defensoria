@@ -29,6 +29,7 @@ import br.gov.sp.defensoria.grp.licitacoes.dominio.Textos;
 import java.math.BigDecimal;
 import java.text.NumberFormat;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
@@ -36,6 +37,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Function;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -267,8 +269,16 @@ public class ProcessosService {
     public DocumentoPlanejamento concluirDocumento(Long processoId, TipoDocumento tipo) {
         processo(processoId).exigirPreparatoria();
         DocumentoPlanejamento d = documento(processoId, tipo);
-        d.concluir(planejamento.login());
+        d.concluir(planejamento.login(), regrasDoDocumento(d));
         return d;
+    }
+
+    /** As regras do dia em que o documento foi concluído (ou de hoje, enquanto não foi). */
+    @Transactional(readOnly = true)
+    public Function<RegraSistema, String> regrasDoDocumento(DocumentoPlanejamento d) {
+        LocalDate data = d.getConcluidoEm() == null ? LocalDate.now()
+                : LocalDate.ofInstant(d.getConcluidoEm(), ZoneId.systemDefault());
+        return r -> regras.valor(r, data);
     }
 
     public DocumentoPlanejamento dispensarDocumento(Long processoId, TipoDocumento tipo, String justificativa) {
@@ -367,24 +377,24 @@ public class ProcessosService {
                 .ifPresent(c -> lista.add(new Pendencia("Item " + i.getNumeroItem() + ": há preço antigo para a fonte ("
                         + c.getOrigem() + "); confira se ainda vale.", "pesquisa", false))));
         avisoDispensaPorValor(p, its).ifPresent(m -> lista.add(new Pendencia(m, "itens", false)));
-        documentos.findByProcessoIdAndTipo(processoId, TipoDocumento.ETP).filter(DocumentoPlanejamento::pronto)
-                .ifPresentOrElse(d -> { }, () -> lista.add(new Pendencia(
-                        "Conclua o Estudo Técnico Preliminar (ou dispense, com justificativa).", "etp", true)));
-        documentos.findByProcessoIdAndTipo(processoId, TipoDocumento.TR).filter(DocumentoPlanejamento::pronto)
-                .ifPresentOrElse(d -> { }, () -> lista.add(new Pendencia(
-                        "Conclua o Termo de Referência.", "tr", true)));
+        if (documentos.findByProcessoIdAndTipo(processoId, TipoDocumento.ETP).filter(DocumentoPlanejamento::pronto).isEmpty()) {
+            exigencia(p, "ETP", "Conclua o Estudo Técnico Preliminar (ou dispense, com justificativa).", "etp").ifPresent(lista::add);
+        }
+        if (documentos.findByProcessoIdAndTipo(processoId, TipoDocumento.TR).filter(DocumentoPlanejamento::pronto).isEmpty()) {
+            exigencia(p, "TR", "Conclua o Termo de Referência.", "tr").ifPresent(lista::add);
+        }
         if (p.getParecerJuridicoConclusao() == null) {
-            lista.add(new Pendencia("Registre o parecer jurídico (art. 53).", "preparatoria", true));
+            exigencia(p, "PARECER", "Registre o parecer jurídico (art. 53).", "preparatoria").ifPresent(lista::add);
         } else if (p.getParecerJuridicoConclusao() == ConclusaoParecer.DESFAVORAVEL) {
             lista.add(new Pendencia("O parecer jurídico foi desfavorável: a autoridade deve motivar a continuidade.",
                     "preparatoria", false));
         }
         if (p.getDisponibilidadeOrcamentaria() == null) {
-            lista.add(new Pendencia("Informe a disponibilidade orçamentária (dotação, reserva ou pré-empenho).",
-                    "preparatoria", true));
+            exigencia(p, "DOTACAO", "Informe a disponibilidade orçamentária (dotação, reserva ou pré-empenho).",
+                    "preparatoria").ifPresent(lista::add);
         }
         if (p.getAutorizacaoData() == null || p.getAutorizacaoAutoridade() == null) {
-            lista.add(new Pendencia("Registre a autorização da autoridade competente.", "preparatoria", true));
+            exigencia(p, "AUTORIZACAO", "Registre a autorização da autoridade competente.", "preparatoria").ifPresent(lista::add);
         }
         if (p.getInstrumentoConvocatorio() != 3) {
             if (p.getNumeroCompra() == null) {
@@ -395,6 +405,13 @@ public class ProcessosService {
             }
         }
         return lista;
+    }
+
+    /** O que falta, conforme a regra de hoje para a forma da contratação: bloqueia, só avisa ou não se aplica. */
+    private Optional<Pendencia> exigencia(ProcessoContratacao p, String qual, String mensagem, String aba) {
+        String regra = regras.valor(RegraSistema.valueOf("LICITACAO_EXIGE_" + qual + "_" + p.getForma().name()), LocalDate.now());
+        return RegraSistema.NAO_SE_APLICA.equals(regra) ? Optional.empty()
+                : Optional.of(new Pendencia(mensagem, aba, !RegraSistema.AVISO.equals(regra)));
     }
 
     public ProcessoContratacao avancar(Long processoId, Fase nova, LocalDate data, String observacao) {
@@ -519,6 +536,7 @@ public class ProcessosService {
                                           byte[] conteudo) {
         processo(processoId);
         dominio.exigir(Tabela.TIPO_DOCUMENTO, tipoDocumento, null);
+        regras.conferirTamanho(RegraSistema.ARQUIVO_LICITACOES, conteudo);
         ArquivoRecebido a = ArquivoRecebido.conferir(nome, conteudo);
         return arquivos.save(new ArquivoProcesso(processoId, tipoDocumento, titulo, a.nome(), a.tipoConteudo(), a.conteudo()));
     }
