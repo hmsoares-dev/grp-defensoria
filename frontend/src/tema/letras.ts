@@ -3,18 +3,25 @@ import { ref } from 'vue'
 import '@fontsource-variable/atkinson-hyperlegible-next'
 import '@fontsource-variable/figtree'
 import '@fontsource-variable/lexend'
+import '@fontsource-variable/montserrat'
 import '@fontsource-variable/open-sans'
+import '@fontsource-variable/roboto'
+import '@fontsource/lato/400.css'
+import '@fontsource/lato/700.css'
 
 /**
  * Tipos de fonte das telas ("letra", para não confundir com a fonte de recurso). A que vale para todos é uma regra que
  * o Administrador muda em Tabelas, e chega pela API. O navegador só baixa os arquivos da que está em uso.
  */
-export type NomeLetra = 'FIGTREE' | 'OPEN_SANS' | 'ARIAL' | 'ATKINSON' | 'LEXEND'
+export type NomeLetra = 'FIGTREE' | 'OPEN_SANS' | 'ARIAL' | 'ROBOTO' | 'LATO' | 'MONTSERRAT' | 'ATKINSON' | 'LEXEND'
 
 export const FAMILIAS: Record<NomeLetra, string> = {
   FIGTREE: "'Figtree Variable', Figtree, system-ui, sans-serif",
   OPEN_SANS: "'Open Sans Variable', 'Open Sans', system-ui, sans-serif",
   ARIAL: 'Arial, Helvetica, sans-serif',
+  ROBOTO: "'Roboto Variable', Roboto, system-ui, sans-serif",
+  LATO: 'Lato, system-ui, sans-serif',
+  MONTSERRAT: "'Montserrat Variable', Montserrat, system-ui, sans-serif",
   ATKINSON: "'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible', system-ui, sans-serif",
   LEXEND: "'Lexend Variable', Lexend, system-ui, sans-serif",
 }

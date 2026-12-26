@@ -13,6 +13,9 @@ public enum LetraTela {
     FIGTREE("Figtree", "Do padrão visual da Defensoria."),
     OPEN_SANS("Open Sans", "Letras abertas e neutras."),
     ARIAL("Arial", "Comum em documentos e ofícios."),
+    ROBOTO("Roboto", "Comum em celulares e sistemas do Google."),
+    LATO("Lato", "Traço suave e arredondado."),
+    MONTSERRAT("Montserrat", "Letras largas, de aparência moderna."),
     ATKINSON("Atkinson Hyperlegible", "Diferencia letras parecidas, para baixa visão."),
     LEXEND("Lexend", "Letras mais largas e espaçadas.");
 
