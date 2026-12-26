@@ -156,7 +156,7 @@ class LimitesEOrdemDaDespesaApiIT {
                 """.formatted(ug, buscar("/api/v1/classificacoes-despesa", "FUNCAO", "codigo", "04"),
                 buscar("/api/v1/classificacoes-despesa", "SUBFUNCAO", "codigo", "122"), programa, acao,
                 buscar("/api/v1/classificacoes-despesa", "NATUREZA", "codigo", "3.3.90.39"),
-                buscar("/api/v1/fontes-recurso", "", "codigo", "001.001.001")));
+                buscar("/api/v1/fontes-recurso", "", "codigo", "1.500.10")));
         long f = criar("/api/v1/fornecedores", "{\"tipoPessoa\":\"JURIDICA\",\"documento\":\"90461009000192\",\"nome\":\"Fornecedor Ordem\"}");
         long contrato = contrato(9303, f, false);
         long empenho = criar("/api/v1/contratos/" + contrato + "/empenhos", """

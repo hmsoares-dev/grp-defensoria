@@ -66,7 +66,7 @@ class TabelasSistemaAtualApiIT {
         mvc.perform(get("/api/v1/tabelas/filtros-receita").with(ADMIN))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[*].nome").value(hasItems("Arrecadação FAJ", "EDEPE", "Tesouro")))
-                .andExpect(jsonPath("$[?(@.nome == 'Tesouro')].pares[0].fonteCodigo").value(hasItem("001.001.001")));
+                .andExpect(jsonPath("$[?(@.nome == 'Tesouro')].pares[*].fonteCodigo").value(hasItem("1.500.10")));
     }
 
     @Test

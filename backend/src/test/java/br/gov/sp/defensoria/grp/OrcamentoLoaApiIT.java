@@ -84,7 +84,7 @@ class OrcamentoLoaApiIT {
         // Receita estimada na LOA (módulo de Receita): EDEPE (UG 3), fonte 1, 12 x 5.000 = 60.000
         mvc.perform(post("/api/v1/previsoes-receita").with(gestor()).contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"unidadeGestoraId":3,"exercicio":%d,"naturezaId":1,"fonteId":1,
+                                {"unidadeGestoraId":3,"exercicio":%d,"naturezaId":1,"fonteId":11,
                                  "valoresMensais":[5000,5000,5000,5000,5000,5000,5000,5000,5000,5000,5000,5000]}
                                 """.formatted(ano)))
                 .andExpect(status().isCreated());
@@ -110,14 +110,14 @@ class OrcamentoLoaApiIT {
 
         String dotacao = """
                 {"unidadeGestoraId":3,"funcaoId":%d,"subfuncaoId":%d,"programaId":%d,"acaoId":%d,
-                 "naturezaId":%d,"fonteId":1,"valor":%s}
+                 "naturezaId":%d,"fonteId":11,"valor":%s}
                 """;
         String criada = mvc.perform(post("/api/v1/loas/{a}/dotacoes", ano).with(gestor())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(dotacao.formatted(funcao, subfuncao, programa, acao, natureza, "45000")))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.programaTrabalho").value("03.128.4801.5801"))
-                .andExpect(jsonPath("$.fonte.codigo").value("001.001.001"))
+                .andExpect(jsonPath("$.fonte.codigo").value("1.500.10"))
                 .andReturn().getResponse().getContentAsString();
         int idDotacao = JsonPath.read(criada, "$.id");
 
@@ -142,7 +142,7 @@ class OrcamentoLoaApiIT {
                 .andExpect(jsonPath("$.despesaFixada").value(50000.00))
                 .andExpect(jsonPath("$.diferenca").value(10000.00))
                 .andExpect(jsonPath("$.porUnidade[0].codigo").value("420031"))
-                .andExpect(jsonPath("$.porFonte[0].codigo").value("001.001.001"));
+                .andExpect(jsonPath("$.porFonte[0].codigo").value("1.500.10"));
 
         // Publicar: só Administrador, e exige os dados da lei
         mvc.perform(post("/api/v1/loas/{a}/publicacao", ano).with(gestor())).andExpect(status().isForbidden());
@@ -170,7 +170,7 @@ class OrcamentoLoaApiIT {
 
         // Nem a receita estimada: nova previsão inicial só com zero, para depois registrar a revisão
         String previsao = """
-                {"unidadeGestoraId":3,"exercicio":%d,"naturezaId":2,"fonteId":1,"valoresMensais":[%s,0,0,0,0,0,0,0,0,0,0,0]}
+                {"unidadeGestoraId":3,"exercicio":%d,"naturezaId":2,"fonteId":11,"valoresMensais":[%s,0,0,0,0,0,0,0,0,0,0,0]}
                 """;
         mvc.perform(post("/api/v1/previsoes-receita").with(gestor()).contentType(MediaType.APPLICATION_JSON)
                         .content(previsao.formatted(ano, "10")))
@@ -193,7 +193,7 @@ class OrcamentoLoaApiIT {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"unidadeGestoraId":1,"funcaoId":%d,"subfuncaoId":%d,"programaId":%d,"acaoId":%d,
-                                 "naturezaId":%d,"fonteId":1,"valor":10}
+                                 "naturezaId":%d,"fonteId":11,"valor":10}
                                 """.formatted(idClassificacao("FUNCAO", "04"), idClassificacao("SUBFUNCAO", "122"),
                                 incluirClassificacao("PROGRAMA", "4802", "P2"), incluirClassificacao("ACAO", "5802", "A2"),
                                 idClassificacao("NATUREZA", "3.3.90.30"))))

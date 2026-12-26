@@ -4,7 +4,9 @@ import br.gov.sp.defensoria.grp.comum.Versao;
 import br.gov.sp.defensoria.grp.receita.aplicacao.CadastroClassificacaoService;
 import br.gov.sp.defensoria.grp.receita.dominio.FonteRecurso;
 import br.gov.sp.defensoria.grp.receita.dominio.NaturezaReceita;
+import br.gov.sp.defensoria.grp.receita.dominio.NomenclaturaFonte;
 import br.gov.sp.defensoria.grp.receita.infra.FonteRecursoRepository;
+import br.gov.sp.defensoria.grp.receita.infra.NomenclaturaFonteRepository;
 import br.gov.sp.defensoria.grp.receita.infra.NaturezaReceitaRepository;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -13,6 +15,8 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -33,12 +37,15 @@ class ClassificacaoController {
 
     private final NaturezaReceitaRepository naturezas;
     private final FonteRecursoRepository fontes;
+    private final NomenclaturaFonteRepository nomes;
     private final CadastroClassificacaoService cadastro;
 
     ClassificacaoController(NaturezaReceitaRepository naturezas, FonteRecursoRepository fontes,
+                            NomenclaturaFonteRepository nomes,
                             CadastroClassificacaoService cadastro) {
         this.naturezas = naturezas;
         this.fontes = fontes;
+        this.nomes = nomes;
         this.cadastro = cadastro;
     }
 
@@ -55,7 +62,7 @@ class ClassificacaoController {
     @ResponseStatus(HttpStatus.CREATED)
     @Transactional
     FonteRecursoDto incluirFonte(@Valid @RequestBody FonteRequest r) {
-        return FonteRecursoDto.de(cadastro.incluirFonte(r.codigo(), r.descricao()));
+        return dto(cadastro.incluirFonte(r.codigo(), r.descricao()));
     }
 
     @PutMapping("/naturezas-receita/{id}")
@@ -69,7 +76,14 @@ class ClassificacaoController {
     @PutMapping("/fontes-recurso/{id}")
     @Transactional
     FonteRecursoDto alterarFonte(@PathVariable Long id, @Valid @RequestBody FonteRequest r) {
-        return FonteRecursoDto.de(cadastro.alterarFonte(id, r.codigo(), r.descricao(), r.ativa() == null || r.ativa()));
+        return dto(cadastro.alterarFonte(id, r.codigo(), r.descricao(), r.ativa() == null || r.ativa(),
+                r.aPartirDe(), r.motivo()));
+    }
+
+    @DeleteMapping("/fontes-recurso/{id}/mudanca-marcada")
+    @Transactional
+    FonteRecursoDto cancelarMudancaDaFonte(@PathVariable Long id) {
+        return dto(cadastro.cancelarMudancaDaFonte(id));
     }
 
     @DeleteMapping("/naturezas-receita/{id}")
@@ -99,11 +113,16 @@ class ClassificacaoController {
 
     record FonteRequest(
             @NotBlank(message = "Informe o código")
-            @Pattern(regexp = "\\s*\\d{3}\\.\\d{3}\\.\\d{3}\\s*", message = "Use o formato 000.000.000")
+            /** 1.760.20, como na Secretaria da Fazenda, ou o formato antigo, para as fontes que ainda o usam. */
+            @Pattern(regexp = "\\s*(\\d\\.\\d{3}\\.\\d{2}|\\d{3}\\.\\d{3}\\.\\d{3})\\s*",
+                    message = "Use o formato 0.000.00")
             String codigo,
             @NotBlank(message = "Informe a descrição") @Size(max = 300, message = "No máximo 300 caracteres")
             String descricao,
-            Boolean ativa) {
+            Boolean ativa,
+            /** Dia em que o código ou a descrição nova começa a valer; vazio, hoje. */
+            LocalDate aPartirDe,
+            @Size(max = 500, message = "No máximo 500 caracteres") String motivo) {
     }
 
     @GetMapping("/naturezas-receita")
@@ -113,7 +132,14 @@ class ClassificacaoController {
 
     @GetMapping("/fontes-recurso")
     List<FonteRecursoDto> fontes() {
-        return fontes.findAllByOrderByCodigoAsc().stream().map(FonteRecursoDto::de).toList();
+        Map<Long, List<NomenclaturaFonte>> porFonte = nomes.findAllByOrderByInicioDesc().stream()
+                .collect(Collectors.groupingBy(NomenclaturaFonte::getFonteId));
+        return fontes.findAllByOrderByCodigoAsc().stream()
+                .map(f -> FonteRecursoDto.de(f, porFonte.getOrDefault(f.getId(), List.of()))).toList();
+    }
+
+    private FonteRecursoDto dto(FonteRecurso f) {
+        return FonteRecursoDto.de(f, nomes.findAllByFonteIdOrderByInicioDesc(f.getId()));
     }
 
     record NaturezaReceitaDto(Long id, String codigo, String descricao, boolean analitica,
@@ -124,9 +150,20 @@ class ClassificacaoController {
         }
     }
 
-    record FonteRecursoDto(Long id, String codigo, String descricao, boolean ativa, Versao versao) {
-        static FonteRecursoDto de(FonteRecurso f) {
-            return new FonteRecursoDto(f.getId(), f.getCodigo(), f.getDescricao(), f.isAtiva(), Versao.de(f));
+    record NomenclaturaDto(Long id, String codigo, String descricao, LocalDate inicio, LocalDate fim, String motivo,
+                           String registradoPor) {
+        static NomenclaturaDto de(NomenclaturaFonte n) {
+            return new NomenclaturaDto(n.getId(), n.getCodigo(), n.getDescricao(), n.getInicio(), n.getFim(),
+                    n.getMotivo(), n.getCriadoPor());
+        }
+    }
+
+    /** nomenclaturas: do período mais novo para o mais antigo. */
+    record FonteRecursoDto(Long id, String codigo, String descricao, boolean ativa,
+                           List<NomenclaturaDto> nomenclaturas, Versao versao) {
+        static FonteRecursoDto de(FonteRecurso f, List<NomenclaturaFonte> nomes) {
+            return new FonteRecursoDto(f.getId(), f.getCodigo(), f.getDescricao(), f.isAtiva(),
+                    nomes.stream().map(NomenclaturaDto::de).toList(), Versao.de(f));
         }
     }
 }

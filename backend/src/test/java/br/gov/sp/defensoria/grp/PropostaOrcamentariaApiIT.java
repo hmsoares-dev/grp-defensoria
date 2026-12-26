@@ -52,7 +52,7 @@ class PropostaOrcamentariaApiIT {
         long pessoal = id("NATUREZA", "3.1.90.11");
         long servicos = id("NATUREZA", "3.3.90.39");
         String chave = """
-                "unidadeGestoraId":3,"funcaoId":%d,"subfuncaoId":%d,"programaId":%d,"acaoId":%d,"fonteId":1"""
+                "unidadeGestoraId":3,"funcaoId":%d,"subfuncaoId":%d,"programaId":%d,"acaoId":%d,"fonteId":11"""
                 .formatted(funcao, subfuncao, programa, acao);
 
         // sem LOA ainda: a POS e a PLOA já podem ser lançadas

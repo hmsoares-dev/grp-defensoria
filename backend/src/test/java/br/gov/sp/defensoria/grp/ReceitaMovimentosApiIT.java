@@ -46,7 +46,7 @@ class ReceitaMovimentosApiIT {
 
     private int lancar(String data, String valor, boolean transferencia) throws Exception {
         return JsonPath.read(enviar(post("/api/v1/arrecadacoes"), "OPERADOR", """
-                {%s"unidadeGestoraId":2,"dataCredito":"%s","fonteId":2,"valor":%s,"tipoDocumento":"DEPOSITO"}
+                {%s"unidadeGestoraId":2,"dataCredito":"%s","fonteId":13,"valor":%s,"tipoDocumento":"DEPOSITO"}
                 """.formatted(transferencia ? "\"tipo\":\"TRANSFERENCIA_TESOURO\"," : "\"naturezaId\":1,", data, valor))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
     }
@@ -155,7 +155,7 @@ class ReceitaMovimentosApiIT {
         lancar("2011-03-01", "10", false);
         int id = lancar("2011-03-01", "1000", true);
         enviar(post("/api/v1/arrecadacoes"), "OPERADOR", """
-                {"tipo":"TRANSFERENCIA_TESOURO","unidadeGestoraId":2,"dataCredito":"2011-03-01","fonteId":2,"valor":1000,
+                {"tipo":"TRANSFERENCIA_TESOURO","unidadeGestoraId":2,"dataCredito":"2011-03-01","fonteId":13,"valor":1000,
                  "tipoDocumento":"DEPOSITO"}""").andExpect(status().isConflict())
                 .andExpect(jsonPath("$.detail").value(containsString("transferência")));
         mover(id, "DEDUCAO", "2011-03-02", "1").andExpect(status().isUnprocessableContent());
@@ -177,7 +177,7 @@ class ReceitaMovimentosApiIT {
 
         // receita continua exigindo natureza
         enviar(post("/api/v1/arrecadacoes"), "OPERADOR", """
-                {"unidadeGestoraId":2,"dataCredito":"2011-03-01","fonteId":2,"valor":5,"tipoDocumento":"DEPOSITO"}""")
+                {"unidadeGestoraId":2,"dataCredito":"2011-03-01","fonteId":13,"valor":5,"tipoDocumento":"DEPOSITO"}""")
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.detail").value("Informe a natureza de receita."));
     }

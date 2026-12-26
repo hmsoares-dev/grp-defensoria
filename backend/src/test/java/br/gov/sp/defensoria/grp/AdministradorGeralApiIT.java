@@ -149,7 +149,7 @@ class AdministradorGeralApiIT {
         modeloDotacao = """
                 {"unidadeGestoraId":%d,"funcaoId":%d,"subfuncaoId":%d,"programaId":%d,"acaoId":%d,"naturezaId":%%d,"fonteId":%d,"valor":%%s}
                 """.formatted(ug, classificacao("FUNCAO", "04"), classificacao("SUBFUNCAO", "122"), programa, acao,
-                buscar("/api/v1/fontes-recurso", "", "codigo", "001.001.001"));
+                buscar("/api/v1/fontes-recurso", "", "codigo", "1.500.10"));
         dotacao = criar("/api/v1/loas/" + ano + "/dotacoes",
                 modeloDotacao.formatted(classificacao("NATUREZA", "3.3.90.30"), valor));
     }
@@ -331,7 +331,7 @@ class AdministradorGeralApiIT {
     @Test
     void corrigeReceitaLancada() throws Exception {
         String receita = """
-                {"unidadeGestoraId":1,"dataCredito":"%s","naturezaId":1,"fonteId":2,"valor":%s,"tipoDocumento":"DEPOSITO","numeroDocumento":"%s"}
+                {"unidadeGestoraId":1,"dataCredito":"%s","naturezaId":1,"fonteId":13,"valor":%s,"tipoDocumento":"DEPOSITO","numeroDocumento":"%s"}
                 """;
         long a = criar("/api/v1/arrecadacoes", receita.formatted("2013-03-10", "40", "R-1"));
         criar("/api/v1/arrecadacoes", receita.formatted("2013-03-11", "50", "R-2"));
@@ -357,7 +357,7 @@ class AdministradorGeralApiIT {
     @Test
     void correcaoRespeitaOQueJaFoiRestituido() throws Exception {
         String receita = """
-                {%s"unidadeGestoraId":1,"dataCredito":"%s","fonteId":2,"valor":%s,"tipoDocumento":"DEPOSITO"}
+                {%s"unidadeGestoraId":1,"dataCredito":"%s","fonteId":13,"valor":%s,"tipoDocumento":"DEPOSITO"}
                 """;
         String natureza = "\"naturezaId\":1,";
         String url = "/api/v1/arrecadacoes/" + criar("/api/v1/arrecadacoes", receita.formatted(natureza, "2012-03-10", "100"));
@@ -385,7 +385,7 @@ class AdministradorGeralApiIT {
     @Test
     void excluiPrevisaoComRevisoes() throws Exception {
         String zeros = "0,0,0,0,0,0,0,0,0,0,0";
-        long p = criar("/api/v1/previsoes-receita", "{\"unidadeGestoraId\":1,\"exercicio\":2013,\"naturezaId\":1,\"fonteId\":2,\"valoresMensais\":[100," + zeros + "]}");
+        long p = criar("/api/v1/previsoes-receita", "{\"unidadeGestoraId\":1,\"exercicio\":2013,\"naturezaId\":1,\"fonteId\":13,\"valoresMensais\":[100," + zeros + "]}");
         String url = "/api/v1/previsoes-receita/" + p;
         enviar(post(url + "/revisoes"), administrador(), "{\"dataRevisao\":\"2013-02-01\",\"justificativa\":\"x\",\"valoresMensais\":[150," + zeros + "]}")
                 .andExpect(status().isCreated());
@@ -397,7 +397,7 @@ class AdministradorGeralApiIT {
     @Test
     void receitaDeMesFechadoEEstornada() throws Exception {
         String receita = """
-                {"unidadeGestoraId":1,"dataCredito":"2016-01-10","naturezaId":1,"fonteId":2,"valor":%s,"tipoDocumento":"DEPOSITO","numeroDocumento":"%s"}
+                {"unidadeGestoraId":1,"dataCredito":"2016-01-10","naturezaId":1,"fonteId":13,"valor":%s,"tipoDocumento":"DEPOSITO","numeroDocumento":"%s"}
                 """;
         long a = criar("/api/v1/arrecadacoes", receita.formatted("40", "G-1"));
         enviar(put("/api/v1/meses-receita/2016/1"), administrador(), "{\"fechado\":true}").andExpect(status().isOk());
@@ -419,7 +419,7 @@ class AdministradorGeralApiIT {
     void liberacaoRecusadaPorOutraRegraNaoFicaNaTrilha() throws Exception {
         long antes = liberacoes();
         String receita = """
-                {"unidadeGestoraId":1,"dataCredito":"2015-01-10","naturezaId":1,"fonteId":2,"valor":%s,"tipoDocumento":"DEPOSITO"}
+                {"unidadeGestoraId":1,"dataCredito":"2015-01-10","naturezaId":1,"fonteId":13,"valor":%s,"tipoDocumento":"DEPOSITO"}
                 """;
         enviar(put("/api/v1/meses-receita/2015/1"), administrador(), "{\"fechado\":true}").andExpect(status().isOk());
         enviar(liberado(post("/api/v1/arrecadacoes"), "MES_FECHADO"), geral(), receita.formatted("-1"))

@@ -83,12 +83,12 @@ class ImportacaoPropostaApiIT {
         // POS já lançada pela tela numa dotação que não está na planilha: some com "substituir"
         String fonte = mvc.perform(get("/api/v1/fontes-recurso").with(consulta())).andReturn().getResponse()
                 .getContentAsString();
-        int tesouro = ((List<Integer>) JsonPath.read(fonte, "$[?(@.codigo == '001.001.001')].id")).getFirst();
+        int tesouro = ((List<Integer>) JsonPath.read(fonte, "$[?(@.codigo == '1.500.10')].id")).getFirst();
 
         byte[] xlsx = LeitorPlanilhaPropostaTest.planilha(
                 new Object[] {"UG", "Programa de trabalho", "Natureza", "Fonte", "Valor", "Descrição da ação"},
-                new Object[] {"420031", "03.128.4243.5843", "3.3.90.39", "001.001.001", 120000, "AÇÃO DA PLANILHA"},
-                new Object[] {"999999", "03.128.4243.5843", "3.3.90.30", "001.001.001", 30000, null});
+                new Object[] {"420031", "03.128.4243.5843", "3.3.90.39", "1.500.10", 120000, "AÇÃO DA PLANILHA"},
+                new Object[] {"999999", "03.128.4243.5843", "3.3.90.30", "1.500.10", 30000, null});
         var arquivo = new MockMultipartFile("arquivo", "POS.xlsx",
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", xlsx);
         mvc.perform(multipart("/api/v1/importacao-propostas/ploa/leitura").file(arquivo).with(administrador()))
@@ -118,12 +118,12 @@ class ImportacaoPropostaApiIT {
         // 1ª importação: três linhas (inclui 3.3.90.14, que não virá na 2ª)
         String primeira = """
                 {"exercicio":2043,"unidadeGestoraId":%d,"substituir":false,"classificacoes":%s,
-                 "fontes":[{"codigoLoa":"001.001.001","fonteId":%d}],
+                 "fontes":[{"codigoLoa":"1.500.10","fonteId":%d}],
                  "linhas":[
                    {"unidadeGestoraId":3,"funcao":"03","subfuncao":"128","programa":"4243","acao":"5843",
-                    "natureza":"3.3.90.39","fonteCodigo":"001.001.001","valor":100000},
+                    "natureza":"3.3.90.39","fonteCodigo":"1.500.10","valor":100000},
                    {"funcao":"03","subfuncao":"128","programa":"4243","acao":"5843",
-                    "natureza":"3.3.90.14","fonteCodigo":"001.001.001","valor":5000}]}
+                    "natureza":"3.3.90.14","fonteCodigo":"1.500.10","valor":5000}]}
                 """.formatted(ugPadrao, classificacoes, tesouro);
         mvc.perform(post("/api/v1/importacao-propostas/pos").with(administrador())
                         .contentType(MediaType.APPLICATION_JSON).content(primeira))
@@ -132,12 +132,12 @@ class ImportacaoPropostaApiIT {
 
         String segunda = """
                 {"exercicio":2043,"unidadeGestoraId":%d,"substituir":true,"classificacoes":%s,
-                 "fontes":[{"codigoLoa":"001.001.001","fonteId":%d}],
+                 "fontes":[{"codigoLoa":"1.500.10","fonteId":%d}],
                  "linhas":[
                    {"unidadeGestoraId":3,"funcao":"03","subfuncao":"128","programa":"4243","acao":"5843",
-                    "natureza":"3.3.90.39","fonteCodigo":"001.001.001","valor":120000},
+                    "natureza":"3.3.90.39","fonteCodigo":"1.500.10","valor":120000},
                    {"funcao":"03","subfuncao":"128","programa":"4243","acao":"5843",
-                    "natureza":"3.3.90.30","fonteCodigo":"001.001.001","valor":30000}]}
+                    "natureza":"3.3.90.30","fonteCodigo":"1.500.10","valor":30000}]}
                 """.formatted(ugPadrao, classificacoes, tesouro);
         mvc.perform(post("/api/v1/importacao-propostas/pos").with(administrador())
                         .contentType(MediaType.APPLICATION_JSON).content(segunda))
