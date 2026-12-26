@@ -198,7 +198,7 @@ function confirmarExclusao(r: RegistroDiario) {
   padding: 0.75rem 1rem;
 }
 .quebra { white-space: pre-wrap; }
-.ocorrencia { color: var(--grp-alerta, #A1260D); }
+.ocorrencia { color: var(--grp-alerta); }
 .pequeno { font-size: 0.8rem; }
 .dialogo { width: 720px; max-width: 95vw; }
 .vazio {

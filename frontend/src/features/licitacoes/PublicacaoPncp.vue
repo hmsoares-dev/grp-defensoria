@@ -279,7 +279,7 @@ function json(texto: string | null) {
   font-size: 0.75rem;
   max-height: 320px;
   overflow: auto;
-  background: #f6f6f0;
+  background: var(--grp-preenchimento);
   padding: 0.5rem;
   border-radius: 4px;
   white-space: pre-wrap;

@@ -1,12 +1,23 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import SeletorTema from './componentes/SeletorTema.vue'
 import { MODULOS, moduloDaRota, type ChaveModulo } from './features/inicio/modulos'
 import { simularPerfil } from './api/cliente'
 import { temNivel, useUsuarioAtual } from './features/inicio/usuario'
+import { aplicarTema } from './tema/temas'
 
 const route = useRoute()
 const usuario = useUsuarioAtual()
+
+/** Tema escolhido pelo usuário, com as cores em vigor. Troca também quando o Administrador muda uma cor em Tabelas. */
+watch(
+  () => usuario.data.value?.aparencia,
+  (a) => {
+    if (a) aplicarTema(a.tema, a.temas.find((t) => t.codigo === a.tema)?.cores)
+  },
+  { immediate: true },
+)
 
 /** Só os módulos que o perfil do usuário enxerga (vêm da API). */
 const modulosAcessiveis = computed(() => (usuario.data.value?.modulos ?? []).map((m) => m.chave as ChaveModulo))
@@ -87,7 +98,8 @@ function pararSimulacao() {
           />
         </nav>
         <q-space />
-        <span class="cabecalho__orgao gt-sm">Defensoria Pública do Estado de São Paulo</span>
+        <span class="cabecalho__orgao gt-lg">Defensoria Pública do Estado de São Paulo</span>
+        <SeletorTema v-if="usuario.data.value?.aparencia" :aparencia="usuario.data.value.aparencia" />
       </q-toolbar>
     </q-header>
 
@@ -141,7 +153,7 @@ function pararSimulacao() {
 </template>
 
 <style scoped>
-.simulacao { border: 2px solid #5e9a33; background: #fafee6; border-radius: 8px; padding: 8px 12px; }
+.simulacao { border: 2px solid var(--grp-interface); background: var(--grp-fundo-creme); border-radius: 8px; padding: 8px 12px; }
 .cabecalho {
   background: var(--grp-fundo);
   color: var(--grp-texto);
@@ -151,9 +163,11 @@ function pararSimulacao() {
 .cabecalho__marca { display: flex; align-items: baseline; gap: 0.75rem; padding-left: 0.5rem; }
 .cabecalho__sigla { color: var(--grp-primario); font-weight: 800; font-size: 1.35rem; }
 .cabecalho__nome { color: var(--grp-primario); font-weight: 600; }
-.modulos { display: flex; gap: 0.25rem; }
+/* se os módulos não couberem, rolam aqui dentro: o botão de aparência continua à vista */
+.modulos { display: flex; gap: 0.25rem; min-width: 0; overflow-x: auto; }
 .modulos__item {
   color: var(--grp-texto);
+  padding: 4px 10px;
   border-bottom: 3px solid transparent;
   border-radius: 0;
 }

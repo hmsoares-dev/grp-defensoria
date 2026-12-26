@@ -145,7 +145,7 @@ const { linhas: linhasOrdenadas, ordenacao } = useOrdenacao(() => linhas.value, 
   border-radius: 8px;
   min-width: 160px;
 }
-.cartao.alerta { border-color: var(--grp-alerta, #A1260D); }
+.cartao.alerta { border-color: var(--grp-alerta); }
 .tabela-rolagem { overflow-x: auto; }
 .quebra { white-space: normal; min-width: 220px; }
 .pequeno { font-size: 0.8rem; }
@@ -153,7 +153,7 @@ const { linhas: linhasOrdenadas, ordenacao } = useOrdenacao(() => linhas.value, 
 .barra { display: grid; grid-template-columns: 56px 1fr 48px; align-items: center; gap: 0.5rem; }
 .valor { text-align: right; }
 .alertas { margin: 0; padding: 0; list-style: none; font-size: 0.85rem; white-space: normal; min-width: 240px; }
-.link { color: var(--grp-texto-verde, #3E6B1F); font-weight: 600; }
+.link { color: var(--grp-texto-verde); font-weight: 600; }
 .vazio {
   border: 1px dashed var(--grp-interface);
   border-radius: 8px;

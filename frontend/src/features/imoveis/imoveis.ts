@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, type MaybeRefOrGetter, toValue } from 'vue'
 import { deleteJson, getJson, postJson, putJson } from '../../api/cliente'
+import { cores } from '../../tema/temas'
 
 /**
  * Módulo de Gestão de Imóveis, Locações e Utilidades: as Unidades físicas da Defensoria (próprias, cedidas
@@ -27,12 +28,13 @@ export const OCUPACOES: Record<Ocupacao, { rotulo: string; icone: string; explic
   ALUGADO: { rotulo: 'Alugado', icone: 'sym_r_key', explicacao: 'Pede locador e avisa se não houver contrato de locação ligado.' },
 }
 
-export const GRUPOS: Record<Grupo, { rotulo: string; cor: string; custeio: boolean }> = {
-  LOCACAO: { rotulo: 'Locação', cor: '#12493C', custeio: true },
-  CONTRATOS: { rotulo: 'Outros contratos', cor: '#257DE0', custeio: true },
-  CONTAS: { rotulo: 'Contas de consumo', cor: '#C27C0E', custeio: true },
-  GASTOS: { rotulo: 'Implantação e adaptação', cor: '#7A5AA6', custeio: false },
-  OBRAS: { rotulo: 'Obras', cor: '#B5475A', custeio: false },
+/** A cor acompanha o tema: ler dentro do computed ou do template, sem copiar o objeto. */
+export const GRUPOS: Record<Grupo, { rotulo: string; readonly cor: string; custeio: boolean }> = {
+  LOCACAO: { rotulo: 'Locação', get cor() { return cores.primario }, custeio: true },
+  CONTRATOS: { rotulo: 'Outros contratos', get cor() { return cores.azul }, custeio: true },
+  CONTAS: { rotulo: 'Contas de consumo', get cor() { return cores.ocre }, custeio: true },
+  GASTOS: { rotulo: 'Implantação e adaptação', get cor() { return cores.roxo }, custeio: false },
+  OBRAS: { rotulo: 'Obras', get cor() { return cores.vinho }, custeio: false },
 }
 
 export const TIPOS_APOIO: Record<TipoApoio, { titulo: string; singular: string; rota: string; icone: string; ajuda: string }> = {

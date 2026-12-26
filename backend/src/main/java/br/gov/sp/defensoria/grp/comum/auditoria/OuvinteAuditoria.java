@@ -44,7 +44,7 @@ class OuvinteAuditoria implements PostInsertEventListener, PostUpdateEventListen
         PreCollectionUpdateEventListener {
 
     /** Classes que não entram na trilha automática. */
-    private static final Set<String> IGNORADAS = Set.of("PreferenciaTelaInicial", "Perfil", "Usuario");
+    private static final Set<String> IGNORADAS = Set.of("PreferenciaTelaInicial", "PreferenciaTema", "Perfil", "Usuario");
 
     /** Lançamentos que mudam o valor de outro registro, com motivo. */
     private static final Set<String> MOVIMENTOS = Set.of("MovimentoExecucao", "MovimentoReceita");

@@ -4,6 +4,7 @@ import br.gov.sp.defensoria.grp.comum.Trava;
 import br.gov.sp.defensoria.grp.comum.acesso.Area;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Regras que o Administrador muda em Tabelas, sem alterar o código. Cada mudança vale a partir de uma data e a
@@ -13,7 +14,8 @@ import java.util.List;
  * Quem aplica a regra pergunta a {@link RegrasDoSistema#valor} com a data do fato, nunca com a data de hoje, e guarda
  * no próprio registro o resultado, para que uma mudança futura não altere o que já foi feito.
  * <p>
- * A regra é de escolher uma opção ou de informar um número ({@link Numero}), com mínimo, máximo e unidade.
+ * A regra é de escolher uma opção, de informar um número ({@link Numero}), com mínimo, máximo e unidade, ou de escolher
+ * uma cor ({@link Cor}), com contraste mínimo em relação às outras cores do tema.
  */
 public enum RegraSistema {
 
@@ -247,7 +249,32 @@ public enum RegraSistema {
     GERAL_LICITACAO_ENCERRADA(Trava.LICITACAO_ENCERRADA),
     GERAL_LICITACAO_FORA_DA_PREPARATORIA(Trava.LICITACAO_FORA_DA_PREPARATORIA),
     GERAL_EXCLUSAO_LICITACAO(Trava.EXCLUSAO_LICITACAO),
-    GERAL_PNCP_PUBLICADO(Trava.PNCP_PUBLICADO);
+    GERAL_PNCP_PUBLICADO(Trava.PNCP_PUBLICADO),
+
+    TEMA_ESCURO_DISPONIVEL(Opcoes.GRUPO_APARENCIA, "Tema escuro",
+            "Se cada usuário pode escolher o tema escuro, no botão de aparência no alto da tela.", Opcoes.DISPONIBILIDADE),
+    TEMA_ALTO_CONTRASTE_DISPONIVEL(Opcoes.GRUPO_APARENCIA, "Tema de alto contraste",
+            "Se cada usuário pode escolher o alto contraste, no botão de aparência no alto da tela.", Opcoes.DISPONIBILIDADE),
+    TEMA_ESCURO_COR_FUNDO(new Cor(TemaTela.ESCURO, PapelCor.FUNDO, "#121A17")),
+    TEMA_ESCURO_COR_FUNDO_DESTAQUE(new Cor(TemaTela.ESCURO, PapelCor.FUNDO_DESTAQUE, "#1B2621")),
+    TEMA_ESCURO_COR_TEXTO(new Cor(TemaTela.ESCURO, PapelCor.TEXTO, "#E6EDE9")),
+    TEMA_ESCURO_COR_TEXTO_SECUNDARIO(new Cor(TemaTela.ESCURO, PapelCor.TEXTO_SECUNDARIO, "#B4C0BA")),
+    TEMA_ESCURO_COR_TEXTO_VERDE(new Cor(TemaTela.ESCURO, PapelCor.TEXTO_VERDE, "#A9D98A")),
+    TEMA_ESCURO_COR_PRIMARIO(new Cor(TemaTela.ESCURO, PapelCor.PRIMARIO, "#8FD3B6")),
+    TEMA_ESCURO_COR_TEXTO_SOBRE_PRIMARIO(new Cor(TemaTela.ESCURO, PapelCor.TEXTO_SOBRE_PRIMARIO, "#0B2019")),
+    TEMA_ESCURO_COR_INTERFACE(new Cor(TemaTela.ESCURO, PapelCor.INTERFACE, "#7DBE4E")),
+    TEMA_ESCURO_COR_ALERTA(new Cor(TemaTela.ESCURO, PapelCor.ALERTA, "#FF9C85")),
+    TEMA_ESCURO_COR_BORDA(new Cor(TemaTela.ESCURO, PapelCor.BORDA, "#4A5C53")),
+    TEMA_ALTO_CONTRASTE_COR_FUNDO(new Cor(TemaTela.ALTO_CONTRASTE, PapelCor.FUNDO, "#000000")),
+    TEMA_ALTO_CONTRASTE_COR_FUNDO_DESTAQUE(new Cor(TemaTela.ALTO_CONTRASTE, PapelCor.FUNDO_DESTAQUE, "#141414")),
+    TEMA_ALTO_CONTRASTE_COR_TEXTO(new Cor(TemaTela.ALTO_CONTRASTE, PapelCor.TEXTO, "#FFFFFF")),
+    TEMA_ALTO_CONTRASTE_COR_TEXTO_SECUNDARIO(new Cor(TemaTela.ALTO_CONTRASTE, PapelCor.TEXTO_SECUNDARIO, "#E6E6E6")),
+    TEMA_ALTO_CONTRASTE_COR_TEXTO_VERDE(new Cor(TemaTela.ALTO_CONTRASTE, PapelCor.TEXTO_VERDE, "#9DFF70")),
+    TEMA_ALTO_CONTRASTE_COR_PRIMARIO(new Cor(TemaTela.ALTO_CONTRASTE, PapelCor.PRIMARIO, "#FFE600")),
+    TEMA_ALTO_CONTRASTE_COR_TEXTO_SOBRE_PRIMARIO(new Cor(TemaTela.ALTO_CONTRASTE, PapelCor.TEXTO_SOBRE_PRIMARIO, "#000000")),
+    TEMA_ALTO_CONTRASTE_COR_INTERFACE(new Cor(TemaTela.ALTO_CONTRASTE, PapelCor.INTERFACE, "#7CFF4D")),
+    TEMA_ALTO_CONTRASTE_COR_ALERTA(new Cor(TemaTela.ALTO_CONTRASTE, PapelCor.ALERTA, "#FFA391")),
+    TEMA_ALTO_CONTRASTE_COR_BORDA(new Cor(TemaTela.ALTO_CONTRASTE, PapelCor.BORDA, "#FFFFFF"));
 
     /** @param explicacao o que acontece na prática, para quem vai escolher */
     public record Opcao(String valor, String nome, String explicacao) {
@@ -296,7 +323,20 @@ public enum RegraSistema {
         }
     }
 
+    /** Regra em que o Administrador escolhe uma cor de um tema, gravada como #RRGGBB. */
+    public record Cor(TemaTela tema, PapelCor papel, String padrao) {
+
+        String normalizar(String valor) {
+            String v = valor.trim().toUpperCase(Locale.ROOT);
+            return v.matches("#[0-9A-F]{6}") ? v : null;
+        }
+    }
+
     private static final class Opcoes {
+        static final String GRUPO_APARENCIA = "Aparência";
+        static final List<Opcao> DISPONIBILIDADE = List.of(
+                new Opcao(RegraSistema.PERMITE, "Disponível", "Aparece entre as opções de aparência de todos os usuários."),
+                new Opcao(RegraSistema.NAO_PERMITE, "Não disponível", "Quem usava o tema passa a ver o GRP no tema claro."));
         static final List<Opcao> ANO_ANTERIOR = List.of(
                 new Opcao("ANO_DO_LANCAMENTO", "Diminui a receita do ano em que foi feito o lançamento",
                         "O ano anterior não muda. O valor sai no mês do próprio lançamento."),
@@ -350,6 +390,7 @@ public enum RegraSistema {
     private final String descricao;
     private final List<Opcao> opcoes;
     private final Numero numero;
+    private final Cor cor;
 
     RegraSistema(Area modulo, String nome, String descricao, List<Opcao> opcoes) {
         this(modulo.nome(), nome, descricao, opcoes);
@@ -368,8 +409,18 @@ public enum RegraSistema {
         this(grupo, nome, descricao, opcoes, null);
     }
 
+    RegraSistema(Cor cor) {
+        this(Opcoes.GRUPO_APARENCIA + ": cores do tema " + cor.tema().nome().toLowerCase(Locale.ROOT), cor.papel().nome(),
+                cor.papel().descricao(), List.of(), null, cor);
+    }
+
     RegraSistema(String grupo, String nome, String descricao, List<Opcao> opcoes, Numero numero) {
+        this(grupo, nome, descricao, opcoes, numero, null);
+    }
+
+    RegraSistema(String grupo, String nome, String descricao, List<Opcao> opcoes, Numero numero, Cor cor) {
         this.numero = numero;
+        this.cor = cor;
         this.grupo = grupo;
         this.nome = nome;
         this.descricao = descricao;
@@ -389,12 +440,21 @@ public enum RegraSistema {
     /** Mínimo, máximo e unidade; null na regra de escolher opção. */
     public Numero numero() { return numero; }
 
+    /** Tema, uso e cor inicial; null nas regras que não são de cor. */
+    public Cor cor() { return cor; }
+
     public String padrao() {
+        if (cor != null) {
+            return cor.padrao();
+        }
         return numero == null ? opcoes.getFirst().valor() : numero.padrao().stripTrailingZeros().toPlainString();
     }
 
     /** O valor como fica gravado, ou null se a regra não o aceita. */
     public String normalizar(String valor) {
+        if (cor != null) {
+            return cor.normalizar(valor);
+        }
         if (numero != null) {
             return numero.normalizar(valor);
         }

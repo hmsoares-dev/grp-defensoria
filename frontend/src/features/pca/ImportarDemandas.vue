@@ -112,9 +112,9 @@ async function confirmar() {
 
 <style scoped>
 .erros {
-  border-left: 4px solid var(--grp-alerta, #a1260d);
+  border-left: 4px solid var(--grp-alerta);
   padding: 0.5rem 0.75rem;
-  color: var(--grp-alerta, #a1260d);
+  color: var(--grp-alerta);
   max-height: 260px;
   overflow: auto;
 }

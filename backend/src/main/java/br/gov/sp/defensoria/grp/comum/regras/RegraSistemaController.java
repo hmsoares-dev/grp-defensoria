@@ -48,9 +48,21 @@ class RegraSistemaController {
         }
     }
 
-    /** numero: preenchido na regra de informar um número, que vem sem opções. vigencias: da mais nova para a mais antiga. */
+    /** Uma cor do tema que aparece junto com a da regra, e o contraste mínimo entre as duas. */
+    record ParDto(RegraSistema regra, double minimo) {
+    }
+
+    record CorDto(TemaTela tema, String chave, List<ParDto> pares) {
+        static CorDto de(RegraSistema.Cor c) {
+            return c == null ? null : new CorDto(c.tema(), c.papel().chave(), c.tema().cores().stream()
+                    .map(r -> new ParDto(r, c.papel().contrasteMinimo(r.cor().papel(), c.tema())))
+                    .filter(p -> p.minimo() > 0).toList());
+        }
+    }
+
+    /** numero e cor: preenchidos na regra de informar um número ou uma cor, que vem sem opções. vigencias: da mais nova para a mais antiga. */
     record RegraDto(RegraSistema codigo, String modulo, String nome, String descricao, List<RegraSistema.Opcao> opcoes,
-                    NumeroDto numero, List<VigenciaDto> vigencias) {
+                    NumeroDto numero, CorDto cor, List<VigenciaDto> vigencias) {
     }
 
     record RegrasDto(boolean podeAlterar, List<RegraDto> regras) {
@@ -68,7 +80,7 @@ class RegraSistemaController {
         return new RegrasDto(
                 requisicao.getAttribute(AcessoUsuario.class.getName()) instanceof AcessoUsuario a && a.administrador(),
                 Arrays.stream(RegraSistema.values()).map(r -> new RegraDto(r, r.grupo(), r.nome(),
-                        r.descricao(), r.opcoes(), NumeroDto.de(r.numero()),
+                        r.descricao(), r.opcoes(), NumeroDto.de(r.numero()), CorDto.de(r.cor()),
                         todas.stream().filter(v -> v.getRegra() == r).map(VigenciaDto::de).toList())).toList());
     }
 

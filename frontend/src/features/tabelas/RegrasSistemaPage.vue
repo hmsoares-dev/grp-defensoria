@@ -2,6 +2,7 @@
 import { useQuasar } from 'quasar'
 import { computed, reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
+import { contraste } from '../../tema/temas'
 import { colunasOrdenaveis } from '../../componentes/ordenacao'
 import { formatarData, hojeIso, lerValor } from '../receita/formato'
 import { numeroComUnidade, opcaoDe, type RegraSistema, useCancelarMudanca, useMudarRegra, useRegrasSistema, type VigenciaRegra, vigenteEm } from './regras'
@@ -38,6 +39,26 @@ function abrir(r: RegraSistema, atual: string | undefined) {
   erro.value = null
 }
 
+const COR = /^#[0-9A-F]{6}$/
+
+/** A cor digitada junto com as outras do tema que valem na data escolhida, com o contraste de cada par. */
+const pares = computed(() => {
+  const r = editando.value
+  const cor = form.valor.trim().toUpperCase()
+  if (!r?.cor || !COR.test(cor)) return []
+  const ehFundo = r.cor.chave.startsWith('fundo') || r.cor.chave === 'primario' || r.cor.chave === 'alerta'
+  return r.cor.pares.flatMap((p) => {
+    const outra = (consulta.data.value?.regras ?? []).find((x) => x.codigo === p.regra)
+    const corOutra = outra && vigenteEm(outra, form.inicio || hoje)?.valor
+    if (!outra || !corOutra) return []
+    const outraEhFundo = outra.cor?.chave.startsWith('fundo') || (!ehFundo && outra.cor?.chave !== 'textoSobrePrimario')
+    const valor = contraste(cor, corOutra)
+    return [{ nome: outra.nome, minimo: p.minimo, valor, ok: valor >= p.minimo, texto: outraEhFundo ? cor : corOutra, fundo: outraEhFundo ? corOutra : cor }]
+  })
+})
+/** Arredonda para baixo: 4,49 não pode aparecer como 4,5. */
+const umaCasa = (n: number) => (Math.floor(n * 10) / 10).toLocaleString('pt-BR', { minimumFractionDigits: 1 })
+
 /** Unidade que vem antes do número; as outras vêm depois. */
 const PREFIXOS: Record<string, string | undefined> = { REAIS: 'R$', DIA_DO_MES: 'dia' }
 
@@ -58,6 +79,13 @@ async function salvar() {
       return
     }
     valor = String(n)
+  }
+  if (r.cor) {
+    valor = valor.trim().toUpperCase()
+    if (!COR.test(valor)) {
+      erro.value = 'Informe a cor no formato #RRGGBB, como #12493C.'
+      return
+    }
   }
   try {
     await mudar.mutateAsync({ codigo: r.codigo, dados: { valor, inicio: form.inicio, motivo: form.motivo.trim() } })
@@ -115,7 +143,7 @@ const colunas = (r: RegraSistema) =>
             <div class="col-12 col-sm">
               <h3 class="titulo-regra">{{ regra.nome }}</h3>
               <p class="texto-secundario q-mb-sm">{{ regra.descricao }}</p>
-              <p class="q-mb-none"><strong>{{ opcao.nome }}</strong><template v-if="vigente">, desde {{ formatarData(vigente.inicio) }}</template></p>
+              <p class="q-mb-none"><span v-if="regra.cor" class="amostra" :style="{ background: opcao.valor }" /><strong>{{ opcao.nome }}</strong><template v-if="vigente">, desde {{ formatarData(vigente.inicio) }}</template></p>
               <p v-if="opcao.explicacao" class="q-mb-none">{{ opcao.explicacao }}</p>
             </div>
             <div v-if="podeAlterar && !marcada" class="col-auto">
@@ -125,7 +153,7 @@ const colunas = (r: RegraSistema) =>
           <q-card-section v-if="marcada" class="q-pt-none">
             <div class="aviso">
               <q-icon name="sym_r_event" />
-              <span class="col">A partir de {{ formatarData(marcada.inicio) }}: <strong>{{ opcaoDe(regra, marcada.valor).nome }}</strong></span>
+              <span class="col">A partir de {{ formatarData(marcada.inicio) }}: <span v-if="regra.cor" class="amostra" :style="{ background: marcada.valor }" /><strong>{{ opcaoDe(regra, marcada.valor).nome }}</strong></span>
               <q-btn v-if="podeAlterar" flat dense no-caps color="primary" label="Cancelar mudança" :loading="cancelar.isPending.value" @click="desistir(regra)" />
             </div>
           </q-card-section>
@@ -135,7 +163,7 @@ const colunas = (r: RegraSistema) =>
                 <q-tr>
                   <q-td class="text-no-wrap">{{ formatarData(v.inicio) }}</q-td>
                   <q-td class="text-no-wrap">{{ v.fim ? formatarData(v.fim) : 'Sem fim' }}</q-td>
-                  <q-td class="quebra">{{ opcaoDe(regra, v.valor).nome }}</q-td>
+                  <q-td class="quebra"><span v-if="regra.cor" class="amostra" :style="{ background: v.valor }" />{{ opcaoDe(regra, v.valor).nome }}</q-td>
                   <q-td class="quebra">{{ v.motivo }}</q-td>
                   <q-td>{{ v.registradoPor === 'migracao' ? 'Instalação do GRP' : v.registradoPor }}</q-td>
                 </q-tr>
@@ -165,6 +193,20 @@ const colunas = (r: RegraSistema) =>
               outlined
               dense
             />
+            <div v-else-if="editando.cor">
+              <q-input v-model="form.valor" label="Nova cor *" maxlength="7" hint="Digite o código da cor ou clique no quadrado para escolher" outlined dense>
+                <template #append>
+                  <input v-model="form.valor" type="color" class="escolher-cor" aria-label="Escolher a cor" />
+                </template>
+              </q-input>
+              <ul v-if="pares.length" class="pares" aria-label="Contraste com as outras cores do tema">
+                <li v-for="p in pares" :key="p.nome">
+                  <span class="pares__exemplo" :style="{ color: p.texto, background: p.fundo }">Exemplo 123</span>
+                  <span class="col">Com “{{ p.nome }}”: contraste {{ umaCasa(p.valor) }} (mínimo {{ p.minimo.toLocaleString('pt-BR') }})</span>
+                  <span v-if="!p.ok" class="texto-alerta"><q-icon name="sym_r_error" /> Difícil de ler</span>
+                </li>
+              </ul>
+            </div>
             <q-list v-else role="radiogroup" aria-label="Regra">
               <q-item v-for="o in editando.opcoes" :key="o.valor" tag="label" class="q-px-none">
                 <q-item-section avatar top><q-radio v-model="form.valor" :val="o.valor" :aria-label="o.nome" color="primary" /></q-item-section>
@@ -194,5 +236,10 @@ const colunas = (r: RegraSistema) =>
 .dialogo { width: 100%; max-width: 620px; }
 .titulo-regra { font-size: 1rem; font-weight: 700; margin: 0; color: var(--grp-primario); }
 :deep(.grupo) { border: 1px solid var(--grp-borda); border-radius: 8px; font-weight: 700; }
+.amostra { display: inline-block; width: 1.1em; height: 1.1em; margin-right: 0.4rem; border: 1px solid var(--grp-texto-secundario); border-radius: 4px; vertical-align: -0.2em; }
+.escolher-cor { width: 2.2rem; height: 1.8rem; padding: 0; border: 0; background: none; cursor: pointer; }
+.pares { list-style: none; margin: 0.75rem 0 0; padding: 0; font-size: 0.85rem; }
+.pares li { display: flex; align-items: center; gap: 0.75rem; padding: 0.2rem 0; }
+.pares__exemplo { padding: 0.15rem 0.6rem; border: 1px solid var(--grp-borda); border-radius: 4px; font-weight: 600; }
 .quebra { white-space: normal; overflow-wrap: anywhere; }
 </style>

@@ -260,6 +260,6 @@ const itensDoPedido = (itens: LinhaPedido[]) =>
 .dialogo { width: 900px; max-width: 95vw; }
 .tabela-simples { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
 .tabela-simples th { text-align: left; color: var(--grp-primario); border-bottom: 1px solid var(--grp-interface); padding: 0.3rem; }
-.tabela-simples td { border-bottom: 1px solid #e6eadf; padding: 0.3rem; vertical-align: top; }
+.tabela-simples td { border-bottom: 1px solid var(--grp-divisoria); padding: 0.3rem; vertical-align: top; }
 .campo-qtd { width: 140px; }
 </style>

@@ -238,5 +238,5 @@ async function gravar() {
 
 <style scoped>
 .sem-borda { border: 0; padding: 0; margin: 0; min-width: 0; }
-.titulo-secao { font-size: 1.05rem; font-weight: 600; margin: 0 0 0.75rem; color: var(--grp-primario, #12493c); }
+.titulo-secao { font-size: 1.05rem; font-weight: 600; margin: 0 0 0.75rem; color: var(--grp-primario); }
 </style>

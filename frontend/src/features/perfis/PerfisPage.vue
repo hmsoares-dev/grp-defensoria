@@ -260,17 +260,17 @@ function resumo(p: Perfil): { area: string; nivel: string; tarefa: boolean }[] {
 .perfil { display: flex; flex-direction: column; justify-content: space-between; }
 .perfil__nome { font-size: 1.15rem; font-weight: 600; margin: 0 0 4px; display: flex; align-items: center; }
 .perfil__acessos { list-style: none; padding: 0; margin: 12px 0 0; }
-.perfil__acessos li { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; border-bottom: 1px solid #e6ebe3; }
+.perfil__acessos li { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; border-bottom: 1px solid var(--grp-divisoria); }
 .perfil__tarefa { padding-left: 16px !important; font-size: 0.92em; }
 .perfil__nivel { font-weight: 600; text-align: right; }
 .dialogo { width: 100%; max-width: 1000px; }
 .matriz-rolagem { overflow-x: auto; }
 .matriz { width: 100%; border-collapse: collapse; }
-.matriz th, .matriz td { padding: 6px 8px; border-bottom: 1px solid #e6ebe3; text-align: center; }
+.matriz th, .matriz td { padding: 6px 8px; border-bottom: 1px solid var(--grp-divisoria); text-align: center; }
 .matriz thead th { font-weight: 600; font-size: 0.9em; vertical-align: bottom; }
 .matriz__area { text-align: left !important; min-width: 260px; }
 .matriz__nome { display: block; font-weight: 600; }
-.matriz__descricao { display: block; font-weight: 400; font-size: 0.85em; color: #4a5a50; }
+.matriz__descricao { display: block; font-weight: 400; font-size: 0.85em; color: var(--grp-texto-secundario); }
 .matriz__tarefa .matriz__area { padding-left: 28px; }
 .matriz__tarefa .matriz__nome { font-weight: 500; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }

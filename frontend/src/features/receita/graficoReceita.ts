@@ -1,12 +1,9 @@
 import type { EChartsOption } from 'echarts'
 import type { LinhaMensal } from '../previsao/previsao'
 import { formatarMoeda, MESES } from './formato'
+import { dicaGrafico, textoGrafico } from '../../tema/graficos'
+import { cores } from '../../tema/temas'
 
-const PREVISTO = '#257de0'
-const REALIZADO = '#12493C'
-const TEXTO = '#1F2A24'
-const SECUNDARIO = '#5b6660'
-const GRADE = '#e3e8e4'
 const compacto = new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 })
 
 /**
@@ -15,11 +12,12 @@ const compacto = new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFr
  */
 export function opcoesReceitaMensal(meses: LinhaMensal[], mesAtual: number): EChartsOption {
   return {
-    textStyle: { fontFamily: 'Figtree Variable, Figtree, sans-serif', color: TEXTO },
+    textStyle: textoGrafico(),
     animationDuration: 300,
-    legend: { top: 0, left: 0, icon: 'roundRect', textStyle: { color: TEXTO } },
+    legend: { top: 0, left: 0, icon: 'roundRect', textStyle: { color: cores.texto } },
     grid: { left: 76, right: 16, top: 40, bottom: 28 },
     tooltip: {
+      ...dicaGrafico(),
       trigger: 'axis',
       axisPointer: { type: 'shadow' },
       valueFormatter: (v) => (typeof v === 'number' ? formatarMoeda(v) : '—'),
@@ -27,21 +25,21 @@ export function opcoesReceitaMensal(meses: LinhaMensal[], mesAtual: number): ECh
     xAxis: {
       type: 'category',
       data: meses.map((m) => MESES[m.mes - 1].slice(0, 3)),
-      axisLabel: { color: SECUNDARIO },
-      axisLine: { lineStyle: { color: GRADE } },
+      axisLabel: { color: cores.textoSecundario },
+      axisLine: { lineStyle: { color: cores.divisoria } },
       axisTick: { show: false },
     },
     yAxis: {
       type: 'value',
-      axisLabel: { color: SECUNDARIO, formatter: (v: number) => (v === 0 ? '0' : `R$ ${compacto.format(v)}`) },
-      splitLine: { lineStyle: { color: GRADE } },
+      axisLabel: { color: cores.textoSecundario, formatter: (v: number) => (v === 0 ? '0' : `R$ ${compacto.format(v)}`) },
+      splitLine: { lineStyle: { color: cores.divisoria } },
     },
     series: [
       {
         name: 'Previsto (atualizado)',
         type: 'bar',
         data: meses.map((m) => m.previstoAtualizado),
-        itemStyle: { color: PREVISTO, opacity: 0.45, borderRadius: [4, 4, 0, 0] },
+        itemStyle: { color: cores.azul, opacity: 0.45, borderRadius: [4, 4, 0, 0] },
         barGap: '10%',
         barMaxWidth: 28,
       },
@@ -49,7 +47,7 @@ export function opcoesReceitaMensal(meses: LinhaMensal[], mesAtual: number): ECh
         name: 'Arrecadado',
         type: 'bar',
         data: meses.map((m) => (m.mes > mesAtual && m.realizado === 0 ? null : m.realizado)),
-        itemStyle: { color: REALIZADO, borderRadius: [4, 4, 0, 0] },
+        itemStyle: { color: cores.primario, borderRadius: [4, 4, 0, 0] },
         barMaxWidth: 28,
       },
     ],

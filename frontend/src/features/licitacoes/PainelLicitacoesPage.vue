@@ -16,11 +16,11 @@ const anos = computed(() => {
 })
 const opcoesUg = computed(() => opcoes(unidades.data.value, (u) => u.nome))
 
-const cores: Record<Execucao, string> = {
-  NAO_INICIADO: '#c9d3c4',
-  EM_CONTRATACAO: '#5E9A33',
-  CONTRATADO: '#12493C',
-  NAO_CONTRATADO: '#A1260D',
+const corDa: Record<Execucao, string> = {
+  NAO_INICIADO: 'var(--grp-borda)',
+  EM_CONTRATACAO: 'var(--grp-interface)',
+  CONTRATADO: 'var(--grp-primario)',
+  NAO_CONTRATADO: 'var(--grp-alerta)',
 }
 function largura(e: Execucao) {
   const total = p.value?.planejado.valor || 0
@@ -74,11 +74,11 @@ const estimadoHomologados = computed(() => (p.value ? p.value.valorHomologado + 
       <div class="cartao">
         <div class="rotulo q-mb-sm">Execução do PCA {{ p.ano }} (por valor)</div>
         <div class="barra" role="img" :aria-label="`Execução do PCA ${p.ano}`">
-          <div v-for="e in (Object.keys(EXECUCOES) as Execucao[])" :key="e" :style="{ width: largura(e), background: cores[e] }" />
+          <div v-for="e in (Object.keys(EXECUCOES) as Execucao[])" :key="e" :style="{ width: largura(e), background: corDa[e] }" />
         </div>
         <div class="legenda">
           <span v-for="e in (Object.keys(EXECUCOES) as Execucao[])" :key="e">
-            <i :style="{ background: cores[e] }" /> {{ EXECUCOES[e] }}: {{ p.execucao[e].itens }} itens · {{ formatarMoeda(p.execucao[e].valor) }}
+            <i :style="{ background: corDa[e] }" /> {{ EXECUCOES[e] }}: {{ p.execucao[e].itens }} itens · {{ formatarMoeda(p.execucao[e].valor) }}
           </span>
         </div>
       </div>
@@ -119,12 +119,12 @@ const estimadoHomologados = computed(() => (p.value ? p.value.valorHomologado + 
 </template>
 
 <style scoped>
-.cartao { border: 1px solid var(--grp-interface); border-radius: 8px; padding: 1rem; height: 100%; background: white; }
+.cartao { border: 1px solid var(--grp-interface); border-radius: 8px; padding: 1rem; height: 100%; background: var(--grp-fundo); }
 .rotulo { font-size: 0.85rem; color: var(--grp-texto-secundario); }
 .numero { font-size: 1.5rem; font-weight: 600; color: var(--q-primary); }
-.linha { padding: 0.25rem 0; border-bottom: 1px dashed #e3e8df; color: inherit; text-decoration: none; }
-.barra { display: flex; height: 18px; border-radius: 9px; overflow: hidden; background: #eef1ec; }
-.barra > div { gap: 2px; border-right: 2px solid white; }
+.linha { padding: 0.25rem 0; border-bottom: 1px dashed var(--grp-divisoria); color: inherit; text-decoration: none; }
+.barra { display: flex; height: 18px; border-radius: 9px; overflow: hidden; background: var(--grp-preenchimento); }
+.barra > div { gap: 2px; border-right: 2px solid var(--grp-fundo); }
 .legenda { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; margin-top: 0.5rem; font-size: 0.85rem; }
 .legenda i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; }
 .avisos { display: flex; flex-direction: column; gap: 0.25rem; }
@@ -133,10 +133,10 @@ const estimadoHomologados = computed(() => (p.value ? p.value.valorHomologado + 
   gap: 0.5rem;
   align-items: center;
   padding: 0.5rem 0.75rem;
-  border-left: 4px solid #a1260d;
-  background: #fff8f5;
+  border-left: 4px solid var(--grp-alerta);
+  background: color-mix(in srgb, var(--grp-alerta) 6%, var(--grp-fundo));
   border-radius: 4px;
-  color: #1f2a24;
+  color: var(--grp-texto);
   text-decoration: none;
 }
 </style>

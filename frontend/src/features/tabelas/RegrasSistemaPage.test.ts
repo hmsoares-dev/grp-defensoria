@@ -88,4 +88,26 @@ describe('RegrasSistemaPage', () => {
       expect(JSON.parse(String(envio?.[1]?.body))).toMatchObject({ valor: '68000.5', motivo: 'Decreto de 2027' })
     })
   })
+
+  it('regra de cor: mostra o contraste com as outras cores e grava o código', async () => {
+    const cor = (codigo: string, chave: string, valor: string, par: string) => ({
+      ...regra([{ ...inicial, valor }]), codigo, nome: codigo, modulo: 'Aparência', opcoes: [], cor: { tema: 'ESCURO', chave, pares: [{ regra: par, minimo: 4.5 }] },
+    })
+    const regras = [cor('TEXTO', 'texto', '#E6EDE9', 'FUNDO'), cor('FUNDO', 'fundo', '#121A17', 'TEXTO')]
+    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) =>
+      init?.method === 'POST' ? new Response(JSON.stringify(inicial), { status: 201 }) : new Response(JSON.stringify({ podeAlterar: true, regras })))
+    await renderizar(RegrasSistemaPage)
+    await fireEvent.click(await screen.findByRole('button', { name: 'Mudar regra: TEXTO' }))
+    const campo = await screen.findByLabelText('Nova cor *')
+    await fireEvent.update(campo, '#333333')
+    expect(await screen.findByText(/Difícil de ler/)).toBeInTheDocument()
+    await fireEvent.update(campo, '#ffffff')
+    await waitFor(() => expect(screen.queryByText(/Difícil de ler/)).not.toBeInTheDocument())
+    await fireEvent.update(screen.getByLabelText(/Motivo \*/), 'Comunicação')
+    await fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
+    await waitFor(() => {
+      const envio = fetch.mock.calls.find(([, init]) => init?.method === 'POST')
+      expect(JSON.parse(String(envio?.[1]?.body)).valor).toBe('#FFFFFF')
+    })
+  })
 })
