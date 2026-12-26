@@ -56,6 +56,13 @@ As migrações ficam em `backend/src/main/resources/db/migration` e rodam sozinh
    regra do dia em que o período começa e fica guardado no atestado. As faixas de vencimento (`FaixasVencimento`) são
    quatro regras em ordem, e a faixa com o mesmo número da anterior não é usada. `tabelas.periodo_vigencia` só guarda
    e-mails para um envio que ainda não existe.
+   Exigência da fase preparatória e seção do ETP (V48) também são regras: a pendência usa a regra de hoje, e o documento
+   concluído fica com as seções exigidas no dia da conclusão. O tamanho máximo de arquivo usa
+   `RegrasDoSistema.conferirTamanho`; o limite de 60 MB do servidor continua fixo.
+   Lista para escolher na tela (V48) fica em `comum.item_lista` (enum `ListaSistema`), uma linha por período de uso ou
+   de nome. Não criar `CHECK` nem enum com os valores: quem grava chama `ListasDoSistema.exigir`, que aceita o item em uso
+   hoje, na data do fato ou já gravado no registro. Os códigos de `obras.situacao` ficam entre 10 e 49 ou 90 e 99, porque
+   a faixa diz se a obra está em andamento, paralisada ou encerrada.
 10. **Travas que o Administrador Geral libera (V42):** toda regra que recusa por situação (mês fechado, falta de ateste,
     documento com movimento...) e que não seja conta entre documentos deve usar `Liberacao.exigir(Trava.X, ...)` em vez de
     lançar `RegraNegocioException`. Para os outros perfis o efeito é o mesmo. Para o Administrador Geral, a API responde

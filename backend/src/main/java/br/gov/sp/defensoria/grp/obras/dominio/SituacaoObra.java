@@ -26,6 +26,10 @@ public class SituacaoObra extends EntidadeAuditavel {
     @Column(nullable = false)
     private short codigo;
 
+    /** Nome da situação na lista quando foi informada: uma mudança na lista não altera o histórico. */
+    @Column(nullable = false, updatable = false, length = 300)
+    private String descricao;
+
     @Column(name = "data_situacao", nullable = false)
     private LocalDate dataSituacao;
 
@@ -38,10 +42,7 @@ public class SituacaoObra extends EntidadeAuditavel {
     protected SituacaoObra() {
     }
 
-    public SituacaoObra(Obra obra, int codigo, LocalDate dataSituacao, LocalDate dataParalisacao, String motivo) {
-        if (!DominiosAudesp.SITUACAO_OBRA.containsKey(codigo)) {
-            throw new RegraNegocioException("Situação da obra inválida: " + codigo + ".");
-        }
+    public SituacaoObra(Obra obra, int codigo, String descricao, LocalDate dataSituacao, LocalDate dataParalisacao, String motivo) {
         if (dataSituacao == null) {
             throw new RegraNegocioException("Informe a data da situação.");
         }
@@ -61,6 +62,7 @@ public class SituacaoObra extends EntidadeAuditavel {
         }
         this.obra = obra;
         this.codigo = (short) codigo;
+        this.descricao = descricao;
         this.dataSituacao = dataSituacao;
         this.dataParalisacao = paralisada ? dataParalisacao : null;
         this.motivo = m;
@@ -75,7 +77,7 @@ public class SituacaoObra extends EntidadeAuditavel {
     }
 
     public String getDescricao() {
-        return DominiosAudesp.SITUACAO_OBRA.get((int) codigo);
+        return descricao;
     }
 
     public LocalDate getDataSituacao() {

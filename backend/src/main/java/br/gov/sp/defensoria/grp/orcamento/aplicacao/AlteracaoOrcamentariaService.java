@@ -6,6 +6,8 @@ import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
 import br.gov.sp.defensoria.grp.comum.TravaDeSaldo;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestora;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestoraRepository;
+import br.gov.sp.defensoria.grp.comum.regras.RegraSistema;
+import br.gov.sp.defensoria.grp.comum.regras.RegrasDoSistema;
 import br.gov.sp.defensoria.grp.orcamento.ExecucaoDaDespesa;
 import br.gov.sp.defensoria.grp.orcamento.aplicacao.SaldoDotacoesService.Valores;
 import br.gov.sp.defensoria.grp.orcamento.dominio.AlteracaoOrcamentaria;
@@ -23,6 +25,7 @@ import br.gov.sp.defensoria.grp.receita.ReceitaParaOrcamento.Fonte;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -46,13 +49,15 @@ public class AlteracaoOrcamentariaService {
     private final TravaDeSaldo trava;
     private final ExecucaoDaDespesa execucao;
     private final AuditorAware<String> auditor;
+    private final RegrasDoSistema regras;
     private final Clock relogio = Clock.systemDefaultZone();
 
     public AlteracaoOrcamentariaService(LoaRepository loas, AlteracaoOrcamentariaRepository alteracoes,
                                         DotacaoInicialRepository dotacoes, ClassificacaoDespesaRepository classificacoes,
                                         UnidadeGestoraRepository unidades, ReceitaParaOrcamento receita,
                                         SaldoDotacoesService saldos, TravaDeSaldo trava, ExecucaoDaDespesa execucao,
-                                        AuditorAware<String> auditor) {
+                                        AuditorAware<String> auditor, RegrasDoSistema regras) {
+        this.regras = regras;
         this.loas = loas;
         this.alteracoes = alteracoes;
         this.dotacoes = dotacoes;
@@ -221,14 +226,16 @@ public class AlteracaoOrcamentariaService {
 
     /**
      * O dinheiro de uma fonte só pode voltar para a mesma fonte (o vínculo do recurso acompanha a despesa). Trocar
-     * exige uma norma que autorize: quem efetiva confirma e explica, e a explicação fica na alteração.
+     * exige uma norma que autorize: quem efetiva confirma e explica, e a explicação fica na alteração. O Administrador
+     * pode bloquear a troca em Tabelas.
      */
     private void conferirFontes(AlteracaoOrcamentaria a, String justificativaFontes) {
         Map<Long, BigDecimal> diferenca = a.diferencaPorFonte();
         if (diferenca.isEmpty()) {
             return;
         }
-        if (justificativaFontes != null) {
+        boolean aceita = RegraSistema.ACEITA.equals(regras.valor(RegraSistema.ORCAMENTO_TROCA_DE_FONTE, LocalDate.now(relogio)));
+        if (aceita && justificativaFontes != null) {
             a.justificarFontes(justificativaFontes);
             return;
         }
@@ -238,6 +245,10 @@ public class AlteracaoOrcamentariaService {
                 .map(f -> "a fonte " + codigos.getOrDefault(f.getKey(), "?") + (f.getValue().signum() < 0 ? " perde " : " ganha ")
                         + AlteracaoOrcamentaria.moeda(f.getValue().abs()))
                 .collect(Collectors.joining("; "));
+        if (!aceita) {
+            throw new RegraNegocioException("Esta alteração troca a fonte de recurso: " + detalhe + ". O valor reduzido "
+                    + "numa fonte deve ser acrescido na mesma fonte. Corrija os itens para efetivar.");
+        }
         throw new ConfirmacaoNecessariaException("Esta alteração troca a fonte de recurso: " + detalhe + ". O valor "
                 + "reduzido numa fonte deve ser acrescido na mesma fonte. Corrija os itens ou, se houver norma que "
                 + "autorize a troca, justifique para efetivar.");

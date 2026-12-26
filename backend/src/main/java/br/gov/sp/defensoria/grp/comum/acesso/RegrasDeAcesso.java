@@ -123,10 +123,11 @@ public class RegrasDeAcesso implements AuthorizationManager<RequestAuthorization
                     "/api/v1/classificacoes-despesa/**", "/api/v1/apoio-contratos/**"),
             // Tabelas do módulo de Imóveis (regionais, características...): quem usa Imóveis consulta
             regra(QUALQUER, modulo(List.of(TABELAS), List.of(IMOVEIS)), "/api/v1/apoio-imoveis/**"),
-            // Regras do sistema, calendário e retenções: todos consultam; mudar é só do Administrador (nem o acesso completo a Tabelas basta)
-            regra(GET, new Catalogo(), "/api/v1/regras-sistema", "/api/v1/dias-nao-uteis", "/api/v1/tributos-retencao"),
+            // Regras e listas do sistema, calendário e retenções: todos consultam; mudar é só do Administrador (nem o acesso completo a Tabelas basta)
+            regra(GET, new Catalogo(), "/api/v1/regras-sistema", "/api/v1/dias-nao-uteis", "/api/v1/tributos-retencao",
+                    "/api/v1/listas-sistema"),
             regra(QUALQUER, new Administrador(), "/api/v1/regras-sistema/**", "/api/v1/dias-nao-uteis/**",
-                    "/api/v1/tributos-retencao/**"),
+                    "/api/v1/tributos-retencao/**", "/api/v1/listas-sistema/**"),
             regra(QUALQUER, modulo(TABELAS), "/api/v1/tabelas/**", "/api/v1/naturezas-receita/**", "/api/v1/fontes-recurso/**",
                     "/api/v1/classificacoes-despesa/**", "/api/v1/apoio-contratos/**"),
 

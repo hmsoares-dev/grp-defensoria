@@ -6,11 +6,11 @@ import { computed, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
 import { formatarData } from '../receita/formato'
 import { moduloDaBase, useAcesso } from '../inicio/usuario'
+import { useTamanhoMaximo } from '../tabelas/regras'
 import {
   type Anexo,
   formatarTamanho,
   opcoesApoio,
-  TAMANHO_MAXIMO_ANEXO,
   useAlterarTituloAnexo,
   useAnexos,
   useDesativarAnexo,
@@ -29,6 +29,7 @@ const incluir = useIncluirAnexo(base)
 const desativar = useDesativarAnexo(base)
 const alterarTitulo = useAlterarTituloAnexo(base)
 const { editar: podeEditar, completo: podeDesativar } = useAcesso(() => moduloDaBase(base.value))
+const tamanho = useTamanhoMaximo(() => moduloDaBase(base.value))
 const mostrarInativos = ref(false)
 const visiveis = computed(() => (lista.data.value ?? []).filter((a) => mostrarInativos.value || a.ativo))
 
@@ -43,7 +44,10 @@ async function enviar() {
   if (!titulo.value.trim()) e.titulo = 'Informe o título'
   if (!tipoAnexoId.value) e.tipo = 'Informe o tipo'
   if (!arquivo.value) e.arquivo = 'Escolha o arquivo'
-  else if (arquivo.value.size > TAMANHO_MAXIMO_ANEXO) e.arquivo = 'O arquivo passa de 20 MB'
+  else {
+    const grande = tamanho.erro(arquivo.value)
+    if (grande) e.arquivo = grande
+  }
   erros.value = e
   erroGeral.value = null
   if (Object.keys(e).length) return
@@ -129,7 +133,7 @@ const colunas = colunasOrdenaveis([
         <q-file
           v-model="arquivo"
           class="col-12 col-md-3"
-          label="Arquivo * (até 20 MB)"
+          :label="`Arquivo *${tamanho.ate.value}`"
           outlined
           dense
           clearable

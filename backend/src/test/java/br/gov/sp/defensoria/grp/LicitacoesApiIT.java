@@ -349,6 +349,25 @@ class LicitacoesApiIT {
         // Ainda não sai da preparatória
         String avancar = "{\"fase\":\"DIVULGACAO\",\"data\":\"" + LocalDate.now() + "\"}";
         recusa(post("/api/v1/licitacoes/processos/" + proc + "/fase"), operador(), avancar, "Termo de Referência");
+        // Exigência em Tabelas: só avisa, não se aplica, ou muda só para outra forma de contratação
+        String trPendente = "$.pendencias[?(@.aba == 'tr')].bloqueia";
+        var consultar = get("/api/v1/licitacoes/processos/" + proc).with(consulta());
+        RegraDeTeste.com(jdbc, "LICITACAO_EXIGE_TR_LICITACAO", "AVISO", () ->
+                mvc.perform(consultar).andExpect(jsonPath(trPendente).value(false)));
+        RegraDeTeste.com(jdbc, "LICITACAO_EXIGE_TR_LICITACAO", "NAO_SE_APLICA", () ->
+                mvc.perform(consultar).andExpect(jsonPath(trPendente, hasSize(0))));
+        RegraDeTeste.com(jdbc, "LICITACAO_EXIGE_TR_DISPENSA", "NAO_SE_APLICA", () ->
+                mvc.perform(consultar).andExpect(jsonPath(trPendente).value(true)));
+        // Seção do ETP exigida além das da lei
+        String etp = "/api/v1/licitacoes/processos/" + proc + "/documentos/ETP";
+        enviar(put(etp), operador(), """
+                {"responsavel":"João","secoes":{"ETP_NECESSIDADE":"a","ETP_QUANTIDADES":"b","ETP_VALOR":"c",
+                 "ETP_PARCELAMENTO":"d","ETP_VIABILIDADE":"e"}}""").andExpect(status().isOk())
+                .andExpect(jsonPath("$.obrigatorias", hasSize(5)));
+        RegraDeTeste.com(jdbc, "LICITACAO_SECAO_ETP_MERCADO", "OBRIGATORIO", () -> {
+            recusa(post(etp + "/conclusao"), operador(), "", "V - Levantamento de mercado");
+            mvc.perform(get(etp).with(consulta())).andExpect(jsonPath("$.obrigatorias", hasItem("ETP_MERCADO")));
+        });
 
         // ETP dispensado com justificativa; TR com todas as seções
         enviar(post("/api/v1/licitacoes/processos/" + proc + "/documentos/ETP/dispensa"), operador(),
@@ -668,7 +687,7 @@ class LicitacoesApiIT {
         mvc.perform(get("/api/v1/licitacoes/dominios").with(consulta()))
                 .andExpect(jsonPath("$.tabelas.MODALIDADE[?(@.codigo == 6)].ativo", hasItem(true)))
                 .andExpect(jsonPath("$.tabelas.MODALIDADE[?(@.codigo == 8)].ativo", hasItem(false)))
-                .andExpect(jsonPath("$.secoes[?(@.chave == 'ETP_NECESSIDADE')].obrigatoria", hasItem(true)));
+                .andExpect(jsonPath("$.secoes[?(@.chave == 'ETP_NECESSIDADE')].titulo", hasSize(1)));
     }
 
     /** Master: acesso completo a todos os módulos e tarefas, menos Tabelas (área nova precisa entrar no perfil). */

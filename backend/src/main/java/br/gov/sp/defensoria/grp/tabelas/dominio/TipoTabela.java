@@ -10,8 +10,7 @@ public enum TipoTabela {
     TIPO_ASSUNTO_CONTATO("tipo de assunto de contato"),
     CATEGORIA_PARCERIA("categoria de parceria"),
     SETOR_PARCERIA("setor de parceria"),
-    EVENTO_PAGAMENTO("evento de pagamento"),
-    TIPO_DOCUMENTO_PAGAMENTO("tipo de documento de pagamento");
+    EVENTO_PAGAMENTO("evento de pagamento");
 
     private final String nome;
 

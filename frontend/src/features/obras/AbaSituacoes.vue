@@ -35,12 +35,12 @@ const incluir = useIncluirSituacao(obraId)
 const excluir = useExcluirSituacao(obraId)
 
 const encerrada = computed(() => props.obra.grupo === 'ENCERRADA')
-const opcoesSituacao = computed(() => opcoesDominio(dominios.data.value?.situacaoObra))
 
 function vazia(): NovaSituacao {
   return { codigo: null, dataSituacao: hojeIso(), dataParalisacao: null, motivo: null }
 }
 const form = reactive<NovaSituacao>(vazia())
+const opcoesSituacao = computed(() => opcoesDominio(dominios.data.value?.situacaoObra, { data: form.dataSituacao }))
 const aberto = ref(false)
 const erro = ref<string | null>(null)
 const erroExclusao = ref<string | null>(null)

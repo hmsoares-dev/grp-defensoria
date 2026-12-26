@@ -15,8 +15,6 @@ export interface ArquivoLoa {
   criadoPor: string
 }
 
-/** O PDF da LOA do Estado tem uns 16 MB; o servidor aceita até 60 MB. */
-export const TAMANHO_MAXIMO_ARQUIVO_LOA = 60 * 1024 * 1024
 
 export function urlArquivoLoa(id: number) {
   return `/api/v1/arquivos-loa/${id}/conteudo`

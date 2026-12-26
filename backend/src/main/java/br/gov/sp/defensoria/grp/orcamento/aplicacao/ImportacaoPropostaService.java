@@ -5,6 +5,8 @@ import br.gov.sp.defensoria.grp.comum.RecursoNaoEncontradoException;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestora;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestoraRepository;
+import br.gov.sp.defensoria.grp.comum.regras.RegraSistema;
+import br.gov.sp.defensoria.grp.comum.regras.RegrasDoSistema;
 import br.gov.sp.defensoria.grp.orcamento.aplicacao.ImportacaoLoaService.ClassificacaoConfirmada;
 import br.gov.sp.defensoria.grp.orcamento.aplicacao.ImportacaoLoaService.ClassificacaoLida;
 import br.gov.sp.defensoria.grp.orcamento.aplicacao.ImportacaoLoaService.FonteConfirmada;
@@ -44,11 +46,13 @@ public class ImportacaoPropostaService {
     private final UnidadeGestoraRepository unidades;
     private final ReceitaParaOrcamento receita;
     private final ConfirmacaoImportacao confirmacao;
+    private final RegrasDoSistema regras;
 
     public ImportacaoPropostaService(ArquivoPropostaRepository arquivos, PropostaOrcamentariaService propostas,
                                      PropostaOrcamentariaRepository repositorioPropostas,
                                      UnidadeGestoraRepository unidades, ReceitaParaOrcamento receita,
-                                     ConfirmacaoImportacao confirmacao) {
+                                     ConfirmacaoImportacao confirmacao, RegrasDoSistema regras) {
+        this.regras = regras;
         this.arquivos = arquivos;
         this.propostas = propostas;
         this.repositorioPropostas = repositorioPropostas;
@@ -66,6 +70,7 @@ public class ImportacaoPropostaService {
 
     public ArquivoProposta guardarArquivo(int exercicio, EtapaProposta etapa, String titulo, String nome,
                                           byte[] conteudo) {
+        regras.conferirTamanho(RegraSistema.ARQUIVO_ORCAMENTO, conteudo);
         ArquivoRecebido a = ArquivoRecebido.conferir(nome, conteudo);
         return arquivos.save(new ArquivoProposta(exercicio, etapa, titulo, a.nome(), a.tipoConteudo(), a.conteudo()));
     }
@@ -97,6 +102,7 @@ public class ImportacaoPropostaService {
 
     @Transactional(readOnly = true)
     public Previa ler(EtapaProposta etapa, byte[] conteudo, String nomeArquivo, String unidadeOrcamentaria) {
+        regras.conferirTamanho(RegraSistema.ARQUIVO_ORCAMENTO, conteudo);
         if (conteudo == null || conteudo.length == 0) {
             throw new RegraNegocioException("Escolha o arquivo.");
         }

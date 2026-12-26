@@ -8,6 +8,8 @@ import br.gov.sp.defensoria.grp.comum.UnidadeGestora;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestora.UsoModulo;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestoraRepository;
 import br.gov.sp.defensoria.grp.comum.acesso.Area;
+import br.gov.sp.defensoria.grp.comum.regras.ListaSistema;
+import br.gov.sp.defensoria.grp.comum.regras.ListasDoSistema;
 import br.gov.sp.defensoria.grp.comum.regras.RegraSistema;
 import br.gov.sp.defensoria.grp.comum.regras.RegrasDoSistema;
 import br.gov.sp.defensoria.grp.contratos.dominio.Contrato;
@@ -72,13 +74,16 @@ public class ExecucaoService {
     private final MovimentoExecucaoRepository movimentos;
     private final TributoRetencaoRepository tributos;
     private final RegrasDoSistema regras;
+    private final ListasDoSistema listas;
 
     public ExecucaoService(ContratoRepository contratos, DespesaSemContratoRepository despesas, EmpenhoRepository empenhos, NotaLancamentoRepository notas,
                            ProgramacaoDesembolsoRepository programacoes, PagamentoRepository pagamentos,
                            FornecedorRepository fornecedores, UnidadeGestoraRepository unidades,
                            OrcamentoParaContratos orcamento, TravaExecucao trava,
                            AtestesParaPagamento atestes, MovimentoExecucaoRepository movimentos,
-                           TributoRetencaoRepository tributos, RegrasDoSistema regras) {
+                           TributoRetencaoRepository tributos, RegrasDoSistema regras,
+                           ListasDoSistema listas) {
+        this.listas = listas;
         this.tributos = tributos;
         this.regras = regras;
         this.contratos = contratos;
@@ -528,6 +533,7 @@ public class ExecucaoService {
         trava.daProgramacao(programacaoId);
         ProgramacaoDesembolso p = programacao(programacaoId);
         AtesteParaPagar a = atesteDoPagamento(p, d);
+        exigirTipoDocumento(a, d, null);
         Pagamento g = new Pagamento(p, comDocumentoDo(a, d));
         exigirSaldoProgramacao(p, g, null);
         if (a != null) {
@@ -542,6 +548,7 @@ public class ExecucaoService {
         List<MovimentoExecucao> movs = movimentos.findAllByPagamentoId(id);
         exigirSemMovimento(movs, origem(g.getProgramacaoDesembolso()), "O pagamento " + g.getNumeroDocumento());
         AtesteParaPagar a = atesteDoPagamento(g.getProgramacaoDesembolso(), d);
+        exigirTipoDocumento(a, d, g.getTipoDocumento());
         g.alterar(comDocumentoDo(a, d), soma(movs, MovimentoExecucao::getValor));
         exigirSaldoProgramacao(g.getProgramacaoDesembolso(), g, id);
         if (a != null) {
@@ -636,7 +643,7 @@ public class ExecucaoService {
         }
         List<AtesteParaPagar> doDono = origem instanceof Contrato ? atestes.doContrato(origem.getId())
                 : atestes.daDespesa(origem.getId());
-        AtesteParaPagar existente = doDono.stream().filter(a -> a.tipoDocumento() == d.tipoDocumento()
+        AtesteParaPagar existente = doDono.stream().filter(a -> a.tipoDocumento().equals(d.tipoDocumento())
                 && a.numeroDocumento().equalsIgnoreCase(d.numeroDocumento().trim())).findFirst().orElse(null);
         if (existente != null && existente.atestado()) {
             throw new RegraNegocioException("A fatura " + existente.numeroDocumento() + " já foi atestada: escolha-a na lista.");
@@ -649,6 +656,14 @@ public class ExecucaoService {
         Liberacao.exigir(Trava.PAGAMENTO_SEM_ATESTE, area(origem), recusa,
                 "O documento " + documento + " não foi atestado: ninguém confirmou ainda a entrega ou o serviço. "
                         + "O pagamento fica marcado como \"sem ateste\" até a fatura ser atestada.");
+    }
+
+    /** Sem fatura, o tipo digitado precisa estar na lista (Tabelas, Listas do sistema) hoje ou na emissão. */
+    private void exigirTipoDocumento(AtesteParaPagar a, Pagamento.Dados d, String anterior) {
+        if (a == null) {
+            listas.exigir(ListaSistema.DOCUMENTO_PAGAMENTO, d.tipoDocumento(), anterior, d.dataEmissao(),
+                    "Este tipo de documento não está em uso (Tabelas, Listas do sistema).");
+        }
     }
 
     /** O documento pago é o atestado: tipo, número e emissão vêm do ateste. */

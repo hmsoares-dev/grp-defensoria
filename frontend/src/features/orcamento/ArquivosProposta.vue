@@ -6,10 +6,10 @@ import { computed, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
 import { useAcesso } from '../inicio/usuario'
 import { formatarTamanho } from '../contratos/contratos'
+import { useTamanhoMaximo } from '../tabelas/regras'
 import {
   type ArquivoLoa,
   type EtapaArquivo,
-  TAMANHO_MAXIMO_ARQUIVO_LOA,
   urlArquivoProposta,
   useArquivosProposta,
   useExcluirArquivoProposta,
@@ -26,6 +26,7 @@ const guardar = useGuardarArquivoProposta()
 const excluir = useExcluirArquivoProposta()
 const { editar: podeAlterar, completo: podeExcluir } = useAcesso('orcamento')
 
+const tamanho = useTamanhoMaximo('orcamento')
 const titulo = ref('')
 const arquivo = ref<File | null>(null)
 const erros = ref<Record<string, string>>({})
@@ -36,7 +37,10 @@ async function enviar() {
   const e: Record<string, string> = {}
   if (!titulo.value.trim()) e.titulo = 'Informe o título'
   if (!arquivo.value) e.arquivo = 'Escolha o arquivo'
-  else if (arquivo.value.size > TAMANHO_MAXIMO_ARQUIVO_LOA) e.arquivo = 'O arquivo passa de 60 MB'
+  else {
+    const grande = tamanho.erro(arquivo.value)
+    if (grande) e.arquivo = grande
+  }
   erros.value = e
   erroGeral.value = null
   aviso.value = null
@@ -95,7 +99,7 @@ const colunas = colunasOrdenaveis([
         <q-file
           v-model="arquivo"
           class="col-12 col-md-5"
-          label="Arquivo * (até 60 MB)"
+          :label="`Arquivo *${tamanho.ate.value}`"
           outlined
           dense
           clearable

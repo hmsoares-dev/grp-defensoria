@@ -7,6 +7,7 @@ import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
 import { moduloDaBase, useAcesso, useAdministradorGeral } from '../inicio/usuario'
 import { formatarData, formatarMoeda, hojeIso } from '../receita/formato'
 import { useTributosRetencao, vigenciaEm } from '../tabelas/tributos'
+import { useTiposDocumento } from '../tabelas/listas'
 import { formatarCompetencia } from './fiscalizacao'
 import MovimentosDocumento from './MovimentosDocumento.vue'
 import {
@@ -17,7 +18,6 @@ import {
   lerNumeroOuNulo,
   type Pagamento,
   textoValor,
-  TIPOS_DOCUMENTO_PAGAMENTO,
   useExcluirExecucao,
   useSalvarExecucao,
   valorOriginal,
@@ -58,8 +58,8 @@ const opcoesPd = computed(() =>
   props.execucao.programacoes.filter((p) => p.valor > p.pago).map((p) => ({ value: p.id, label: `${p.numeroFormatado} (${p.empenho}) · saldo ${formatarMoeda(p.valor - p.pago)}` })),
 )
 
-const opcoesTipo = Object.entries(TIPOS_DOCUMENTO_PAGAMENTO).map(([value, label]) => ({ value, label }))
-const nomeFatura = (f: FaturaParaPagar) => `${TIPOS_DOCUMENTO_PAGAMENTO[f.tipoDocumento]} ${f.numeroDocumento}`
+const tipos = useTiposDocumento()
+const nomeFatura = (f: FaturaParaPagar) => `${tipos.nome(f.tipoDocumento, f.dataEmissao)} ${f.numeroDocumento}`
 /** Saldo da fatura sem contar o pagamento que está sendo alterado. */
 const saldoFatura = (f: FaturaParaPagar) =>
   Math.round((f.saldo + (editando.value?.atesteId === f.atesteId ? editando.value.valorPago : 0)) * 100) / 100
@@ -174,7 +174,7 @@ async function enviar() {
 
 function confirmarExclusao(g: Pagamento) {
   $q.dialog({
-    title: `Excluir o pagamento de ${TIPOS_DOCUMENTO_PAGAMENTO[g.tipoDocumento].toLowerCase()} ${g.numeroDocumento}?`,
+    title: `Excluir o pagamento de ${tipos.nome(g.tipoDocumento, g.dataEmissao).toLowerCase()} ${g.numeroDocumento}?`,
     message: 'O valor volta ao saldo da programação de desembolso.',
     cancel: { label: 'Cancelar', outline: true, color: 'primary' },
     ok: { label: 'Excluir', unelevated: true, color: 'negative' },
@@ -210,7 +210,7 @@ const colunas = colunasOrdenaveis([
       <template #body="{ row: g }: { row: Pagamento }">
         <q-tr>
           <q-td>
-            {{ TIPOS_DOCUMENTO_PAGAMENTO[g.tipoDocumento] }} <span class="codigo">{{ g.numeroDocumento }}</span>
+            {{ tipos.nome(g.tipoDocumento, g.dataEmissao) }} <span class="codigo">{{ g.numeroDocumento }}</span>
             <div class="texto-secundario">
               <template v-if="g.parcela">Parcela {{ g.parcela }}/{{ g.totalParcelas }}</template>
               <template v-if="g.recolhePrevidencia"> · recolhe INSS</template>
@@ -262,7 +262,7 @@ const colunas = colunasOrdenaveis([
                 @update:model-value="mudarSemAteste"
               />
               <div v-if="pagarSemAteste" class="row q-col-gutter-md">
-                <q-select v-model="form.tipoDocumento" class="col-6" label="Documento *" outlined dense emit-value map-options :options="opcoesTipo" />
+                <q-select v-model="form.tipoDocumento" class="col-6" label="Documento *" outlined dense emit-value map-options :options="tipos.opcoes(form.tipoDocumento, form.dataEmissao)" />
                 <q-input v-model="form.numeroDocumento" class="col-6" label="Número *" outlined dense maxlength="30" :error="!!erros.numeroDocumento" :error-message="erros.numeroDocumento" />
               </div>
               <p v-else-if="faturaDaNota && fatura" class="q-mb-none">Fatura atestada: <strong>{{ nomeFatura(fatura) }}</strong> (da nota de lançamento)</p>

@@ -285,6 +285,12 @@ rotas.push(
   { path: '/tabelas/dias-sem-expediente', component: () => import('./features/tabelas/DiasSemExpedientePage.vue') },
   { path: '/tabelas/retencao-impostos', component: () => import('./features/tabelas/RetencaoImpostosPage.vue') },
   { path: '/tabelas/regras-sistema', component: () => import('./features/tabelas/RegrasSistemaPage.vue') },
+  { path: '/tabelas/listas-sistema', component: () => import('./features/tabelas/ListasSistemaPage.vue') },
+  {
+    path: '/tabelas/tipos-documento-pagamento',
+    component: () => import('./features/tabelas/ListasSistemaPage.vue'),
+    props: { lista: 'DOCUMENTO_PAGAMENTO' },
+  },
   { path: '/tabelas/assinatura-ar', component: () => import('./features/tabelas/AssinantesArPage.vue') },
   { path: '/tabelas/substituicao-ar', component: () => import('./features/tabelas/SubstituicoesArPage.vue') },
   ...(Object.entries(TIPOS_TABELA) as [TipoTabela, (typeof TIPOS_TABELA)[TipoTabela]][]).map(([tipo, c]) => ({

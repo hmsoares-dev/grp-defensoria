@@ -5,6 +5,8 @@ import br.gov.sp.defensoria.grp.comum.RecursoNaoEncontradoException;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestora;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestoraRepository;
+import br.gov.sp.defensoria.grp.comum.regras.RegraSistema;
+import br.gov.sp.defensoria.grp.comum.regras.RegrasDoSistema;
 import br.gov.sp.defensoria.grp.orcamento.aplicacao.LeitorLoaPdf.GrupoDespesa;
 import br.gov.sp.defensoria.grp.orcamento.aplicacao.LeitorLoaPdf.Linha;
 import br.gov.sp.defensoria.grp.orcamento.dominio.ArquivoLoa;
@@ -48,11 +50,13 @@ public class ImportacaoLoaService {
     private final UnidadeGestoraRepository unidades;
     private final ReceitaParaOrcamento receita;
     private final ConfirmacaoImportacao confirmacao;
+    private final RegrasDoSistema regras;
 
     public ImportacaoLoaService(LoaRepository loas, ArquivoLoaRepository arquivos,
                                 ClassificacaoDespesaRepository classificacoes, DotacaoInicialRepository dotacoes,
                                 UnidadeGestoraRepository unidades, ReceitaParaOrcamento receita,
-                                ConfirmacaoImportacao confirmacao) {
+                                ConfirmacaoImportacao confirmacao, RegrasDoSistema regras) {
+        this.regras = regras;
         this.confirmacao = confirmacao;
         this.loas = loas;
         this.arquivos = arquivos;
@@ -70,6 +74,7 @@ public class ImportacaoLoaService {
     }
 
     public ArquivoLoa guardarArquivo(int exercicio, String titulo, String nome, byte[] conteudo) {
+        regras.conferirTamanho(RegraSistema.ARQUIVO_ORCAMENTO, conteudo);
         ArquivoRecebido a = ArquivoRecebido.conferir(nome, conteudo);
         return arquivos.save(new ArquivoLoa(loa(exercicio), titulo, a.nome(), a.tipoConteudo(), a.conteudo()));
     }
@@ -115,6 +120,7 @@ public class ImportacaoLoaService {
 
     @Transactional(readOnly = true)
     public Previa ler(byte[] pdf, String unidadeOrcamentaria) {
+        regras.conferirTamanho(RegraSistema.ARQUIVO_ORCAMENTO, pdf);
         String uo = unidadeOrcamentaria == null || unidadeOrcamentaria.isBlank() ? "42001" : unidadeOrcamentaria.trim();
         if (!uo.matches("\\d{5}")) {
             throw new RegraNegocioException("Código da unidade orçamentária inválido. Use 5 números (ex.: 42001).");

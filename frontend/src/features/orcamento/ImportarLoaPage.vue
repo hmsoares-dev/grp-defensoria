@@ -5,13 +5,13 @@ import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ErroApi } from '../../api/cliente'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
+import { useTamanhoMaximo } from '../tabelas/regras'
 import { opcoes, useFontes, useUnidadesGestoras } from '../receita/arrecadacao'
 import { formatarData, formatarMoeda, lerValor } from '../receita/formato'
 import {
   type ClassificacaoLida,
   type PreviaImportacao,
   type ResultadoImportacao,
-  TAMANHO_MAXIMO_ARQUIVO_LOA,
   useGravarImportacao,
   useGuardarArquivoLoa,
   useLerLoa,
@@ -30,6 +30,7 @@ const opcoesUg = computed(() => opcoes(unidades.data.value, (u) => u.nome))
 const arquivo = ref<File | null>(null)
 const unidadeOrcamentaria = ref('42001')
 const erroLeitura = ref<string | null>(null)
+const tamanho = useTamanhoMaximo('orcamento')
 
 // ---------- Passo 2: conferir e corrigir ----------
 const previa = ref<PreviaImportacao | null>(null)
@@ -61,10 +62,8 @@ async function lerArquivo() {
     erroLeitura.value = 'Escolha o arquivo PDF da LOA.'
     return
   }
-  if (arquivo.value.size > TAMANHO_MAXIMO_ARQUIVO_LOA) {
-    erroLeitura.value = 'O arquivo passa de 60 MB.'
-    return
-  }
+  erroLeitura.value = tamanho.erro(arquivo.value)
+  if (erroLeitura.value) return
   try {
     const p = await ler.mutateAsync({ arquivo: arquivo.value, unidadeOrcamentaria: unidadeOrcamentaria.value.trim() })
     previa.value = p

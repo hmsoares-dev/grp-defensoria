@@ -1,6 +1,8 @@
 package br.gov.sp.defensoria.grp.obras.api;
 
 import br.gov.sp.defensoria.grp.comum.Versao;
+import br.gov.sp.defensoria.grp.comum.regras.ListaSistema;
+import br.gov.sp.defensoria.grp.comum.regras.ListasDoSistema;
 import br.gov.sp.defensoria.grp.contratos.ContratosParaObras.Contrato;
 import br.gov.sp.defensoria.grp.contratos.ContratosParaObras.Pessoa;
 import br.gov.sp.defensoria.grp.obras.aplicacao.AudespService;
@@ -10,7 +12,6 @@ import br.gov.sp.defensoria.grp.obras.aplicacao.ObrasService.GrupoSituacao;
 import br.gov.sp.defensoria.grp.obras.aplicacao.ObrasService.ObraComContrato;
 import br.gov.sp.defensoria.grp.obras.aplicacao.PlanilhaService;
 import br.gov.sp.defensoria.grp.obras.dominio.DocumentoAudesp;
-import br.gov.sp.defensoria.grp.obras.dominio.DominiosAudesp;
 import br.gov.sp.defensoria.grp.obras.dominio.EnvioAudesp;
 import br.gov.sp.defensoria.grp.obras.dominio.ItemPlanilha;
 import br.gov.sp.defensoria.grp.obras.dominio.Obra;
@@ -27,6 +28,7 @@ import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -55,8 +57,11 @@ class ObraController {
     private final ObrasService obras;
     private final AudespService audesp;
     private final PlanilhaService planilhas;
+    private final ListasDoSistema listas;
 
-    ObraController(ObrasService obras, AudespService audesp, PlanilhaService planilhas) {
+    ObraController(ObrasService obras, AudespService audesp, PlanilhaService planilhas,
+                   ListasDoSistema listas) {
+        this.listas = listas;
         this.obras = obras;
         this.audesp = audesp;
         this.planilhas = planilhas;
@@ -65,8 +70,8 @@ class ObraController {
     // ---------- DTOs ----------
 
     record Item(Integer codigo, String descricao) {
-        static Item de(Map<Integer, String> dominio, Integer codigo) {
-            return codigo == null ? null : new Item(codigo, dominio.get(codigo));
+        static Item de(Map<String, String> nomes, int codigo) {
+            return new Item(codigo, nomes.get(String.valueOf(codigo)));
         }
     }
 
@@ -100,11 +105,18 @@ class ObraController {
 
     record ObraResumoDto(Long id, String nome, Item categoria, Item tipoObraServico, ContratoDto contrato,
                          SituacaoDto situacaoAtual, GrupoSituacao grupo, String local) {
-        static ObraResumoDto de(ObraComContrato x) {
+        /** Com os nomes das listas já lidos, para não consultar a cada obra. */
+        static Function<ObraComContrato, ObraResumoDto> com(ListasDoSistema listas) {
+            Map<String, String> categorias = listas.nomes(ListaSistema.AUDESP_CATEGORIA);
+            Map<String, String> tipos = listas.nomes(ListaSistema.AUDESP_TIPO_OBRA_SERVICO);
+            return x -> de(x, categorias, tipos);
+        }
+
+        private static ObraResumoDto de(ObraComContrato x, Map<String, String> categorias, Map<String, String> tipos) {
             Obra o = x.obra();
             String local = o.getEnderecos().isEmpty() ? null : o.getEnderecos().getFirst().getDescricao();
-            return new ObraResumoDto(o.getId(), o.getNome(), Item.de(DominiosAudesp.CATEGORIA, o.getCategoria()),
-                    Item.de(DominiosAudesp.TIPO_OBRA_SERVICO, o.getTipoObraServico()), ContratoDto.de(x.contrato()),
+            return new ObraResumoDto(o.getId(), o.getNome(), Item.de(categorias, o.getCategoria()),
+                    Item.de(tipos, o.getTipoObraServico()), ContratoDto.de(x.contrato()),
                     SituacaoDto.de(x.situacaoAtual()), GrupoSituacao.de(x.situacaoAtual()), local);
         }
     }
@@ -177,18 +189,27 @@ class ObraController {
 
     // ---------- Listas de valores ----------
 
+    /** Um período de um item da lista. A tela mostra os que estão em uso e o que a obra já tinha. */
+    record DominioDto(int codigo, String descricao, LocalDate inicio, LocalDate fim) {
+    }
+
     @GetMapping("/dominios")
-    Map<String, List<DominiosAudesp.Item>> dominios() {
-        Map<String, List<DominiosAudesp.Item>> m = new LinkedHashMap<>();
-        m.put("categoria", DominiosAudesp.itens(DominiosAudesp.CATEGORIA));
-        m.put("tipoObjeto", DominiosAudesp.itens(DominiosAudesp.TIPO_OBJETO));
-        m.put("tipoContrato", DominiosAudesp.itens(DominiosAudesp.TIPO_CONTRATO));
-        m.put("regimeExecucao", DominiosAudesp.itens(DominiosAudesp.REGIME_EXECUCAO));
-        m.put("areaAtuacao", DominiosAudesp.itens(DominiosAudesp.AREA_ATUACAO));
-        m.put("tipoObraServico", DominiosAudesp.itens(DominiosAudesp.TIPO_OBRA_SERVICO));
-        m.put("situacaoObra", DominiosAudesp.itens(DominiosAudesp.SITUACAO_OBRA));
-        m.put("fonteRecurso", DominiosAudesp.itens(DominiosAudesp.FONTE_RECURSO));
+    Map<String, List<DominioDto>> dominios() {
+        Map<String, List<DominioDto>> m = new LinkedHashMap<>();
+        m.put("categoria", dominio(ListaSistema.AUDESP_CATEGORIA));
+        m.put("tipoObjeto", dominio(ListaSistema.AUDESP_TIPO_OBJETO));
+        m.put("tipoContrato", dominio(ListaSistema.AUDESP_TIPO_CONTRATO));
+        m.put("regimeExecucao", dominio(ListaSistema.AUDESP_REGIME_EXECUCAO));
+        m.put("areaAtuacao", dominio(ListaSistema.AUDESP_AREA_ATUACAO));
+        m.put("tipoObraServico", dominio(ListaSistema.AUDESP_TIPO_OBRA_SERVICO));
+        m.put("situacaoObra", dominio(ListaSistema.AUDESP_SITUACAO_OBRA));
+        m.put("fonteRecurso", dominio(ListaSistema.AUDESP_FONTE_RECURSO));
         return m;
+    }
+
+    private List<DominioDto> dominio(ListaSistema lista) {
+        return listas.periodos(lista).stream().map(i -> new DominioDto(Integer.parseInt(i.getCodigo()),
+                i.getDescricao(), i.getInicio(), i.getFim())).toList();
     }
 
     // ---------- Obras ----------
@@ -197,7 +218,7 @@ class ObraController {
     List<ObraResumoDto> pesquisar(@RequestParam(required = false) String texto,
                                   @RequestParam(required = false) GrupoSituacao situacao,
                                   @RequestParam(required = false) Long unidadeGestoraId) {
-        return obras.pesquisar(texto, situacao, unidadeGestoraId).stream().map(ObraResumoDto::de).toList();
+        return obras.pesquisar(texto, situacao, unidadeGestoraId).stream().map(ObraResumoDto.com(listas)).toList();
     }
 
     @GetMapping("/contratos-disponiveis")

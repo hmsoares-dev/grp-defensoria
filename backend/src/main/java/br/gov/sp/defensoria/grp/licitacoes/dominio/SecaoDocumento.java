@@ -1,12 +1,15 @@
 package br.gov.sp.defensoria.grp.licitacoes.dominio;
 
+import br.gov.sp.defensoria.grp.comum.regras.RegraSistema;
 import br.gov.sp.defensoria.grp.licitacoes.dominio.Enums.TipoDocumento;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.Function;
 
 /**
  * Seções do Estudo Técnico Preliminar (art. 18, §1º, I a XIII, da Lei 14.133/2021; obrigatórias as do §2º:
- * I, IV, VI, VIII e XIII) e do Termo de Referência (art. 6º, XXIII, alíneas "a" a "j", todas obrigatórias).
+ * I, IV, VI, VIII e XIII) e do Termo de Referência (art. 6º, XXIII, alíneas "a" a "j", todas obrigatórias). O Administrador pode exigir
+ * também as outras do ETP (Tabelas, Regras do sistema).
  */
 public enum SecaoDocumento {
     ETP_NECESSIDADE(TipoDocumento.ETP, "I", "Descrição da necessidade da contratação", true,
@@ -80,8 +83,9 @@ public enum SecaoDocumento {
         return titulo;
     }
 
-    public boolean obrigatoria() {
-        return obrigatoria;
+    /** As que a lei exige valem sempre; as outras do ETP, conforme a regra do Administrador (Tabelas). */
+    public boolean obrigatoria(Function<RegraSistema, String> regras) {
+        return obrigatoria || RegraSistema.OBRIGATORIO.equals(regras.apply(RegraSistema.valueOf("LICITACAO_SECAO_" + name())));
     }
 
     public String ajuda() {

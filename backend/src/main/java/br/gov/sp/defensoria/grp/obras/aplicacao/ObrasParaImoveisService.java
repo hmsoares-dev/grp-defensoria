@@ -1,7 +1,6 @@
 package br.gov.sp.defensoria.grp.obras.aplicacao;
 
 import br.gov.sp.defensoria.grp.obras.ObrasParaImoveis;
-import br.gov.sp.defensoria.grp.obras.dominio.DominiosAudesp;
 import java.sql.Date;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -22,6 +21,8 @@ class ObrasParaImoveisService implements ObrasParaImoveis {
             SELECT o.id, o.nome, o.contrato_id, o.data_inicio_obra,
                    (SELECT s.codigo FROM obras.situacao s WHERE s.obra_id = o.id
                      ORDER BY s.data_situacao DESC, s.id DESC LIMIT 1) AS situacao,
+                   (SELECT s.descricao FROM obras.situacao s WHERE s.obra_id = o.id
+                     ORDER BY s.data_situacao DESC, s.id DESC LIMIT 1) AS situacao_nome,
                    (SELECT r.data_recebimento FROM obras.recebimento r WHERE r.obra_id = o.id AND r.tipo = 'DEFINITIVO'
                      ORDER BY r.data_recebimento DESC LIMIT 1) AS definitivo
               FROM obras.obra o
@@ -58,7 +59,7 @@ class ObrasParaImoveisService implements ObrasParaImoveis {
         int s = rs.getInt("situacao");
         Integer situacao = rs.wasNull() ? null : s;
         return new Obra(rs.getLong("id"), rs.getString("nome"), rs.getLong("contrato_id"), situacao,
-                situacao == null ? null : DominiosAudesp.SITUACAO_OBRA.get(situacao), data(rs, "data_inicio_obra"),
+                rs.getString("situacao_nome"), data(rs, "data_inicio_obra"),
                 data(rs, "definitivo"));
     }
 

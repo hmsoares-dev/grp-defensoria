@@ -2,6 +2,8 @@ package br.gov.sp.defensoria.grp.obras.aplicacao;
 
 import br.gov.sp.defensoria.grp.comum.RecursoNaoEncontradoException;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
+import br.gov.sp.defensoria.grp.comum.regras.ListaSistema;
+import br.gov.sp.defensoria.grp.comum.regras.ListasDoSistema;
 import br.gov.sp.defensoria.grp.contratos.ContratosParaObras;
 import br.gov.sp.defensoria.grp.contratos.ContratosParaObras.Contrato;
 import br.gov.sp.defensoria.grp.obras.dominio.DominiosAudesp;
@@ -35,13 +37,8 @@ public class ObrasService {
                 return SEM_SITUACAO;
             }
             int c = s.getCodigo();
-            if (c == 10) {
-                return EM_EXECUCAO;
-            }
-            if (c == 20) {
-                return ATRASADA;
-            }
-            return DominiosAudesp.paralisada(c) ? PARALISADA : ENCERRADA;
+            return DominiosAudesp.encerrada(c) ? ENCERRADA : DominiosAudesp.paralisada(c) ? PARALISADA
+                    : DominiosAudesp.atrasada(c) ? ATRASADA : EM_EXECUCAO;
         }
     }
 
@@ -53,9 +50,11 @@ public class ObrasService {
     private final SituacaoObraRepository situacoes;
     private final EnvioAudespRepository envios;
     private final ContratosParaObras contratos;
+    private final ListasDoSistema listas;
 
     ObrasService(ObraRepository obras, SituacaoObraRepository situacoes, EnvioAudespRepository envios,
-                 ContratosParaObras contratos) {
+                 ContratosParaObras contratos, ListasDoSistema listas) {
+        this.listas = listas;
         this.obras = obras;
         this.situacoes = situacoes;
         this.envios = envios;
@@ -129,13 +128,41 @@ public class ObrasService {
         if (obras.existsByContratoId(contratoId)) {
             throw new RegraNegocioException("Este contrato já tem uma obra cadastrada.");
         }
+        conferirListas(dados, null);
         return obras.save(new Obra(contratoId, dados));
     }
 
     public Obra alterar(Long id, Obra.Dados dados) {
         Obra o = obra(id);
+        conferirListas(dados, o);
         o.alterar(dados);
         return o;
+    }
+
+    /** Os códigos do Audesp precisam estar em uso hoje (Tabelas, Listas do sistema); o que a obra já tinha continua. */
+    private void conferirListas(Obra.Dados d, Obra o) {
+        conferir(ListaSistema.AUDESP_CATEGORIA, d.categoria(), o == null ? null : o.getCategoria(),
+                "Escolha se é obra ou serviço de engenharia.");
+        conferir(ListaSistema.AUDESP_TIPO_OBJETO, d.tipoObjeto(), o == null ? null : o.getTipoObjeto(),
+                "Tipo de objeto do contrato inválido.");
+        conferir(ListaSistema.AUDESP_TIPO_CONTRATO, d.tipoContrato(), o == null ? null : o.getTipoContrato(),
+                "Tipo de contrato inválido.");
+        conferir(ListaSistema.AUDESP_TIPO_OBRA_SERVICO, d.tipoObraServico(), o == null ? null : o.getTipoObraServico(),
+                "Escolha o tipo de obra ou serviço de engenharia.");
+        conferir(ListaSistema.AUDESP_REGIME_EXECUCAO, d.regimeExecucao(), o == null ? null : o.getRegimeExecucao(),
+                "Escolha o regime de execução.");
+        if (d.areaAtuacao() != null) {
+            conferir(ListaSistema.AUDESP_AREA_ATUACAO, d.areaAtuacao(), o == null ? null : o.getAreaAtuacao(),
+                    "Área de atuação inválida.");
+        }
+        if (d.fonteRecursoAudesp() != null) {
+            conferir(ListaSistema.AUDESP_FONTE_RECURSO, d.fonteRecursoAudesp(), o == null ? null : o.getFonteRecursoAudesp(),
+                    "Fonte de recursos do Audesp inválida.");
+        }
+    }
+
+    private void conferir(ListaSistema lista, Integer codigo, Integer anterior, String recusa) {
+        listas.exigir(lista, codigo, anterior, null, recusa);
     }
 
     public void excluir(Long id) {
@@ -165,7 +192,9 @@ public class ObrasService {
                 throw new RegraNegocioException("A obra já está encerrada. Para corrigir, exclua a situação de encerramento.");
             }
         }
-        return situacoes.save(new SituacaoObra(o, codigo, data, dataParalisacao, motivo));
+        String nome = listas.exigir(ListaSistema.AUDESP_SITUACAO_OBRA, codigo, null, data,
+                "Situação da obra inválida: " + codigo + ".");
+        return situacoes.save(new SituacaoObra(o, codigo, nome, data, dataParalisacao, motivo));
     }
 
     public void excluirSituacao(Long obraId, Long situacaoId) {

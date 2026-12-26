@@ -5,6 +5,7 @@ import { ErroApi } from '../../api/cliente'
 import { ARQUIVOS_ACEITOS, DICA_ARQUIVOS, ERRO_TIPO_ARQUIVO } from '../../componentes/arquivos'
 import { useAcesso, useAdministradorGeral } from '../inicio/usuario'
 import { formatarData } from '../receita/formato'
+import { useTamanhoMaximo } from '../tabelas/regras'
 import { opcoesPncp, type Processo, useAcaoProcesso, useArquivos, useDominios, useEnviarArquivo, useExcluirDoPncp } from './licitacoes'
 
 /** Edital, aviso, atas, termo de homologação etc. Os do tipo do PNCP vão junto na publicação. */
@@ -18,6 +19,7 @@ const acao = useAcaoProcesso(id)
 const excluirDoPncp = useExcluirDoPncp(() => `/licitacoes/processos/${id.value}`)
 const pode = useAcesso('licitacoes')
 const geral = useAdministradorGeral()
+const limite = useTamanhoMaximo('licitacoes')
 
 const arquivo = ref<File | null>(null)
 const titulo = ref('')
@@ -30,6 +32,8 @@ async function incluir() {
     erro.value = 'Escolha o arquivo e o tipo de documento.'
     return
   }
+  erro.value = limite.erro(arquivo.value)
+  if (erro.value) return
   try {
     await enviar.mutateAsync({ titulo: titulo.value || arquivo.value.name, tipoDocumento: tipo.value, arquivo: arquivo.value })
     arquivo.value = null
@@ -73,7 +77,7 @@ function tamanho(bytes: number) {
   <div class="q-gutter-y-md">
     <div v-if="pode.editar.value" class="envio bg-creme">
       <div class="row q-col-gutter-sm items-start">
-        <q-file v-model="arquivo" class="col-12 col-md-4" label="Arquivo (até 30 MB)" outlined dense :accept="ARQUIVOS_ACEITOS" :hint="DICA_ARQUIVOS" @rejected="erro = ERRO_TIPO_ARQUIVO">
+        <q-file v-model="arquivo" class="col-12 col-md-4" :label="`Arquivo${limite.ate.value}`" outlined dense :accept="ARQUIVOS_ACEITOS" :hint="DICA_ARQUIVOS" @rejected="erro = ERRO_TIPO_ARQUIVO">
           <template #prepend><q-icon name="sym_r_attach_file" /></template>
         </q-file>
         <q-select

@@ -2,6 +2,7 @@ package br.gov.sp.defensoria.grp.licitacoes.api;
 
 import br.gov.sp.defensoria.grp.comum.Versao;
 import br.gov.sp.defensoria.grp.comum.api.ArquivoGuardado;
+import br.gov.sp.defensoria.grp.comum.regras.RegraSistema;
 import br.gov.sp.defensoria.grp.contratos.ContratosParaLicitacoes;
 import br.gov.sp.defensoria.grp.contratos.ContratosParaLicitacoes.Instrumento;
 import br.gov.sp.defensoria.grp.contratos.ContratosParaObras.Pessoa;
@@ -36,6 +37,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Function;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -104,10 +106,12 @@ class ProcessoController {
 
     record DocumentoDto(Long id, TipoDocumento tipo, SituacaoDocumento situacao, String responsavel,
                         String justificativaDispensa, Instant concluidoEm, String concluidoPor,
-                        Map<SecaoDocumento, String> secoes, List<SecaoDocumento> faltando, Versao versao) {
-        static DocumentoDto de(DocumentoPlanejamento d) {
+                        Map<SecaoDocumento, String> secoes, List<SecaoDocumento> obrigatorias, List<SecaoDocumento> faltando,
+                        Versao versao) {
+        static DocumentoDto de(DocumentoPlanejamento d, Function<RegraSistema, String> regras) {
             return new DocumentoDto(d.getId(), d.getTipo(), d.getSituacao(), d.getResponsavel(), d.getJustificativaDispensa(),
-                    d.getConcluidoEm(), d.getConcluidoPor(), Map.copyOf(d.getSecoes()), d.faltando(), Versao.de(d));
+                    d.getConcluidoEm(), d.getConcluidoPor(), Map.copyOf(d.getSecoes()), d.obrigatorias(regras),
+                    d.faltando(regras), Versao.de(d));
         }
     }
 
@@ -298,29 +302,33 @@ class ProcessoController {
 
     // ---------- ETP e TR ----------
 
+    private DocumentoDto dto(DocumentoPlanejamento d) {
+        return DocumentoDto.de(d, servico.regrasDoDocumento(d));
+    }
+
     @GetMapping("/{id}/documentos/{tipo}")
     DocumentoDto documento(@PathVariable Long id, @PathVariable TipoDocumento tipo) {
-        return DocumentoDto.de(servico.documento(id, tipo));
+        return dto(servico.documento(id, tipo));
     }
 
     @PutMapping("/{id}/documentos/{tipo}")
     DocumentoDto salvarDocumento(@PathVariable Long id, @PathVariable TipoDocumento tipo, @RequestBody DocumentoRequest r) {
-        return DocumentoDto.de(servico.salvarDocumento(id, tipo, r.responsavel(), r.secoes()));
+        return dto(servico.salvarDocumento(id, tipo, r.responsavel(), r.secoes()));
     }
 
     @PostMapping("/{id}/documentos/{tipo}/conclusao")
     DocumentoDto concluir(@PathVariable Long id, @PathVariable TipoDocumento tipo) {
-        return DocumentoDto.de(servico.concluirDocumento(id, tipo));
+        return dto(servico.concluirDocumento(id, tipo));
     }
 
     @PostMapping("/{id}/documentos/{tipo}/dispensa")
     DocumentoDto dispensar(@PathVariable Long id, @PathVariable TipoDocumento tipo, @RequestBody JustificativaRequest r) {
-        return DocumentoDto.de(servico.dispensarDocumento(id, tipo, r.justificativa()));
+        return dto(servico.dispensarDocumento(id, tipo, r.justificativa()));
     }
 
     @PostMapping("/{id}/documentos/{tipo}/reabertura")
     DocumentoDto reabrirDocumento(@PathVariable Long id, @PathVariable TipoDocumento tipo) {
-        return DocumentoDto.de(servico.reabrirDocumento(id, tipo));
+        return dto(servico.reabrirDocumento(id, tipo));
     }
 
     // ---------- Fases ----------

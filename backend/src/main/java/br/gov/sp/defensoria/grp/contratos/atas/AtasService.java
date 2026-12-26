@@ -6,6 +6,7 @@ import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
 import br.gov.sp.defensoria.grp.comum.TravaDeSaldo;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestora;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestoraRepository;
+import br.gov.sp.defensoria.grp.comum.regras.RegraSistema;
 import br.gov.sp.defensoria.grp.comum.regras.RegrasDoSistema;
 import br.gov.sp.defensoria.grp.contratos.aplicacao.ContratosService;
 import br.gov.sp.defensoria.grp.contratos.dominio.Anexo;
@@ -347,9 +348,7 @@ class AtasService {
 
     Anexo incluirAnexo(Long ataId, String titulo, Long tipoAnexoId, String nomeArquivo, byte[] conteudo) {
         ata(ataId);
-        if (conteudo != null && conteudo.length > ContratosService.TAMANHO_MAXIMO_ANEXO) {
-            throw new RegraNegocioException("O arquivo passa de 20 MB.");
-        }
+        regras.conferirTamanho(RegraSistema.ARQUIVO_ATAS, conteudo);
         ArquivoRecebido a = ArquivoRecebido.conferir(nomeArquivo, conteudo);
         return anexos.save(Anexo.daAta(ataId, titulo, itemApoio(tipoAnexoId), a.nome(), a.tipoConteudo(), a.conteudo()));
     }

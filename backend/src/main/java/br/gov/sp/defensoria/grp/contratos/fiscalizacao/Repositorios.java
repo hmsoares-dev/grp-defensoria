@@ -26,10 +26,10 @@ interface AtesteRepository extends JpaRepository<Ateste, Long> {
     List<Ateste> findAllByDespesaIdOrderByCompetenciaDescIdDesc(Long despesaId);
 
     boolean existsByDespesaIdAndTipoDocumentoAndNumeroDocumentoAndIdNot(Long despesaId,
-            br.gov.sp.defensoria.grp.contratos.dominio.TipoDocumentoPagamento tipo, String numero, Long id);
+            String tipo, String numero, Long id);
 
     boolean existsByContratoIdAndTipoDocumentoAndNumeroDocumentoAndIdNot(Long contratoId,
-            br.gov.sp.defensoria.grp.contratos.dominio.TipoDocumentoPagamento tipo, String numero, Long id);
+            String tipo, String numero, Long id);
 
     @Query("select count(a) > 0 from Ateste a join a.resultados r where r.indicador.id = :indicadorId")
     boolean existsResultadoDoIndicador(Long indicadorId);

@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, type MaybeRefOrGetter, toValue } from 'vue'
 import { cabecalhos, deleteJson, ErroApi, getJson, postForm, postJson, putJson, VERSAO_NOVA } from '../../api/cliente'
+import { hojeIso } from '../receita/formato'
+import { valeEm } from '../tabelas/listas'
 
 /**
  * Módulo de Obras: cadastro da obra (ligada a um contrato), situações e arquivos JSON do Audesp (TCE-SP):
@@ -12,15 +14,21 @@ export interface ItemDominio {
   descricao: string
 }
 
+/** Um período de um item das listas do TCE-SP (Tabelas, Listas do sistema). */
+export interface PeriodoDominio extends ItemDominio {
+  inicio: string
+  fim: string | null
+}
+
 export interface Dominios {
-  categoria: ItemDominio[]
-  tipoObjeto: ItemDominio[]
-  tipoContrato: ItemDominio[]
-  regimeExecucao: ItemDominio[]
-  areaAtuacao: ItemDominio[]
-  tipoObraServico: ItemDominio[]
-  situacaoObra: ItemDominio[]
-  fonteRecurso: ItemDominio[]
+  categoria: PeriodoDominio[]
+  tipoObjeto: PeriodoDominio[]
+  tipoContrato: PeriodoDominio[]
+  regimeExecucao: PeriodoDominio[]
+  areaAtuacao: PeriodoDominio[]
+  tipoObraServico: PeriodoDominio[]
+  situacaoObra: PeriodoDominio[]
+  fonteRecurso: PeriodoDominio[]
 }
 
 export type GrupoSituacao = 'SEM_SITUACAO' | 'EM_EXECUCAO' | 'ATRASADA' | 'PARALISADA' | 'ENCERRADA'
@@ -255,7 +263,7 @@ export interface LinhaSemestral {
 // ---------- Consultas ----------
 
 export function useDominiosObras() {
-  return useQuery({ queryKey: ['obras', 'dominios'], queryFn: () => getJson<Dominios>('/obras/dominios'), staleTime: Infinity })
+  return useQuery({ queryKey: ['obras', 'dominios'], queryFn: () => getJson<Dominios>('/obras/dominios') })
 }
 
 export interface FiltrosObra {
@@ -471,8 +479,17 @@ export const ROTULOS_DOCUMENTO: Record<DocumentoAudesp, string> = {
   FARO: 'Planilha orçamentária (FARO)',
 }
 
-export function opcoesDominio(itens: ItemDominio[] | undefined, comCodigo = true) {
-  return (itens ?? []).map((i) => ({ value: i.codigo, label: comCodigo ? `${i.codigo} - ${i.descricao}` : i.descricao }))
+/**
+ * Itens em uso hoje ou na data do fato, mais o que o registro já tem. Cada item vem uma vez, com o nome da data do fato.
+ */
+export function opcoesDominio(itens: PeriodoDominio[] | undefined, { comCodigo = true, atual = null as number | null, data = null as string | null } = {}) {
+  const hoje = hojeIso()
+  const todos = itens ?? []
+  return [...new Set(todos.map((i) => i.codigo))].flatMap((codigo) => {
+    const periodos = todos.filter((i) => i.codigo === codigo)
+    const i = (data && periodos.find((p) => valeEm(p, data))) || periodos.find((p) => valeEm(p, hoje)) || (codigo === atual ? periodos[0] : null)
+    return i ? [{ value: codigo, label: comCodigo ? `${codigo} - ${i.descricao}` : i.descricao }] : []
+  })
 }
 
 // ---------- Planilha orçamentária (FARO) ----------

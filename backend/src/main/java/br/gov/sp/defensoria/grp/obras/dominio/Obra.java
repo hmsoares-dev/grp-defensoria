@@ -16,7 +16,6 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 
 /**
  * Obra ou serviço de engenharia, sempre ligado a um contrato do módulo Contratos.
@@ -167,10 +166,6 @@ public class Obra extends EntidadeAuditavel {
         return valor == null || valor.isBlank() ? null : valor.trim();
     }
 
-    private static boolean em(Map<Integer, String> dominio, Integer codigo) {
-        return codigo != null && dominio.containsKey(codigo);
-    }
-
     /** "1, 2,3" vira "1,2,3"; só números inteiros positivos, sem repetir. */
     static String normalizarItens(String itens) {
         String t = texto(itens);
@@ -189,17 +184,9 @@ public class Obra extends EntidadeAuditavel {
         String n = texto(d.nome());
         exigir(n != null, "Informe o nome da obra.");
         exigir(n.length() <= 200, "O nome da obra tem no máximo 200 caracteres.");
-        exigir(em(DominiosAudesp.CATEGORIA, d.categoria()), "Escolha se é obra ou serviço de engenharia.");
-        exigir(em(DominiosAudesp.TIPO_OBJETO, d.tipoObjeto()), "Tipo de objeto do contrato inválido.");
-        exigir(em(DominiosAudesp.TIPO_CONTRATO, d.tipoContrato()), "Tipo de contrato inválido.");
-        exigir(em(DominiosAudesp.TIPO_OBRA_SERVICO, d.tipoObraServico()), "Escolha o tipo de obra ou serviço de engenharia.");
         exigir(d.categoria() == 7 ? d.tipoObraServico() < 200 : d.tipoObraServico() >= 200,
                 d.categoria() == 7 ? "Para uma obra, escolha um tipo que começa com \"Obras\"."
                         : "Para um serviço de engenharia, escolha um tipo que começa com \"Serviços de engenharia\".");
-        exigir(em(DominiosAudesp.REGIME_EXECUCAO, d.regimeExecucao()), "Escolha o regime de execução.");
-        exigir(d.areaAtuacao() == null || em(DominiosAudesp.AREA_ATUACAO, d.areaAtuacao()), "Área de atuação inválida.");
-        exigir(d.fonteRecursoAudesp() == null || em(DominiosAudesp.FONTE_RECURSO, d.fonteRecursoAudesp()),
-                "Fonte de recursos do Audesp inválida.");
         String codContrato = texto(d.codigoContratoAudesp());
         exigir(codContrato == null || codContrato.length() <= 25, "O código do contrato no Audesp tem no máximo 25 caracteres.");
         String codEdital = texto(d.codigoEditalAudesp());

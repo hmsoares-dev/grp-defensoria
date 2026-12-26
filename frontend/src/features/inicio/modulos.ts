@@ -296,6 +296,7 @@ export const MODULOS: Record<ChaveModulo, Modulo> = {
           itemTabela('STATUS'),
           { id: 'tabelas.periodos-vigencia', para: '/tabelas/periodos-vigencia', rotulo: 'Períodos de vigência', icone: 'sym_r_notifications_active' },
           { id: 'tabelas.regras-sistema', para: '/tabelas/regras-sistema', rotulo: 'Regras do sistema', icone: 'sym_r_rule_settings' },
+          { id: 'tabelas.listas-sistema', para: '/tabelas/listas-sistema', rotulo: 'Listas do sistema', icone: 'sym_r_list_alt' },
           { id: 'tabelas.dias-sem-expediente', para: '/tabelas/dias-sem-expediente', rotulo: 'Dias sem expediente', icone: 'sym_r_event_busy' },
         ],
       },
@@ -341,7 +342,12 @@ export const MODULOS: Record<ChaveModulo, Modulo> = {
           { id: 'tabelas.substituicao-ar', para: '/tabelas/substituicao-ar', rotulo: 'AR: substituição', icone: 'sym_r_swap_horiz' },
           { id: 'tabelas.retencao-impostos', para: '/tabelas/retencao-impostos', rotulo: 'Retenção de impostos', icone: 'sym_r_percent' },
           itemTabela('EVENTO_PAGAMENTO'),
-          itemTabela('TIPO_DOCUMENTO_PAGAMENTO'),
+          {
+            id: 'tabelas.tipos-documento-pagamento',
+            para: '/tabelas/tipos-documento-pagamento',
+            rotulo: 'Tipos de documento de pagamento',
+            icone: 'sym_r_receipt_long',
+          },
         ],
       },
       {
