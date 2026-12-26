@@ -14,7 +14,7 @@ export interface TelaInicial {
 export interface Aparencia {
   /** O tema que vale para o usuário. */
   tema: NomeTema
-  /** Temas que ele pode escolher, com as cores em vigor (vazias no claro). */
+  /** Temas que ele pode escolher, com as cores em vigor. */
   temas: { codigo: NomeTema; nome: string; cores: Partial<CoresTema> }[]
 }
 

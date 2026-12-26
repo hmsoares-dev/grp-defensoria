@@ -59,7 +59,7 @@ class UsuarioAtualController {
     record TelaInicialDto(boolean personalizada, List<String> cartoes, List<String> atalhos) {
     }
 
-    /** @param cores cor em vigor hoje de cada uso (chave de PapelCor); vazio no claro, que fica no frontend */
+    /** @param cores cor em vigor hoje de cada uso (chave de PapelCor) */
     record TemaDto(TemaTela codigo, String nome, Map<String, String> cores) {
     }
 
@@ -126,8 +126,8 @@ class UsuarioAtualController {
     }
 
     private List<TemaDto> temasDisponiveis() {
-        List<RegraSistema> usadas = Arrays.stream(TemaTela.values()).filter(t -> t != TemaTela.CLARO)
-                .flatMap(t -> Stream.concat(Stream.of(t.disponibilidade()), t.cores().stream())).toList();
+        List<RegraSistema> usadas = Arrays.stream(TemaTela.values())
+                .flatMap(t -> Stream.concat(Stream.ofNullable(t.disponibilidade()), t.cores().stream())).toList();
         Map<RegraSistema, String> valores = regras.valores(usadas, LocalDate.now());
         return Arrays.stream(TemaTela.values())
                 .filter(t -> t == TemaTela.CLARO || RegraSistema.PERMITE.equals(valores.get(t.disponibilidade())))

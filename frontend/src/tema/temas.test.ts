@@ -25,7 +25,7 @@ describe('temas', () => {
   })
 
   it('abre no último tema do navegador e imprime no claro', () => {
-    aplicarTema('ESCURO', ESCURO)
+    aplicarTema('ESCURO', ESCURO, { primario: '#123C6B' })
     const guardado = localStorage.getItem('grp.tema')!
     aplicarTema()
     localStorage.setItem('grp.tema', guardado)
@@ -34,8 +34,15 @@ describe('temas', () => {
     expect(variavel('--grp-fundo')).toBe('#121A17')
     window.dispatchEvent(new Event('beforeprint'))
     expect(variavel('--grp-fundo')).toBe('#FFFFFF')
+    expect(variavel('--grp-primario')).toBe('#123C6B')
     window.dispatchEvent(new Event('afterprint'))
     expect(variavel('--grp-fundo')).toBe('#121A17')
+  })
+
+  it('usa as cores do claro definidas em Tabelas', () => {
+    aplicarTema('CLARO', { primario: '#123C6B' })
+    expect(variavel('--grp-primario')).toBe('#123C6B')
+    expect(document.body).not.toHaveClass('body--dark')
   })
 
   it('valor estragado no navegador não impede a abertura', () => {

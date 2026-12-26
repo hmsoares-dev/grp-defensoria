@@ -64,6 +64,7 @@ class TemaApiIT {
         consultar("tema.um")
                 .andExpect(jsonPath("$.aparencia.tema").value("CLARO"))
                 .andExpect(jsonPath("$.aparencia.temas[*].codigo", contains("CLARO", "ESCURO", "ALTO_CONTRASTE")))
+                .andExpect(jsonPath("$.aparencia.temas[0].cores.primario").value("#12493C"))
                 .andExpect(jsonPath("$.aparencia.temas[1].cores.fundo").value("#121A17"))
                 .andExpect(jsonPath("$.aparencia.temas[1].cores.length()").value(10));
         escolher("tema.um", "ESCURO").andExpect(status().isOk())
@@ -99,9 +100,12 @@ class TemaApiIT {
         // o fundo também é conferido contra os textos que ficam sobre ele
         mudar("TEMA_ESCURO_COR_FUNDO", "#FFFFFF", hoje).andExpect(status().isUnprocessableContent());
 
+        mudar("TEMA_CLARO_COR_PRIMARIO", "#C9D6C0", hoje).andExpect(status().isUnprocessableContent());
+        mudar("TEMA_CLARO_COR_PRIMARIO", "#123C6B", hoje).andExpect(status().isCreated());
         mudar("TEMA_ESCURO_COR_TEXTO", "#ffffff", hoje).andExpect(status().isCreated());
         mudar("TEMA_ESCURO_COR_ALERTA", "#FFB3A0", hoje.plusDays(5)).andExpect(status().isCreated());
         consultar("tema.quatro")
+                .andExpect(jsonPath("$.aparencia.temas[0].cores.primario").value("#123C6B"))
                 .andExpect(jsonPath("$.aparencia.temas[1].cores.texto").value("#FFFFFF"))
                 .andExpect(jsonPath("$.aparencia.temas[1].cores.alerta").value("#FF9C85"));
     }

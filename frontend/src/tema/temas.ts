@@ -26,7 +26,10 @@ export interface CoresTema {
 
 export type NomeTema = 'CLARO' | 'ESCURO' | 'ALTO_CONTRASTE'
 
-/** Padrão oficial. As cores dos outros temas vêm da API: são regras que o Administrador muda em Tabelas. */
+/**
+ * Padrão oficial, usado só até a API responder na primeira abertura. As cores em vigor de todos os temas vêm da API:
+ * são regras que o Administrador muda em Tabelas.
+ */
 const CLARO: CoresTema = {
   primario: '#12493C',
   textoSobrePrimario: '#FFFFFF',
@@ -152,14 +155,16 @@ function pintar(nome: NomeTema, base: CoresTema) {
 }
 
 const CHAVE = 'grp.tema'
-let escolhido: { nome: NomeTema; base: CoresTema } = { nome: 'CLARO', base: CLARO }
+/** Tema em uso e as cores em vigor do claro, que valem na impressão qualquer que seja o tema. */
+let escolhido: { nome: NomeTema; base: CoresTema; claro: CoresTema } = { nome: 'CLARO', base: CLARO, claro: CLARO }
 
 /**
  * Aplica o tema e o guarda neste navegador, para a próxima abertura já começar nele, sem piscar no claro.
  * Quem manda é a escolha guardada na API, que chega logo depois.
  */
-export function aplicarTema(nome: NomeTema = 'CLARO', coresDoTema?: Partial<CoresTema>) {
-  escolhido = { nome, base: nome === 'CLARO' ? CLARO : { ...CLARO, ...coresDoTema } }
+export function aplicarTema(nome: NomeTema = 'CLARO', coresDoTema?: Partial<CoresTema>, coresDoClaro?: Partial<CoresTema>) {
+  const base = { ...CLARO, ...coresDoTema }
+  escolhido = { nome, base, claro: nome === 'CLARO' ? base : { ...CLARO, ...coresDoClaro } }
   pintar(escolhido.nome, escolhido.base)
   try {
     localStorage.setItem(CHAVE, JSON.stringify(escolhido))
@@ -176,9 +181,9 @@ export function iniciarTema() {
   } catch {
     // valor estragado: começa no claro
   }
-  if (guardado && guardado.nome in ATRIBUTO) aplicarTema(guardado.nome, guardado.base)
+  if (guardado && guardado.nome in ATRIBUTO) aplicarTema(guardado.nome, guardado.base, guardado.claro)
   else aplicarTema()
-  window.addEventListener('beforeprint', () => pintar('CLARO', CLARO))
+  window.addEventListener('beforeprint', () => pintar('CLARO', escolhido.claro))
   window.addEventListener('afterprint', () => pintar(escolhido.nome, escolhido.base))
 }
 
