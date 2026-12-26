@@ -3,7 +3,6 @@ package br.gov.sp.defensoria.grp.comum.regras;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
-import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /** As cores iniciais dos temas respeitam o contraste que o GRP exige de quem as troca. */
@@ -11,7 +10,7 @@ class CoresDosTemasTest {
 
     @Test
     void coresIniciaisTemOContrasteMinimo() {
-        for (TemaTela tema : List.of(TemaTela.ESCURO, TemaTela.ALTO_CONTRASTE)) {
+        for (TemaTela tema : TemaTela.values()) {
             assertThat(tema.cores()).hasSize(PapelCor.values().length);
             for (RegraSistema a : tema.cores()) {
                 for (RegraSistema b : tema.cores()) {

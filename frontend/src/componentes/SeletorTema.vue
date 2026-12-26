@@ -11,9 +11,9 @@ const $q = useQuasar()
 const escolher = useEscolherTema()
 
 const DETALHES: Record<NomeTema, { icone: string; explicacao: string }> = {
-  CLARO: { icone: 'sym_r_light_mode', explicacao: 'Fundo branco, padrão da Defensoria' },
+  CLARO: { icone: 'sym_r_light_mode', explicacao: 'Padrão da Defensoria' },
   ESCURO: { icone: 'sym_r_dark_mode', explicacao: 'Fundo escuro, com menos brilho na tela' },
-  ALTO_CONTRASTE: { icone: 'sym_r_contrast', explicacao: 'Fundo preto e cores fortes, para enxergar melhor' },
+  ALTO_CONTRASTE: { icone: 'sym_r_contrast', explicacao: 'Cores fortes, para enxergar melhor' },
 }
 
 async function trocar(tema: NomeTema) {

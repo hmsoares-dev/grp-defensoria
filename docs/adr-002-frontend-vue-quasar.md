@@ -15,7 +15,7 @@ O frontend passa de React para **Vue 3 + Quasar 2**, com build **Vite** e **Type
   - Verde de interface `#5E9A33`: só ícones, bordas e destaques. Nunca em texto nem em rótulo de botão (contraste abaixo do mínimo).
   - Texto `#1F2A24`; texto e links em verde `#3E6B1F`; alerta `#A1260D`.
   - Fundo branco ou creme `#FAFFE6`, sem gradiente.
-- Temas escuro e alto contraste: cada usuário escolhe no botão Aparência, e a escolha fica em `comum.preferencia_tema`. As cores são uma proposta, ainda sem a validação da Comunicação: ficam em Tabelas > Regras do sistema > Aparência (com vigência e histórico) e chegam ao frontend em `/usuario-atual`. A API recusa cor com contraste abaixo de 4,5 (escuro) ou 7 (alto contraste) em texto.
+- Temas: cada usuário escolhe claro, escuro ou alto contraste no botão Aparência, e a escolha fica em `comum.preferencia_tema`. As cores do claro começam no padrão acima; as dos outros são uma proposta, ainda sem a validação da Comunicação. As cores dos três ficam em Tabelas > Regras do sistema > Aparência (com vigência e histórico) e chegam ao frontend em `/usuario-atual`. A API recusa cor com contraste abaixo de 4,5 (claro e escuro) ou 7 (alto contraste) em texto.
 - Cor nova em tela: usar as variáveis `--grp-*` ou as cores de marca do Quasar, nunca um código fixo. Em gráfico, ler de `cores` (`temas.ts`) dentro do `computed`, para acompanhar a troca de tema. As cores de apoio dos gráficos ficam em `temas.ts`.
 
 ## Consequências

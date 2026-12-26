@@ -5,7 +5,7 @@ import SeletorTema from './componentes/SeletorTema.vue'
 import { MODULOS, moduloDaRota, type ChaveModulo } from './features/inicio/modulos'
 import { simularPerfil } from './api/cliente'
 import { temNivel, useUsuarioAtual } from './features/inicio/usuario'
-import { aplicarTema } from './tema/temas'
+import { aplicarTema, type NomeTema } from './tema/temas'
 
 const route = useRoute()
 const usuario = useUsuarioAtual()
@@ -14,7 +14,9 @@ const usuario = useUsuarioAtual()
 watch(
   () => usuario.data.value?.aparencia,
   (a) => {
-    if (a) aplicarTema(a.tema, a.temas.find((t) => t.codigo === a.tema)?.cores)
+    if (!a) return
+    const coresDe = (tema: NomeTema) => a.temas.find((t) => t.codigo === tema)?.cores
+    aplicarTema(a.tema, coresDe(a.tema), coresDe('CLARO'))
   },
   { immediate: true },
 )

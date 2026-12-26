@@ -6,7 +6,7 @@ import java.util.Set;
 public enum PapelCor {
 
     FUNDO("fundo", "Fundo das telas", "Fundo das telas, dos cartões e dos campos."),
-    FUNDO_DESTAQUE("fundoCreme", "Fundo de destaque", "Menu lateral, avisos e áreas em destaque. No tema claro é o creme."),
+    FUNDO_DESTAQUE("fundoCreme", "Fundo de destaque", "Menu lateral, avisos e áreas em destaque."),
     TEXTO("texto", "Texto", "Texto corrido e números."),
     TEXTO_SECUNDARIO("textoSecundario", "Texto secundário", "Explicações e legendas."),
     TEXTO_VERDE("textoVerde", "Links", "Links e textos em destaque."),
@@ -43,7 +43,7 @@ public enum PapelCor {
             case TEXTO, TEXTO_SECUNDARIO, TEXTO_VERDE, PRIMARIO, ALERTA -> FUNDOS.contains(fundo) ? tema.contrasteTexto() : 0;
             case TEXTO_SOBRE_PRIMARIO -> fundo == PRIMARIO || fundo == ALERTA ? tema.contrasteTexto() : 0;
             case INTERFACE -> FUNDOS.contains(fundo) ? tema.contrasteElemento() : 0;
-            // no escuro a borda é só um traço discreto; no alto contraste ela precisa aparecer
+            // no claro e no escuro a borda é só um traço discreto; no alto contraste ela precisa aparecer
             case BORDA -> FUNDOS.contains(fundo) && tema == TemaTela.ALTO_CONTRASTE ? tema.contrasteElemento() : 0;
             case FUNDO, FUNDO_DESTAQUE -> 0;
         };
