@@ -684,6 +684,8 @@ export interface Processo {
   proximasFases: OpcaoFase[]
   historico: { id: number; fase: Fase; nome: string; inicio: string; fim: string | null; observacao: string | null; registradoPor: string }[]
   pendencias: Pendencia[]
+  /** Percentual da mediana acima do qual o preço pesquisado é marcado (regra do sistema). */
+  foraDaMedia: number
   itens: ItemProcesso[]
   criadoPor: string
   criadoEm: string

@@ -1,5 +1,7 @@
 package br.gov.sp.defensoria.grp.obras.aplicacao;
 
+import br.gov.sp.defensoria.grp.comum.regras.RegraSistema;
+import br.gov.sp.defensoria.grp.comum.regras.RegrasDoSistema;
 import br.gov.sp.defensoria.grp.contratos.ContratosParaObras.Contrato;
 import br.gov.sp.defensoria.grp.obras.aplicacao.ObrasService.GrupoSituacao;
 import br.gov.sp.defensoria.grp.obras.aplicacao.ObrasService.ObraComContrato;
@@ -25,10 +27,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class PainelObrasService {
 
-    /** Diferença (pontos percentuais) entre previsto e medido a partir da qual a obra é apontada como atrasada. */
-    static final BigDecimal DESVIO_ALERTA = BigDecimal.TEN;
-    /** Dias sem registro no diário de uma obra em execução para dar alerta. */
-    static final int DIAS_SEM_DIARIO = 7;
     private static final DateTimeFormatter DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     public record Linha(ObraComContrato obra, LocalDate dataPrevistaTermino, BigDecimal valorPlanilha,
@@ -44,9 +42,12 @@ public class PainelObrasService {
     private final DiarioService diario;
     private final RecebimentoService recebimentos;
     private final AudespService audesp;
+    private final RegrasDoSistema regras;
 
     PainelObrasService(ObrasService obras, CronogramaService cronogramas, MedicaoService medicoes,
-                       DiarioService diario, RecebimentoService recebimentos, AudespService audesp) {
+                       DiarioService diario, RecebimentoService recebimentos, AudespService audesp,
+                       RegrasDoSistema regras) {
+        this.regras = regras;
         this.obras = obras;
         this.cronogramas = cronogramas;
         this.medicoes = medicoes;
@@ -70,6 +71,8 @@ public class PainelObrasService {
         List<ObraComContrato> lista = obras.pesquisar(null, null, unidadeGestoraId);
         Map<Long, List<Recebimento>> receb = recebimentos.deObras(lista.stream().map(x -> x.obra().getId()).toList())
                 .stream().collect(Collectors.groupingBy(Recebimento::getObraId));
+        BigDecimal desvioAlerta = regras.numero(RegraSistema.OBRA_ALERTA_DESVIO, hoje);
+        int diasSemDiario = regras.inteiro(RegraSistema.OBRA_ALERTA_DIARIO, hoje);
         YearMonth mesAtual = YearMonth.from(hoje);
         List<Linha> linhas = new ArrayList<>();
         for (ObraComContrato x : lista) {
@@ -100,13 +103,13 @@ public class PainelObrasService {
             if (ativa && prov == null && termino != null && termino.isBefore(hoje)) {
                 alertas.add("Prazo de execução vencido em " + DATA.format(termino) + ".");
             }
-            if (ativa && previsto != null && medido != null && previsto.subtract(medido).compareTo(DESVIO_ALERTA) > 0) {
+            if (ativa && previsto != null && medido != null && previsto.subtract(medido).compareTo(desvioAlerta) > 0) {
                 alertas.add("Medido (" + pct(medido) + ") abaixo do previsto (" + pct(previsto) + ").");
             }
             if (ativa && prov == null && (grupo == GrupoSituacao.EM_EXECUCAO || grupo == GrupoSituacao.ATRASADA)) {
                 if (ultimoDiario == null) {
                     alertas.add("Diário de obra sem nenhum registro.");
-                } else if (ChronoUnit.DAYS.between(ultimoDiario, hoje) > DIAS_SEM_DIARIO) {
+                } else if (ChronoUnit.DAYS.between(ultimoDiario, hoje) > diasSemDiario) {
                     alertas.add("Diário de obra sem registro desde " + DATA.format(ultimoDiario) + ".");
                 }
             }

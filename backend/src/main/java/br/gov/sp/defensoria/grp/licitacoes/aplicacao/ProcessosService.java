@@ -297,9 +297,15 @@ public class ProcessosService {
      *
      * @param referencia hoje, na fase preparatória; depois, o dia em que ela terminou, para o passado não mudar
      */
-    public record LimitesPesquisa(LocalDate referencia, int minimoPrecos, Map<FonteCotacao, Integer> validadeEmMeses) {
+    public record LimitesPesquisa(LocalDate referencia, int minimoPrecos, Map<FonteCotacao, Integer> validadeEmMeses,
+                                  BigDecimal foraDaMedia) {
         public boolean antiga(Cotacao c) {
             return c.antiga(referencia, validadeEmMeses.get(c.getFonte()));
+        }
+
+        /** Se o preço passa, para mais ou para menos, do percentual da mediana que a regra aceita. */
+        public boolean destoa(BigDecimal preco, BigDecimal mediana) {
+            return preco.subtract(mediana).abs().compareTo(mediana.multiply(foraDaMedia).movePointLeft(2)) > 0;
         }
     }
 
@@ -312,7 +318,8 @@ public class ProcessosService {
         for (FonteCotacao f : FonteCotacao.values()) {
             validade.put(f, regras.inteiro(f.regraDeValidade(), referencia));
         }
-        return new LimitesPesquisa(referencia, regras.inteiro(RegraSistema.LICITACAO_MINIMO_PRECOS, referencia), validade);
+        return new LimitesPesquisa(referencia, regras.inteiro(RegraSistema.LICITACAO_MINIMO_PRECOS, referencia), validade,
+                regras.numero(RegraSistema.LICITACAO_PRECO_FORA_DA_MEDIA, referencia));
     }
 
     /** Dispensa por valor (art. 75, I e II) com estimativa acima do limite do ano: só aviso. */

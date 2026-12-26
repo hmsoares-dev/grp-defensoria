@@ -52,6 +52,10 @@ As migrações ficam em `backend/src/main/resources/db/migration` e rodam sozinh
    só evitam erro de digitação. Prazo em dias úteis usa `DiasUteis`, que lê o calendário `comum.dia_nao_util`
    (Tabelas → Dias sem expediente). Os impostos que podem ser retidos têm tabela própria (`contratos.tributo_retencao`
    e `contratos.vigencia_tributo`), com o mesmo princípio de início, fim e motivo.
+   Aviso e prazo interno (V47) segue o mesmo caminho: o aviso usa a regra de hoje; o prazo do atestado da Frota usa a
+   regra do dia em que o período começa e fica guardado no atestado. As faixas de vencimento (`FaixasVencimento`) são
+   quatro regras em ordem, e a faixa com o mesmo número da anterior não é usada. `tabelas.periodo_vigencia` só guarda
+   e-mails para um envio que ainda não existe.
 10. **Travas que o Administrador Geral libera (V42):** toda regra que recusa por situação (mês fechado, falta de ateste,
     documento com movimento...) e que não seja conta entre documentos deve usar `Liberacao.exigir(Trava.X, ...)` em vez de
     lançar `RegraNegocioException`. Para os outros perfis o efeito é o mesmo. Para o Administrador Geral, a API responde

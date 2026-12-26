@@ -6,9 +6,11 @@ import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
 import br.gov.sp.defensoria.grp.comum.TravaDeSaldo;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestora;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestoraRepository;
+import br.gov.sp.defensoria.grp.comum.regras.RegrasDoSistema;
 import br.gov.sp.defensoria.grp.contratos.aplicacao.ContratosService;
 import br.gov.sp.defensoria.grp.contratos.dominio.Anexo;
 import br.gov.sp.defensoria.grp.contratos.dominio.Contrato;
+import br.gov.sp.defensoria.grp.contratos.dominio.FaixasVencimento;
 import br.gov.sp.defensoria.grp.contratos.dominio.FormaContratacao;
 import br.gov.sp.defensoria.grp.contratos.dominio.Fornecedor;
 import br.gov.sp.defensoria.grp.contratos.dominio.ItemApoio;
@@ -47,12 +49,14 @@ class AtasService {
     private final AnexoRepository anexos;
     private final UnidadeGestoraRepository unidades;
     private final TravaDeSaldo trava;
+    private final RegrasDoSistema regras;
     private final Clock relogio;
 
     AtasService(AtaRepository atas, ItemAtaRepository itens, PedidoAtaRepository pedidos,
                 FornecedorRepository fornecedores, ItemApoioRepository apoio, ContratoRepository contratos,
                 AnexoRepository anexos, UnidadeGestoraRepository unidades, TravaDeSaldo trava,
-                Optional<Clock> relogio) {
+                RegrasDoSistema regras, Optional<Clock> relogio) {
+        this.regras = regras;
         this.atas = atas;
         this.itens = itens;
         this.pedidos = pedidos;
@@ -67,6 +71,12 @@ class AtasService {
 
     LocalDate hoje() {
         return LocalDate.now(relogio);
+    }
+
+    /** Faixas do aviso de vencimento que valem hoje. */
+    @Transactional(readOnly = true)
+    FaixasVencimento faixasVencimento() {
+        return FaixasVencimento.deAtas(r -> regras.inteiro(r, hoje()));
     }
 
     // ---------- ARP ----------

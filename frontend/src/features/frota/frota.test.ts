@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderizar, usuarioTeste } from '../../test/renderizar'
 import { moduloDaRota } from '../inicio/modulos'
 import AtestadoPage from './AtestadoPage.vue'
-import { competencia, parametrosAtestado, rotuloCompetencia, totalGasto } from './frota'
+import { parametrosAtestado, periodo, prazoDoAtestado, regraDoPrazo, rotuloCompetencia, totalGasto } from './frota'
 import PainelFrotaPage from './PainelFrotaPage.vue'
 import UnidadesPage from './UnidadesPage.vue'
 
@@ -17,15 +17,21 @@ const usuario = (perfil: string) =>
 afterEach(() => vi.restoreAllMocks())
 
 describe('regras de período e prazo', () => {
-  it('mensais vencem no dia 10 do mês seguinte', () => {
-    expect(competencia('LOCACAO', 2026, 10, null)).toEqual({ inicio: '2026-10-01', fim: '2026-10-31', prazo: '2026-11-10' })
-    expect(competencia('APLICATIVO', 2026, 12, null).prazo).toBe('2027-01-10')
+  it('período mensal ou da quinzena', () => {
+    expect(periodo('LOCACAO', 2026, 10, null)).toEqual({ inicio: '2026-10-01', fim: '2026-10-31' })
+    // a quinzena que ficou no formulário não vale para o atestado mensal
+    expect(periodo('APLICATIVO', 2026, 10, 1)).toEqual({ inicio: '2026-10-01', fim: '2026-10-31' })
+    expect(periodo('COMBUSTIVEL', 2026, 2, 1)).toEqual({ inicio: '2026-02-01', fim: '2026-02-15' })
+    expect(periodo('COMBUSTIVEL', 2026, 2, 2)).toEqual({ inicio: '2026-02-16', fim: '2026-02-28' })
   })
 
-  it('combustível: 1ª quinzena até dia 15 com prazo dia 20; 2ª até o fim do mês com prazo dia 5', () => {
-    expect(competencia('COMBUSTIVEL', 2026, 2, 1)).toEqual({ inicio: '2026-02-01', fim: '2026-02-15', prazo: '2026-02-20' })
-    expect(competencia('COMBUSTIVEL', 2026, 2, 2)).toEqual({ inicio: '2026-02-16', fim: '2026-02-28', prazo: '2026-03-05' })
-    expect(competencia('COMBUSTIVEL', 2026, 12, 2).prazo).toBe('2027-01-05')
+  it('prazo no dia da regra: mesmo mês só na 1ª quinzena do combustível', () => {
+    expect(regraDoPrazo('LOCACAO', 1)).toBe('FROTA_PRAZO_LOCACAO')
+    expect(regraDoPrazo('COMBUSTIVEL', 2)).toBe('FROTA_PRAZO_COMBUSTIVEL_2')
+    expect(prazoDoAtestado('LOCACAO', 2026, 10, null, 10)).toBe('2026-11-10')
+    expect(prazoDoAtestado('APLICATIVO', 2026, 12, null, 8)).toBe('2027-01-08')
+    expect(prazoDoAtestado('COMBUSTIVEL', 2026, 2, 1, 20)).toBe('2026-02-20')
+    expect(prazoDoAtestado('COMBUSTIVEL', 2026, 12, 2, 5)).toBe('2027-01-05')
   })
 
   it('rótulos, filtros e totais', () => {

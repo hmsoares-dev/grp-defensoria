@@ -6,16 +6,16 @@ import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
 import { opcoes, useUnidadesGestoras } from '../receita/arrecadacao'
 import { formatarData, formatarMoeda, MESES } from '../receita/formato'
 import {
-  ALERTAS,
-  type AlertaVencimento,
   type ContratoResumo,
   type FiltrosContrato,
   filtrosVazios,
   formatarDocumento,
+  legendaVencimento,
   opcoesApoio,
   SITUACOES_CONTRATO,
   type SituacaoContrato,
   useContratos,
+  useFaixasVencimento,
   useItensApoio,
 } from './contratos'
 import SeloVencimento from './SeloVencimento.vue'
@@ -56,7 +56,8 @@ function abrir(c: ContratoResumo) {
   router.push(`/contratos/${c.id}`)
 }
 
-const legenda = Object.entries(ALERTAS) as [AlertaVencimento, string][]
+const faixas = useFaixasVencimento('CONTRATO')
+const legenda = computed(() => legendaVencimento(faixas.value))
 
 const colunas = colunasOrdenaveis([
   { name: 'numero', label: 'Número/Ano e processo', field: 'numeroFormatado', align: 'left' as const, sort: compararNumeroAno },
@@ -147,7 +148,7 @@ const colunas = colunasOrdenaveis([
       </div>
     </q-form>
 
-    <div class="legenda" aria-label="Legenda do aviso de vencimento">
+    <div v-if="legenda.length" class="legenda" aria-label="Legenda do aviso de vencimento">
       <span class="texto-secundario">Legenda:</span>
       <SeloVencimento v-for="[a, texto] in legenda" :key="a" :alerta="a" :dias="0" :rotulo="texto" />
     </div>

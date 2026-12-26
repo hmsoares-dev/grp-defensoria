@@ -53,6 +53,8 @@ class ObrasApiIT {
 
     @Autowired
     MockMvc mvc;
+    @Autowired
+    org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     private static final ObjectMapper JSON = new ObjectMapper();
 
@@ -718,6 +720,14 @@ class ObrasApiIT {
                 "Prazo de execução vencido em 14/04/2026.",
                 "Medido (0,0%) abaixo do previsto (100,0%).",
                 "Diário de obra sem nenhum registro.");
+        // com a diferença aceita em 100 pontos, o atraso da medição não vira alerta
+        RegraDeTeste.com(jdbc, "OBRA_ALERTA_DESVIO", "100", () -> assertThat(alertasDe(linha))
+                .noneMatch(a -> a.startsWith("Medido")).contains("Prazo de execução vencido em 14/04/2026."));
+        criar(base + "/diario", operador(), "{\"data\":\"%s\",\"climaManha\":\"BOM\",\"climaTarde\":\"BOM\",\"trabalhadores\":5,\"atividades\":\"x\"}"
+                .formatted(java.time.LocalDate.now().minusDays(5)));
+        assertThat(alertasDe(linha)).noneMatch(a -> a.startsWith("Diário"));
+        RegraDeTeste.com(jdbc, "OBRA_ALERTA_DIARIO", "4", () -> assertThat(alertasDe(linha))
+                .anyMatch(a -> a.startsWith("Diário de obra sem registro desde")));
 
         // Recebimento: definitivo só depois do provisório; registrar só Gestor/Administrador
         mvc.perform(put(base + "/recebimento/definitivo").with(gestor()).contentType(MediaType.APPLICATION_JSON)
@@ -781,5 +791,10 @@ class ObrasApiIT {
         mvc.perform(delete(base + "/recebimento/definitivo").with(operador())).andExpect(status().isForbidden());
         mvc.perform(delete(base + "/recebimento/definitivo").with(gestor())).andExpect(status().isNoContent());
         mvc.perform(get(base + "/recebimento").with(consulta())).andExpect(jsonPath("$.definitivo").doesNotExist());
+    }
+
+    private List<String> alertasDe(String linha) throws Exception {
+        return JsonPath.<List<List<String>>>read(mvc.perform(get("/api/v1/obras/painel").with(consulta())).andReturn()
+                .getResponse().getContentAsString(), linha + ".alertas").getFirst();
     }
 }

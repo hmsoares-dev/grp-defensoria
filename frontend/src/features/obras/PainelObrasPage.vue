@@ -4,7 +4,8 @@ import { useOrdenacao } from '../../componentes/ordenacao'
 import { computed, ref } from 'vue'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
 import { opcoes, useUnidadesGestoras } from '../receita/arrecadacao'
-import { formatarData, formatarMoeda } from '../receita/formato'
+import { formatarData, formatarMoeda, hojeIso } from '../receita/formato'
+import { useNumeroRegra } from '../tabelas/regras'
 import { etapaPainel, type LinhaPainel, usePainelObras } from './obras'
 import SeloSituacao from './SeloSituacao.vue'
 
@@ -14,6 +15,7 @@ const opcoesUg = computed(() => opcoes(unidades.data.value, (u) => u.nome))
 const unidadeGestoraId = ref<number | null>(null)
 const soAlertas = ref(false)
 const painel = usePainelObras(unidadeGestoraId)
+const desvio = useNumeroRegra('OBRA_ALERTA_DESVIO', hojeIso())
 
 const todas = computed(() => painel.data.value ?? [])
 const linhas = computed(() =>
@@ -127,8 +129,8 @@ const { linhas: linhasOrdenadas, ordenacao } = useOrdenacao(() => linhas.value, 
         </q-markup-table>
       </div>
       <p class="texto-secundario pequeno q-my-none">
-        Previsto: cronograma acumulado até o mês atual. Medido: medições aprovadas sobre o valor da planilha. Alerta de
-        atraso quando o medido fica mais de 10 pontos abaixo do previsto.
+        Previsto: cronograma acumulado até o mês atual. Medido: medições aprovadas sobre o valor da planilha. 
+        <template v-if="desvio !== null">Alerta de atraso quando o medido fica mais de {{ desvio }} pontos abaixo do previsto.</template>
       </p>
     </template>
   </section>

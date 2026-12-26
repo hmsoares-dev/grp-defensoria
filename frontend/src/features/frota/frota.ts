@@ -60,23 +60,28 @@ export const COMBUSTIVEIS_ABASTECIMENTO: { value: CombustivelAbastecimento; labe
   { value: 'DIESEL', label: 'Diesel' },
 ]
 
-// ---------- Prazos (mesma regra da API) ----------
+// ---------- Períodos e prazos (mesma regra da API) ----------
 
-/** Prazo dos atestados mensais: dia do mês seguinte (suposição, a confirmar com o DIM). */
-export const PRAZO_MENSAL_DIA = 10
+/** Regra do sistema com o dia do prazo de cada atestado. */
+export function regraDoPrazo(tipo: TipoAtestado, quinzena: number | null): string {
+  if (tipo !== 'COMBUSTIVEL') return `FROTA_PRAZO_${tipo}`
+  return quinzena === 1 ? 'FROTA_PRAZO_COMBUSTIVEL_1' : 'FROTA_PRAZO_COMBUSTIVEL_2'
+}
 
 const iso = (a: number, m: number, d: number) => `${a}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`
 const ultimoDia = (a: number, m: number) => new Date(a, m, 0).getDate()
 
-/** Período e prazo de um atestado. Combustível: 1ª quinzena 1–15 (prazo dia 20), 2ª 16–fim (prazo dia 5 do mês seguinte). */
-export function competencia(tipo: TipoAtestado, ano: number, mes: number, quinzena: number | null) {
-  const [aSeg, mSeg] = mes === 12 ? [ano + 1, 1] : [ano, mes + 1]
-  if (tipo !== 'COMBUSTIVEL') {
-    return { inicio: iso(ano, mes, 1), fim: iso(ano, mes, ultimoDia(ano, mes)), prazo: iso(aSeg, mSeg, PRAZO_MENSAL_DIA) }
-  }
-  return quinzena === 1
-    ? { inicio: iso(ano, mes, 1), fim: iso(ano, mes, 15), prazo: iso(ano, mes, 20) }
-    : { inicio: iso(ano, mes, 16), fim: iso(ano, mes, ultimoDia(ano, mes)), prazo: iso(aSeg, mSeg, 5) }
+/** Período de um atestado. Combustível: 1ª quinzena de 1 a 15, 2ª de 16 ao fim do mês. */
+export function periodo(tipo: TipoAtestado, ano: number, mes: number, quinzena: number | null) {
+  const primeira = tipo === 'COMBUSTIVEL' && quinzena === 1
+  const segunda = tipo === 'COMBUSTIVEL' && quinzena !== 1
+  return { inicio: iso(ano, mes, segunda ? 16 : 1), fim: iso(ano, mes, primeira ? 15 : ultimoDia(ano, mes)) }
+}
+
+/** Prazo do atestado: no mesmo mês para a 1ª quinzena do combustível, no mês seguinte para os outros. */
+export function prazoDoAtestado(tipo: TipoAtestado, ano: number, mes: number, quinzena: number | null, dia: number) {
+  if (tipo === 'COMBUSTIVEL' && quinzena === 1) return iso(ano, mes, dia)
+  return mes === 12 ? iso(ano + 1, 1, dia) : iso(ano, mes + 1, dia)
 }
 
 export function rotuloCompetencia(mes: number, ano: number, quinzena: number) {

@@ -215,6 +215,11 @@ class ImoveisApiIT {
                 .andExpect(status().isUnprocessableContent());
     }
 
+    private List<String> avisosDe(long imovel) throws Exception {
+        return JsonPath.read(mvc.perform(get("/api/v1/imoveis/" + imovel + "/custo").with(consulta())).andReturn()
+                .getResponse().getContentAsString(), "$.avisos[*].mensagem");
+    }
+
     @Test
     void cadastroContratosContasGastosAvisosECusto() throws Exception {
         String s = UUID.randomUUID().toString().substring(0, 6);
@@ -323,6 +328,25 @@ class ImoveisApiIT {
                 .andReturn().getResponse().getContentAsString();
         List<String> mensagens = JsonPath.read(custo, "$.avisos[*].mensagem");
         assertThat(mensagens).anyMatch(m -> m.startsWith("Reajuste anual do contrato 3901/2026"));
+
+        // documento de uma terceira Unidade vence em 100 dias: só avisa quando a regra manda avisar antes
+        long terceiro = criar("/api/v1/imoveis", operador(), imovelJson("Unidade Sumaré " + s, "PROPRIO", criar(
+                "/api/v1/apoio-imoveis/REGIONAL", administrador(), "{\"descricao\":\"Regional Sumaré " + s + "\"}"), ""));
+        LocalDate validade = LocalDate.now().plusDays(100);
+        criar("/api/v1/imoveis/" + terceiro + "/documentos", operador(),
+                "{\"tipoDocumentoId\":%d,\"numero\":\"9\",\"dataEmissao\":\"2024-01-10\",\"dataValidade\":\"%s\"}".formatted(avcb, validade));
+        criar("/api/v1/imoveis/" + terceiro + "/vistorias", operador(), """
+                {"dataVistoria":"2026-06-01","tipo":"PERIODICA","responsavel":"Eng. Ana","resultado":"SEM_PENDENCIAS",
+                 "proximaVistoria":"%s"}""".formatted(LocalDate.now().plusDays(40)));
+        assertThat(avisosDe(terceiro)).noneMatch(m -> m.startsWith("AVCB vence em") || m.startsWith("Vistoria prevista"));
+        mvc.perform(get("/api/v1/imoveis/" + terceiro + "/documentos").with(consulta())).andExpect(jsonPath("$[0].situacao").value("VIGENTE"));
+        RegraDeTeste.com(jdbc, "IMOVEL_AVISO_DOCUMENTO", "120", () -> {
+            assertThat(avisosDe(terceiro)).anyMatch(m -> m.startsWith("AVCB vence em"));
+            mvc.perform(get("/api/v1/imoveis/" + terceiro + "/documentos").with(consulta()))
+                    .andExpect(jsonPath("$[0].situacao").value("VENCE_EM_BREVE"));
+        });
+        RegraDeTeste.com(jdbc, "IMOVEL_AVISO_VISTORIA", "45", () ->
+                assertThat(avisosDe(terceiro)).anyMatch(m -> m.startsWith("Vistoria prevista")));
 
         // painel do ano 2039: 60% do aluguel nesta Unidade, 40% na outra
         mvc.perform(get("/api/v1/imoveis/painel").param("ano", "2039").param("regionalId", String.valueOf(regional))

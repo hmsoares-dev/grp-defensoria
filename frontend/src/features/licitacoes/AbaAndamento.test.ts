@@ -14,6 +14,7 @@ const processo = {
   proximasFases: [],
   historico: [],
   pendencias: [],
+  foraDaMedia: 50,
   itens: [],
   versao: 'p:3:1',
 }

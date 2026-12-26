@@ -302,6 +302,13 @@ class LicitacoesApiIT {
         mvc.perform(get("/api/v1/pca/planos/" + pcaId).with(consulta()))
                 .andExpect(jsonPath("$.resumo.situacao").value("PUBLICADO"));
 
+        // Item sem processo: o painel avisa com a antecedência da regra
+        long antecedencia = Math.max(1, 1 + java.time.temporal.ChronoUnit.DAYS.between(LocalDate.now(), LocalDate.of(ano, 11, 30)));
+        String avisoPca = "$.avisos[?(@.tipo == 'PCA')].mensagem";
+        RegraDeTeste.com(jdbc, "PCA_AVISO_SEM_PROCESSO", String.valueOf(antecedencia), () ->
+                assertThat(JsonPath.<List<String>>read(json(mvc.perform(get("/api/v1/licitacoes/painel").param("ano", String.valueOf(ano))
+                        .with(consulta()))), avisoPca)).anyMatch(m -> m.contains("nos próximos " + antecedencia + " dias")));
+
         // 4. Processo de contratação (pregão eletrônico) com o item do PCA
         String dados = """
                 {"unidadeGestoraId":%d,"processoAdministrativo":"2026/0099001","forma":"LICITACAO",
@@ -332,6 +339,12 @@ class LicitacoesApiIT {
                 .andExpect(status().isCreated()));
         assertThat(((Number) JsonPath.read(p, "$.itens[0].valorUnitarioEstimado")).doubleValue()).isEqualTo(900);
         assertThat((Boolean) JsonPath.read(p, "$.itens[0].cotacoes[2].destoa")).isTrue();
+        assertThat((Boolean) JsonPath.read(p, "$.itens[0].cotacoes[0].destoa")).isFalse();
+        // 800 está 11% abaixo da mediana de 900
+        RegraDeTeste.com(jdbc, "LICITACAO_PRECO_FORA_DA_MEDIA", "10", () ->
+                mvc.perform(get("/api/v1/licitacoes/processos/" + proc).with(consulta()))
+                        .andExpect(jsonPath("$.foraDaMedia").value(10))
+                        .andExpect(jsonPath("$.itens[0].cotacoes[0].destoa").value(true)));
 
         // Ainda não sai da preparatória
         String avancar = "{\"fase\":\"DIVULGACAO\",\"data\":\"" + LocalDate.now() + "\"}";

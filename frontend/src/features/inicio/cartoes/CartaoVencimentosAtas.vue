@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useVencimentosAtas } from '../../atas/atas'
+import { totalAVencer, useFaixasVencimento } from '../../contratos/contratos'
 
 const { data, isLoading, isError } = useVencimentosAtas()
-const total = computed(() => {
-  const f = data.value?.porFaixa
-  return f ? f.ATE_30_DIAS + f.DE_31_A_75_DIAS + f.DE_76_A_120_DIAS + f.DE_121_A_150_DIAS : 0
-})
+const total = computed(() => (data.value ? totalAVencer(data.value.porFaixa) : 0))
+const faixas = useFaixasVencimento('ATA')
 </script>
 
 <template>
@@ -14,11 +13,11 @@ const total = computed(() => {
   <p v-else-if="isError" class="texto-alerta">Não foi possível carregar os vencimentos.</p>
   <dl v-else-if="data" class="numeros">
     <div>
-      <dt>Vencem em 30 dias</dt>
-      <dd :class="{ 'texto-alerta': data.porFaixa.ATE_30_DIAS > 0 }">{{ data.porFaixa.ATE_30_DIAS }}</dd>
+      <dt>Vencem em {{ faixas ? `${faixas[0]} dias` : 'breve' }}</dt>
+      <dd :class="{ 'texto-alerta': data.porFaixa.FAIXA_1 > 0 }">{{ data.porFaixa.FAIXA_1 }}</dd>
     </div>
     <div>
-      <dt>Em 150 dias</dt>
+      <dt>{{ faixas ? `Em ${faixas[3]} dias` : 'A vencer' }}</dt>
       <dd>{{ total }}</dd>
     </div>
     <div>

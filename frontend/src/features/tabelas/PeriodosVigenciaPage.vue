@@ -5,7 +5,7 @@ import { computed, reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
 import { type DadosPeriodo, type PeriodoVigencia, useItensTabela, usePeriodosVigencia, usePodeAlterarTabelas, useSalvarPeriodo } from './tabelas'
 
-/** Faixas de dias do alerta de vencimento, com os e-mails avisados, por módulo. */
+/** Faixas de dias e e-mails por módulo, para um envio que ainda não existe. Os avisos das telas são regras do sistema. */
 const $q = useQuasar()
 const lista = usePeriodosVigencia()
 const modulos = useItensTabela('MODULO')
@@ -71,7 +71,9 @@ const colunas = colunasOrdenaveis([
       <q-btn v-if="podeEditar" unelevated color="primary" icon="sym_r_add" label="Adicionar" @click="abrir(null)" />
     </header>
     <p class="texto-secundario q-mb-none">
-      Faixas de dias antes do vencimento em que o alerta é enviado, e quem recebe, para cada módulo.
+      Quem deve receber e-mail de vencimento, em cada módulo e faixa de dias. O GRP ainda não envia e-mails: este cadastro
+      fica guardado para quando enviar. Os dias dos avisos que aparecem nas telas ficam em
+      <router-link to="/tabelas/regras-sistema">Regras do sistema</router-link>.
     </p>
 
     <p v-if="lista.isPending.value" class="texto-secundario">Carregando…</p>

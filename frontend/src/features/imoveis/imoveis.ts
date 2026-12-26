@@ -102,7 +102,7 @@ export const TIPOS_VISTORIA = [
 
 export const SITUACOES_DOCUMENTO: Record<string, { rotulo: string; cor: string; icone: string }> = {
   VIGENTE: { rotulo: 'Vigente', cor: 'primary', icone: 'sym_r_check_circle' },
-  VENCE_EM_BREVE: { rotulo: 'Vence em até 90 dias', cor: 'orange-9', icone: 'sym_r_schedule' },
+  VENCE_EM_BREVE: { rotulo: 'Vence em breve', cor: 'orange-9', icone: 'sym_r_schedule' },
   VENCIDO: { rotulo: 'Vencido', cor: 'negative', icone: 'sym_r_error' },
   SEM_VALIDADE: { rotulo: 'Sem validade', cor: 'grey-8', icone: 'sym_r_all_inclusive' },
 }
