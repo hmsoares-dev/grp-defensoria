@@ -107,7 +107,7 @@ class ImoveisApiIT {
     private long contratoComPagamento() throws Exception {
         int ano = 2039;
         long ug = idUg("420101");
-        long fonte = buscar("/api/v1/fontes-recurso", "", "codigo", "001.001.001");
+        long fonte = buscar("/api/v1/fontes-recurso", "", "codigo", "1.500.10");
         enviar(post("/api/v1/loas"), gestor(), "{\"exercicio\":%d}".formatted(ano)).andExpect(status().isCreated());
         long programa = criar("/api/v1/classificacoes-despesa", administrador(),
                 "{\"tipo\":\"PROGRAMA\",\"codigo\":\"4870\",\"descricao\":\"Programa I\"}");

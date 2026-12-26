@@ -118,7 +118,7 @@ class ImportacaoLoaApiIT {
         List<Integer> ug = List.of((Integer) JsonPath.read(previa, "$.unidadeGestoraSugeridaId"));
         int ugId = ug.getFirst();
 
-        // Grava duas linhas; a fonte 1.799.20 vira fonte nova; descrição da ação e um valor corrigidos
+        // Grava duas linhas; a fonte 1.771.40 vira fonte nova; descrição da ação e um valor corrigidos
         String corpo = """
                 {"exercicio":2040,"numeroLei":"99.001","dataLei":"2040-01-05","unidadeGestoraId":%d,
                  "classificacoes":[
@@ -129,12 +129,12 @@ class ImportacaoLoaApiIT {
                    {"tipo":"NATUREZA","codigo":"3.1.00.00","descricao":"PESSOAL E ENCARGOS SOCIAIS"},
                    {"tipo":"NATUREZA","codigo":"3.3.00.00","descricao":"OUTRAS DESPESAS CORRENTES"}],
                  "fontes":[{"codigoLoa":"1.500.10","fonteId":%d},
-                           {"codigoLoa":"1.799.20","fonteId":null,"descricao":"Recursos Vinculados - Teste 2040"}],
+                           {"codigoLoa":"1.771.40","fonteId":null,"descricao":"Recursos Vinculados - Teste 2040"}],
                  "linhas":[
                    {"funcao":"03","subfuncao":"092","programa":"4200","acao":"6288","natureza":"3.1.00.00",
                     "fonteCodigoLoa":"1.500.10","valor":153091573},
                    {"funcao":"03","subfuncao":"092","programa":"4200","acao":"6288","natureza":"3.3.00.00",
-                    "fonteCodigoLoa":"1.799.20","valor":100}]}
+                    "fonteCodigoLoa":"1.771.40","valor":100}]}
                 """.formatted(ugId, tesouro.getFirst());
         mvc.perform(post("/api/v1/importacao-loa").with(administrador()).contentType(MediaType.APPLICATION_JSON).content(corpo))
                 .andExpect(status().isOk())
@@ -164,7 +164,7 @@ class ImportacaoLoaApiIT {
     private int fonteCriada() throws Exception {
         String fontes = mvc.perform(get("/api/v1/fontes-recurso").with(consulta())).andReturn().getResponse()
                 .getContentAsString();
-        List<Integer> ids = JsonPath.read(fontes, "$[?(@.codigo == '1.799.20')].id");
+        List<Integer> ids = JsonPath.read(fontes, "$[?(@.codigo == '1.771.40')].id");
         return ids.getFirst();
     }
 

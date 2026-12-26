@@ -144,7 +144,7 @@ class ObrasApiIT {
                 .andExpect(jsonPath("$.audespEntidade").value(10048));
 
         // LOA e dotação para o empenho
-        long fonte = buscar("/api/v1/fontes-recurso", "", "codigo", "001.001.001");
+        long fonte = buscar("/api/v1/fontes-recurso", "", "codigo", "1.500.10");
         mvc.perform(post("/api/v1/loas").with(gestor()).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"exercicio\":%d}".formatted(ano))).andExpect(status().isCreated());
         long programa = criar("/api/v1/classificacoes-despesa", administrador(), "{\"tipo\":\"PROGRAMA\",\"codigo\":\"4850\",\"descricao\":\"Programa O\"}");

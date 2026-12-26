@@ -3,12 +3,14 @@ package br.gov.sp.defensoria.grp;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -18,6 +20,7 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 /** Inclusão de naturezas de receita e fontes de recurso. */
@@ -147,7 +150,7 @@ class CadastroClassificacaoApiIT {
     }
 
     @Test
-    void naturezaEFonteComLancamentoNaoSaoExcluidasNemMudamDeCodigo() throws Exception {
+    void naturezaEFonteComLancamentoNaoSaoExcluidas() throws Exception {
         long natureza = natureza("9222.00.03");
         long fonte = fonte("999.222.003");
         long ug = jdbc.queryForObject("SELECT min(id) FROM comum.unidade_gestora WHERE ativa", Long.class);
@@ -161,16 +164,67 @@ class CadastroClassificacaoApiIT {
         mvc.perform(delete("/api/v1/fontes-recurso/" + fonte).with(administrador()))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.detail").value(containsString("já é usada em: lançamentos de receita")));
-        mvc.perform(put("/api/v1/fontes-recurso/" + fonte).with(administrador()).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"codigo\":\"999.222.004\",\"descricao\":\"X\"}"))
+        // O nome da fonte usada pode mudar, com motivo: o anterior fica no histórico
+        mudarFonte(fonte, "{\"codigo\":\"9.222.04\",\"descricao\":\"X\"}")
                 .andExpect(status().isUnprocessableContent())
-                .andExpect(jsonPath("$.detail").value(containsString("não pode mudar")));
-        // Descrição e situação podem mudar
-        mvc.perform(put("/api/v1/fontes-recurso/" + fonte).with(administrador()).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"codigo\":\"999.222.003\",\"descricao\":\"Nova descrição\",\"ativa\":false}"))
+                .andExpect(jsonPath("$.detail").value(containsString("Informe o motivo")));
+        mudarFonte(fonte, "{\"codigo\":\"9.222.04\",\"descricao\":\"Nova descrição\",\"ativa\":false,\"motivo\":\"Portaria\"}")
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.codigo").value("9.222.04"))
                 .andExpect(jsonPath("$.descricao").value("Nova descrição"))
                 .andExpect(jsonPath("$.ativa").value(false));
+    }
+
+    private ResultActions mudarFonte(long id, String corpo) throws Exception {
+        return mvc.perform(put("/api/v1/fontes-recurso/" + id).with(administrador())
+                .contentType(MediaType.APPLICATION_JSON).content(corpo));
+    }
+
+    @Test
+    void nomeDaFonteMudaNaDataMarcadaEGuardaOHistorico() throws Exception {
+        long fonte = fonte("9.333.01");
+        long outra = fonte("9.333.02");
+        LocalDate hoje = LocalDate.now();
+        String corpo = "{\"codigo\":\"%s\",\"descricao\":\"%s\",\"aPartirDe\":\"%s\",\"motivo\":\"Portaria 1\"}";
+
+        mudarFonte(fonte, corpo.formatted("9.333.03", "Ontem", hoje.minusDays(1))).andExpect(status().isUnprocessableContent());
+        mudarFonte(fonte, corpo.formatted("9.333.02", "Repetida", hoje)).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.detail").value("Já existe fonte de recurso com o código 9.333.02."));
+
+        // marcada para o futuro: hoje continua o nome atual
+        mudarFonte(fonte, corpo.formatted("9.333.03", "Futura", hoje.plusDays(10))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.codigo").value("9.333.01"))
+                .andExpect(jsonPath("$.nomenclaturas.length()").value(2))
+                .andExpect(jsonPath("$.nomenclaturas[0].codigo").value("9.333.03"))
+                .andExpect(jsonPath("$.nomenclaturas[1].fim").value(hoje.plusDays(9).toString()));
+        mudarFonte(fonte, corpo.formatted("9.333.04", "Outra", hoje.plusDays(20))).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.detail").value(containsString("já tem uma mudança marcada")));
+        mudarFonte(outra, corpo.formatted("9.333.03", "Repetida", hoje)).andExpect(status().isUnprocessableContent());
+
+        // chegado o dia, o nome novo aparece sozinho em todo o sistema
+        jdbc.update("UPDATE receita.nomenclatura_fonte SET inicio = inicio - 20, fim = fim - 20 WHERE fonte_id = ?", fonte);
+        mvc.perform(get("/api/v1/fontes-recurso").with(administrador()))
+                .andExpect(jsonPath("$[?(@.id == %d)].codigo".formatted(fonte)).value("9.333.03"))
+                .andExpect(jsonPath("$[?(@.id == %d)].descricao".formatted(fonte)).value("Futura"));
+
+        // desistir antes de começar volta ao que era
+        mudarFonte(fonte, corpo.formatted("9.333.05", "Desistida", hoje.plusDays(5))).andExpect(status().isOk());
+        String cancelar = "/api/v1/fontes-recurso/" + fonte + "/mudanca-marcada";
+        mvc.perform(delete(cancelar).with(gestor())).andExpect(status().isForbidden());
+        mvc.perform(delete(cancelar).with(administrador())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.nomenclaturas[0].codigo").value("9.333.03"))
+                .andExpect(jsonPath("$.nomenclaturas[0].fim").doesNotExist());
+        mvc.perform(delete(cancelar).with(administrador())).andExpect(status().isUnprocessableContent());
+    }
+
+    @Test
+    void fontesSeguemANomenclaturaDaFazenda() throws Exception {
+        mvc.perform(get("/api/v1/fontes-recurso").with(gestor()))
+                .andExpect(jsonPath("$[?(@.codigo == '1.500.10')].descricao").value("Recursos não Vinculados de Impostos"))
+                .andExpect(jsonPath("$[?(@.codigo == '1.759.30')].descricao").value("Recursos Vinculados a Fundos"))
+                .andExpect(jsonPath("$[?(@.codigo == '1.760.20')].descricao").value("Recursos de Emolumentos, Taxas e Custas"))
+                .andExpect(jsonPath("$[?(@.codigo == '1.760.20')].nomenclaturas[1].codigo").value("176.020.002"))
+                .andExpect(jsonPath("$[?(@.codigo == '002.001.055')].ativa").value(false));
     }
 
     @Test

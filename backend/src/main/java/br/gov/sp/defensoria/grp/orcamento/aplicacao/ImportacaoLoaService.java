@@ -187,8 +187,8 @@ public class ImportacaoLoaService {
     }
 
     /**
-     * A LOA usa o código novo da fonte (ex.: 1.760.20); o GRP tem o código do sistema atual (ex.: 176.020.002).
-     * Os números iniciais batem, então a fonte é sugerida quando só uma do GRP começa com eles.
+     * A LOA e o GRP usam o mesmo código da fonte (ex.: 1.760.20). Uma fonte que ainda tenha o código antigo
+     * (ex.: 176.020.002) é sugerida quando só ela começa com os mesmos números.
      */
     static Long sugerirFonte(String codigoLoa, List<Fonte> todas) {
         String digitos = codigoLoa.replaceAll("\\D", "");

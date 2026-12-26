@@ -70,7 +70,7 @@ class RegrasDoSistemaApiIT {
     private int lancar(String data, String valor) throws Exception {
         return JsonPath.read(mvc.perform(post("/api/v1/arrecadacoes").with(papel("OPERADOR"))
                         .contentType(MediaType.APPLICATION_JSON).content("""
-                                {"unidadeGestoraId":3,"naturezaId":1,"dataCredito":"%s","fonteId":2,"valor":%s,"tipoDocumento":"DEPOSITO"}
+                                {"unidadeGestoraId":3,"naturezaId":1,"dataCredito":"%s","fonteId":13,"valor":%s,"tipoDocumento":"DEPOSITO"}
                                 """.formatted(data, valor)))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
     }
@@ -207,7 +207,7 @@ class RegrasDoSistemaApiIT {
                 .with(jwt().jwt(j -> j.subject("geral.regras")))
                 .header("X-GRP-Liberar", "RECEITA_LANCADA").header("X-GRP-Justificativa", justificativa.replace(" ", "%20"))
                 .contentType(MediaType.APPLICATION_JSON).content("""
-                        {"unidadeGestoraId":3,"naturezaId":1,"dataCredito":"2010-03-10","fonteId":2,"valor":%s,"tipoDocumento":"DEPOSITO"}
+                        {"unidadeGestoraId":3,"naturezaId":1,"dataCredito":"2010-03-10","fonteId":13,"valor":%s,"tipoDocumento":"DEPOSITO"}
                         """.formatted(valor)));
     }
 

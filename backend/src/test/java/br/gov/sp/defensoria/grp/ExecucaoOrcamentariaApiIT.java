@@ -95,7 +95,7 @@ class ExecucaoOrcamentariaApiIT {
         int ano = 2036;
         String json = mvc.perform(get("/api/v1/unidades-gestoras").with(consulta())).andReturn().getResponse().getContentAsString();
         long ug = ((List<Integer>) JsonPath.read(json, "$[?(@.codigo == '420101')].id")).getFirst();
-        long fonte = buscar("/api/v1/fontes-recurso", "", "codigo", "001.001.001");
+        long fonte = buscar("/api/v1/fontes-recurso", "", "codigo", "1.500.10");
         long funcao = buscar("/api/v1/classificacoes-despesa", "FUNCAO", "codigo", "04");
         long subfuncao = buscar("/api/v1/classificacoes-despesa", "SUBFUNCAO", "codigo", "122");
         long programa = criar("/api/v1/classificacoes-despesa", administrador(), "{\"tipo\":\"PROGRAMA\",\"codigo\":\"4830\",\"descricao\":\"Programa E\"}");

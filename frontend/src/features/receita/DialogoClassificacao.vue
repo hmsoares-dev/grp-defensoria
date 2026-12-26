@@ -4,9 +4,19 @@ import { computed, reactive, ref } from 'vue'
 import { z } from 'zod'
 import { ErroApi, postJson, putJson } from '../../api/cliente'
 import { validar } from '../../componentes/validacao'
-import { hojeIso } from './formato'
+import { formatarData, hojeIso } from './formato'
 
 export type TipoClassificacao = 'natureza' | 'fonte'
+
+export interface PeriodoNome {
+  id: number
+  codigo: string
+  descricao: string
+  inicio: string
+  fim: string | null
+  motivo: string
+  registradoPor: string
+}
 
 /** Natureza de receita (analítica e vigência) ou fonte de recurso (ativa), como vem da API. */
 export interface ItemClassificacao {
@@ -17,6 +27,8 @@ export interface ItemClassificacao {
   vigenciaInicio?: string
   vigenciaFim?: string | null
   ativa?: boolean
+  /** Códigos e nomes da fonte, do período mais novo para o mais antigo. */
+  nomenclaturas?: PeriodoNome[]
   /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
   versao: string
 }
@@ -31,8 +43,9 @@ const CONFIG = {
   fonte: {
     nome: 'fonte de recurso',
     caminho: '/fontes-recurso',
-    formato: /^\d{3}\.\d{3}\.\d{3}$/,
-    exemplo: '000.000.000',
+    // o formato de 9 números só existe nas fontes antigas
+    formato: /^(\d\.\d{3}\.\d{2}|\d{3}\.\d{3}\.\d{3})$/,
+    exemplo: '0.000.00',
   },
 } as const
 
@@ -74,11 +87,17 @@ const gravar = useMutation({
   onSuccess: () => cliente.invalidateQueries(),
 })
 
-const vazio = () => ({ codigo: '', descricao: '', analitica: true, ativa: true, vigenciaInicio: hojeIso(), vigenciaFim: '' })
+const vazio = () => ({ codigo: '', descricao: '', analitica: true, ativa: true, vigenciaInicio: hojeIso(), vigenciaFim: '', aPartirDe: hojeIso(), motivo: '' })
 const form = reactive(vazio())
 let versao: string | null = null
 const erros = ref<Record<string, string>>({})
 const erroGeral = ref<string | null>(null)
+
+/** Mudar o código ou a descrição de uma fonte vale a partir de uma data e guarda o nome anterior. */
+const mudouNome = computed(
+  () => props.tipo === 'fonte' && !!props.item && (form.codigo.trim() !== props.item.codigo || form.descricao.trim() !== props.item.descricao),
+)
+const mudancaMarcada = computed(() => props.item?.nomenclaturas?.find((n) => n.inicio > hojeIso()))
 
 function preparar() {
   Object.assign(form, vazio())
@@ -94,6 +113,8 @@ function preparar() {
 async function salvar() {
   erroGeral.value = null
   erros.value = validar(esquemaPara(props.tipo), form)
+  if (mudouNome.value && !form.aPartirDe) erros.value.aPartirDe = 'Informe a data'
+  if (mudouNome.value && !form.motivo.trim()) erros.value.motivo = 'Informe o motivo'
   if (Object.keys(erros.value).length) return
   const corpo =
     props.tipo === 'natureza'
@@ -104,7 +125,12 @@ async function salvar() {
           vigenciaInicio: form.vigenciaInicio,
           vigenciaFim: form.vigenciaFim || null,
         }
-      : { codigo: form.codigo.trim(), descricao: form.descricao.trim(), ativa: form.ativa }
+      : {
+          codigo: form.codigo.trim(),
+          descricao: form.descricao.trim(),
+          ativa: form.ativa,
+          ...(mudouNome.value ? { aPartirDe: form.aPartirDe, motivo: form.motivo.trim() } : {}),
+        }
   try {
     const salvo = await gravar.mutateAsync(corpo)
     emit('salvo', salvo.codigo)
@@ -177,7 +203,36 @@ async function salvar() {
             </div>
             <q-checkbox v-model="form.analitica" label="Analítica (pode receber lançamentos)" />
           </template>
-          <q-checkbox v-else-if="item" v-model="form.ativa" label="Ativa (aparece para escolher em registros novos)" />
+          <template v-else-if="item">
+            <p v-if="mudancaMarcada" class="aviso">
+              <q-icon name="sym_r_schedule" class="icone-interface" />Já há uma mudança marcada para
+              {{ formatarData(mudancaMarcada.inicio) }}. Para marcar outra, cancele essa no histórico da fonte.
+            </p>
+            <template v-if="mudouNome">
+              <q-input
+                v-model="form.aPartirDe"
+                type="date"
+                label="Vale a partir de *"
+                stack-label
+                outlined
+                dense
+                :min="hojeIso()"
+                hint="O nome novo aparece em todo o sistema a partir desta data. O anterior fica no histórico."
+                :error="!!erros.aPartirDe"
+                :error-message="erros.aPartirDe"
+              />
+              <q-input
+                v-model="form.motivo"
+                label="Motivo ou norma *"
+                maxlength="500"
+                outlined
+                dense
+                :error="!!erros.motivo"
+                :error-message="erros.motivo"
+              />
+            </template>
+            <q-checkbox v-model="form.ativa" label="Ativa (aparece para escolher em registros novos)" />
+          </template>
 
           <p v-if="erroGeral" role="alert" class="aviso aviso--alerta">
             <q-icon name="sym_r_error" />{{ erroGeral }}

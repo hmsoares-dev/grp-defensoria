@@ -27,7 +27,7 @@ describe('Adicionar na tabela de classificação', () => {
     await fireEvent.update(screen.getByLabelText(/Código/), '99')
     await fireEvent.update(screen.getByLabelText(/Descrição/), 'Convênio X')
     await fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
-    expect(await screen.findByText('Use o formato 000.000.000')).toBeInTheDocument()
+    expect(await screen.findByText('Use o formato 0.000.00')).toBeInTheDocument()
 
     await fireEvent.update(screen.getByLabelText(/Código/), '999.888.777')
     await fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
@@ -49,14 +49,19 @@ describe('Adicionar na tabela de classificação', () => {
     await fireEvent.click(await screen.findByRole('button', { name: 'Alterar 001.001.001' }))
     expect(await screen.findByText('Alterar fonte de recurso')).toBeInTheDocument()
     expect(screen.getByLabelText(/Código/)).toHaveValue('001.001.001')
+    expect(screen.queryByLabelText(/Vale a partir de/)).not.toBeInTheDocument()
     await fireEvent.update(screen.getByLabelText(/Descrição/), 'TESOURO')
     await fireEvent.click(screen.getByRole('checkbox', { name: /Ativa/ }))
+    await fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
+    expect(await screen.findByText('Informe o motivo')).toBeInTheDocument()
+    await fireEvent.update(screen.getByLabelText(/Vale a partir de/), '2099-01-01')
+    await fireEvent.update(screen.getByLabelText(/Motivo ou norma/), 'Portaria 1')
     await fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
 
     expect(await screen.findByText('Código 001.001.001 alterado com sucesso.')).toBeInTheDocument()
     const put = fetch.mock.calls.find(([, init]) => init?.method === 'PUT')
     expect(put?.[0]).toBe('/api/v1/fontes-recurso/1')
-    expect(JSON.parse(String(put?.[1]?.body))).toEqual({ codigo: '001.001.001', descricao: 'TESOURO', ativa: false })
+    expect(JSON.parse(String(put?.[1]?.body))).toEqual({ codigo: '001.001.001', descricao: 'TESOURO', ativa: false, aPartirDe: '2099-01-01', motivo: 'Portaria 1' })
   })
 
   it('pede confirmação para excluir e mostra o motivo quando o registro está em uso', async () => {
@@ -74,6 +79,35 @@ describe('Adicionar na tabela de classificação', () => {
     expect(fetch.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(false)
     await fireEvent.click(screen.getByRole('button', { name: 'Excluir' }))
     expect(await screen.findByText(motivo)).toBeInTheDocument()
+  })
+
+  it('mostra o histórico de nomes e cancela a mudança marcada', async () => {
+    const periodo = { motivo: 'Portaria.', registradoPor: 'ana' }
+    const comHistorico = [
+      {
+        id: 1,
+        codigo: '1.500.10',
+        descricao: 'Recursos não Vinculados de Impostos',
+        nomenclaturas: [
+          { id: 3, codigo: '1.500.11', descricao: 'Nome futuro', inicio: '2099-01-01', fim: null, ...periodo },
+          { id: 2, codigo: '1.500.10', descricao: 'Recursos não Vinculados de Impostos', inicio: '2026-01-01', fim: '2098-12-31', ...periodo },
+          { id: 1, codigo: '150.010.001', descricao: 'TESOURO - GERAL', inicio: '2000-01-01', fim: '2025-12-31', ...periodo },
+        ],
+      },
+    ]
+    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) =>
+      respostaAdministrador(url) ?? new Response(JSON.stringify(init?.method === 'DELETE' ? comHistorico[0] : comHistorico)),
+    )
+    await renderizar(TabelaClassificacao, { props })
+    expect(await screen.findByText('Ativa. Muda para 1.500.11 em 01/01/2099')).toBeInTheDocument()
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Histórico 1.500.10' }))
+    expect(await screen.findByText('01/01/2000 a 31/12/2025')).toBeInTheDocument()
+    expect(screen.getByText('150.010.001')).toBeInTheDocument()
+    await fireEvent.click(screen.getByRole('button', { name: 'Cancelar mudança' }))
+    await waitFor(() =>
+      expect(fetch.mock.calls.find(([, init]) => init?.method === 'DELETE')?.[0]).toBe('/api/v1/fontes-recurso/1/mudanca-marcada'),
+    )
   })
 
   it('quem só consulta não vê Alterar nem Excluir', async () => {
