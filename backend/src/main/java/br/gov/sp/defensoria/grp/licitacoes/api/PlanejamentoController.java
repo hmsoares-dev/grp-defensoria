@@ -3,6 +3,7 @@ package br.gov.sp.defensoria.grp.licitacoes.api;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestora;
 import br.gov.sp.defensoria.grp.comum.Versao;
 import br.gov.sp.defensoria.grp.licitacoes.aplicacao.CatalogoComprasService;
+import br.gov.sp.defensoria.grp.licitacoes.aplicacao.CatalogoPdmService;
 import br.gov.sp.defensoria.grp.licitacoes.aplicacao.DominioPncpService;
 import br.gov.sp.defensoria.grp.licitacoes.aplicacao.DominioPncpService.Tabela;
 import br.gov.sp.defensoria.grp.licitacoes.aplicacao.PlanejamentoService;
@@ -156,9 +157,11 @@ class PlanejamentoController {
     private final DominioPncpService dominio;
     private final PncpService pncp;
     private final CatalogoComprasService catalogo;
+    private final CatalogoPdmService pdms;
 
     PlanejamentoController(PlanejamentoService servico, DominioPncpService dominio, PncpService pncp,
-                           CatalogoComprasService catalogo) {
+                           CatalogoComprasService catalogo, CatalogoPdmService pdms) {
+        this.pdms = pdms;
         this.catalogo = catalogo;
         this.servico = servico;
         this.dominio = dominio;
@@ -276,6 +279,24 @@ class PlanejamentoController {
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     Map<TipoItem, Integer> atualizarCatalogo() {
         return catalogo.atualizar();
+    }
+
+    /** Pesquisa de PDM pelo código ou por palavras do nome; os da classe informada vêm primeiro. */
+    @GetMapping("/catalogo/pdm")
+    List<CatalogoPdmService.Pdm> pesquisarPdm(@RequestParam(required = false) String busca,
+                                              @RequestParam(required = false) String classe) {
+        return pdms.pesquisar(busca, classe);
+    }
+
+    @GetMapping("/catalogo/pdm/situacao")
+    CatalogoPdmService.Situacao situacaoPdm() {
+        return pdms.situacao();
+    }
+
+    @PostMapping("/catalogo/pdm")
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    CatalogoPdmService.Situacao atualizarPdm() {
+        return pdms.atualizar();
     }
 
     // ---------- PCA ----------

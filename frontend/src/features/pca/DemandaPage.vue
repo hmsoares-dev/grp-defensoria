@@ -29,6 +29,7 @@ import {
   useSalvarDemanda,
 } from '../licitacoes/licitacoes'
 import CampoClasse from './CampoClasse.vue'
+import CampoPdm from './CampoPdm.vue'
 
 const props = defineProps<{ id?: number | null }>()
 const router = useRouter()
@@ -257,9 +258,16 @@ function excluir() {
                 v-model:nome="item.classificacaoSuperiorNome"
                 :tipo="s.tipo"
                 class="col-12 col-md-6"
+                @trocar="item.pdmCodigo = item.pdmDescricao = null"
               />
-              <q-input v-if="s.tipo === 'MATERIAL'" v-model="item.pdmDescricao" class="col-8 col-md-4" label="PDM (padrão descritivo do material)" outlined dense />
-              <q-input v-if="s.tipo === 'MATERIAL'" v-model="item.pdmCodigo" class="col-4 col-md-2" label="Código do PDM" outlined dense />
+              <CampoPdm
+                v-if="s.tipo === 'MATERIAL'"
+                v-model:codigo="item.pdmCodigo"
+                v-model:nome="item.pdmDescricao"
+                v-model:classe-codigo="item.classificacaoSuperiorCodigo"
+                v-model:classe-nome="item.classificacaoSuperiorNome"
+                class="col-12 col-md-6"
+              />
               <q-input v-model="item.descricao" class="col-8 col-md-6" label="Descrição" outlined dense />
               <q-input v-model="item.codigoCatalogo" class="col-4" :class="s.tipo === 'MATERIAL' ? 'col-md-3' : 'col-md-2'" :label="s.tipo === 'MATERIAL' ? 'Código CATMAT' : 'Código CATSER'" outlined dense />
               <q-select

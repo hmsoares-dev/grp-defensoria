@@ -121,11 +121,36 @@ class LicitacoesApiIT {
         @Bean
         @Primary
         br.gov.sp.defensoria.grp.licitacoes.pncp.ClienteCompras clienteComprasFalso() {
-            return caminho -> new br.gov.sp.defensoria.grp.licitacoes.pncp.ClientePncp.Resposta(200, caminho.contains("consultarGrupoServico")
+            return caminho -> caminho.contains("consultarPdmMaterial") ? pdms(caminho)
+                    : new br.gov.sp.defensoria.grp.licitacoes.pncp.ClientePncp.Resposta(200, caminho.contains("consultarGrupoServico")
                     ? "{\"resultado\":[{\"codigoGrupo\":164,\"nomeGrupo\":\"SERVIÇOS  DE COMPUTAÇÃO EM NUVEM\",\"statusGrupo\":true}],\"paginasRestantes\":0}"
                     : caminho.endsWith("pagina=1")
                     ? "{\"resultado\":[{\"codigoClasse\":7025,\"nomeClasse\":\"EQUIPAMENTOS DE ENTRADA DE DADOS\",\"statusClasse\":true}],\"paginasRestantes\":1}"
                     : "{\"resultado\":[{\"codigoClasse\":8115,\"nomeClasse\":\"CAIXAS, CAIXOTES E ENGRADADOS\",\"statusClasse\":true}],\"paginasRestantes\":0}", null);
+        }
+
+        /** PDMs em duas páginas; a segunda falha uma vez, para provar que a leitura tenta de novo. */
+        private final java.util.concurrent.atomic.AtomicInteger falhas = new java.util.concurrent.atomic.AtomicInteger();
+        static volatile int totalDePdms = 5;
+
+        private br.gov.sp.defensoria.grp.licitacoes.pncp.ClientePncp.Resposta pdms(String caminho) {
+            boolean primeira = caminho.endsWith("pagina=1");
+            if (!primeira && falhas.getAndIncrement() == 0) {
+                return new br.gov.sp.defensoria.grp.licitacoes.pncp.ClientePncp.Resposta(503, "", null);
+            }
+            String corpo = primeira
+                    ? pdm(13836, "EQUIPAMENTO VIDEOCONFERÊNCIA", 7025, "EQUIPAMENTOS DE ENTRADA DE DADOS", true) + ","
+                            + pdm(239, "\\\"SERVIDOR IMPRESSÃO\\\"", 7025, "EQUIPAMENTOS DE ENTRADA DE DADOS", false) + ","
+                            + pdm(283, "\\\"CABO  EQUIPAMENTO\\\"", 8115, "CAIXAS, CAIXOTES E ENGRADADOS", true)
+                    : pdm(500, "CAIXA 100% ALGODÃO", 8115, "CAIXAS, CAIXOTES E ENGRADADOS", true) + ","
+                            + pdm(501, "CAIXA PAPELÃO", 8115, "CAIXAS, CAIXOTES E ENGRADADOS", true);
+            return new br.gov.sp.defensoria.grp.licitacoes.pncp.ClientePncp.Resposta(200, "{\"resultado\":[" + corpo
+                    + "],\"totalRegistros\":" + totalDePdms + ",\"paginasRestantes\":" + (primeira ? 1 : 0) + "}", null);
+        }
+
+        private static String pdm(int codigo, String nome, int classe, String nomeClasse, boolean ativo) {
+            return "{\"codigoPdm\":" + codigo + ",\"nomePdm\":\"" + nome + "\",\"codigoClasse\":" + classe
+                    + ",\"nomeClasse\":\"" + nomeClasse + "\",\"statusPdm\":" + ativo + "}";
         }
 
         @Bean
@@ -860,6 +885,55 @@ class LicitacoesApiIT {
             assertThat(itens.getRow(3).getCell(9).getStringCellValue()).isEqualTo("Toner preto");
             assertThat(itens.getRow(4).getCell(19).getStringCellValue()).isIn("18/" + (ano - 1), "19/" + LocalDate.now().getYear());
         }
+    }
+
+    /** PDMs copiados do Compras.gov.br, pesquisa e preenchimento do código pelo nome (ou do nome pelo código). */
+    @Test
+    void pesquisaDePdm() throws Exception {
+        String base = "/api/v1/pca/catalogo/pdm";
+        mvc.perform(post(base).with(requisitante())).andExpect(status().isForbidden());
+        mvc.perform(get(base + "/situacao").with(requisitante())).andExpect(status().isOk()).andExpect(jsonPath("$.total").value(0));
+        mvc.perform(post(base).with(gestor())).andExpect(status().isOk()).andExpect(jsonPath("$.total").value(4))
+                .andExpect(jsonPath("$.atualizadoEm").isNotEmpty());
+
+        // Palavras em qualquer ordem, sem acento; o PDM inativo não aparece
+        assertThat(codigos(base, "videoconferencia EQUIP", null)).containsExactly("13836");
+        assertThat(codigos(base, "impressao", null)).isEmpty();
+        assertThat(codigos(base, "138", null)).containsExactly("13836");
+        assertThat(codigos(base, "100%", null)).containsExactly("500");
+        // Os da classe vêm primeiro; sem texto, só os da classe
+        assertThat(codigos(base, "equipamento", null)).containsExactly("13836", "283");
+        assertThat(codigos(base, "equipamento", "8115")).containsExactly("283", "13836");
+        assertThat(codigos(base, "", "7025")).containsExactly("13836");
+        assertThat(codigos(base, "", null)).isEmpty();
+        mvc.perform(get(base).param("busca", "283").with(requisitante())).andExpect(jsonPath("$[0].nome").value("CABO EQUIPAMENTO"))
+                .andExpect(jsonPath("$[0].classeNome").value("CAIXAS, CAIXOTES E ENGRADADOS"));
+
+        // DFD: só o nome ganha o código, só o código (também na coluna do nome, como na planilha) ganha o nome
+        int ano = LocalDate.now().getYear() + 2;
+        String item = "{\"tipo\":\"MATERIAL\",\"classificacaoSuperiorNome\":\"Equipamentos de entrada de dados\",\"quantidade\":1,\"valorUnitario\":1,";
+        String dem = json(enviar(post("/api/v1/pca/demandas"), requisitante(), """
+                {"unidadeGestoraId":%d,"ano":%d,"unidadeRequisitante":"CTI","objeto":"PDM","justificativa":"x",
+                 "dataDesejada":"%d-12-31","prioridade":"MEDIA","itens":[%s"pdmDescricao":"Equipamento videoconferencia"},
+                 %s"pdmCodigo":"13836"},%s"pdmDescricao":"13836"},%s"pdmDescricao":"Fora do catálogo"}]}
+                """.formatted(idUg("420101"), ano, ano, item, item, item, item)).andExpect(status().isCreated()));
+        assertThat((List<String>) JsonPath.read(dem, "$.itens[*].pdmCodigo")).containsExactly("13836", "13836", "13836", null);
+        assertThat((List<String>) JsonPath.read(dem, "$.itens[*].pdmDescricao")).containsExactly("EQUIPAMENTO VIDEOCONFERÊNCIA",
+                "EQUIPAMENTO VIDEOCONFERÊNCIA", "EQUIPAMENTO VIDEOCONFERÊNCIA", "Fora do catálogo");
+
+        // Leitura incompleta não apaga nem troca o que já havia
+        PncpFalso.totalDePdms = 6;
+        try {
+            recusa(post(base), gestor(), "", "incompleta");
+        } finally {
+            PncpFalso.totalDePdms = 5;
+        }
+        assertThat(codigos(base, "papelao", null)).containsExactly("501");
+    }
+
+    private List<String> codigos(String base, String busca, String classe) throws Exception {
+        return JsonPath.read(json(mvc.perform(get(base).param("busca", busca).param("classe", classe == null ? "" : classe)
+                .with(requisitante())).andExpect(status().isOk())), "$[*].codigo");
     }
 
     /** Catálogo do Compras.gov.br, relacionamentos, acompanhamento e PCA maior que o limite do PNCP por envio. */

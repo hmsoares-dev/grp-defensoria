@@ -21,6 +21,7 @@ import {
   useSalvarItemPca,
 } from '../licitacoes/licitacoes'
 import CampoClasse from './CampoClasse.vue'
+import CampoPdm from './CampoPdm.vue'
 import PublicacaoPncp from '../licitacoes/PublicacaoPncp.vue'
 import { baixarArquivo } from '../obras/obras'
 
@@ -357,12 +358,17 @@ const colunas = [
               v-model:nome="form.classificacaoSuperiorNome"
               :tipo="form.tipo"
               class="col-12 col-md-8"
+              @trocar="form.pdmCodigo = form.pdmDescricao = null"
             />
             <q-input v-model="form.codigoItem" class="col-12 col-md-4" label="Código do item (CATMAT/CATSER)" outlined dense />
-            <template v-if="form.tipo === 'MATERIAL'">
-              <q-input v-model="form.pdmCodigo" class="col-4 col-md-3" label="PDM (código)" outlined dense />
-              <q-input v-model="form.pdmDescricao" class="col-8 col-md-9" label="PDM (descrição)" outlined dense />
-            </template>
+            <CampoPdm
+              v-if="form.tipo === 'MATERIAL'"
+              v-model:codigo="form.pdmCodigo"
+              v-model:nome="form.pdmDescricao"
+              v-model:classe-codigo="form.classificacaoSuperiorCodigo"
+              v-model:classe-nome="form.classificacaoSuperiorNome"
+              class="col-12"
+            />
             <q-input v-model="form.descricao" class="col-12" label="Descrição" outlined dense />
             <q-input v-model="form.unidadeFornecimento" class="col-4 col-md-2" label="Unid. fornecimento" outlined dense />
             <q-input v-model.number="form.quantidade" class="col-4 col-md-2" type="number" step="any" label="Quantidade *" outlined dense />

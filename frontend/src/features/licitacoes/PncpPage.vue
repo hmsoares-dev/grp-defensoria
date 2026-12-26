@@ -8,7 +8,7 @@ import { cnpjValido } from '../contratos/contratos'
 import { useAcesso } from '../inicio/usuario'
 import { useUnidadesGestoras } from '../receita/arrecadacao'
 import { formatarData } from '../receita/formato'
-import { textoEnvio, useAtualizarCatalogo, useAtualizarDominios, useCatalogo, useDominios, useSalvarUnidadePncp, useSituacaoPncp, useTodosEnvios } from './licitacoes'
+import { textoEnvio, useAtualizarCatalogo, useAtualizarDominios, useAtualizarPdm, useCatalogo, useDominios, useSalvarUnidadePncp, useSituacaoPdm, useSituacaoPncp, useTodosEnvios } from './licitacoes'
 
 const $q = useQuasar()
 const situacao = useSituacaoPncp()
@@ -21,6 +21,8 @@ const pode = useAcesso('licitacoes.pncp')
 const podeCatalogo = useAcesso('pca.aprovacao')
 const catalogo = useCatalogo()
 const atualizarCatalogo = useAtualizarCatalogo()
+const pdm = useSituacaoPdm()
+const atualizarPdm = useAtualizarPdm()
 
 const status = computed(() => situacao.data.value?.status ?? null)
 const formUg = reactive<Record<number, { cnpjOrgao: string; codigoUnidade: string; versao: string | null }>>({})
@@ -52,7 +54,11 @@ async function carregarCatalogo() {
   erro.value = null
   try {
     const r = await atualizarCatalogo.mutateAsync()
-    $q.notify({ type: 'positive', message: `Catálogo atualizado: ${r.MATERIAL} classes de material e ${r.SERVICO} grupos de serviço.` })
+    const p = await atualizarPdm.mutateAsync()
+    $q.notify({
+      type: 'positive',
+      message: `Catálogo atualizado: ${r.MATERIAL} classes de material, ${r.SERVICO} grupos de serviço e ${p.total.toLocaleString('pt-BR')} PDMs.`,
+    })
   } catch (e) {
     erro.value = e instanceof ErroApi ? e.message : 'Não foi possível atualizar.'
   }
@@ -149,8 +155,8 @@ const { linhas: enviosRecentes, ordenacao } = useOrdenacao(() => envios.data.val
 
     <div class="bloco">
       <div class="row items-center justify-between">
-        <h2 class="subtitulo">Classes de material e grupos de serviço</h2>
-        <q-btn v-if="podeCatalogo.editar.value" outline color="primary" icon="sym_r_sync" label="Atualizar do Compras.gov.br" :loading="atualizarCatalogo.isPending.value" @click="carregarCatalogo" />
+        <h2 class="subtitulo">Classes, grupos de serviço e PDMs</h2>
+        <q-btn v-if="podeCatalogo.editar.value" outline color="primary" icon="sym_r_sync" label="Atualizar do Compras.gov.br" :loading="atualizarCatalogo.isPending.value || atualizarPdm.isPending.value" @click="carregarCatalogo" />
       </div>
       <p class="texto-secundario q-mb-none">
         O PNCP exige a classe (CATMAT) ou o grupo (CATSER) em cada item do PCA.
@@ -159,6 +165,14 @@ const { linhas: enviosRecentes, ordenacao } = useOrdenacao(() => envios.data.val
             ? `${catalogo.data.value.filter((c) => c.tipo === 'MATERIAL').length} classes e ${catalogo.data.value.filter((c) => c.tipo === 'SERVICO').length} grupos carregados.`
             : 'Lista ainda não carregada: atualize para escolher a classe numa lista, em vez de digitar o código e o nome.'
         }}
+        {{
+          pdm.data.value?.total
+            ? `${pdm.data.value.total.toLocaleString('pt-BR')} PDMs (padrões descritivos de material) para pesquisar no DFD e no PCA.`
+            : 'PDMs ainda não carregados: atualize para pesquisar o código ao preencher o DFD.'
+        }}
+      </p>
+      <p v-if="atualizarCatalogo.isPending.value || atualizarPdm.isPending.value" role="status" class="texto-secundario q-mt-sm q-mb-none">
+        Buscando no Compras.gov.br. A lista de PDMs é grande e pode levar alguns minutos; não feche esta tela.
       </p>
     </div>
 
