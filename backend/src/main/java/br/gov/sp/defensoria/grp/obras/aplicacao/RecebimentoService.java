@@ -3,6 +3,8 @@ package br.gov.sp.defensoria.grp.obras.aplicacao;
 import br.gov.sp.defensoria.grp.comum.EdicaoSimultanea;
 import br.gov.sp.defensoria.grp.comum.RecursoNaoEncontradoException;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
+import br.gov.sp.defensoria.grp.comum.regras.RegraSistema;
+import br.gov.sp.defensoria.grp.comum.regras.RegrasDoSistema;
 import br.gov.sp.defensoria.grp.obras.dominio.DominiosAudesp;
 import br.gov.sp.defensoria.grp.obras.dominio.Medicao;
 import br.gov.sp.defensoria.grp.obras.dominio.Recebimento;
@@ -20,15 +22,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Recebimento provisório e definitivo da obra (Lei 14.133/2021, art. 140). Os prazos são os do contrato; o GRP só
- * avisa: provisório em até 15 dias da comunicação do término e definitivo no prazo informado no provisório (90 dias
- * se não houver outro).
+ * avisa: provisório no prazo usual depois da comunicação do término e definitivo no prazo informado no provisório.
+ * Os prazos usuais e a garantia mínima ficam em Tabelas, Regras do sistema.
  */
 @Service
 @Transactional
 public class RecebimentoService {
 
-    /** Prazo usual entre a comunicação do término e o recebimento provisório. */
-    public static final int PRAZO_PROVISORIO_DIAS = 15;
     private static final DateTimeFormatter DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final int SITUACAO_CUMPRIMENTO_INTEGRAL = 90;
 
@@ -42,8 +42,11 @@ public class RecebimentoService {
     private final ObrasService obras;
     private final RecebimentoRepository recebimentos;
     private final MedicaoService medicoes;
+    private final RegrasDoSistema regras;
 
-    RecebimentoService(ObrasService obras, RecebimentoRepository recebimentos, MedicaoService medicoes) {
+    RecebimentoService(ObrasService obras, RecebimentoRepository recebimentos, MedicaoService medicoes,
+                       RegrasDoSistema regras) {
+        this.regras = regras;
         this.obras = obras;
         this.recebimentos = recebimentos;
         this.medicoes = medicoes;
@@ -61,9 +64,10 @@ public class RecebimentoService {
         List<String> avisos = new ArrayList<>();
         if (p != null && p.getDataComunicacao() != null) {
             long dias = ChronoUnit.DAYS.between(p.getDataComunicacao(), p.getDataRecebimento());
-            if (dias > PRAZO_PROVISORIO_DIAS) {
+            int usual = regras.inteiro(RegraSistema.OBRA_RECEBIMENTO_PROVISORIO, p.getDataComunicacao());
+            if (dias > usual) {
                 avisos.add("O recebimento provisório foi feito " + dias + " dias depois da comunicação do término "
-                        + "(prazo usual: 15 dias; vale o que o contrato disser).");
+                        + "(prazo usual: " + usual + " dias; vale o que o contrato disser).");
             }
         }
         if (p != null && d == null && hoje.isAfter(p.prazoDefinitivo())) {
@@ -107,8 +111,11 @@ public class RecebimentoService {
         Optional<Recebimento> atual = recebimentos.findByObraIdAndTipo(obraId, tipo);
         EdicaoSimultanea.conferirExistencia(atual.orElse(null));
         Recebimento r = atual.orElseGet(() -> new Recebimento(obraId, tipo));
+        LocalDate data = d.dataRecebimento() == null ? LocalDate.now() : d.dataRecebimento();
         r.alterar(d.dataComunicacao(), d.dataRecebimento(), d.responsaveis(), d.observacao(), d.prazoDefinitivoDias(),
-                d.garantiaAnos());
+                d.garantiaAnos(), new Recebimento.Limites(
+                        regras.inteiro(RegraSistema.OBRA_RECEBIMENTO_DEFINITIVO, data),
+                        regras.inteiro(RegraSistema.OBRA_GARANTIA_MINIMA, data)));
         r = recebimentos.save(r);
         if (tipo == Tipo.DEFINITIVO && d.registrarEncerramento()) {
             boolean encerrada = obras.historico(obraId).stream().findFirst()

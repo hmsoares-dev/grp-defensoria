@@ -5,21 +5,28 @@ import { computed, reactive, ref, watch } from 'vue'
 import { ErroApi } from '../../api/cliente'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
 import { moduloDaBase, useAcesso, useAdministradorGeral } from '../inicio/usuario'
-import { formatarData, formatarMoeda, MESES } from '../receita/formato'
+import { formatarData, formatarMoeda, hojeIso, MESES } from '../receita/formato'
+import { useValorRegra } from '../tabelas/regras'
+import { formatarCompetencia } from './fiscalizacao'
 import MovimentosDocumento from './MovimentosDocumento.vue'
 import {
   type DadosNota,
   type Execucao,
+  type FaturaParaPagar,
   type OrigemExecucao,
   lerNumeroOuNulo,
   type NotaLancamento,
   textoValor,
+  TIPOS_DOCUMENTO_PAGAMENTO,
   useExcluirExecucao,
   useSalvarExecucao,
   valorOriginal,
 } from './execucao'
 
-/** Notas de lançamento (liquidação): cada uma liquida parte do programado num mês do empenho. */
+/**
+ * Notas de lançamento (liquidação): cada uma liquida uma fatura atestada, até o programado no mês do empenho.
+ * O Administrador Geral pode liquidar antes do ateste, com justificativa.
+ */
 const props = defineProps<{ origem: OrigemExecucao; execucao: Execucao }>()
 const $q = useQuasar()
 const podeExcluir = useAcesso(() => moduloDaBase(props.origem.base)).completo
@@ -30,10 +37,34 @@ const excluir = useExcluirExecucao('nota')
 const aberto = ref(false)
 const editando = ref<NotaLancamento | null>(null)
 const empenhoId = ref<number | null>(null)
-const form = reactive<DadosNota>({ ano: null, numero: '', data: null, mesReferencia: null, valor: null, observacao: null })
+const form = reactive<DadosNota>({ ano: null, numero: '', data: null, mesReferencia: null, valor: null, observacao: null, atesteId: null })
 const valorTexto = ref('')
+const regraOrdem = useValorRegra('DESPESA_ATESTE_ANTES_DA_LIQUIDACAO', () => form.data || hojeIso())
 const erros = ref<Record<string, string>>({})
 const erroGeral = ref<string | null>(null)
+
+const exigeAteste = computed(() => regraOrdem.value === 'EXIGE')
+const nomeFatura = (f: FaturaParaPagar) => `${TIPOS_DOCUMENTO_PAGAMENTO[f.tipoDocumento]} ${f.numeroDocumento}`
+/** Valor atestado ainda não liquidado, sem contar a nota que está sendo alterada. */
+const saldoFatura = (f: FaturaParaPagar) =>
+  Math.round((f.saldoALiquidar + (editando.value?.atesteId === f.atesteId ? editando.value.valor : 0)) * 100) / 100
+const opcoesFatura = computed(() =>
+  props.execucao.faturas
+    .filter((f) => f.atestada && saldoFatura(f) > 0)
+    .map((f) => ({ value: f.atesteId, label: `${nomeFatura(f)} · ${formatarCompetencia(f.competencia)} · a liquidar ${formatarMoeda(saldoFatura(f))}` })),
+)
+const fatura = computed(() => props.execucao.faturas.find((f) => f.atesteId === form.atesteId) ?? null)
+const aguardando = computed(() => props.execucao.faturas.filter((f) => !f.atestada))
+
+/** Sugere o mês da competência e o valor atestado que falta liquidar. */
+function escolherFatura(id: number | null) {
+  form.atesteId = id
+  const f = fatura.value
+  if (!f || editando.value) return
+  const mes = Number(f.competencia.slice(5, 7))
+  valorTexto.value = textoValor(saldoFatura(f))
+  if (!form.mesReferencia && saldoMes(mes) > 0) form.mesReferencia = mes
+}
 
 const empenho = computed(() => props.execucao.empenhos.find((e) => e.id === empenhoId.value) ?? null)
 const opcoesEmpenho = computed(() =>
@@ -64,6 +95,7 @@ function abrir(n: NotaLancamento | null) {
     data: n?.data ?? null,
     mesReferencia: n?.mesReferencia ?? null,
     observacao: n?.observacao ?? null,
+    atesteId: n?.atesteId ?? null,
   })
   valorTexto.value = textoValor(n?.valor)
   erros.value = {}
@@ -74,12 +106,14 @@ function abrir(n: NotaLancamento | null) {
 async function enviar() {
   const e: Record<string, string> = {}
   if (!empenhoId.value) e.empenho = 'Escolha o empenho'
+  if (exigeAteste.value && !form.atesteId && !geral.value) e.fatura = 'Escolha a fatura atestada'
   if (!form.ano || form.ano < 2000) e.ano = 'Informe o ano'
   if (!form.numero.trim()) e.numero = 'Informe o número'
   if (!form.data) e.data = 'Informe a data'
   if (!form.mesReferencia) e.mesReferencia = 'Escolha o mês'
   const v = lerNumeroOuNulo(valorTexto.value)
   if (v == null || Number.isNaN(v) || v <= 0) e.valor = 'Informe o valor'
+  else if (fatura.value && v > saldoFatura(fatura.value)) e.valor = `A fatura tem ${formatarMoeda(saldoFatura(fatura.value))} a liquidar`
   erros.value = e
   if (Object.keys(e).length) return
   try {
@@ -102,6 +136,7 @@ function confirmarExclusao(n: NotaLancamento) {
 const colunas = colunasOrdenaveis([
   { name: 'numero', label: 'Nota de lançamento', field: 'numeroFormatado', align: 'left' as const },
   { name: 'empenho', label: 'Empenho', field: 'empenho', align: 'left' as const },
+  { name: 'fatura', label: 'Fatura atestada', field: 'fatura', align: 'left' as const },
   { name: 'mes', label: 'Mês', field: 'mesReferencia', align: 'left' as const },
   { name: 'valor', label: 'Valor', field: 'valor', align: 'right' as const },
   { name: 'programado', label: 'Em desembolso', field: 'programado', align: 'right' as const },
@@ -115,6 +150,13 @@ const colunas = colunasOrdenaveis([
     <div class="row justify-end">
       <q-btn unelevated color="primary" icon="sym_r_add" label="Incluir nota de lançamento" :disable="execucao.empenhos.length === 0" @click="abrir(null)" />
     </div>
+    <p v-if="exigeAteste && aguardando.length" class="aviso">
+      <q-icon name="sym_r_info" />
+      <span>
+        {{ aguardando.length === 1 ? 'Uma fatura ainda aguarda' : `${aguardando.length} faturas ainda aguardam` }} ateste e não
+        {{ aguardando.length === 1 ? 'pode ser liquidada' : 'podem ser liquidadas' }}: {{ aguardando.map(nomeFatura).join(', ') }}.
+      </span>
+    </p>
     <p v-if="execucao.notas.length === 0" class="texto-secundario">
       Nenhuma nota de lançamento.<template v-if="execucao.empenhos.length === 0"> Inclua um empenho antes.</template>
     </p>
@@ -123,6 +165,7 @@ const colunas = colunasOrdenaveis([
         <q-tr>
           <q-td><span class="codigo text-weight-medium">{{ n.numeroFormatado }}</span><div class="texto-secundario">{{ formatarData(n.data) }}</div></q-td>
           <q-td class="codigo">{{ n.empenho }}</q-td>
+          <q-td>{{ n.fatura ?? '—' }}<div v-if="n.semAteste" class="texto-secundario pequeno">Sem ateste ligado</div></q-td>
           <q-td>{{ MESES[n.mesReferencia - 1] }}</q-td>
           <q-td class="text-right">
             <span class="codigo">{{ formatarMoeda(n.valor) }}</span>
@@ -157,6 +200,17 @@ const colunas = colunasOrdenaveis([
               <SelectPesquisavel v-if="!editando" v-model="empenhoId" :opcoes="opcoesEmpenho" rotulo="Empenho *" />
               <p v-else>Empenho <span class="codigo">{{ editando.empenho }}</span></p>
               <p v-if="erros.empenho" class="texto-alerta erro-campo">{{ erros.empenho }}</p>
+            </div>
+            <div class="col-12">
+              <SelectPesquisavel :model-value="form.atesteId" :opcoes="opcoesFatura" :rotulo="exigeAteste ? 'Fatura atestada *' : 'Fatura atestada'" @update:model-value="(v) => escolherFatura(v as number | null)" />
+              <p v-if="erros.fatura" class="texto-alerta erro-campo">{{ erros.fatura }}</p>
+              <p v-if="fatura" class="texto-secundario q-mt-xs q-mb-none">
+                <template v-if="fatura.dataAteste">Atestada em {{ formatarData(fatura.dataAteste) }}. </template>Valor atestado: {{ formatarMoeda(fatura.valorAtestado) }}.
+              </p>
+              <p v-else-if="exigeAteste && geral" class="texto-secundario q-mt-xs q-mb-none">Sem fatura atestada, será pedida a sua justificativa.</p>
+              <p v-else-if="exigeAteste && opcoesFatura.length === 0" class="aviso q-mt-sm q-mb-none">
+                <q-icon name="sym_r_info" /><span>Nenhuma fatura atestada a liquidar. Conclua o ateste antes de registrar a liquidação.</span>
+              </p>
             </div>
             <q-input v-model.number="form.ano" class="col-4" type="number" label="Ano *" outlined dense :error="!!erros.ano" :error-message="erros.ano" />
             <q-input v-model="form.numero" class="col-8" label="Número *" prefix="NL" outlined dense maxlength="20" :error="!!erros.numero" :error-message="erros.numero" />

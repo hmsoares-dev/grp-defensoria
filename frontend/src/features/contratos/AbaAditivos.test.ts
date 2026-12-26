@@ -21,6 +21,7 @@ const aditivos = {
   valorAtual: 130000,
   percentualAcrescimos: 30,
   percentualSupressoes: 0,
+  limiteAcrescimo: 25,
   acimaDoLimite: true,
   dataFinal: '2026-12-31',
   dataFinalAtual: '2027-12-31',

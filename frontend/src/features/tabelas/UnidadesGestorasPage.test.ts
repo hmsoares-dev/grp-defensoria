@@ -8,7 +8,7 @@ const faj = {
   codigo: '420030',
   nome: 'FUNDO DE ASSISTÊNCIA JUDICIÁRIA - FAJ',
   sigla: 'FAJ',
-  cnpj: '12345678000190',
+  cnpj: '12345678000195',
   ativa: true,
   usaReceita: true,
   usaOrcamento: false,
@@ -39,7 +39,7 @@ describe('UnidadesGestorasPage', () => {
     simularApi([])
     await renderizar(UnidadesGestorasPage)
     expect(await screen.findByText('FUNDO DE ASSISTÊNCIA JUDICIÁRIA - FAJ')).toBeInTheDocument()
-    expect(screen.getByText('12.345.678/0001-90')).toBeInTheDocument()
+    expect(screen.getByText('12.345.678/0001-95')).toBeInTheDocument()
     expect(screen.getByText('Receita, Contratos')).toBeInTheDocument()
     expect(screen.getByText('Ativa')).toBeInTheDocument()
   })
@@ -92,7 +92,7 @@ describe('UnidadesGestorasPage', () => {
     expect(put.url).toBe('/api/v1/tabelas/unidades-gestoras/2')
     expect(put.corpo).toMatchObject({
       nome: faj.nome,
-      cnpj: '12345678000190',
+      cnpj: '12345678000195',
       ativa: false,
       usaOrcamento: false,
       audespMunicipio: 7107,

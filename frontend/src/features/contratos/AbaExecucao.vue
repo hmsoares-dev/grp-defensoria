@@ -8,7 +8,7 @@ import ExecNotas from './ExecNotas.vue'
 import ExecPagamentos from './ExecPagamentos.vue'
 import ExecProgramacoes from './ExecProgramacoes.vue'
 
-/** Aba "Execução financeira": empenho → nota de lançamento → programação de desembolso → pagamento. */
+/** Aba "Execução financeira": empenho, ateste, nota de lançamento, programação de desembolso e pagamento. */
 const props = defineProps<{ contrato?: Contrato; origem?: OrigemExecucao }>()
 const origem = computed(() => props.origem ?? origemDoContrato(props.contrato!))
 const consulta = useExecucao(() => origem.value.base)
@@ -22,7 +22,8 @@ const pct = (v: number, base: number | null) =>
 <template>
   <div class="q-gutter-y-md">
     <p class="texto-secundario q-mb-none">
-      Empenhos na dotação da LOA, liquidação (nota de lançamento), programação de desembolso e pagamento.
+      Ordem da despesa: empenho, ateste da fatura, liquidação (nota de lançamento), programação de desembolso e pagamento, com a
+      retenção de impostos quando houver. O ateste fica na aba Ateste de faturas.
     </p>
     <p v-if="consulta.isPending.value" class="texto-secundario">Carregando…</p>
     <p v-else-if="consulta.error.value" class="texto-alerta">Não foi possível carregar: {{ consulta.error.value.message }}</p>
@@ -38,6 +39,7 @@ const pct = (v: number, base: number | null) =>
           <dt>Pago</dt>
           <dd>{{ formatarMoeda(execucao.resumo.pago) }} <span class="texto-secundario">{{ pct(execucao.resumo.pago, execucao.resumo.valorAtual) }}</span></dd>
         </div>
+        <div v-if="execucao.resumo.retido"><dt>Impostos retidos</dt><dd>{{ formatarMoeda(execucao.resumo.retido) }}</dd></div>
         <div v-if="execucao.resumo.saldoAEmpenhar != null" class="destaque"><dt>Saldo a empenhar</dt><dd>{{ formatarMoeda(execucao.resumo.saldoAEmpenhar) }}</dd></div>
         <div v-else class="destaque"><dt>Empenhado a liquidar</dt><dd>{{ formatarMoeda(execucao.resumo.aLiquidar) }}</dd></div>
         <div class="destaque"><dt>Liquidado a pagar</dt><dd>{{ formatarMoeda(execucao.resumo.aPagar) }}</dd></div>

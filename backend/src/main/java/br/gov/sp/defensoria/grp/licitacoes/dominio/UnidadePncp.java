@@ -1,7 +1,7 @@
 package br.gov.sp.defensoria.grp.licitacoes.dominio;
 
+import br.gov.sp.defensoria.grp.comum.Documento;
 import br.gov.sp.defensoria.grp.comum.EntidadeAuditavel;
-import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
@@ -29,11 +29,7 @@ public class UnidadePncp extends EntidadeAuditavel {
     }
 
     public void alterar(String cnpj, String codigoUnidade) {
-        String c = Textos.digitos(Textos.obrigatorio(cnpj, 18, "O CNPJ do órgão"));
-        if (c.length() != 14) {
-            throw new RegraNegocioException("O CNPJ do órgão tem 14 dígitos.");
-        }
-        this.cnpjOrgao = c;
+        this.cnpjOrgao = Documento.exigirCnpj(Textos.obrigatorio(cnpj, 18, "O CNPJ do órgão"), "CNPJ do órgão");
         this.codigoUnidade = Textos.obrigatorio(codigoUnidade, 20, "O código da unidade no PNCP (UASG)");
     }
 

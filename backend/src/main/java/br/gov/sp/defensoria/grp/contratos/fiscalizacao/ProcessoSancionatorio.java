@@ -2,6 +2,7 @@ package br.gov.sp.defensoria.grp.contratos.fiscalizacao;
 
 import br.gov.sp.defensoria.grp.comum.EntidadeAuditavel;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
+import br.gov.sp.defensoria.grp.comum.regras.RegraSistema;
 import br.gov.sp.defensoria.grp.contratos.dominio.Contrato;
 import br.gov.sp.defensoria.grp.contratos.dominio.Fornecedor;
 import br.gov.sp.defensoria.grp.contratos.dominio.ProcessoAdministrativo;
@@ -27,9 +28,6 @@ import java.util.List;
 @Entity
 @Table(schema = "contratos", name = "processo_sancionatorio")
 public class ProcessoSancionatorio extends EntidadeAuditavel {
-
-    /** Prazo de defesa (arts. 157 e 158), de recurso (art. 166) e de registro no CEIS/CNEP (art. 161), em dias úteis. */
-    public static final int DIAS_UTEIS_PRAZO = 15;
 
     /** Infrações do art. 155. */
     public enum Infracao {
@@ -210,16 +208,16 @@ public class ProcessoSancionatorio extends EntidadeAuditavel {
     protected ProcessoSancionatorio() {
     }
 
-    ProcessoSancionatorio(Contrato contrato, Dados d, LocalDate hoje) {
+    ProcessoSancionatorio(Contrato contrato, Dados d, LocalDate hoje, RegrasSancao regras) {
         this.contrato = contrato;
-        definir(d, hoje);
+        definir(d, hoje, regras);
     }
 
-    void alterar(Dados d, LocalDate hoje) {
-        definir(d, hoje);
+    void alterar(Dados d, LocalDate hoje, RegrasSancao regras) {
+        definir(d, hoje, regras);
     }
 
-    private void definir(Dados d, LocalDate hoje) {
+    private void definir(Dados d, LocalDate hoje, RegrasSancao regras) {
         if (contrato.getFornecedores().stream().noneMatch(f -> f.getId().equals(d.fornecedor().getId()))) {
             throw new RegraNegocioException("O fornecedor precisa ser um dos contratados deste contrato.");
         }
@@ -237,7 +235,7 @@ public class ProcessoSancionatorio extends EntidadeAuditavel {
         if (d.dataDefesa() != null && d.dataNotificacao() == null) {
             throw new RegraNegocioException("Informe a data da notificação antes da defesa.");
         }
-        validarDecisao(d);
+        validarDecisao(d, regras);
         this.fornecedor = d.fornecedor();
         this.processoAdministrativo = processo;
         this.dataAbertura = d.dataAbertura();
@@ -270,7 +268,7 @@ public class ProcessoSancionatorio extends EntidadeAuditavel {
         this.observacao = vazio(d.observacao());
     }
 
-    private void validarDecisao(Dados d) {
+    private void validarDecisao(Dados d, RegrasSancao regras) {
         if (d.decisao() == null) {
             return;
         }
@@ -288,7 +286,7 @@ public class ProcessoSancionatorio extends EntidadeAuditavel {
                 throw new RegraNegocioException("Informe a sanção aplicada.");
             }
             validarMulta(d);
-            validarPrazo(d);
+            validarPrazo(d, regras);
         }
         ordem(d.dataIntimacaoDecisao(), d.dataDecisao(), "A intimação não pode ser anterior à decisão.");
         if (d.dataRecurso() != null) {
@@ -303,7 +301,7 @@ public class ProcessoSancionatorio extends EntidadeAuditavel {
 
     /**
      * Multa: o valor sai do contrato e da decisão do processo (pode acompanhar as demais sanções, art. 156, §7º).
-     * Fora de 0,5% a 30% do valor do contrato (art. 156, §3º) só gera aviso.
+     * Fora da faixa da lei (art. 156, §3º) só gera aviso.
      */
     private void validarMulta(Dados d) {
         if (d.sancaoAplicada() == Sancao.MULTA && d.valorMulta() == null) {
@@ -321,17 +319,25 @@ public class ProcessoSancionatorio extends EntidadeAuditavel {
         }
     }
 
-    /** Impedimento: até 3 anos (art. 156, §4º); inidoneidade: de 3 a 6 anos (art. 156, §5º). */
-    private static void validarPrazo(Dados d) {
+    /** Impedimento (art. 156, §4º) e inidoneidade (art. 156, §5º), com os limites do dia da decisão. */
+    private static void validarPrazo(Dados d, RegrasSancao regras) {
         if (d.sancaoAplicada() == Sancao.IMPEDIMENTO || d.sancaoAplicada() == Sancao.INIDONEIDADE) {
             if (d.prazoMeses() == null) {
                 throw new RegraNegocioException("Informe o prazo da sanção em meses.");
             }
-            if (d.sancaoAplicada() == Sancao.IMPEDIMENTO && (d.prazoMeses() < 1 || d.prazoMeses() > 36)) {
-                throw new RegraNegocioException("O impedimento de licitar e contratar é de no máximo 3 anos (36 meses), art. 156, §4º.");
-            }
-            if (d.sancaoAplicada() == Sancao.INIDONEIDADE && (d.prazoMeses() < 36 || d.prazoMeses() > 72)) {
-                throw new RegraNegocioException("A declaração de inidoneidade é de 3 a 6 anos (36 a 72 meses), art. 156, §5º.");
+            if (d.sancaoAplicada() == Sancao.IMPEDIMENTO) {
+                int maximo = regras.inteiro(RegraSistema.SANCAO_IMPEDIMENTO_MAXIMO, d.dataDecisao());
+                if (d.prazoMeses() < 1 || d.prazoMeses() > maximo) {
+                    throw new RegraNegocioException("O impedimento de licitar e contratar é de no máximo " + maximo
+                            + " meses (art. 156, §4º).");
+                }
+            } else {
+                int minimo = regras.inteiro(RegraSistema.SANCAO_INIDONEIDADE_MINIMA, d.dataDecisao());
+                int maximo = regras.inteiro(RegraSistema.SANCAO_INIDONEIDADE_MAXIMA, d.dataDecisao());
+                if (d.prazoMeses() < minimo || d.prazoMeses() > maximo) {
+                    throw new RegraNegocioException("A declaração de inidoneidade é de " + minimo + " a " + maximo
+                            + " meses (art. 156, §5º).");
+                }
             }
         }
     }
@@ -348,20 +354,19 @@ public class ProcessoSancionatorio extends EntidadeAuditavel {
 
     // ---------- Prazos e fase ----------
 
-    public LocalDate prazoDefesa() {
-        return DiasUteis.somar(dataNotificacao, DIAS_UTEIS_PRAZO);
+    LocalDate prazoDefesa(RegrasSancao regras) {
+        return regras.prazo(RegraSistema.SANCAO_PRAZO_DEFESA, dataNotificacao);
     }
 
-    public LocalDate prazoRecurso() {
-        return decisao == null ? null
-                : DiasUteis.somar(dataIntimacaoDecisao, DIAS_UTEIS_PRAZO);
+    LocalDate prazoRecurso(RegrasSancao regras) {
+        return decisao == null ? null : regras.prazo(RegraSistema.SANCAO_PRAZO_RECURSO, dataIntimacaoDecisao);
     }
 
-    public LocalDate prazoRegistroCadastro() {
-        return decisao == Decisao.APLICADA ? DiasUteis.somar(dataDecisao, DIAS_UTEIS_PRAZO) : null;
+    LocalDate prazoRegistroCadastro(RegrasSancao regras) {
+        return decisao == Decisao.APLICADA ? regras.prazo(RegraSistema.SANCAO_PRAZO_REGISTRO, dataDecisao) : null;
     }
 
-    public Fase fase(LocalDate hoje) {
+    Fase fase(LocalDate hoje, RegrasSancao regras) {
         if (decisao == Decisao.ARQUIVADA) {
             return Fase.ARQUIVADO;
         }
@@ -370,13 +375,13 @@ public class ProcessoSancionatorio extends EntidadeAuditavel {
                 return resultadoRecurso == null ? Fase.EM_RECURSO
                         : resultadoRecurso == ResultadoRecurso.PROVIDO ? Fase.ARQUIVADO : Fase.CONCLUIDO;
             }
-            LocalDate prazo = prazoRecurso();
+            LocalDate prazo = prazoRecurso(regras);
             return prazo == null || !prazo.isBefore(hoje) ? Fase.PRAZO_RECURSO : Fase.CONCLUIDO;
         }
         if (dataNotificacao == null) {
             return Fase.INSTAURADO;
         }
-        return dataDefesa == null && !prazoDefesa().isBefore(hoje) ? Fase.AGUARDANDO_DEFESA : Fase.AGUARDANDO_DECISAO;
+        return dataDefesa == null && !prazoDefesa(regras).isBefore(hoje) ? Fase.AGUARDANDO_DEFESA : Fase.AGUARDANDO_DECISAO;
     }
 
     /** Sanção em vigor (decisão aplicada e não revertida). */
@@ -384,15 +389,18 @@ public class ProcessoSancionatorio extends EntidadeAuditavel {
         return decisao == Decisao.APLICADA && resultadoRecurso != ResultadoRecurso.PROVIDO;
     }
 
-    /** Multa fora de 0,5% a 30% do valor original do contrato (art. 156, §3º): só aviso. */
-    public boolean multaForaDaFaixaLegal() {
+    /** Multa fora da faixa da lei sobre o valor original do contrato (art. 156, §3º): só aviso. */
+    boolean multaForaDaFaixaLegal(RegrasSancao regras) {
         if (valorMulta == null) {
             return false;
         }
-        BigDecimal base = contrato.getValorOriginal();
-        BigDecimal minimo = base.multiply(new BigDecimal("0.005")).setScale(2, RoundingMode.HALF_UP);
-        BigDecimal maximo = base.multiply(new BigDecimal("0.30")).setScale(2, RoundingMode.HALF_UP);
+        BigDecimal minimo = parteDoContrato(regras.numero(RegraSistema.SANCAO_MULTA_MINIMA, dataDecisao));
+        BigDecimal maximo = parteDoContrato(regras.numero(RegraSistema.SANCAO_MULTA_MAXIMA, dataDecisao));
         return valorMulta.compareTo(minimo) < 0 || valorMulta.compareTo(maximo) > 0;
+    }
+
+    private BigDecimal parteDoContrato(BigDecimal percentual) {
+        return contrato.getValorOriginal().multiply(percentual).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
     }
 
     /** Situação da multa pelo que já foi lançado nos atestes: quitada ao descontar tudo, a recolher enquanto houver saldo. */
@@ -412,27 +420,29 @@ public class ProcessoSancionatorio extends EntidadeAuditavel {
     }
 
     /** Avisos de prazo para a tela (defesa vencida sem decisão, recurso, registro no CEIS/CNEP). */
-    public List<String> pendencias(LocalDate hoje, BigDecimal saldoMulta) {
+    List<String> pendencias(LocalDate hoje, BigDecimal saldoMulta, RegrasSancao regras) {
         List<String> p = new ArrayList<>();
-        if (multaForaDaFaixaLegal()) {
-            p.add("Atenção: a multa está fora de 0,5% a 30% do valor do contrato (art. 156, §3º). Confira a previsão contratual.");
+        if (multaForaDaFaixaLegal(regras)) {
+            p.add("Atenção: a multa está fora de " + Formatos.percentual(regras.numero(RegraSistema.SANCAO_MULTA_MINIMA, dataDecisao))
+                    + " a " + Formatos.percentual(regras.numero(RegraSistema.SANCAO_MULTA_MAXIMA, dataDecisao)) + " do valor do contrato (art. 156, §3º). Confira a previsão contratual.");
         }
         if (dataNotificacao == null && decisao == null) {
-            p.add("Notificar a contratada para apresentar defesa em " + DIAS_UTEIS_PRAZO + " dias úteis.");
+            p.add("Notificar a contratada para apresentar defesa em " + regras.inteiro(RegraSistema.SANCAO_PRAZO_DEFESA, hoje) + " dias úteis.");
         }
-        Fase f = fase(hoje);
+        Fase f = fase(hoje, regras);
         if (f == Fase.AGUARDANDO_DECISAO) {
             p.add(dataDefesa != null ? "Defesa apresentada: falta a decisão." : "Prazo de defesa vencido em "
-                    + Formatos.data(prazoDefesa()) + ": falta a decisão.");
+                    + Formatos.data(prazoDefesa(regras)) + ": falta a decisão.");
         }
         if (decisao == Decisao.APLICADA && dataIntimacaoDecisao == null) {
-            p.add("Intimar a contratada da decisão (abre o prazo de recurso de " + DIAS_UTEIS_PRAZO + " dias úteis).");
+            p.add("Intimar a contratada da decisão (abre o prazo de recurso de " + regras.inteiro(RegraSistema.SANCAO_PRAZO_RECURSO, hoje)
+                    + " dias úteis).");
         }
         if (decisao == Decisao.APLICADA && dataPublicacao == null && sancaoAplicada != Sancao.ADVERTENCIA) {
             p.add("Publicar a decisão no DOE.");
         }
         if (sancaoEmVigor() && dataRegistroCadastro == null) {
-            LocalDate prazo = prazoRegistroCadastro();
+            LocalDate prazo = prazoRegistroCadastro(regras);
             p.add("Registrar a sanção no CEIS/CNEP até " + Formatos.data(prazo) + " (art. 161)"
                     + (prazo.isBefore(hoje) ? " — prazo vencido." : "."));
         }

@@ -228,7 +228,7 @@ class ContratosFiscalizacaoApiIT {
                 .andExpect(jsonPath("$.multaForaDaFaixaLegal").value(true))
                 .andExpect(jsonPath("$.pendencias[0]", containsString("fora de 0,5% a 30%")));
         recusa(put("/api/v1/processos-sancionatorios/" + ps), processo.formatted(f, oc1,
-                decisao.formatted("IMPEDIMENTO", "null", "48")), "no máximo 3 anos");
+                decisao.formatted("IMPEDIMENTO", "null", "48")), "no máximo 36 meses");
         enviar(put("/api/v1/processos-sancionatorios/" + ps), operador(), processo.formatted(f, oc1,
                 decisao.formatted("MULTA", "1200.00", "null")))
                 .andExpect(status().isOk())

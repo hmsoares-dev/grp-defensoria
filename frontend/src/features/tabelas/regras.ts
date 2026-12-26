@@ -1,11 +1,23 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
+import { computed, type MaybeRefOrGetter, toValue } from 'vue'
 import { deleteJson, getJson, postJson } from '../../api/cliente'
+import { formatarMoeda } from '../receita/formato'
 
 /** Regras que o Administrador muda sem alterar o código, com vigência e histórico (enum RegraSistema na API). */
 export interface OpcaoRegra {
   valor: string
   nome: string
   explicacao: string
+}
+
+/** Regra em que se informa um número: o que o administrador pode digitar. */
+export interface NumeroRegra {
+  minimo: number
+  maximo: number
+  casas: number
+  unidade: string
+  /** Ex.: "%", "dias úteis", "R$". */
+  textoUnidade: string
 }
 
 export interface VigenciaRegra {
@@ -25,6 +37,8 @@ export interface RegraSistema {
   nome: string
   descricao: string
   opcoes: OpcaoRegra[]
+  /** Nulo na regra de escolher uma opção. */
+  numero?: NumeroRegra | null
   /** Da mais nova para a mais antiga. */
   vigencias: VigenciaRegra[]
 }
@@ -55,11 +69,36 @@ export function useCancelarMudanca() {
   })
 }
 
+export function numeroComUnidade(n: NumeroRegra, valor: number): string {
+  if (n.unidade === 'REAIS') return formatarMoeda(valor)
+  const texto = valor.toLocaleString('pt-BR', { maximumFractionDigits: n.casas })
+  return n.unidade === 'PERCENTUAL' ? `${texto}%` : `${texto} ${n.textoUnidade}`
+}
+
+/** A opção escolhida ou, na regra de número, o número com a unidade. */
 export function opcaoDe(regra: RegraSistema, valor: string | undefined): OpcaoRegra {
+  if (regra.numero) return { valor: valor ?? '', nome: valor ? numeroComUnidade(regra.numero, Number(valor)) : '—', explicacao: '' }
   return regra.opcoes.find((o) => o.valor === valor) ?? regra.opcoes[0]
 }
 
 /** A vigência que vale na data (aaaa-mm-dd). */
 export function vigenteEm(regra: RegraSistema, data: string): VigenciaRegra | undefined {
   return regra.vigencias.find((v) => v.inicio <= data)
+}
+
+/** Valor da regra em vigor na data (aaaa-mm-dd); null enquanto carrega ou se a regra não existe. */
+export function useValorRegra(codigo: string, data: MaybeRefOrGetter<string | null | undefined>) {
+  const consulta = useRegrasSistema()
+  return computed(() => {
+    const regra = consulta.data.value?.regras?.find((r) => r.codigo === codigo)
+    const dia = toValue(data)
+    const vigencia = regra && dia ? vigenteEm(regra, dia) : undefined
+    return vigencia?.valor ?? null
+  })
+}
+
+/** Número que a regra manda na data. */
+export function useNumeroRegra(codigo: string, data: MaybeRefOrGetter<string | null | undefined>) {
+  const valor = useValorRegra(codigo, data)
+  return computed(() => (valor.value === null ? null : Number(valor.value)))
 }

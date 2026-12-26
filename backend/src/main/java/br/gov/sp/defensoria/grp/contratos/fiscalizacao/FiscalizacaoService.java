@@ -8,12 +8,14 @@ import br.gov.sp.defensoria.grp.comum.acesso.Area;
 import br.gov.sp.defensoria.grp.contratos.dominio.Contrato;
 import br.gov.sp.defensoria.grp.contratos.dominio.DespesaSemContrato;
 import br.gov.sp.defensoria.grp.contratos.dominio.Fornecedor;
+import br.gov.sp.defensoria.grp.contratos.dominio.NotaLancamento;
 import br.gov.sp.defensoria.grp.contratos.dominio.Pagamento;
 import br.gov.sp.defensoria.grp.contratos.dominio.Responsavel;
 import br.gov.sp.defensoria.grp.contratos.dominio.TipoDocumentoPagamento;
 import br.gov.sp.defensoria.grp.contratos.infra.ContratoRepository;
 import br.gov.sp.defensoria.grp.contratos.infra.DespesaSemContratoRepository;
 import br.gov.sp.defensoria.grp.contratos.infra.FornecedorRepository;
+import br.gov.sp.defensoria.grp.contratos.infra.NotaLancamentoRepository;
 import br.gov.sp.defensoria.grp.contratos.infra.PagamentoRepository;
 import br.gov.sp.defensoria.grp.contratos.infra.ResponsavelRepository;
 import br.gov.sp.defensoria.grp.contratos.infra.TravaExecucao;
@@ -45,14 +47,20 @@ class FiscalizacaoService {
     private final ProcessoSancionatorioRepository processos;
     private final PagamentoRepository pagamentos;
     private final DespesaSemContratoRepository despesas;
+    private final NotaLancamentoRepository notas;
     private final TravaExecucao trava;
+    private final RegrasSancao regrasSancao;
     private final Clock relogio;
 
     FiscalizacaoService(ContratoRepository contratos, ResponsavelRepository responsaveis,
                         FornecedorRepository fornecedores, OcorrenciaRepository ocorrencias,
                         IndicadorImrRepository indicadores, AtesteRepository atestes,
                         ProcessoSancionatorioRepository processos, PagamentoRepository pagamentos,
-                        DespesaSemContratoRepository despesas, TravaExecucao trava, Optional<Clock> relogio) {
+                        DespesaSemContratoRepository despesas, TravaExecucao trava, RegrasSancao regrasSancao,
+                        NotaLancamentoRepository notas,
+                        Optional<Clock> relogio) {
+        this.regrasSancao = regrasSancao;
+        this.notas = notas;
         this.contratos = contratos;
         this.responsaveis = responsaveis;
         this.fornecedores = fornecedores;
@@ -282,7 +290,7 @@ class FiscalizacaoService {
     Ateste reabrirAteste(Long id) {
         trava.doAteste(id);
         Ateste a = ateste(id);
-        exigirSemPagamento(id, Area.CONTRATOS);
+        exigirSemExecucao(id, Area.CONTRATOS);
         a.reabrir();
         atualizarMultas(a);
         return a;
@@ -322,14 +330,18 @@ class FiscalizacaoService {
     /** Fatura atestada ou já paga só o Administrador Geral exclui; os pagamentos ficam, sem ateste. */
     private void liberarExclusao(Ateste a, Area area) {
         List<Pagamento> pagos = pagamentos.findAllByAtesteId(a.getId());
-        if (a.getSituacao() == Ateste.Situacao.ATESTADO || !pagos.isEmpty()) {
+        boolean liquidada = !notas.findAllByAtesteId(a.getId()).isEmpty();
+        if (a.getSituacao() == Ateste.Situacao.ATESTADO || !pagos.isEmpty() || liquidada) {
             Liberacao.exigir(Trava.ATESTE_PAGO, area, pagos.isEmpty()
-                            ? "Fatura já atestada. Para mudar, peça a reabertura do ateste."
+                            ? liquidada ? "Esta fatura tem nota de lançamento e não pode ser excluída."
+                            : "Fatura já atestada. Para mudar, peça a reabertura do ateste."
                             : "Esta fatura tem pagamento no histórico e não pode ser excluída.",
-                    "A fatura " + a.getNumeroDocumento() + (a.getSituacao() == Ateste.Situacao.ATESTADO ? " já foi atestada" : " tem pagamento")
-                            + (pagos.isEmpty() ? "." : ": o que foi pago por ela fica como pagamento sem ateste."));
+                    "A fatura " + a.getNumeroDocumento() + (a.getSituacao() == Ateste.Situacao.ATESTADO ? " já foi atestada"
+                            : pagos.isEmpty() ? " tem nota de lançamento" : " tem pagamento")
+                            + (liquidada ? ". As notas de lançamento dela ficam sem ateste" : "") + (pagos.isEmpty() ? "." : ": o que foi pago por ela fica como pagamento sem ateste."));
         }
         pagos.forEach(g -> g.ligarAteste(null));
+        notas.findAllByAtesteId(a.getId()).forEach(n -> n.ligarAteste(null));
         pagamentos.flush();
     }
 
@@ -338,6 +350,13 @@ class FiscalizacaoService {
      * mesma fatura poderia ser paga de novo.
      */
     private void ligarPagamentosSemAteste(Ateste a, List<Pagamento> doDono) {
+        BigDecimal liquidado = notas.findAllByAtesteId(a.getId()).stream().map(NotaLancamento::getValor)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (liquidado.compareTo(a.getValorAtestado()) > 0) {
+            throw new RegraNegocioException("Já foram liquidados " + Formatos.moeda(liquidado) + " da fatura "
+                    + a.getNumeroDocumento() + ", mais que o valor atestado (" + Formatos.moeda(a.getValorAtestado())
+                    + "). Estorne a diferença na nota de lançamento antes de atestar.");
+        }
         doDono.stream().filter(g -> g.getAtesteId() == null && g.getTipoDocumento() == a.getTipoDocumento()
                 && g.getNumeroDocumento().equalsIgnoreCase(a.getNumeroDocumento())).forEach(g -> g.ligarAteste(a.getId()));
         BigDecimal pago = doDono.stream().filter(g -> a.getId().equals(g.getAtesteId())).map(Pagamento::getValorPago)
@@ -349,11 +368,17 @@ class FiscalizacaoService {
         }
     }
 
-    private void exigirSemPagamento(Long atesteId, Area area) {
+    private void exigirSemExecucao(Long atesteId, Area area) {
         if (pagamentos.atestePago(atesteId)) {
             Liberacao.exigir(Trava.ATESTE_PAGO, area, "Esta fatura já tem pagamento registrado. Para mudar o ateste, "
                     + "estorne antes o pagamento em Execução financeira.", "Esta fatura já tem pagamento registrado. "
                     + "Enquanto o ateste estiver reaberto, o pagamento fica sem ateste.");
+        } else {
+            notas.findAllByAtesteId(atesteId).stream().filter(n -> n.getValor().signum() > 0).findFirst().ifPresent(n ->
+                    Liberacao.exigir(Trava.ATESTE_PAGO, area, "Esta fatura já foi liquidada na nota " + n.numeroFormatado()
+                            + ". Para mudar o ateste, estorne antes a nota em Execução financeira.", "Esta fatura já foi "
+                            + "liquidada na nota " + n.numeroFormatado() + ". Enquanto o ateste estiver reaberto, a "
+                            + "liquidação fica sem ateste."));
         }
     }
 
@@ -399,7 +424,7 @@ class FiscalizacaoService {
     Ateste reabrirAtesteDespesa(Long despesaId, Long id) {
         trava.doAteste(id);
         Ateste a = atesteDaDespesa(despesaId, id);
-        exigirSemPagamento(id, Area.DESPESAS);
+        exigirSemExecucao(id, Area.DESPESAS);
         a.reabrir();
         return a;
     }
@@ -516,14 +541,14 @@ class FiscalizacaoService {
 
     ProcessoSancionatorio incluirProcesso(Long contratoId, DadosProcesso d) {
         Contrato c = contrato(contratoId);
-        ProcessoSancionatorio p = processos.save(new ProcessoSancionatorio(c, dados(d), hoje()));
+        ProcessoSancionatorio p = processos.save(new ProcessoSancionatorio(c, dados(d), hoje(), regrasSancao));
         vincularOcorrencias(p, d.ocorrenciaIds());
         return p;
     }
 
     ProcessoSancionatorio alterarProcesso(Long id, DadosProcesso d) {
         ProcessoSancionatorio p = processo(id);
-        p.alterar(dados(d), hoje());
+        p.alterar(dados(d), hoje(), regrasSancao);
         vincularOcorrencias(p, d.ocorrenciaIds());
         p.atualizarDescontado(descontado(p));
         return p;

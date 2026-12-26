@@ -3,6 +3,7 @@ import ThOrdenavel from '../../componentes/ThOrdenavel.vue'
 import { useOrdenacao } from '../../componentes/ordenacao'
 import { ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
+import { cnpjValido } from '../contratos/contratos'
 import { useAcesso } from '../inicio/usuario'
 import { formatarData } from '../receita/formato'
 import { type DadosEmpresa, type Empresa, type Servico, SERVICOS, useEmpresasFrota, useSalvarEmpresa } from './frota'
@@ -33,6 +34,7 @@ function abrir(e: Empresa | null) {
 
 async function gravar() {
   erro.value = null
+  if (form.value.cnpj && !cnpjValido(form.value.cnpj)) return void (erro.value = 'CNPJ inválido.')
   try {
     await salvar.mutateAsync({ id: editando.value, versao: editandoVersao.value, dados: { ...form.value, vigenciaFim: form.value.vigenciaFim || null } })
     dialogo.value = false
@@ -96,7 +98,7 @@ const { linhas: empresas, ordenacao } = useOrdenacao(() => lista.data.value, {
           <div class="row q-col-gutter-md">
             <q-select v-model="form.servico" class="col-12" :options="opcoesServico" emit-value map-options label="Serviço *" outlined dense />
             <q-input v-model="form.nome" class="col-12" label="Nome da empresa *" maxlength="200" outlined dense />
-            <q-input v-model="form.cnpj" class="col-12 col-sm-6" label="CNPJ" maxlength="18" outlined dense />
+            <q-input v-model="form.cnpj" class="col-12 col-sm-6" label="CNPJ" mask="XX.XXX.XXX/XXXX-##" outlined dense />
             <q-input v-model="form.numeroContrato" class="col-12 col-sm-6" label="Nº do contrato" maxlength="30" outlined dense />
             <q-input v-model="form.vigenciaFim" class="col-12 col-sm-6" type="date" stack-label label="Vigência até" outlined dense />
             <div class="col-12 col-sm-6 row items-center"><q-toggle v-model="form.ativa" color="primary" label="Empresa ativa" /></div>

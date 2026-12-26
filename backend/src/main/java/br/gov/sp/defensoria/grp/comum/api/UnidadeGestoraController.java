@@ -1,5 +1,6 @@
 package br.gov.sp.defensoria.grp.comum.api;
 
+import br.gov.sp.defensoria.grp.comum.Documento;
 import br.gov.sp.defensoria.grp.comum.RecursoNaoEncontradoException;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestora;
@@ -54,8 +55,6 @@ class UnidadeGestoraController {
         }
     }
 
-    private static final String CNPJ = "^(\\d{14})?$";
-
     record NovaUnidadeRequest(
             @NotBlank(message = "Informe o código da UG")
             @Pattern(regexp = "^\\d{6}$", message = "O código da UG tem 6 números (ex.: 420101)")
@@ -63,7 +62,7 @@ class UnidadeGestoraController {
             @NotBlank(message = "Informe o nome") @Size(max = 200, message = "Nome: no máximo 200 caracteres")
             String nome,
             @Size(max = 20, message = "Sigla: no máximo 20 caracteres") String sigla,
-            @Pattern(regexp = CNPJ, message = "O CNPJ tem 14 números") String cnpj,
+            @Size(max = 20, message = "CNPJ inválido") String cnpj,
             Boolean usaReceita, Boolean usaOrcamento, Boolean usaContratos,
             @Min(value = 1, message = "Código do município no Audesp: de 1 a 9999")
             @Max(value = 9999, message = "Código do município no Audesp: de 1 a 9999") Integer audespMunicipio,
@@ -75,7 +74,7 @@ class UnidadeGestoraController {
             @NotBlank(message = "Informe o nome") @Size(max = 200, message = "Nome: no máximo 200 caracteres")
             String nome,
             @Size(max = 20, message = "Sigla: no máximo 20 caracteres") String sigla,
-            @Pattern(regexp = CNPJ, message = "O CNPJ tem 14 números") String cnpj,
+            @Size(max = 20, message = "CNPJ inválido") String cnpj,
             Boolean ativa, Boolean usaReceita, Boolean usaOrcamento, Boolean usaContratos,
             @Min(value = 1, message = "Código do município no Audesp: de 1 a 9999")
             @Max(value = 9999, message = "Código do município no Audesp: de 1 a 9999") Integer audespMunicipio,
@@ -108,7 +107,7 @@ class UnidadeGestoraController {
             throw new RegraNegocioException("Já existe uma Unidade Gestora com o código " + codigo + ".");
         }
         UnidadeGestora u = new UnidadeGestora(codigo, r.nome().trim());
-        u.alterar(r.nome().trim(), texto(r.sigla()), texto(r.cnpj()), true,
+        u.alterar(r.nome().trim(), texto(r.sigla()), Documento.exigirCnpj(r.cnpj(), "CNPJ"), true,
                 sim(r.usaReceita()), sim(r.usaOrcamento()), sim(r.usaContratos()));
         u.definirAudesp(r.audespMunicipio(), r.audespEntidade());
         return UnidadeGestoraCadastroDto.de(repositorio.save(u));
@@ -119,7 +118,7 @@ class UnidadeGestoraController {
     UnidadeGestoraCadastroDto alterar(@PathVariable Long id, @Valid @RequestBody AlterarUnidadeRequest r) {
         UnidadeGestora u = repositorio.findById(id)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Unidade Gestora não encontrada."));
-        u.alterar(r.nome().trim(), texto(r.sigla()), texto(r.cnpj()), sim(r.ativa()),
+        u.alterar(r.nome().trim(), texto(r.sigla()), Documento.exigirCnpj(r.cnpj(), "CNPJ"), sim(r.ativa()),
                 sim(r.usaReceita()), sim(r.usaOrcamento()), sim(r.usaContratos()));
         u.definirAudesp(r.audespMunicipio(), r.audespEntidade());
         return UnidadeGestoraCadastroDto.de(u);

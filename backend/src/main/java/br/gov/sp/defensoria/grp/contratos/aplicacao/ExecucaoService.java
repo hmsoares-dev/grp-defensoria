@@ -8,6 +8,8 @@ import br.gov.sp.defensoria.grp.comum.UnidadeGestora;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestora.UsoModulo;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestoraRepository;
 import br.gov.sp.defensoria.grp.comum.acesso.Area;
+import br.gov.sp.defensoria.grp.comum.regras.RegraSistema;
+import br.gov.sp.defensoria.grp.comum.regras.RegrasDoSistema;
 import br.gov.sp.defensoria.grp.contratos.dominio.Contrato;
 import br.gov.sp.defensoria.grp.contratos.dominio.DespesaSemContrato;
 import br.gov.sp.defensoria.grp.contratos.dominio.Empenho;
@@ -17,6 +19,7 @@ import br.gov.sp.defensoria.grp.contratos.dominio.NotaLancamento;
 import br.gov.sp.defensoria.grp.contratos.dominio.Pagamento;
 import br.gov.sp.defensoria.grp.contratos.dominio.ProcessoFinanceiro;
 import br.gov.sp.defensoria.grp.contratos.dominio.ProgramacaoDesembolso;
+import br.gov.sp.defensoria.grp.contratos.dominio.TributoRetencao;
 import br.gov.sp.defensoria.grp.contratos.fiscalizacao.AtestesParaPagamento;
 import br.gov.sp.defensoria.grp.contratos.fiscalizacao.AtestesParaPagamento.AtesteParaPagar;
 import br.gov.sp.defensoria.grp.contratos.infra.ContratoRepository;
@@ -28,6 +31,7 @@ import br.gov.sp.defensoria.grp.contratos.infra.NotaLancamentoRepository;
 import br.gov.sp.defensoria.grp.contratos.infra.PagamentoRepository;
 import br.gov.sp.defensoria.grp.contratos.infra.ProgramacaoDesembolsoRepository;
 import br.gov.sp.defensoria.grp.contratos.infra.TravaExecucao;
+import br.gov.sp.defensoria.grp.contratos.infra.TributoRetencaoRepository;
 import br.gov.sp.defensoria.grp.orcamento.OrcamentoParaContratos;
 import br.gov.sp.defensoria.grp.orcamento.OrcamentoParaContratos.Dotacao;
 import java.math.BigDecimal;
@@ -66,12 +70,17 @@ public class ExecucaoService {
     private final TravaExecucao trava;
     private final AtestesParaPagamento atestes;
     private final MovimentoExecucaoRepository movimentos;
+    private final TributoRetencaoRepository tributos;
+    private final RegrasDoSistema regras;
 
     public ExecucaoService(ContratoRepository contratos, DespesaSemContratoRepository despesas, EmpenhoRepository empenhos, NotaLancamentoRepository notas,
                            ProgramacaoDesembolsoRepository programacoes, PagamentoRepository pagamentos,
                            FornecedorRepository fornecedores, UnidadeGestoraRepository unidades,
                            OrcamentoParaContratos orcamento, TravaExecucao trava,
-                           AtestesParaPagamento atestes, MovimentoExecucaoRepository movimentos) {
+                           AtestesParaPagamento atestes, MovimentoExecucaoRepository movimentos,
+                           TributoRetencaoRepository tributos, RegrasDoSistema regras) {
+        this.tributos = tributos;
+        this.regras = regras;
         this.contratos = contratos;
         this.despesas = despesas;
         this.empenhos = empenhos;
@@ -337,8 +346,10 @@ public class ExecucaoService {
         trava.doEmpenho(empenhoId);
         Empenho e = empenho(empenhoId);
         exigirNumeroNota(e, d, -1L);
+        AtesteParaPagar a = atesteDaNota(e.getOrigem(), d);
         NotaLancamento n = new NotaLancamento(e, d);
         exigirNoMes(e, n, null);
+        exigirDentroDoAtestado(a, n, null);
         return notas.save(n);
     }
 
@@ -348,8 +359,11 @@ public class ExecucaoService {
         exigirSemMovimento(movimentos.findAllByNotaLancamentoId(id), n.getEmpenho().getOrigem(),
                 "A nota " + n.numeroFormatado());
         exigirNumeroNota(n.getEmpenho(), d, id);
+        AtesteParaPagar a = atesteDaNota(n.getEmpenho().getOrigem(), d);
+        exigirMesmaFaturaDosPagamentos(id, a);
         n.alterar(d);
         exigirNoMes(n.getEmpenho(), n, id);
+        exigirDentroDoAtestado(a, n, id);
         BigDecimal programado = soma(programacoes.findAllByNotaLancamentoId(id), ProgramacaoDesembolso::getValor);
         if (programado.compareTo(n.getValor()) > 0) {
             throw new RegraNegocioException("A nota já tem " + moeda(programado) + " em programações de desembolso: o valor não pode ficar menor.");
@@ -385,6 +399,62 @@ public class ExecucaoService {
         if (n.getValor().compareTo(saldo) > 0) {
             throw new RegraNegocioException("Saldo do empenho no mês " + n.getMesReferencia() + ": " + moeda(saldo)
                     + ". A nota de " + moeda(n.getValor()) + " passa do programado.");
+        }
+    }
+
+    /** Se a regra em vigor na data da nota manda atestar antes de liquidar. */
+    public boolean exigeAtesteParaLiquidar(java.time.LocalDate data) {
+        return RegraSistema.EXIGE.equals(regras.valor(RegraSistema.DESPESA_ATESTE_ANTES_DA_LIQUIDACAO, data));
+    }
+
+    /**
+     * Ordem da despesa (Henrique, 25/12/2026): empenho, ateste, liquidação e pagamento. A nota liquida uma fatura
+     * atestada do mesmo contrato ou da mesma despesa. O Administrador Geral pode liquidar antes do ateste.
+     */
+    private AtesteParaPagar atesteDaNota(ProcessoFinanceiro origem, NotaLancamento.Dados d) {
+        boolean exige = exigeAtesteParaLiquidar(d.data());
+        if (d.atesteId() == null) {
+            if (exige) {
+                liberarLiquidacao(origem, "Escolha a fatura atestada. A liquidação só é registrada depois do ateste.");
+            }
+            return null;
+        }
+        AtesteParaPagar a = ateste(origem, d.atesteId());
+        if (exige && !a.atestado()) {
+            liberarLiquidacao(origem, "A fatura " + a.numeroDocumento() + " ainda não foi atestada.");
+        } else if (exige && d.data().isBefore(a.dataAteste())) {
+            liberarLiquidacao(origem, "A nota de lançamento não pode ser anterior ao ateste da fatura ("
+                    + a.dataAteste().format(DateTimeFormatter.ofPattern("dd/MM/yyyy")) + ").");
+        }
+        return a;
+    }
+
+    private static void liberarLiquidacao(ProcessoFinanceiro origem, String recusa) {
+        Liberacao.exigir(Trava.LIQUIDACAO_SEM_ATESTE, area(origem), recusa, recusa + " A despesa fica liquidada sem que "
+                + "alguém tenha confirmado a entrega ou o serviço até esse dia.");
+    }
+
+    /** O que se liquida de uma fatura não passa do valor atestado (já sem glosas; a multa é descontada no pagamento). */
+    private void exigirDentroDoAtestado(AtesteParaPagar a, NotaLancamento n, Long excetoId) {
+        if (a == null) {
+            return;
+        }
+        BigDecimal outras = soma(notas.findAllByAtesteId(a.id()).stream()
+                .filter(x -> excetoId == null || !x.getId().equals(excetoId)).toList(), NotaLancamento::getValor);
+        BigDecimal saldo = a.valorAtestado().subtract(outras).max(BigDecimal.ZERO);
+        if (n.getValor().compareTo(saldo) > 0) {
+            throw new RegraNegocioException("A fatura " + a.numeroDocumento() + " tem " + moeda(saldo)
+                    + " atestados a liquidar. A nota de " + moeda(n.getValor()) + " passa desse saldo.");
+        }
+    }
+
+    /** A nota não troca de fatura depois que a fatura dela foi paga. */
+    private void exigirMesmaFaturaDosPagamentos(Long notaId, AtesteParaPagar a) {
+        boolean outra = a != null && programacoes.findAllByNotaLancamentoId(notaId).stream()
+                .flatMap(p -> pagamentos.findAllByProgramacaoDesembolsoId(p.getId()).stream())
+                .anyMatch(g -> g.getAtesteId() != null && !g.getAtesteId().equals(a.id()));
+        if (outra) {
+            throw new RegraNegocioException("Esta nota já tem pagamento de outra fatura: a fatura dela não pode mudar.");
         }
     }
 
@@ -504,16 +574,18 @@ public class ExecucaoService {
      * atestada, o pagamento se liga a ela (FiscalizacaoService).
      */
     private AtesteParaPagar atesteDoPagamento(ProgramacaoDesembolso p, Pagamento.Dados d) {
-        if (d.atesteId() == null) {
+        // a nota de lançamento já diz qual fatura está sendo paga
+        Long daNota = p.getNotaLancamento().getAtesteId();
+        if (daNota != null && d.atesteId() != null && !daNota.equals(d.atesteId())) {
+            throw new RegraNegocioException("A nota " + p.getNotaLancamento().numeroFormatado()
+                    + " liquidou outra fatura. Escolha a fatura dessa nota.");
+        }
+        Long atesteId = daNota != null ? daNota : d.atesteId();
+        if (atesteId == null) {
             return semFaturaEscolhida(p, d);
         }
-        AtesteParaPagar a = atestes.porId(d.atesteId())
-                .orElseThrow(() -> new RecursoNaoEncontradoException("Ateste não encontrado."));
         ProcessoFinanceiro origem = origem(p);
-        boolean contrato = origem instanceof Contrato;
-        if (!origem.getId().equals(contrato ? a.contratoId() : a.despesaId())) {
-            throw new RegraNegocioException("A fatura escolhida não é " + (contrato ? "deste contrato." : "desta despesa."));
-        }
+        AtesteParaPagar a = ateste(origem, atesteId);
         if (!a.atestado()) {
             liberarPagamentoSemAteste(origem, a.numeroDocumento(), "A fatura " + a.numeroDocumento() + " ainda não foi atestada.");
         } else if (d.dataPagamento().isBefore(a.dataAteste())) {
@@ -522,6 +594,37 @@ public class ExecucaoService {
             Liberacao.exigir(Trava.PAGAMENTO_SEM_ATESTE, area(origem), recusa, recusa);
         }
         return a;
+    }
+
+    /** Fatura do contrato ou da despesa, atestada ou não. */
+    private AtesteParaPagar ateste(ProcessoFinanceiro origem, Long id) {
+        AtesteParaPagar a = atestes.porId(id).orElseThrow(() -> new RecursoNaoEncontradoException("Ateste não encontrado."));
+        boolean contrato = origem instanceof Contrato;
+        if (!origem.getId().equals(contrato ? a.contratoId() : a.despesaId())) {
+            throw new RegraNegocioException("A fatura escolhida não é " + (contrato ? "deste contrato." : "desta despesa."));
+        }
+        return a;
+    }
+
+    public record RetencaoInformada(Long tributoId, BigDecimal valor) {
+    }
+
+    /** Impostos retidos no pagamento, só os que estão em uso na data dele. */
+    public List<Pagamento.Retencao> retencoes(List<RetencaoInformada> informadas, java.time.LocalDate dataPagamento) {
+        List<Pagamento.Retencao> lista = new ArrayList<>();
+        for (RetencaoInformada i : informadas == null ? List.<RetencaoInformada>of() : informadas) {
+            TributoRetencao t = tributos.findById(i.tributoId())
+                    .orElseThrow(() -> new RecursoNaoEncontradoException("Imposto não encontrado."));
+            if (lista.stream().anyMatch(r -> r.getTributo().getId().equals(t.getId()))) {
+                throw new RegraNegocioException(t.getNome() + " foi informado duas vezes.");
+            }
+            if (!t.emUso(dataPagamento)) {
+                throw new RegraNegocioException(t.getNome()
+                        + " não estava em uso na data do pagamento (Tabelas, Retenção de impostos).");
+            }
+            lista.add(new Pagamento.Retencao(t, i.valor()));
+        }
+        return lista;
     }
 
     /** Se o documento digitado já tem ateste cadastrado, o pagamento fica ligado a ele, para não pagar duas vezes. */
@@ -556,7 +659,7 @@ public class ExecucaoService {
         return new Pagamento.Dados(a.id(), a.tipoDocumento(), a.numeroDocumento(),
                 a.dataEmissao() != null ? a.dataEmissao() : d.dataEmissao(), d.dataVencimento(), d.dataPagamento(),
                 d.parcela(), d.totalParcelas(), d.valorDocumento(), d.desconto(), d.recolhePrevidencia(),
-                d.ordemBancaria(), d.observacao());
+                d.ordemBancaria(), d.observacao(), d.retencoes());
     }
 
     /** A soma dos pagamentos da fatura não passa do valor a pagar do ateste (já sem glosas e multas). */

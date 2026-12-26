@@ -50,9 +50,11 @@ class FiscalizacaoController {
 
     private final FiscalizacaoService servico;
     private final ServicoAcesso acessos;
+    private final RegrasSancao regras;
 
-    FiscalizacaoController(FiscalizacaoService servico, ServicoAcesso acessos) {
+    FiscalizacaoController(FiscalizacaoService servico, ServicoAcesso acessos, RegrasSancao regras) {
         this.servico = servico;
+        this.regras = regras;
         this.acessos = acessos;
     }
 
@@ -103,7 +105,7 @@ class FiscalizacaoController {
         return new ResumoDto(
                 ocorrencias.stream().filter(o -> o.getSituacao() == Ocorrencia.Situacao.ABERTA).count(),
                 ocorrencias.stream().filter(o -> o.prazoVencido(hoje)).count(),
-                processos.stream().filter(p -> emAndamento(p.fase(hoje))).count(),
+                processos.stream().filter(p -> emAndamento(p.fase(hoje, regras))).count(),
                 processos.stream().filter(p -> p.sancaoEmVigor() && emVigor(p, hoje)).count(),
                 processos.stream().map(servico::saldoMulta).reduce(BigDecimal.ZERO, BigDecimal::add),
                 servico.atestes(id).stream().filter(a -> a.getSituacao() == Ateste.Situacao.RASCUNHO).count(),
@@ -427,19 +429,19 @@ class FiscalizacaoController {
         BigDecimal pct = p.getValorMulta() == null || p.getContrato().getValorOriginal().signum() == 0 ? null
                 : p.getValorMulta().multiply(BigDecimal.valueOf(100))
                         .divide(p.getContrato().getValorOriginal(), 2, java.math.RoundingMode.HALF_UP);
-        ProcessoSancionatorio.Fase fase = p.fase(hoje);
+        ProcessoSancionatorio.Fase fase = p.fase(hoje, regras);
         BigDecimal saldo = servico.saldoMulta(p);
         return new ProcessoDto(p.getId(), FornecedorRef.de(p.getFornecedor()), p.getProcessoAdministrativo(),
                 p.getDataAbertura(), p.getInfracao(), p.getInfracao().descricao(), p.getSancaoProposta(),
-                p.getDescricaoFatos(), p.getDataNotificacao(), p.prazoDefesa(), p.getDataDefesa(), p.getDecisao(),
+                p.getDescricaoFatos(), p.getDataNotificacao(), p.prazoDefesa(regras), p.getDataDefesa(), p.getDecisao(),
                 p.getDataDecisao(), p.getFundamentoDecisao(), p.getSancaoAplicada(), p.getValorMulta(), pct,
                 p.getPrazoMeses(), p.getDataInicioEfeitos(), p.getDataFimEfeitos(), p.getDataPublicacao(),
-                p.getDataIntimacaoDecisao(), p.prazoRecurso(), p.getDataRecurso(), p.getResultadoRecurso(),
+                p.getDataIntimacaoDecisao(), p.prazoRecurso(regras), p.getDataRecurso(), p.getResultadoRecurso(),
                 p.getDataJulgamentoRecurso(), p.getFormaCobrancaMulta(), p.getSituacaoMulta(),
                 p.getFormaCobrancaMulta() == ProcessoSancionatorio.FormaCobranca.DESCONTO_PAGAMENTO ? servico.descontado(p) : null,
-                saldo, p.multaForaDaFaixaLegal(),
-                p.getDataRegistroCadastro(), p.prazoRegistroCadastro(), p.getObservacao(), fase, fase.nome(),
-                p.pendencias(hoje, saldo),
+                saldo, p.multaForaDaFaixaLegal(regras),
+                p.getDataRegistroCadastro(), p.prazoRegistroCadastro(regras), p.getObservacao(), fase, fase.nome(),
+                p.pendencias(hoje, saldo, regras),
                 servico.ocorrenciasDoProcesso(p.getId()).stream().map(o -> OcorrenciaDto.de(o, hoje)).toList(),
                 FiscalizacaoController.alteradoEm(p), FiscalizacaoController.alteradoPor(p), Versao.de(p));
     }
@@ -562,7 +564,7 @@ class FiscalizacaoController {
                 .sorted(Comparator.comparing(Ocorrencia::getNumero))
                 .map(o -> OcorrenciaDto.de(o, hoje)).toList();
         List<ProcessoSancionatorio> processos = servico.processos(c.getId()).stream()
-                .filter(p -> !p.getDataAbertura().isAfter(fim) && (emAndamento(p.fase(hoje)) || p.multaADescontar()
+                .filter(p -> !p.getDataAbertura().isAfter(fim) && (emAndamento(p.fase(hoje, regras)) || p.multaADescontar()
                         || p.getDataDecisao() != null && !p.getDataDecisao().isBefore(inicio)))
                 .toList();
         BigDecimal multas = processos.stream().map(servico::saldoMulta).reduce(BigDecimal.ZERO, BigDecimal::add);

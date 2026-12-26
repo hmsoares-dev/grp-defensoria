@@ -19,10 +19,14 @@ public class Recebimento extends EntidadeAuditavel {
 
     public enum Tipo { PROVISORIO, DEFINITIVO }
 
-    /** Garantia mínima de solidez e segurança da obra depois do recebimento definitivo (art. 140, § 6º). */
-    public static final int GARANTIA_MINIMA_ANOS = 5;
-    /** Prazo usual para o definitivo quando o contrato não diz outro. */
-    public static final int PRAZO_DEFINITIVO_PADRAO = 90;
+    /**
+     * Regras do dia do recebimento (Tabelas, Regras do sistema).
+     *
+     * @param prazoDefinitivoDias prazo usual para o definitivo quando o contrato não diz outro
+     * @param garantiaMinimaAnos garantia mínima de solidez e segurança da obra (art. 140, § 6º)
+     */
+    public record Limites(int prazoDefinitivoDias, int garantiaMinimaAnos) {
+    }
 
     @Column(name = "obra_id", nullable = false, updatable = false)
     private Long obraId;
@@ -62,7 +66,7 @@ public class Recebimento extends EntidadeAuditavel {
     }
 
     public void alterar(LocalDate dataComunicacao, LocalDate dataRecebimento, String responsaveis, String observacao,
-                        Integer prazoDefinitivoDias, Integer garantiaAnos) {
+                        Integer prazoDefinitivoDias, Integer garantiaAnos, Limites limites) {
         if (dataRecebimento == null) {
             throw new RegraNegocioException("Informe a data do recebimento.");
         }
@@ -90,12 +94,12 @@ public class Recebimento extends EntidadeAuditavel {
                 throw new RegraNegocioException("O prazo para o recebimento definitivo deve ser maior que zero.");
             }
             this.dataComunicacao = dataComunicacao;
-            this.prazoDefinitivoDias = prazoDefinitivoDias == null ? PRAZO_DEFINITIVO_PADRAO : prazoDefinitivoDias;
+            this.prazoDefinitivoDias = prazoDefinitivoDias == null ? limites.prazoDefinitivoDias() : prazoDefinitivoDias;
             this.garantiaAnos = null;
         } else {
-            int anos = garantiaAnos == null ? GARANTIA_MINIMA_ANOS : garantiaAnos;
-            if (anos < GARANTIA_MINIMA_ANOS) {
-                throw new RegraNegocioException("A garantia da obra é de no mínimo 5 anos (Lei 14.133/2021, art. 140, § 6º).");
+            int anos = garantiaAnos == null ? limites.garantiaMinimaAnos() : garantiaAnos;
+            if (anos < limites.garantiaMinimaAnos()) {
+                throw new RegraNegocioException("A garantia da obra é de no mínimo " + limites.garantiaMinimaAnos() + " anos (Lei 14.133/2021, art. 140, § 6º).");
             }
             this.dataComunicacao = null;
             this.prazoDefinitivoDias = null;

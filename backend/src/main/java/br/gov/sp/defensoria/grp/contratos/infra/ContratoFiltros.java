@@ -1,5 +1,6 @@
 package br.gov.sp.defensoria.grp.contratos.infra;
 
+import br.gov.sp.defensoria.grp.comum.Documento;
 import br.gov.sp.defensoria.grp.contratos.dominio.Contrato;
 import br.gov.sp.defensoria.grp.contratos.dominio.Fornecedor;
 import br.gov.sp.defensoria.grp.contratos.dominio.ItemApoio;
@@ -59,11 +60,11 @@ public record ContratoFiltros(Long unidadeGestoraId, String fornecedor, Integer 
                 var c = sq.from(Contrato.class);
                 Join<Contrato, Fornecedor> f = c.join("fornecedores");
                 String t = "%" + fornecedor.trim().toLowerCase() + "%";
-                String digitos = fornecedor.replaceAll("\\D", "");
+                String documento = Documento.somenteAlfanumericos(fornecedor);
                 Predicate porNome = cb.or(cb.like(cb.lower(f.get("nome")), t),
                         cb.like(cb.lower(cb.coalesce(f.get("nomeFantasia"), "")), t));
-                sq.select(c.get("id")).where(digitos.length() >= 3
-                        ? cb.or(porNome, cb.like(f.get("documento"), "%" + digitos + "%"))
+                sq.select(c.get("id")).where(documento.length() >= 3
+                        ? cb.or(porNome, cb.like(f.get("documento"), "%" + documento + "%"))
                         : porNome);
                 p.add(raiz.get("id").in(sq));
             }

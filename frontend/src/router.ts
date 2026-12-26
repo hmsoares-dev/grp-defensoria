@@ -282,6 +282,8 @@ rotas.push(
   { path: '/tabelas/filtros-receita', component: () => import('./features/tabelas/FiltrosReceitaPage.vue') },
   { path: '/tabelas/plano-contas', component: () => import('./features/tabelas/ContasPage.vue') },
   { path: '/tabelas/periodos-vigencia', component: () => import('./features/tabelas/PeriodosVigenciaPage.vue') },
+  { path: '/tabelas/dias-sem-expediente', component: () => import('./features/tabelas/DiasSemExpedientePage.vue') },
+  { path: '/tabelas/retencao-impostos', component: () => import('./features/tabelas/RetencaoImpostosPage.vue') },
   { path: '/tabelas/regras-sistema', component: () => import('./features/tabelas/RegrasSistemaPage.vue') },
   { path: '/tabelas/assinatura-ar', component: () => import('./features/tabelas/AssinantesArPage.vue') },
   { path: '/tabelas/substituicao-ar', component: () => import('./features/tabelas/SubstituicoesArPage.vue') },

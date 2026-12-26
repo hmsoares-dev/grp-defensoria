@@ -13,7 +13,6 @@ import {
   type DadosAditivo,
   diaSeguinte,
   type EspecieAditivo,
-  LIMITE_ACRESCIMO,
   opcoesApoio,
   useAditivos,
   useExcluirAditivo,
@@ -280,7 +279,7 @@ const colunas = colunasOrdenaveis([
       <p v-if="resumo.acimaDoLimite" role="status" class="aviso aviso--alerta">
         <q-icon name="sym_r_warning" />
         Os acréscimos somam {{ pct(resumo.percentualAcrescimos) }} do valor original, acima do limite de
-        {{ LIMITE_ACRESCIMO }}% da Lei 14.133/2021 (art. 125). Confira a justificativa no processo.
+        {{ pct(resumo.limiteAcrescimo) }} da Lei 14.133/2021 (art. 125). Confira a justificativa no processo.
       </p>
 
       <p v-if="resumo.itens.length === 0" class="texto-secundario">Nenhum aditivo ou reajuste incluído.</p>

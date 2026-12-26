@@ -231,4 +231,69 @@ describe('AbaExecucao', () => {
     await waitFor(() => expect(posts).toHaveLength(1))
     expect(posts[0]!.corpo).toMatchObject({ atesteId: null, tipoDocumento: 'NOTA_FISCAL', numeroDocumento: 'NF 5', valorDocumento: 100 })
   })
+
+  it('liquida só fatura atestada e, ao pagar, retém os impostos da fatura da nota', async () => {
+    const fatura = {
+      atesteId: 31, atestada: true, competencia: '2026-02-01', tipoDocumento: 'NOTA_FISCAL', numeroDocumento: 'NF 88',
+      dataEmissao: '2026-02-01', dataAteste: '2026-02-04', valorDocumento: 1000, valorAtestado: 1000, liquidado: 0, saldoALiquidar: 1000,
+      valorAPagar: 1000, pago: 0, saldo: 1000,
+    }
+    const posts: { url: string; corpo: Record<string, unknown> }[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+      const u = String(url)
+      if (init?.method === 'POST') {
+        posts.push({ url: u, corpo: JSON.parse(String(init.body)) })
+        return new Response(JSON.stringify({ id: 99 }), { status: 201 })
+      }
+      if (u.includes('/execucao')) {
+        return new Response(JSON.stringify({ ...execucao, faturas: [fatura], programacoes: [{ ...execucao.programacoes[0], pago: 0, atesteId: 31 }] }))
+      }
+      if (u.endsWith('/regras-sistema')) {
+        return new Response(JSON.stringify({ podeAlterar: false, regras: [{ codigo: 'DESPESA_ATESTE_ANTES_DA_LIQUIDACAO', opcoes: [], vigencias: [{ valor: 'EXIGE', inicio: '2000-01-01' }] }] }))
+      }
+      if (u.endsWith('/tributos-retencao')) {
+        return new Response(JSON.stringify({ podeAlterar: false, tributos: [{ id: 5, nome: 'IRRF', descricao: null, vigencias: [{ id: 1, inicio: '2000-01-01', fim: null, motivo: 'x', registradoPor: 'x' }] }] }))
+      }
+      if (u.includes('usuario-atual')) return new Response(JSON.stringify(usuarioTeste('OPERADOR', 'op')))
+      return new Response('[]')
+    })
+    await renderizar(AbaExecucao, { props: { contrato } })
+    const escolher = async (dialogo: HTMLElement, rotulo: RegExp, texto: string, opcao: RegExp) => {
+      const campo = within(dialogo).getByLabelText(rotulo) as HTMLInputElement
+      campo.focus()
+      await fireEvent.focus(campo)
+      await fireEvent.update(campo, texto)
+      await fireEvent.click(await screen.findByRole('option', { name: opcao }))
+      await waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument())
+    }
+
+    await fireEvent.click(await screen.findByRole('tab', { name: /Notas de lançamento/ }))
+    await fireEvent.click(await screen.findByRole('button', { name: /Incluir nota/ }))
+    const nota = await screen.findByRole('dialog', { name: /Incluir nota/ })
+    await fireEvent.update(within(nota).getByLabelText('Número *'), '40')
+    await fireEvent.update(within(nota).getByLabelText('Data *'), '2026-02-05')
+    await fireEvent.click(within(nota).getByRole('button', { name: 'Salvar' }))
+    expect(await within(nota).findByText('Escolha a fatura atestada')).toBeInTheDocument()
+    await escolher(nota, /Fatura atestada/, 'NF 8', /NF 88/)
+    await fireEvent.click(within(nota).getByRole('button', { name: 'Salvar' }))
+    await waitFor(() => expect(posts).toHaveLength(1))
+    expect(posts[0]).toMatchObject({ url: '/api/v1/empenhos/7/notas-lancamento', corpo: { atesteId: 31, valor: 1000, mesReferencia: 2 } })
+
+    await fireEvent.click(screen.getByRole('tab', { name: /Pagamentos/ }))
+    await fireEvent.click(await screen.findByRole('button', { name: /Incluir pagamento/ }))
+    const pagamento = await screen.findByRole('dialog', { name: /Incluir pagamento/ })
+    await escolher(pagamento, /Programação de desembolso/, '2026PD', /2026PD00056/)
+    expect(within(pagamento).getByText(/da nota de lançamento/)).toHaveTextContent('NF 88')
+    await fireEvent.update(within(pagamento).getByLabelText('Pagamento *'), '2026-02-10')
+    await fireEvent.click(within(pagamento).getByRole('button', { name: 'Incluir imposto retido' }))
+    await fireEvent.click(within(pagamento).getByRole('button', { name: 'Salvar' }))
+    expect(await within(pagamento).findByText(/ou apague a linha/)).toBeInTheDocument()
+    await fireEvent.click(within(pagamento).getByLabelText('Imposto *'))
+    await fireEvent.click(await screen.findByRole('option', { name: /IRRF/ }))
+    await fireEvent.update(within(pagamento).getByLabelText('Valor retido (R$) *'), '48,00')
+    expect(within(pagamento).getByText(/O fornecedor recebe/)).toHaveTextContent(/48,00.*952,00/)
+    await fireEvent.click(within(pagamento).getByRole('button', { name: 'Salvar' }))
+    await waitFor(() => expect(posts).toHaveLength(2))
+    expect(posts[1]!.corpo).toMatchObject({ atesteId: 31, valorDocumento: 1000, retencoes: [{ tributoId: 5, valor: 48 }] })
+  })
 })

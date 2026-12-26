@@ -1,5 +1,6 @@
 package br.gov.sp.defensoria.grp.obras.dominio;
 
+import br.gov.sp.defensoria.grp.comum.Documento;
 import br.gov.sp.defensoria.grp.comum.EntidadeAuditavel;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
 import jakarta.persistence.CascadeType;
@@ -217,6 +218,9 @@ public class Obra extends EntidadeAuditavel {
         boolean temSub = subTipo != null || subDoc != null || subNome != null;
         exigir(!temSub || (subTipo != null && subDoc != null && subNome != null),
                 "Subcontratada: informe o tipo de pessoa, o CNPJ/CPF e o nome.");
+        String subLimpo = Documento.somenteAlfanumericos(subDoc);
+        exigir(!"PJ".equals(subTipo) || Documento.cnpjValido(subLimpo), "CNPJ da subcontratada inválido.");
+        exigir(!"PF".equals(subTipo) || Documento.cpfValido(subLimpo), "CPF da subcontratada inválido.");
         exigir(subTipo == null || List.of("PJ", "PF", "PE").contains(subTipo), "Tipo de pessoa da subcontratada inválido.");
         exigir(subNome == null || subNome.length() <= 100, "O nome da subcontratada tem no máximo 100 caracteres.");
         exigir(d.enderecos() != null && !d.enderecos().isEmpty(),

@@ -555,6 +555,8 @@ describe('Obras', () => {
       const metodo = init?.method ?? 'GET'
       chamadas.push({ url: u, metodo, corpo: init?.body ? JSON.parse(String(init.body)) : null })
       if (u.endsWith('/usuario-atual')) return usuario('GESTOR')
+      if (u === '/api/v1/regras-sistema')
+        return new Response(JSON.stringify({ podeAlterar: false, regras: [{ codigo: 'OBRA_GARANTIA_MINIMA', opcoes: [], vigencias: [{ valor: '5', inicio: '2000-01-01' }] }] }))
       if (u === '/api/v1/obras/7/recebimento' && metodo === 'GET')
         return new Response(JSON.stringify({ provisorio, definitivo: null, avisos: ['O prazo para o recebimento definitivo venceu em 01/07/2026.'] }))
       if (u === '/api/v1/obras/7/recebimento/definitivo') return new Response(JSON.stringify({ provisorio, definitivo: null, avisos: [] }))

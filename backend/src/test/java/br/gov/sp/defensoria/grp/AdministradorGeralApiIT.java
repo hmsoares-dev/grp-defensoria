@@ -16,6 +16,7 @@ import com.jayway.jsonpath.JsonPath;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -43,6 +44,16 @@ class AdministradorGeralApiIT {
     MockMvc mvc;
     @Autowired
     JdbcTemplate jdbc;
+
+    @BeforeEach
+    void ordemDaDespesaSemExigencia() {
+        OrdemDaDespesaSemExigencia.ligar(jdbc);
+    }
+
+    @AfterEach
+    void voltarAOrdemDaDespesa() {
+        OrdemDaDespesaSemExigencia.desligar(jdbc);
+    }
 
     @BeforeEach
     void cadastrarAdministradorGeral() {

@@ -48,16 +48,6 @@ public final class Textos {
         return v;
     }
 
-    /** Só dígitos (CNPJ, CPF, códigos). */
-    public static String digitos(String v) {
-        return v == null ? null : v.replaceAll("\\D", "");
-    }
-
-    /** CNPJ (também o alfanumérico) ou CPF sem pontuação, em maiúsculas. */
-    public static String documento(String v) {
-        return v == null ? null : v.replaceAll("[^0-9A-Za-z]", "").toUpperCase();
-    }
-
     private static String primeiraMinuscula(String s) {
         return s.isEmpty() ? s : Character.toLowerCase(s.charAt(0)) + s.substring(1);
     }

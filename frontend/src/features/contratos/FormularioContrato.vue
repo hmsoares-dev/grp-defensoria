@@ -6,6 +6,7 @@ import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
 import { useClassificacoesDespesa } from '../orcamento/orcamento'
 import { opcoes, useUnidadesGestoras } from '../receita/arrecadacao'
 import { formatarData, hojeIso, lerValor, MESES } from '../receita/formato'
+import { useNumeroRegra } from '../tabelas/regras'
 import {
   calcularDataFinal,
   type Contrato,
@@ -71,6 +72,7 @@ function vazio(): DadosContrato {
     indiceReajusteId: null,
     mesReajuste: null,
     dataReajuste: null,
+    reforma: false,
     comGarantia: false,
     garantiaPercentual: null,
     garantiaModalidadeId: null,
@@ -102,6 +104,20 @@ const aberto = useRegistroAberto({
     percentualTexto.value = textoPercentual()
   },
   estado: () => [form, valorTexto.value, percentualTexto.value],
+})
+
+/** Garantia acima do limite da lei na data do contrato: só aviso, porque a lei admite o maior com justificativa. */
+const dataContrato = computed(() => form.dataAssinatura || form.dataInicioVigencia || hojeIso())
+const garantiaMaxima = useNumeroRegra('CONTRATO_GARANTIA_MAXIMA', dataContrato)
+const garantiaJustificada = useNumeroRegra('CONTRATO_GARANTIA_MAXIMA_JUSTIFICADA', dataContrato)
+const avisoGarantia = computed(() => {
+  const p = lerValor(percentualTexto.value)
+  const [maxima, justificada] = [garantiaMaxima.value, garantiaJustificada.value]
+  if (!form.comGarantia || Number.isNaN(p) || maxima == null || justificada == null || p <= maxima) return null
+  const n = (v: number) => `${v.toLocaleString('pt-BR')}%`
+  return p <= justificada
+    ? `Acima de ${n(maxima)}, a garantia exige justificativa no processo (até ${n(justificada)}, art. 98 da Lei 14.133/2021).`
+    : `A garantia passa de ${n(justificada)}, o maior percentual do art. 98 da Lei 14.133/2021. Confira o contrato.`
 })
 
 const dataFinal = computed(() => calcularDataFinal(form.dataInicioVigencia, form.prazoVigencia, form.unidadePrazo))
@@ -390,6 +406,7 @@ async function enviar() {
           :opcoes="opcoesApoio(dispositivos.data.value, [form.dispositivoLegalId])"
           rotulo="Dispositivo legal"
         />
+        <q-checkbox v-model="form.reforma" class="col-12" label="Reforma de edifício ou de equipamento (limite próprio de acréscimo, art. 125)" />
       </div>
     </fieldset>
 
@@ -546,6 +563,7 @@ async function enviar() {
             :error="!!erros.garantiaDataDevolucao"
             :error-message="erros.garantiaDataDevolucao"
           />
+          <p v-if="avisoGarantia" role="status" class="col-12 aviso q-mb-none"><q-icon name="sym_r_info" />{{ avisoGarantia }}</p>
           <p v-if="erros.garantiaModalidadeId" class="col-12 texto-alerta erro-campo">{{ erros.garantiaModalidadeId }}</p>
         </template>
       </div>

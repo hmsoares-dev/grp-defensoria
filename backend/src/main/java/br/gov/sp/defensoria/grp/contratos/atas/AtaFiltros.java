@@ -1,5 +1,6 @@
 package br.gov.sp.defensoria.grp.contratos.atas;
 
+import br.gov.sp.defensoria.grp.comum.Documento;
 import br.gov.sp.defensoria.grp.contratos.dominio.Fornecedor;
 import jakarta.persistence.criteria.Join;
 import jakarta.persistence.criteria.Predicate;
@@ -51,11 +52,11 @@ record AtaFiltros(Long unidadeGestoraId, String fornecedor, Integer numero, Inte
                 var a = sq.from(AtaRegistroPreco.class);
                 Join<AtaRegistroPreco, Fornecedor> f = a.join("fornecedores");
                 String t = "%" + fornecedor.trim().toLowerCase() + "%";
-                String digitos = fornecedor.replaceAll("\\D", "");
+                String documento = Documento.somenteAlfanumericos(fornecedor);
                 Predicate porNome = cb.or(cb.like(cb.lower(f.get("nome")), t),
                         cb.like(cb.lower(cb.coalesce(f.get("nomeFantasia"), "")), t));
-                sq.select(a.get("id")).where(digitos.length() >= 3
-                        ? cb.or(porNome, cb.like(f.get("documento"), "%" + digitos + "%"))
+                sq.select(a.get("id")).where(documento.length() >= 3
+                        ? cb.or(porNome, cb.like(f.get("documento"), "%" + documento + "%"))
                         : porNome);
                 p.add(raiz.get("id").in(sq));
             }

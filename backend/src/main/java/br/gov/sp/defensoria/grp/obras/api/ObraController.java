@@ -324,13 +324,13 @@ class ObraController {
     }
 
     record PlanilhaDto(List<ItemPlanilhaDto> itens, BigDecimal custoTotal, BigDecimal precoTotal, List<String> avisos,
-                       boolean exigeFaro, String arquivo, Instant importadaEm, String importadaPor) {
+                       boolean exigeFaro, BigDecimal limiteFaro, String arquivo, Instant importadaEm, String importadaPor) {
     }
 
     private PlanilhaDto planilhaDto(Long id, PlanilhaService.Resumo r) {
-        Obra o = obras.obra(id);
+        var contrato = obras.contrato(obras.obra(id));
         return new PlanilhaDto(r.itens().stream().map(ItemPlanilhaDto::de).toList(), r.custoTotal(), r.precoTotal(),
-                r.avisos(), PlanilhaService.exigeFaro(obras.contrato(o)), r.arquivo(), r.importadaEm(),
+                r.avisos(), planilhas.exigeFaro(contrato), planilhas.limiteFaro(contrato), r.arquivo(), r.importadaEm(),
                 r.importadaPor());
     }
 

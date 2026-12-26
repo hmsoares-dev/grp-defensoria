@@ -3,8 +3,8 @@ import { useQuasar } from 'quasar'
 import { computed, reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
 import { colunasOrdenaveis } from '../../componentes/ordenacao'
-import { formatarData, hojeIso } from '../receita/formato'
-import { opcaoDe, type RegraSistema, useCancelarMudanca, useMudarRegra, useRegrasSistema, type VigenciaRegra, vigenteEm } from './regras'
+import { formatarData, hojeIso, lerValor } from '../receita/formato'
+import { numeroComUnidade, opcaoDe, type RegraSistema, useCancelarMudanca, useMudarRegra, useRegrasSistema, type VigenciaRegra, vigenteEm } from './regras'
 
 /** Regras do GRP que o Administrador muda aqui, sem alterar o código. A regra anterior fica no histórico. */
 const $q = useQuasar()
@@ -34,9 +34,11 @@ const erro = ref<string | null>(null)
 
 function abrir(r: RegraSistema, atual: string | undefined) {
   editando.value = r
-  Object.assign(form, { valor: atual ?? '', inicio: hoje, motivo: '' })
+  Object.assign(form, { valor: r.numero && atual ? Number(atual).toLocaleString('pt-BR', { minimumFractionDigits: r.numero.unidade === 'REAIS' ? 2 : 0, maximumFractionDigits: r.numero.casas }) : (atual ?? ''), inicio: hoje, motivo: '' })
   erro.value = null
 }
+
+const faixa = (r: RegraSistema) => (r.numero ? `de ${numeroComUnidade(r.numero, r.numero.minimo)} a ${numeroComUnidade(r.numero, r.numero.maximo)}` : '')
 
 async function salvar() {
   const r = editando.value
@@ -45,8 +47,17 @@ async function salvar() {
     erro.value = 'Informe a data de início e o motivo.'
     return
   }
+  let valor = form.valor
+  if (r.numero) {
+    const n = lerValor(valor)
+    if (Number.isNaN(n) || n < r.numero.minimo || n > r.numero.maximo || (r.numero.casas === 0 && !Number.isInteger(n))) {
+      erro.value = `Informe um número${r.numero.casas === 0 ? ' inteiro' : ''} ${faixa(r)}.`
+      return
+    }
+    valor = String(n)
+  }
   try {
-    await mudar.mutateAsync({ codigo: r.codigo, dados: { valor: form.valor, inicio: form.inicio, motivo: form.motivo.trim() } })
+    await mudar.mutateAsync({ codigo: r.codigo, dados: { valor, inicio: form.inicio, motivo: form.motivo.trim() } })
     editando.value = null
     $q.notify({ message: 'Regra salva.', color: 'primary', icon: 'sym_r_check_circle', timeout: 2000 })
   } catch (e) {
@@ -102,7 +113,7 @@ const colunas = (r: RegraSistema) =>
               <h3 class="titulo-regra">{{ regra.nome }}</h3>
               <p class="texto-secundario q-mb-sm">{{ regra.descricao }}</p>
               <p class="q-mb-none"><strong>{{ opcao.nome }}</strong><template v-if="vigente">, desde {{ formatarData(vigente.inicio) }}</template></p>
-              <p class="q-mb-none">{{ opcao.explicacao }}</p>
+              <p v-if="opcao.explicacao" class="q-mb-none">{{ opcao.explicacao }}</p>
             </div>
             <div v-if="podeAlterar && !marcada" class="col-auto">
               <q-btn outline color="primary" icon="sym_r_edit" label="Mudar regra" :aria-label="`Mudar regra: ${regra.nome}`" @click="abrir(regra, vigente?.valor)" />
@@ -140,7 +151,18 @@ const colunas = (r: RegraSistema) =>
             <p class="texto-secundario q-mb-none">{{ editando.descricao }}</p>
           </q-card-section>
           <q-card-section class="q-pt-none">
-            <q-list role="radiogroup" aria-label="Regra">
+            <q-input
+              v-if="editando.numero"
+              v-model="form.valor"
+              label="Novo valor *"
+              inputmode="decimal"
+              :prefix="editando.numero.unidade === 'REAIS' ? 'R$' : undefined"
+              :suffix="editando.numero.unidade === 'REAIS' ? undefined : editando.numero.textoUnidade"
+              :hint="`Aceita ${faixa(editando)}`"
+              outlined
+              dense
+            />
+            <q-list v-else role="radiogroup" aria-label="Regra">
               <q-item v-for="o in editando.opcoes" :key="o.valor" tag="label" class="q-px-none">
                 <q-item-section avatar top><q-radio v-model="form.valor" :val="o.valor" :aria-label="o.nome" color="primary" /></q-item-section>
                 <q-item-section>

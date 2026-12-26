@@ -4,6 +4,7 @@ import { useOrdenacao } from '../../componentes/ordenacao'
 import { useQuasar } from 'quasar'
 import { computed, reactive, ref, watch } from 'vue'
 import { ErroApi } from '../../api/cliente'
+import { cnpjValido } from '../contratos/contratos'
 import { useAcesso } from '../inicio/usuario'
 import { useUnidadesGestoras } from '../receita/arrecadacao'
 import { formatarData } from '../receita/formato'
@@ -38,6 +39,7 @@ watch(
 
 async function gravar(ugId: number) {
   erro.value = null
+  if (!cnpjValido(formUg[ugId]!.cnpjOrgao)) return void (erro.value = 'CNPJ do órgão inválido.')
   try {
     await salvar.mutateAsync({ ugId, ...formUg[ugId]! })
     $q.notify({ type: 'positive', message: 'Dados da UG no PNCP salvos.' })
@@ -121,7 +123,7 @@ const { linhas: enviosRecentes, ordenacao } = useOrdenacao(() => envios.data.val
       <div v-for="u in unidades.data.value" :key="u.id" class="row q-col-gutter-sm items-center q-mb-sm">
         <div class="col-12 col-md-5">{{ u.codigo }} · {{ u.nome }}</div>
         <template v-if="formUg[u.id]">
-          <q-input v-model="formUg[u.id]!.cnpjOrgao" class="col-6 col-md-3" label="CNPJ do órgão" outlined dense :readonly="!pode.editar.value" />
+          <q-input v-model="formUg[u.id]!.cnpjOrgao" class="col-6 col-md-3" label="CNPJ do órgão" mask="XX.XXX.XXX/XXXX-##" outlined dense :readonly="!pode.editar.value" />
           <q-input v-model="formUg[u.id]!.codigoUnidade" class="col-4 col-md-2" label="Código da unidade (UASG)" outlined dense :readonly="!pode.editar.value" />
           <div class="col-2 col-md-2">
             <q-btn v-if="pode.editar.value" outline color="primary" icon="sym_r_save" label="Salvar" @click="gravar(u.id)" />
