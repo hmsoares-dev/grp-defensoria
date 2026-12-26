@@ -2,6 +2,7 @@ package br.gov.sp.defensoria.grp.frota.aplicacao;
 
 import br.gov.sp.defensoria.grp.comum.RecursoNaoEncontradoException;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
+import br.gov.sp.defensoria.grp.comum.regras.RegrasDoSistema;
 import br.gov.sp.defensoria.grp.frota.dominio.Abastecimento;
 import br.gov.sp.defensoria.grp.frota.dominio.Atestado;
 import br.gov.sp.defensoria.grp.frota.dominio.Atestado.Avaliacao;
@@ -55,9 +56,11 @@ public class AtestadoService {
     private final CadastrosFrotaService cadastros;
     private final EmpresaRepository empresas;
     private final VeiculoRepository veiculos;
+    private final RegrasDoSistema regras;
 
     AtestadoService(AtestadoRepository atestados, CadastrosFrotaService cadastros, EmpresaRepository empresas,
-                    VeiculoRepository veiculos) {
+                    VeiculoRepository veiculos, RegrasDoSistema regras) {
+        this.regras = regras;
         this.atestados = atestados;
         this.cadastros = cadastros;
         this.empresas = empresas;
@@ -97,7 +100,7 @@ public class AtestadoService {
             throw new RegraNegocioException("A unidade " + u.getNome() + " não dispõe de "
                     + tipo.servico().descricao().toLowerCase() + ". Ajuste em Frota > Unidades e serviços.");
         }
-        Competencia c = tipo.competencia(ano, mes, quinzena);
+        Competencia c = tipo.competencia(ano, mes, quinzena, regras::inteiro);
         if (c.inicio().isAfter(hoje())) {
             throw new RegraNegocioException("O período " + c.descricao() + " ainda não começou.");
         }

@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { ALERTAS, type AlertaVencimento, textoVencimento } from './contratos'
+import { type AlertaVencimento, textoVencimento } from './contratos'
 
-/** Aviso de vencimento com a cor da faixa (vencido, até 30, 31 a 75, 76 a 120, 121 a 150 dias). */
+/** Aviso de vencimento com a cor da faixa (os dias de cada uma são regras do sistema). */
 const props = defineProps<{ alerta: AlertaVencimento | null; dias: number; rotulo?: string }>()
 const classe = computed(() => (props.alerta ? `selo--${props.alerta.toLowerCase().replaceAll('_', '-')}` : ''))
 </script>
 
 <template>
-  <span v-if="alerta" class="selo" :class="classe" :title="ALERTAS[alerta]">
-    <q-icon :name="alerta === 'VENCIDO' || alerta === 'ATE_30_DIAS' ? 'sym_r_warning' : 'sym_r_schedule'" size="16px" />
+  <span v-if="alerta" class="selo" :class="classe">
+    <q-icon :name="alerta === 'VENCIDO' || alerta === 'FAIXA_1' ? 'sym_r_warning' : 'sym_r_schedule'" size="16px" />
     {{ rotulo ?? textoVencimento(dias) }}
   </span>
 </template>
@@ -28,21 +28,21 @@ const classe = computed(() => (props.alerta ? `selo--${props.alerta.toLowerCase(
   border: 1px solid currentColor;
 }
 .selo--vencido,
-.selo--ate-30-dias {
+.selo--faixa-1 {
   color: var(--grp-alerta);
   background: #fdf1ee;
 }
-.selo--de-31-a-75-dias {
+.selo--faixa-2 {
   border-color: #b26b00;
   background: #fff6e5;
 }
-.selo--de-31-a-75-dias .q-icon { color: #b26b00; }
-.selo--de-76-a-120-dias {
+.selo--faixa-2 .q-icon { color: #b26b00; }
+.selo--faixa-3 {
   border-color: var(--grp-interface);
   background: var(--grp-fundo-creme);
 }
-.selo--de-76-a-120-dias .q-icon { color: var(--grp-interface); }
-.selo--de-121-a-150-dias {
+.selo--faixa-3 .q-icon { color: var(--grp-interface); }
+.selo--faixa-4 {
   border-style: dashed;
   border-color: var(--grp-texto-secundario);
 }

@@ -39,6 +39,8 @@ class FrotaApiIT {
 
     @Autowired
     MockMvc mvc;
+    @Autowired
+    org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     static RequestPostProcessor operador() {
         return jwt().jwt(j -> j.subject("operador.frota")).authorities(new SimpleGrantedAuthority("ROLE_OPERADOR"));
@@ -137,6 +139,16 @@ class FrotaApiIT {
                 .andExpect(jsonPath("$.veiculos[0].valorMensal").value(3200.0))
                 .andExpect(jsonPath("$.resumo.prazo").value(ym.plusMonths(1).atDay(10).toString()));
         enviar(post("/api/v1/frota/atestados"), operador(), novo).andExpect(status().isUnprocessableEntity());
+
+        // mudou o dia do prazo: o atestado já aberto guarda o dele e quem ainda não abriu segue a regra
+        RegraDeTeste.com(jdbc, "FROTA_PRAZO_LOCACAO", "12", () -> {
+            String painel = mvc.perform(get("/api/v1/frota/painel").param("ano", String.valueOf(ym.getYear()))
+                    .param("mes", String.valueOf(ym.getMonthValue())).with(consulta())).andReturn().getResponse().getContentAsString();
+            assertThat(JsonPath.<java.util.List<String>>read(painel, "$.entregas[?(@.atestadoId == " + id + ")].prazo"))
+                    .containsExactly(ym.plusMonths(1).atDay(10).toString());
+            assertThat(JsonPath.<java.util.List<String>>read(painel, "$.entregas[?(@.unidadeId == " + c.semApp() + ")].prazo"))
+                    .containsExactly(ym.plusMonths(1).atDay(12).toString());
+        });
 
         String dados = """
                 {"empresaId":%d,"houveUtilizacao":true,"avaliacao":"SATISFATORIO","responsavelNome":"Paulo Rogério",
@@ -288,6 +300,13 @@ class FrotaApiIT {
         assertThat(JsonPath.<java.util.List<String>>read(painel, "$.alertas[?(@.veiculoId == " + c.proprio() + ")].alerta"))
                 .anyMatch(a -> a.startsWith("Revisão prevista para"))
                 .anyMatch(a -> a.startsWith("Perto do km da revisão"));
+        // com avisos menores que o que falta (10 dias e 500 km), nenhum aparece
+        RegraDeTeste.com(jdbc, "FROTA_AVISO_REVISAO_DIAS", "9", () -> RegraDeTeste.com(jdbc, "FROTA_AVISO_REVISAO_KM", "499", () -> {
+            String semAviso = mvc.perform(get("/api/v1/frota/painel").with(consulta())).andReturn().getResponse()
+                    .getContentAsString();
+            assertThat(JsonPath.<java.util.List<String>>read(semAviso, "$.alertas[?(@.veiculoId == " + c.proprio() + ")].alerta"))
+                    .isEmpty();
+        }));
         assertThat(JsonPath.<java.util.List<Object>>read(painel,
                 "$.unidades[?(@.unidadeId == " + c.unidade() + ")].gasto.manutencao")).containsExactly(850.0);
         mvc.perform(delete("/api/v1/frota/manutencoes/" + m).with(operador())).andExpect(status().isForbidden());

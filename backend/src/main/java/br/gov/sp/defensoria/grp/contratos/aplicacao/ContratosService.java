@@ -7,6 +7,7 @@ import br.gov.sp.defensoria.grp.comum.UnidadeGestora;
 import br.gov.sp.defensoria.grp.comum.UnidadeGestoraRepository;
 import br.gov.sp.defensoria.grp.contratos.dominio.Aditivo;
 import br.gov.sp.defensoria.grp.contratos.dominio.Anexo;
+import br.gov.sp.defensoria.grp.contratos.dominio.FaixasVencimento;
 import br.gov.sp.defensoria.grp.contratos.dominio.ProcessoFinanceiro;
 import br.gov.sp.defensoria.grp.contratos.dominio.Contrato;
 import br.gov.sp.defensoria.grp.comum.Documento;
@@ -84,6 +85,12 @@ public class ContratosService {
 
     public LocalDate hoje() {
         return LocalDate.now(relogio);
+    }
+
+    /** Faixas do aviso de vencimento que valem hoje. */
+    @Transactional(readOnly = true)
+    public FaixasVencimento faixasVencimento() {
+        return FaixasVencimento.deContratos(r -> regras.inteiro(r, hoje()));
     }
 
     // ---------- Tabelas de apoio ----------

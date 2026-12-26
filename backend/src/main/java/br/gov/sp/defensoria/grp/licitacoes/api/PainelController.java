@@ -1,5 +1,7 @@
 package br.gov.sp.defensoria.grp.licitacoes.api;
 
+import br.gov.sp.defensoria.grp.comum.regras.RegraSistema;
+import br.gov.sp.defensoria.grp.comum.regras.RegrasDoSistema;
 import br.gov.sp.defensoria.grp.licitacoes.aplicacao.PlanejamentoService;
 import br.gov.sp.defensoria.grp.licitacoes.aplicacao.PlanejamentoService.Execucao;
 import br.gov.sp.defensoria.grp.licitacoes.aplicacao.PlanejamentoService.ExecucaoItem;
@@ -46,8 +48,11 @@ class PainelController {
     private final PlanejamentoService planejamento;
     private final ProcessosService processos;
     private final PncpService pncp;
+    private final RegrasDoSistema regras;
 
-    PainelController(PlanejamentoService planejamento, ProcessosService processos, PncpService pncp) {
+    PainelController(PlanejamentoService planejamento, ProcessosService processos, PncpService pncp,
+                     RegrasDoSistema regras) {
+        this.regras = regras;
         this.planejamento = planejamento;
         this.processos = processos;
         this.pncp = pncp;
@@ -76,10 +81,11 @@ class PainelController {
             }
         }
         LocalDate hoje = LocalDate.now();
+        int antecedencia = regras.inteiro(RegraSistema.PCA_AVISO_SEM_PROCESSO, hoje);
         long atrasados = itens.stream().filter(i -> exec.get(i.getId()).execucao() == Execucao.NAO_INICIADO
-                && i.getDataDesejada().isBefore(hoje.plusDays(90))).count();
+                && i.getDataDesejada().isBefore(hoje.plusDays(antecedencia))).count();
         if (atrasados > 0) {
-            avisos.add(new Aviso("PCA", atrasados + " item(ns) do PCA com data da conclusão da contratação nos próximos 90 dias (ou já vencida) ainda sem processo de contratação.",
+            avisos.add(new Aviso("PCA", atrasados + " item(ns) do PCA com data da conclusão da contratação nos próximos " + antecedencia + " dias (ou já vencida) ainda sem processo de contratação.",
                     pcas.size() == 1 ? "/pca/planos/" + pcas.getFirst().getId() : "/pca"));
         }
 

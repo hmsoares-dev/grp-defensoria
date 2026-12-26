@@ -277,7 +277,7 @@ const cotacoesOrdenadas = (cotacoes: Cotacao[]) =>
                 <td class="quebra">
                   <q-badge v-if="c.descartada" color="grey-7" label="desconsiderado" />
                   <q-badge v-else-if="c.antiga" color="grey-7" label="fora do prazo de validade" />
-                  <q-badge v-else-if="c.destoa" color="warning" text-color="black" label="destoa dos demais (±50% da mediana)" />
+                  <q-badge v-else-if="c.destoa" color="warning" text-color="black" :label="`destoa dos demais (mais de ${processo.foraDaMedia.toLocaleString('pt-BR')}% da mediana)`" />
                   <div v-if="c.motivoDescarte" class="texto-secundario">{{ c.motivoDescarte }}</div>
                 </td>
                 <td v-if="editavel" class="text-right">

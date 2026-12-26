@@ -6,6 +6,7 @@ import { computed, reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
 import { useAcesso } from '../inicio/usuario'
 import { formatarData, hojeIso } from '../receita/formato'
+import { useNumeroRegra } from '../tabelas/regras'
 import {
   type DadosDocumento,
   type DocumentoImovel,
@@ -28,6 +29,7 @@ const salvar = useSalvarRegistro(() => props.imovel.id)
 const excluir = useExcluirRegistro(() => props.imovel.id)
 const verAntigos = ref(false)
 const hoje = hojeIso()
+const diasAviso = useNumeroRegra('IMOVEL_AVISO_DOCUMENTO', hoje)
 
 const exibidos = computed(() => (lista.data.value ?? []).filter((d) => verAntigos.value || !d.substituido))
 const antigos = computed(() => (lista.data.value ?? []).filter((d) => d.substituido).length)
@@ -84,7 +86,8 @@ const { linhas: documentos, ordenacao } = useOrdenacao(() => exibidos.value, {
   <section class="q-gutter-y-md">
     <div class="row items-center justify-between">
       <p class="texto-secundario q-my-none">
-        Ao renovar, cadastre o novo documento: o anterior fica no histórico. Documentos que vencem em até 90 dias geram aviso.
+        Ao renovar, cadastre o novo documento: o anterior fica no histórico. 
+        <template v-if="diasAviso !== null">O GRP avisa {{ diasAviso }} dias antes do vencimento.</template>
       </p>
       <q-btn v-if="acesso.editar.value" unelevated color="primary" no-caps icon="sym_r_add" label="Novo documento" @click="abrir(null)" />
     </div>

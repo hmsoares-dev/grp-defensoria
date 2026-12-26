@@ -35,6 +35,8 @@ class ContratosApiIT {
 
     @Autowired
     MockMvc mvc;
+    @Autowired
+    org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     static RequestPostProcessor operador() {
         return jwt().jwt(j -> j.subject("operador.contratos")).authorities(new SimpleGrantedAuthority("ROLE_OPERADOR"));
@@ -179,7 +181,7 @@ class ContratosApiIT {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.numeroFormatado").value("0000001015/2026"))
                 .andExpect(jsonPath("$.dataFinal").value(inicio.plusMonths(12).minusDays(1).toString()))
-                .andExpect(jsonPath("$.alerta").value("DE_31_A_75_DIAS"))
+                .andExpect(jsonPath("$.alerta").value("FAIXA_2"))
                 .andExpect(jsonPath("$.fornecedores[0].nome").value("Móveis Contrato Ltda"))
                 .andReturn().getResponse().getContentAsString();
         long id = ((Integer) JsonPath.read(json, "$.id")).longValue();
@@ -196,11 +198,16 @@ class ContratosApiIT {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.dataFinal").value(hoje.plusDays(19).toString()))
                 .andExpect(jsonPath("$.diasParaVencimento").value(19))
-                .andExpect(jsonPath("$.alerta").value("ATE_30_DIAS"));
+                .andExpect(jsonPath("$.alerta").value("FAIXA_1"));
 
         mvc.perform(get("/api/v1/contratos").param("fornecedor", "móveis contrato").param("vencendoEmDias", "30")
                         .with(consulta()))
                 .andExpect(jsonPath("$[*].numero", contains(1016)));
+
+        // a cor muda com a regra em Tabelas, sem mexer no contrato (id termina em ~40 dias)
+        RegraDeTeste.com(jdbc, "CONTRATO_AVISO_VENCIMENTO_1", "60", () -> mvc.perform(get("/api/v1/contratos/" + id).with(consulta()))
+                .andExpect(jsonPath("$.alerta").value("FAIXA_1")));
+        mvc.perform(get("/api/v1/contratos/" + id).with(consulta())).andExpect(jsonPath("$.alerta").value("FAIXA_2"));
 
         // encerrado não gera aviso
         mvc.perform(put("/api/v1/contratos/" + id).with(operador()).contentType(MediaType.APPLICATION_JSON)
@@ -210,7 +217,7 @@ class ContratosApiIT {
 
         mvc.perform(get("/api/v1/contratos/vencimentos").with(consulta()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.porFaixa.ATE_30_DIAS").isNumber());
+                .andExpect(jsonPath("$.porFaixa.FAIXA_1").isNumber());
     }
 
     @Test

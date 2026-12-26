@@ -1,5 +1,7 @@
 package br.gov.sp.defensoria.grp.frota.aplicacao;
 
+import br.gov.sp.defensoria.grp.comum.regras.RegraSistema;
+import br.gov.sp.defensoria.grp.comum.regras.RegrasDoSistema;
 import br.gov.sp.defensoria.grp.frota.dominio.Abastecimento;
 import br.gov.sp.defensoria.grp.frota.dominio.Atestado;
 import br.gov.sp.defensoria.grp.frota.dominio.Corrida;
@@ -35,10 +37,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional(readOnly = true)
 public class PainelFrotaService {
-
-    /** Avisar a revisão com esta antecedência. */
-    static final int AVISO_REVISAO_DIAS = 30;
-    static final int AVISO_REVISAO_KM = 1000;
 
     public enum SituacaoEntrega { PENDENTE, ATRASADO, RASCUNHO, ENVIADO, ENVIADO_COM_ATRASO }
 
@@ -78,9 +76,11 @@ public class PainelFrotaService {
     private final AtestadoRepository atestados;
     private final ManutencaoRepository manutencoes;
     private final VeiculoRepository veiculos;
+    private final RegrasDoSistema regras;
 
     PainelFrotaService(UnidadeRepository unidades, AtestadoRepository atestados, ManutencaoRepository manutencoes,
-                       VeiculoRepository veiculos) {
+                       VeiculoRepository veiculos, RegrasDoSistema regras) {
+        this.regras = regras;
         this.unidades = unidades;
         this.atestados = atestados;
         this.manutencoes = manutencoes;
@@ -114,21 +114,23 @@ public class PainelFrotaService {
         for (Unidade u : todas) {
             for (TipoAtestado tipo : TipoAtestado.values()) {
                 for (int q : tipo.quinzenal() ? new int[] {1, 2} : new int[] {0}) {
-                    Competencia c = tipo.competencia(ano, mes, q);
+                    Competencia c = tipo.competencia(ano, mes, q, regras::inteiro);
                     Atestado a = existentes.get(tipo + "/" + u.getId() + "/" + q);
                     boolean devido = u.isAtiva() && u.dispoe(tipo) && !c.inicio().isAfter(hoje);
                     if (a == null && !devido) {
                         continue;
                     }
+                    // o atestado já aberto guarda o prazo que valia quando foi criado
+                    LocalDate prazo = a == null ? c.prazo() : a.getPrazo();
                     SituacaoEntrega s;
                     if (a == null) {
-                        s = hoje.isAfter(c.prazo()) ? SituacaoEntrega.ATRASADO : SituacaoEntrega.PENDENTE;
+                        s = hoje.isAfter(prazo) ? SituacaoEntrega.ATRASADO : SituacaoEntrega.PENDENTE;
                     } else if (a.getSituacao() == Atestado.Situacao.RASCUNHO) {
-                        s = hoje.isAfter(c.prazo()) ? SituacaoEntrega.ATRASADO : SituacaoEntrega.RASCUNHO;
+                        s = hoje.isAfter(prazo) ? SituacaoEntrega.ATRASADO : SituacaoEntrega.RASCUNHO;
                     } else {
                         s = a.enviadoComAtraso() ? SituacaoEntrega.ENVIADO_COM_ATRASO : SituacaoEntrega.ENVIADO;
                     }
-                    lista.add(new Entrega(u.getId(), u.getNome(), tipo, q, c.descricao(), c.prazo(), s,
+                    lista.add(new Entrega(u.getId(), u.getNome(), tipo, q, c.descricao(), prazo, s,
                             a == null ? null : a.getId()));
                 }
             }
@@ -198,6 +200,8 @@ public class PainelFrotaService {
 
     private List<AlertaVeiculo> alertas(LocalDate hoje, Map<Long, Unidade> unidadesPorId) {
         List<AlertaVeiculo> lista = new ArrayList<>();
+        LocalDate limiteRevisao = hoje.plusDays(regras.inteiro(RegraSistema.FROTA_AVISO_REVISAO_DIAS, hoje));
+        int kmRevisao = regras.inteiro(RegraSistema.FROTA_AVISO_REVISAO_KM, hoje);
         Map<Long, List<Manutencao>> porVeiculo = manutencoes.findAllByOrderByDataEntradaDescIdDesc().stream()
                 .collect(Collectors.groupingBy(Manutencao::getVeiculoId));
         for (Veiculo v : veiculos.findAllByOrderByPlaca()) {
@@ -227,12 +231,12 @@ public class PainelFrotaService {
                 continue;
             }
             LocalDate data = base.getProximaRevisaoData();
-            if (data != null && !data.isAfter(hoje.plusDays(AVISO_REVISAO_DIAS))) {
+            if (data != null && !data.isAfter(limiteRevisao)) {
                 lista.add(new AlertaVeiculo(v.getId(), v.descricao(), unidade, data.isBefore(hoje)
                         ? "Revisão vencida em " + br(data) : "Revisão prevista para " + br(data)));
             }
             Integer km = base.getProximaRevisaoKm();
-            if (km != null && v.getKmAtual() != null && v.getKmAtual() >= km - AVISO_REVISAO_KM) {
+            if (km != null && v.getKmAtual() != null && v.getKmAtual() >= km - kmRevisao) {
                 lista.add(new AlertaVeiculo(v.getId(), v.descricao(), unidade, v.getKmAtual() >= km
                         ? "Passou do km da revisão (" + mil(km) + " km; atual " + mil(v.getKmAtual()) + " km)"
                         : "Perto do km da revisão (" + mil(km) + " km; atual " + mil(v.getKmAtual()) + " km)"));

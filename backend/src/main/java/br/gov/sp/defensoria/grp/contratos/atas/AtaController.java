@@ -6,6 +6,7 @@ import br.gov.sp.defensoria.grp.contratos.atas.AtasService.DadosAta;
 import br.gov.sp.defensoria.grp.contratos.atas.AtasService.DadosItem;
 import br.gov.sp.defensoria.grp.contratos.atas.AtasService.DadosPedido;
 import br.gov.sp.defensoria.grp.contratos.dominio.AlertaVencimento;
+import br.gov.sp.defensoria.grp.contratos.dominio.FaixasVencimento;
 import br.gov.sp.defensoria.grp.contratos.dominio.Anexo;
 import br.gov.sp.defensoria.grp.contratos.dominio.Contrato;
 import br.gov.sp.defensoria.grp.contratos.dominio.FormaContratacao;
@@ -77,8 +78,8 @@ class AtaController {
         return fs.stream().map(FornecedorRef::de).sorted(Comparator.comparing(FornecedorRef::nome)).toList();
     }
 
-    private static AlertaVencimento alerta(AtaRegistroPreco a, long dias) {
-        return AlertaVencimento.de(a.getSituacao() == SituacaoAta.EM_EXECUCAO, dias);
+    private static AlertaVencimento alerta(AtaRegistroPreco a, long dias, FaixasVencimento faixas) {
+        return faixas.alerta(a.getSituacao() == SituacaoAta.EM_EXECUCAO, dias);
     }
 
     private static BigDecimal valorRegistrado(List<ItemAta> lista) {
@@ -115,6 +116,7 @@ class AtaController {
         List<Long> ids = lista.stream().map(AtaRegistroPreco::getId).toList();
         Map<Long, List<ItemAta>> itens = servico.itensPorAta(ids);
         Map<Long, BigDecimal> pedido = servico.valorPedido(ids);
+        FaixasVencimento faixas = servico.faixasVencimento();
         return lista.stream().map(a -> {
             long dias = a.diasParaVencimento(hoje);
             var ug = a.getUnidadeGestora();
@@ -124,7 +126,7 @@ class AtaController {
                     fornecedores(a.getFornecedores()), a.getTipo(), a.getSituacao(), a.getObjeto(),
                     Ref.de(a.getModalidade()), doa.size(), valorRegistrado(doa),
                     pedido.getOrDefault(a.getId(), BigDecimal.ZERO).setScale(2, java.math.RoundingMode.HALF_UP),
-                    a.getDataInicioVigencia(), a.getDataFinal(), dias, alerta(a, dias),
+                    a.getDataInicioVigencia(), a.getDataFinal(), dias, alerta(a, dias, faixas),
                     a.getAlteradoEm() != null ? a.getAlteradoEm() : a.getCriadoEm(),
                     a.getAlteradoPor() != null ? a.getAlteradoPor() : a.getCriadoPor());
         }).toList();
@@ -140,12 +142,13 @@ class AtaController {
         LocalDate hoje = servico.hoje();
         List<AtaRegistroPreco> lista = servico.pesquisar(new AtaFiltros(null, null, null, null, null, null,
                 List.of(SituacaoAta.EM_EXECUCAO), null, null, null, null));
+        FaixasVencimento faixas = servico.faixasVencimento();
         Map<AlertaVencimento, Long> porFaixa = new EnumMap<>(AlertaVencimento.class);
         for (AlertaVencimento f : AlertaVencimento.values()) {
             porFaixa.put(f, 0L);
         }
         lista.forEach(a -> {
-            AlertaVencimento f = alerta(a, a.diasParaVencimento(hoje));
+            AlertaVencimento f = alerta(a, a.diasParaVencimento(hoje), faixas);
             if (f != null) {
                 porFaixa.merge(f, 1L, Long::sum);
             }
@@ -175,7 +178,7 @@ class AtaController {
                 a.getFormaContratacao(), Ref.de(a.getModalidade()), a.getNumeroLicitacao(),
                 Ref.de(a.getDispositivoLegal()), a.getDataAssinatura(), a.getDataPublicacao(),
                 a.getDataInicioVigencia(), a.getPrazoVigencia(), a.getUnidadePrazo(), a.getDataFinal(), dias,
-                alerta(a, dias), a.vigente(hoje), fornecedores(a.getFornecedores()),
+                alerta(a, dias, servico.faixasVencimento()), a.vigente(hoje), fornecedores(a.getFornecedores()),
                 a.getId() == null ? BigDecimal.ZERO : valorRegistrado(servico.itensPorAta(List.of(a.getId())).get(a.getId())),
                 a.getId() == null ? BigDecimal.ZERO : servico.valorPedido(List.of(a.getId()))
                         .getOrDefault(a.getId(), BigDecimal.ZERO).setScale(2, java.math.RoundingMode.HALF_UP),

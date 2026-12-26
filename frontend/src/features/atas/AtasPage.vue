@@ -3,7 +3,7 @@ import { colunasOrdenaveis, compararNumeroAno } from '../../componentes/ordenaca
 import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
-import { ALERTAS, type AlertaVencimento, formatarDocumento, opcoesApoio, useItensApoio } from '../contratos/contratos'
+import { formatarDocumento, legendaVencimento, opcoesApoio, useFaixasVencimento, useItensApoio } from '../contratos/contratos'
 import SeloVencimento from '../contratos/SeloVencimento.vue'
 import { opcoes, useUnidadesGestoras } from '../receita/arrecadacao'
 import { formatarData, formatarMoeda } from '../receita/formato'
@@ -52,7 +52,8 @@ function abrir(a: AtaResumo) {
   router.push(`/atas/${a.id}`)
 }
 
-const legenda = Object.entries(ALERTAS) as [AlertaVencimento, string][]
+const faixas = useFaixasVencimento('ATA')
+const legenda = computed(() => legendaVencimento(faixas.value))
 
 const colunas = colunasOrdenaveis([
   { name: 'numero', label: 'Número/Ano e processo', field: 'numeroFormatado', align: 'left' as const, sort: compararNumeroAno },
@@ -130,7 +131,7 @@ const colunas = colunasOrdenaveis([
       </div>
     </q-form>
 
-    <div class="legenda" aria-label="Legenda do aviso de vencimento">
+    <div v-if="legenda.length" class="legenda" aria-label="Legenda do aviso de vencimento">
       <span class="texto-secundario">Legenda:</span>
       <SeloVencimento v-for="[a, texto] in legenda" :key="a" :alerta="a" :dias="0" :rotulo="texto" />
     </div>

@@ -20,11 +20,16 @@ const contrato = {
   dataFinal: '2026-12-31',
   dataFinalAtual: '2026-12-31',
   diasParaVencimento: 13,
-  alerta: 'ATE_30_DIAS',
+  alerta: 'FAIXA_1',
   centrosCusto: [{ id: 9, descricao: 'CTI' }],
   alteradoEm: '2026-12-18T02:00:00Z',
   alteradoPor: 'maria',
 }
+
+const regras = [45, 90, 90, 200].map((valor, i) => ({
+  codigo: `CONTRATO_AVISO_VENCIMENTO_${i + 1}`,
+  vigencias: [{ id: i, valor: String(valor), inicio: '2000-01-01', fim: null }],
+}))
 
 describe('ContratosPage', () => {
   afterEach(() => vi.restoreAllMocks())
@@ -35,6 +40,7 @@ describe('ContratosPage', () => {
       const u = String(url)
       urls.push(u)
       if (u.startsWith('/api/v1/contratos')) return new Response(JSON.stringify([contrato]))
+      if (u.startsWith('/api/v1/regras-sistema')) return new Response(JSON.stringify({ podeAlterar: false, regras }))
       return new Response('[]')
     })
     await renderizar(ContratosPage)
@@ -43,7 +49,10 @@ describe('ContratosPage', () => {
     expect(screen.getByText('Centro de Integração Empresa Escola - CIEE')).toBeInTheDocument()
     expect(screen.getByText('11.222.333/0001-81')).toBeInTheDocument()
     expect(screen.getByText(/Vence em 13 dias/)).toBeInTheDocument()
-    expect(screen.getByText('Vence de 31 a 75 dias')).toBeInTheDocument() // legenda
+    // legenda com os dias das regras; faixa com o mesmo número da anterior não aparece
+    expect(await screen.findByText('Vence em até 45 dias')).toBeInTheDocument()
+    expect(screen.getByText('Vence de 46 a 90 dias')).toBeInTheDocument()
+    expect(screen.getByText('Vence de 91 a 200 dias')).toBeInTheDocument()
     // por padrão só os vigentes
     expect(urls.some((u) => u.includes('situacao=AGUARDANDO_ORDEM_SERVICO&situacao=EM_EXECUCAO'))).toBe(true)
 

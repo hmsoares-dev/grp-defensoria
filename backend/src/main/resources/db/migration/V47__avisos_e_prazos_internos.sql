@@ -1,0 +1,26 @@
+-- Avisos e prazos internos que eram fixos no código passam a ser regras em Tabelas > Regras do sistema.
+-- Os valores são os mesmos de antes: nada muda até o Administrador mudar uma regra.
+INSERT INTO comum.regra_vigencia (regra, valor, inicio, motivo, criado_por) VALUES
+    ('CONTRATO_AVISO_VENCIMENTO_1', '30', DATE '2000-01-01', 'Regra inicial do GRP.', 'migracao'),
+    ('CONTRATO_AVISO_VENCIMENTO_2', '75', DATE '2000-01-01', 'Regra inicial do GRP.', 'migracao'),
+    ('CONTRATO_AVISO_VENCIMENTO_3', '120', DATE '2000-01-01', 'Regra inicial do GRP.', 'migracao'),
+    ('CONTRATO_AVISO_VENCIMENTO_4', '150', DATE '2000-01-01', 'Regra inicial do GRP.', 'migracao'),
+    ('ATA_AVISO_VENCIMENTO_1', '30', DATE '2000-01-01', 'Regra inicial do GRP.', 'migracao'),
+    ('ATA_AVISO_VENCIMENTO_2', '75', DATE '2000-01-01', 'Regra inicial do GRP.', 'migracao'),
+    ('ATA_AVISO_VENCIMENTO_3', '120', DATE '2000-01-01', 'Regra inicial do GRP.', 'migracao'),
+    ('ATA_AVISO_VENCIMENTO_4', '150', DATE '2000-01-01', 'Regra inicial do GRP.', 'migracao'),
+    ('LICITACAO_PRECO_FORA_DA_MEDIA', '50', DATE '2000-01-01', 'Regra inicial do GRP.', 'migracao'),
+    ('PCA_AVISO_SEM_PROCESSO', '90', DATE '2000-01-01', 'Regra inicial do GRP.', 'migracao'),
+    ('OBRA_ALERTA_DESVIO', '10', DATE '2000-01-01', 'Regra inicial do GRP.', 'migracao'),
+    ('OBRA_ALERTA_DIARIO', '7', DATE '2000-01-01', 'Regra inicial do GRP.', 'migracao'),
+    ('FROTA_PRAZO_LOCACAO', '10', DATE '2000-01-01', 'Regra inicial do GRP.', 'migracao'),
+    ('FROTA_PRAZO_APLICATIVO', '10', DATE '2000-01-01', 'Regra inicial do GRP.', 'migracao'),
+    ('FROTA_PRAZO_COMBUSTIVEL_1', '20', DATE '2000-01-01', 'Regra inicial do GRP.', 'migracao'),
+    ('FROTA_PRAZO_COMBUSTIVEL_2', '5', DATE '2000-01-01', 'Regra inicial do GRP.', 'migracao'),
+    ('FROTA_AVISO_REVISAO_DIAS', '30', DATE '2000-01-01', 'Regra inicial do GRP.', 'migracao'),
+    ('FROTA_AVISO_REVISAO_KM', '1000', DATE '2000-01-01', 'Regra inicial do GRP.', 'migracao'),
+    ('IMOVEL_AVISO_DOCUMENTO', '90', DATE '2000-01-01', 'Regra inicial do GRP.', 'migracao'),
+    ('IMOVEL_AVISO_CESSAO', '90', DATE '2000-01-01', 'Regra inicial do GRP.', 'migracao'),
+    ('IMOVEL_AVISO_CONTRATO', '90', DATE '2000-01-01', 'Regra inicial do GRP.', 'migracao'),
+    ('IMOVEL_AVISO_REAJUSTE', '60', DATE '2000-01-01', 'Regra inicial do GRP.', 'migracao'),
+    ('IMOVEL_AVISO_VISTORIA', '30', DATE '2000-01-01', 'Regra inicial do GRP.', 'migracao');

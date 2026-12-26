@@ -107,6 +107,11 @@ class LimitesEOrdemDaDespesaApiIT {
         }
         // o mínimo não passa do máximo
         mudarRegra("SANCAO_MULTA_MINIMA", "31", hoje).andExpect(status().isUnprocessableContent());
+        // cada faixa do aviso de vencimento vai até onde a seguinte deixa; o prazo do atestado é um dia que todo mês tem
+        mudarRegra("CONTRATO_AVISO_VENCIMENTO_1", "76", hoje).andExpect(status().isUnprocessableContent());
+        mudarRegra("ATA_AVISO_VENCIMENTO_4", "119", hoje).andExpect(status().isUnprocessableContent());
+        mudarRegra("CONTRATO_AVISO_VENCIMENTO_1", "75", hoje).andExpect(status().isCreated());
+        mudarRegra("FROTA_PRAZO_LOCACAO", "29", hoje).andExpect(status().isUnprocessableContent());
         mudarRegra("CONTRATO_ACRESCIMO_MAXIMO", "30", hoje).andExpect(status().isCreated());
         enviar(get("/api/v1/regras-sistema"), "CONSULTA", "")
                 .andExpect(jsonPath("$.regras[?(@.codigo == 'CONTRATO_ACRESCIMO_MAXIMO')].vigencias[0].valor").value(hasItem("30")))

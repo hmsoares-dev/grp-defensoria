@@ -8,6 +8,7 @@ import br.gov.sp.defensoria.grp.contratos.aplicacao.ContratosService.DadosRespon
 import br.gov.sp.defensoria.grp.contratos.aplicacao.ContratosService.DadosAditivo;
 import br.gov.sp.defensoria.grp.contratos.dominio.Aditivo;
 import br.gov.sp.defensoria.grp.contratos.dominio.AlertaVencimento;
+import br.gov.sp.defensoria.grp.contratos.dominio.FaixasVencimento;
 import br.gov.sp.defensoria.grp.contratos.dominio.Anexo;
 import br.gov.sp.defensoria.grp.contratos.dominio.ProcessoAdministrativo;
 import br.gov.sp.defensoria.grp.contratos.dominio.Contrato;
@@ -100,14 +101,15 @@ class ContratoController {
                              AlertaVencimento alerta, List<Ref> centrosCusto, Instant alteradoEm, String alteradoPor) {
     }
 
-    private ContratoResumoDto resumo(Contrato c, LocalDate hoje) {
+    private ContratoResumoDto resumo(Contrato c, LocalDate hoje, FaixasVencimento faixas) {
         long dias = c.diasParaVencimento(hoje);
         var ug = c.getUnidadeGestora();
         return new ContratoResumoDto(c.getId(), new UnidadeRef(ug.getId(), ug.getCodigo(), ug.getNome()),
                 c.numeroFormatado(), c.getNumero(), c.getAno(), c.getProcessoAdministrativo(),
                 c.getFornecedores().stream().map(FornecedorRef::de).sorted(Comparator.comparing(FornecedorRef::nome)).toList(),
                 Ref.de(c.getClassificacao()), c.getSituacao(), c.getObjeto(), c.getValorOriginal(),
-                c.getValorAtual(), c.getDataInicioVigencia(), c.getDataFinal(), c.getDataFinalAtual(), dias, AlertaVencimento.de(c.getSituacao(), dias),
+                c.getValorAtual(), c.getDataInicioVigencia(), c.getDataFinal(), c.getDataFinalAtual(), dias,
+                faixas.alerta(c.getSituacao().vigente(), dias),
                 c.getCentrosCusto().stream().map(Ref::de).sorted(Comparator.comparing(Ref::descricao)).toList(),
                 c.getAlteradoEm() != null ? c.getAlteradoEm() : c.getCriadoEm(),
                 c.getAlteradoPor() != null ? c.getAlteradoPor() : c.getCriadoPor());
@@ -131,7 +133,8 @@ class ContratoController {
         LocalDate hoje = servico.hoje();
         var filtros = new ContratoFiltros(unidadeGestoraId, fornecedor, numero, ano, processo, situacao,
                 classificacaoId, modalidadeId, centroCustoId, naturezaDespesaId, mesReajuste, vencendoEmDias, vencidos);
-        return servico.pesquisar(filtros).stream().map(c -> resumo(c, hoje)).toList();
+        FaixasVencimento faixas = servico.faixasVencimento();
+        return servico.pesquisar(filtros).stream().map(c -> resumo(c, hoje, faixas)).toList();
     }
 
     /** Resumo para a tela inicial: quantos contratos vigentes em cada faixa de aviso e os próximos a vencer. */
@@ -145,7 +148,8 @@ class ContratoController {
         var filtros = new ContratoFiltros(null, null, null, null, null,
                 List.of(SituacaoContrato.AGUARDANDO_ORDEM_SERVICO, SituacaoContrato.EM_EXECUCAO),
                 null, null, null, null, null, null, null);
-        List<ContratoResumoDto> comAlerta = servico.pesquisar(filtros).stream().map(c -> resumo(c, hoje))
+        FaixasVencimento faixas = servico.faixasVencimento();
+        List<ContratoResumoDto> comAlerta = servico.pesquisar(filtros).stream().map(c -> resumo(c, hoje, faixas))
                 .filter(r -> r.alerta() != null).toList();
         Map<AlertaVencimento, Long> porFaixa = new EnumMap<>(AlertaVencimento.class);
         for (AlertaVencimento a : AlertaVencimento.values()) {
@@ -186,7 +190,7 @@ class ContratoController {
                 c.getValorAtual(), c.getAssinadoPor(), c.getDataAssinatura(), c.getDataPublicacao(),
                 c.getDataInicioVigencia(), c.getDataOrdemServico(), c.getPrazoVigencia(), c.getUnidadePrazo(),
                 c.getDataFinal(), c.getDataFinalAtual(), dias,
-                AlertaVencimento.de(c.getSituacao(), dias), c.isComReajuste(), Ref.de(c.getIndiceReajuste()),
+                servico.faixasVencimento().alerta(c.getSituacao().vigente(), dias), c.isComReajuste(), Ref.de(c.getIndiceReajuste()),
                 c.getMesReajuste() == null ? null : c.getMesReajuste().intValue(), c.getDataReajuste(),
                 c.isReforma(), c.isComGarantia(), c.getGarantiaPercentual(), Ref.de(c.getGarantiaModalidade()),
                 c.getGarantiaDataRecebimento(), c.getGarantiaDataDevolucao(),

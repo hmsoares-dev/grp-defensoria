@@ -7,12 +7,15 @@ import { ErroApi } from '../../api/cliente'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
 import { useAcesso } from '../inicio/usuario'
 import { formatarData, formatarMoeda } from '../receita/formato'
+import { useRegrasSistema, vigenteEm } from '../tabelas/regras'
 import {
   anosRecentes,
-  competencia,
   dispoe,
   type FiltrosAtestado,
   OPCOES_MES,
+  periodo,
+  prazoDoAtestado,
+  regraDoPrazo,
   type ResumoAtestado,
   type TipoAtestado,
   TIPOS_ATESTADO,
@@ -64,7 +67,15 @@ const criar = useCriarAtestado()
 const unidadesDoTipo = computed(() =>
   (unidades.data.value ?? []).filter((u) => u.ativa && dispoe(u, novo.tipo)).map((u) => ({ value: u.id, label: u.nome })),
 )
-const previa = computed(() => competencia(novo.tipo, novo.ano, novo.mes, novo.tipo === 'COMBUSTIVEL' ? novo.quinzena : null))
+const previa = computed(() => periodo(novo.tipo, novo.ano, novo.mes, novo.quinzena))
+/** Vale a regra do dia em que o período começa, como na API. */
+const consultaRegras = useRegrasSistema()
+const prazo = computed(() => {
+  const codigo = regraDoPrazo(novo.tipo, novo.quinzena)
+  const regra = consultaRegras.data.value?.regras?.find((r) => r.codigo === codigo)
+  const dia = regra && vigenteEm(regra, previa.value.inicio)?.valor
+  return dia ? prazoDoAtestado(novo.tipo, novo.ano, novo.mes, novo.quinzena, Number(dia)) : null
+})
 watch(
   () => novo.tipo,
   () => {
@@ -115,7 +126,7 @@ const { linhas: atestados, ordenacao } = useOrdenacao(() => lista.data.value, {
         <p class="sobretitulo">Frota</p>
         <h1 class="titulo-pagina">Atestados das Unidades</h1>
         <p class="texto-secundario q-my-none">
-          Locação e aplicativo: um por mês. Cartão combustível: um por quinzena (prazos dia 20 e dia 5).
+          Locação e aplicativo: um por mês. Cartão combustível: um por quinzena.
         </p>
       </div>
       <q-btn v-if="podeEditar" unelevated color="primary" no-caps icon="sym_r_add" label="Novo atestado" @click="abrirNovo" />
@@ -192,8 +203,8 @@ const { linhas: atestados, ordenacao } = useOrdenacao(() => lista.data.value, {
             />
           </div>
           <p class="texto-secundario q-mt-md q-mb-none">
-            Período de {{ formatarData(previa.inicio) }} a {{ formatarData(previa.fim) }}. Prazo para enviar:
-            <strong>{{ formatarData(previa.prazo) }}</strong>.
+            Período de {{ formatarData(previa.inicio) }} a {{ formatarData(previa.fim) }}.
+            <template v-if="prazo">Prazo para enviar: <strong>{{ formatarData(prazo) }}</strong>.</template>
           </p>
           <p v-if="erroNovo" role="alert" class="aviso aviso--alerta q-mt-md"><q-icon name="sym_r_error" />{{ erroNovo }}</p>
         </q-card-section>

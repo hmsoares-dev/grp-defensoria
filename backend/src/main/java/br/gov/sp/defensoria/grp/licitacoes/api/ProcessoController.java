@@ -98,7 +98,7 @@ class ProcessoController {
                        String parecerJuridicoObservacao, String disponibilidadeOrcamentaria, LocalDate autorizacaoData,
                        String autorizacaoAutoridade, String motivoSituacao, Integer pncpAno, Integer pncpSequencial,
                        Instant pncpEnviadoEm, List<OpcaoFase> sequencia, List<OpcaoFase> proximasFases,
-                       List<FaseDto> historico, List<Pendencia> pendencias, List<ItemDto> itens,
+                       List<FaseDto> historico, List<Pendencia> pendencias, List<ItemDto> itens, BigDecimal foraDaMedia,
                        String criadoPor, Instant criadoEm, Versao versao) {
     }
 
@@ -167,8 +167,7 @@ class ProcessoController {
         List<CotacaoDto> cot = i.getCotacoes().stream().map(c -> new CotacaoDto(c.getId(), c.getFonte(), c.getOrigem(),
                 c.getDocumento(), c.getDataCotacao(), c.getValorUnitario(), c.getReferencia(), c.isDescartada(),
                 c.getMotivoDescarte(), limites.antiga(c), !c.isDescartada() && mediana != null && validos.size() >= 3
-                && (c.getValorUnitario().compareTo(mediana.multiply(new BigDecimal("1.5"))) > 0
-                || c.getValorUnitario().compareTo(mediana.multiply(new BigDecimal("0.5"))) < 0), Versao.de(c))).toList();
+                && limites.destoa(c.getValorUnitario(), mediana), Versao.de(c))).toList();
         Pessoa f = i.getFornecedorId() == null ? null : fornecedores.get(i.getFornecedorId());
         return new ItemDto(i.getId(), i.getNumeroItem(), i.getItemPca() == null ? null : i.getItemPca().getId(),
                 i.getItemPca() == null ? null : "PCA " + i.getItemPca().getPca().getAno() + ", item " + i.getItemPca().getNumeroItem(),
@@ -201,7 +200,7 @@ class ProcessoController {
                 historico.stream().map(f -> new FaseDto(f.getId(), f.getFase(), f.getFase().nome(p.getForma()), f.getInicio(),
                         f.getFim(), f.getObservacao(), f.getCriadoPor())).toList(),
                 servico.pendencias(p.getId()), itens.stream().map(i -> itemDto(i, fornecedores, limites)).toList(),
-                p.getCriadoPor(), p.getCriadoEm(), Versao.de(p));
+                limites.foraDaMedia(), p.getCriadoPor(), p.getCriadoEm(), Versao.de(p));
     }
 
     @GetMapping

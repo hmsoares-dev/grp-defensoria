@@ -1,5 +1,7 @@
 package br.gov.sp.defensoria.grp.imoveis.aplicacao;
 
+import br.gov.sp.defensoria.grp.comum.regras.RegraSistema;
+import br.gov.sp.defensoria.grp.comum.regras.RegrasDoSistema;
 import br.gov.sp.defensoria.grp.contratos.ContratosParaImoveis;
 import br.gov.sp.defensoria.grp.contratos.ContratosParaImoveis.PagamentoMes;
 import br.gov.sp.defensoria.grp.contratos.ContratosParaImoveis.Reajuste;
@@ -108,7 +110,6 @@ public class CustoImovelService {
     private static final DateTimeFormatter DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final String[] MESES = {"jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"};
     private static final BigDecimal CEM = BigDecimal.valueOf(100);
-    private static final int DIAS_AVISO = 90;
 
     private final ImovelRepository imoveis;
     private final ContratoImovelRepository contratosImovel;
@@ -121,12 +122,14 @@ public class CustoImovelService {
     private final ApoioImoveisService apoio;
     private final ContratosParaImoveis contratos;
     private final ObrasParaImoveis obras;
+    private final RegrasDoSistema regras;
 
     CustoImovelService(ImovelRepository imoveis, ContratoImovelRepository contratosImovel,
                        ObraImovelRepository obrasImovel, VistoriaRepository vistorias,
                        DocumentoImovelRepository documentos, ServicoRepository servicos, FaturaRepository faturas,
                        GastoRepository gastos, ApoioImoveisService apoio, ContratosParaImoveis contratos,
-                       ObrasParaImoveis obras) {
+                       ObrasParaImoveis obras, RegrasDoSistema regras) {
+        this.regras = regras;
         this.imoveis = imoveis;
         this.contratosImovel = contratosImovel;
         this.obrasImovel = obrasImovel;
@@ -285,6 +288,11 @@ public class CustoImovelService {
         return alertas(List.of(imovel), LocalDate.now());
     }
 
+    /** Último dia que ainda gera aviso hoje, pela antecedência que a regra manda. */
+    public LocalDate limite(RegraSistema regra, LocalDate hoje) {
+        return hoje.plusDays(regras.inteiro(regra, hoje));
+    }
+
     private List<Alerta> alertas(List<Imovel> lista, LocalDate hoje) {
         List<Imovel> ativos = lista.stream().filter(Imovel::isAtivo).toList();
         if (ativos.isEmpty()) {
@@ -294,7 +302,11 @@ public class CustoImovelService {
         Map<Long, ItemApoioImovel> apoioPorId = apoio.todos().stream()
                 .collect(Collectors.toMap(ItemApoioImovel::getId, Function.identity()));
         List<Alerta> r = new ArrayList<>();
-        LocalDate limite = hoje.plusDays(DIAS_AVISO);
+        LocalDate limiteDocumento = limite(RegraSistema.IMOVEL_AVISO_DOCUMENTO, hoje);
+        LocalDate limiteCessao = limite(RegraSistema.IMOVEL_AVISO_CESSAO, hoje);
+        LocalDate limiteContrato = limite(RegraSistema.IMOVEL_AVISO_CONTRATO, hoje);
+        LocalDate limiteReajuste = limite(RegraSistema.IMOVEL_AVISO_REAJUSTE, hoje);
+        LocalDate limiteVistoria = limite(RegraSistema.IMOVEL_AVISO_VISTORIA, hoje);
 
         List<ContratoImovel> vinculos = contratosImovel.findByImovelIdIn(ids);
         Map<Long, Contrato> contratoPorId = contratos.contratos(vinculos.stream().map(ContratoImovel::getContratoId)
@@ -323,7 +335,7 @@ public class CustoImovelService {
                 if (d.getDataValidade().isBefore(hoje)) {
                     r.add(new Alerta(i.getId(), i.getNome(), Gravidade.VENCIDO,
                             nome + " vencido em " + DATA.format(d.getDataValidade()), d.getDataValidade(), "documentos"));
-                } else if (!d.getDataValidade().isAfter(limite)) {
+                } else if (!d.getDataValidade().isAfter(limiteDocumento)) {
                     r.add(new Alerta(i.getId(), i.getNome(), Gravidade.ATENCAO,
                             nome + " vence em " + DATA.format(d.getDataValidade()), d.getDataValidade(), "documentos"));
                 }
@@ -340,7 +352,7 @@ public class CustoImovelService {
                     r.add(new Alerta(i.getId(), i.getNome(), Gravidade.VENCIDO,
                             "Vistoria atrasada (prevista para " + DATA.format(v.getProximaVistoria()) + ")",
                             v.getProximaVistoria(), "vistorias"));
-                } else if (!v.getProximaVistoria().isAfter(hoje.plusDays(30))) {
+                } else if (!v.getProximaVistoria().isAfter(limiteVistoria)) {
                     r.add(new Alerta(i.getId(), i.getNome(), Gravidade.ATENCAO,
                             "Vistoria prevista para " + DATA.format(v.getProximaVistoria()), v.getProximaVistoria(), "vistorias"));
                 }
@@ -354,7 +366,7 @@ public class CustoImovelService {
                 if (i.getCessaoFim().isBefore(hoje)) {
                     r.add(new Alerta(i.getId(), i.getNome(), Gravidade.VENCIDO,
                             "Cessão de uso vencida em " + DATA.format(i.getCessaoFim()), i.getCessaoFim(), "imovel"));
-                } else if (!i.getCessaoFim().isAfter(limite)) {
+                } else if (!i.getCessaoFim().isAfter(limiteCessao)) {
                     r.add(new Alerta(i.getId(), i.getNome(), Gravidade.ATENCAO,
                             "Cessão de uso vence em " + DATA.format(i.getCessaoFim()), i.getCessaoFim(), "imovel"));
                 }
@@ -376,12 +388,12 @@ public class CustoImovelService {
                 if (fimContrato != null && fimContrato.isBefore(hoje)) {
                     r.add(new Alerta(i.getId(), i.getNome(), Gravidade.VENCIDO,
                             nome + " venceu em " + DATA.format(fimContrato), fimContrato, "contratos"));
-                } else if (fimContrato != null && !fimContrato.isAfter(limite)) {
+                } else if (fimContrato != null && !fimContrato.isAfter(limiteContrato)) {
                     r.add(new Alerta(i.getId(), i.getNome(), Gravidade.ATENCAO,
                             nome + " vence em " + DATA.format(fimContrato), fimContrato, "contratos"));
                 }
                 LocalDate proximo = proximoReajuste(reajustes.get(c.id()));
-                if (proximo != null && !proximo.isAfter(hoje.plusDays(60))) {
+                if (proximo != null && !proximo.isAfter(limiteReajuste)) {
                     r.add(new Alerta(i.getId(), i.getNome(), Gravidade.ATENCAO, (proximo.isAfter(hoje)
                             ? "Reajuste anual do " + nome.substring(0, 1).toLowerCase() + nome.substring(1) + " em "
                             : "Reajuste anual do " + nome.substring(0, 1).toLowerCase() + nome.substring(1) + " previsto desde ")

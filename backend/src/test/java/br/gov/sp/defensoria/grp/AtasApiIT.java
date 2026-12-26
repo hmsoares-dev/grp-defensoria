@@ -33,6 +33,8 @@ class AtasApiIT {
 
     @Autowired
     MockMvc mvc;
+    @Autowired
+    org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     static RequestPostProcessor operador() {
         return jwt().jwt(j -> j.subject("operador.atas")).authorities(new SimpleGrantedAuthority("ROLE_OPERADOR"));
@@ -103,10 +105,14 @@ class AtasApiIT {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.numeroFormatado").value("0000000028/2026"))
                 .andExpect(jsonPath("$.dataFinal").value(inicio.plusMonths(12).minusDays(1).toString()))
-                .andExpect(jsonPath("$.alerta").value("DE_31_A_75_DIAS"))
+                .andExpect(jsonPath("$.alerta").value("FAIXA_2"))
                 .andExpect(jsonPath("$.fornecedores", hasSize(2)))
                 .andReturn().getResponse().getContentAsString();
         long ata = ((Integer) JsonPath.read(json, "$.id")).longValue();
+
+        // as faixas da ata são regras próprias, separadas das do contrato
+        RegraDeTeste.com(jdbc, "ATA_AVISO_VENCIMENTO_1", "60", () -> mvc.perform(get("/api/v1/atas/" + ata).with(consulta()))
+                .andExpect(jsonPath("$.alerta").value("FAIXA_1")));
 
         // não repete número/ano/UG
         mvc.perform(post("/api/v1/atas").with(operador()).contentType(MediaType.APPLICATION_JSON)

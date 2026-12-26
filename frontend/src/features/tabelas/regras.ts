@@ -72,6 +72,7 @@ export function useCancelarMudanca() {
 export function numeroComUnidade(n: NumeroRegra, valor: number): string {
   if (n.unidade === 'REAIS') return formatarMoeda(valor)
   const texto = valor.toLocaleString('pt-BR', { maximumFractionDigits: n.casas })
+  if (n.unidade === 'DIA_DO_MES') return `dia ${texto}`
   return n.unidade === 'PERCENTUAL' ? `${texto}%` : `${texto} ${n.textoUnidade}`
 }
 

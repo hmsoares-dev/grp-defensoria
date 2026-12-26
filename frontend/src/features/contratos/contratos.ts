@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, type MaybeRefOrGetter, toValue } from 'vue'
 import { deleteJson, getJson, postForm, postJson, putJson } from '../../api/cliente'
+import { hojeIso } from '../receita/formato'
+import { useNumeroRegra } from '../tabelas/regras'
 
 // ---------- Tabelas de apoio ----------
 
@@ -210,16 +212,34 @@ export const FORMAS_CONTRATACAO: Record<FormaContratacao, string> = {
 
 export type UnidadePrazo = 'DIAS' | 'MESES'
 
-export type AlertaVencimento = 'VENCIDO' | 'ATE_30_DIAS' | 'DE_31_A_75_DIAS' | 'DE_76_A_120_DIAS' | 'DE_121_A_150_DIAS'
+export type AlertaVencimento = 'VENCIDO' | 'FAIXA_1' | 'FAIXA_2' | 'FAIXA_3' | 'FAIXA_4'
 
-/** Legenda do aviso de vencimento (as mesmas faixas do sistema atual). */
-export const ALERTAS: Record<AlertaVencimento, string> = {
-  VENCIDO: 'Vencido',
-  ATE_30_DIAS: 'Vence em até 30 dias',
-  DE_31_A_75_DIAS: 'Vence de 31 a 75 dias',
-  DE_76_A_120_DIAS: 'Vence de 76 a 120 dias',
-  DE_121_A_150_DIAS: 'Vence de 121 a 150 dias',
+/** Dias de cada faixa do aviso de vencimento que valem hoje (regras do sistema); null enquanto carrega. */
+export function useFaixasVencimento(tipo: 'CONTRATO' | 'ATA') {
+  const hoje = hojeIso()
+  const dias = [1, 2, 3, 4].map((n) => useNumeroRegra(`${tipo}_AVISO_VENCIMENTO_${n}`, hoje))
+  return computed(() => {
+    const valores = dias.map((d) => d.value)
+    return valores.every((v) => v !== null) ? (valores as number[]) : null
+  })
 }
+
+/** Legenda do aviso de vencimento. Faixa com o mesmo número da anterior não é usada e não aparece. */
+export function legendaVencimento(faixas: number[] | null): [AlertaVencimento, string][] {
+  if (!faixas) return []
+  const legenda: [AlertaVencimento, string][] = [['VENCIDO', 'Vencido']]
+  faixas.forEach((ate, i) => {
+    const de = i === 0 ? 0 : faixas[i - 1] + 1
+    if (de > ate) return
+    const texto = i === 0 ? `Vence em até ${ate} dias` : de === ate ? `Vence em ${ate} dias` : `Vence de ${de} a ${ate} dias`
+    legenda.push([`FAIXA_${i + 1}` as AlertaVencimento, texto])
+  })
+  return legenda
+}
+
+/** Quantos estão a vencer, sem os já vencidos. */
+export const totalAVencer = (porFaixa: Record<AlertaVencimento, number>) =>
+  porFaixa.FAIXA_1 + porFaixa.FAIXA_2 + porFaixa.FAIXA_3 + porFaixa.FAIXA_4
 
 export function textoVencimento(dias: number): string {
   if (dias < 0) return dias === -1 ? 'Venceu ontem' : `Venceu há ${-dias} dias`

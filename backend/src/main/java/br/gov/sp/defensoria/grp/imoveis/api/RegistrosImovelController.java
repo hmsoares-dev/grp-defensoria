@@ -1,9 +1,11 @@
 package br.gov.sp.defensoria.grp.imoveis.api;
 
 import br.gov.sp.defensoria.grp.comum.Versao;
+import br.gov.sp.defensoria.grp.comum.regras.RegraSistema;
 import br.gov.sp.defensoria.grp.contratos.ContratosParaImoveis;
 import br.gov.sp.defensoria.grp.contratos.ContratosParaObras.Contrato;
 import br.gov.sp.defensoria.grp.imoveis.aplicacao.ApoioImoveisService;
+import br.gov.sp.defensoria.grp.imoveis.aplicacao.CustoImovelService;
 import br.gov.sp.defensoria.grp.imoveis.aplicacao.ImoveisService;
 import br.gov.sp.defensoria.grp.imoveis.dominio.Documento;
 import br.gov.sp.defensoria.grp.imoveis.dominio.Fatura;
@@ -46,7 +48,7 @@ class RegistrosImovelController {
         }
     }
 
-    /** situacao: SEM_VALIDADE, VIGENTE, VENCE_EM_BREVE (até 90 dias), VENCIDO; substituido = há um mais novo do mesmo tipo. */
+    /** situacao: SEM_VALIDADE, VIGENTE, VENCE_EM_BREVE (no prazo de aviso), VENCIDO; substituido = há um mais novo do mesmo tipo. */
     record DocumentoDto(Long id, Long tipoDocumentoId, String tipoDocumento, String numero, String orgaoEmissor,
                         LocalDate dataEmissao, LocalDate dataValidade, String observacao, String situacao,
                         boolean substituido, Versao versao) {
@@ -73,8 +75,11 @@ class RegistrosImovelController {
     private final ImoveisService servico;
     private final ApoioImoveisService apoio;
     private final ContratosParaImoveis contratos;
+    private final CustoImovelService custos;
 
-    RegistrosImovelController(ImoveisService servico, ApoioImoveisService apoio, ContratosParaImoveis contratos) {
+    RegistrosImovelController(ImoveisService servico, ApoioImoveisService apoio, ContratosParaImoveis contratos,
+                             CustoImovelService custos) {
+        this.custos = custos;
         this.servico = servico;
         this.apoio = apoio;
         this.contratos = contratos;
@@ -123,24 +128,25 @@ class RegistrosImovelController {
         servico.imovel(imovel);
         Map<Long, ItemApoioImovel> a = apoio();
         LocalDate hoje = LocalDate.now();
+        LocalDate limite = custos.limite(RegraSistema.IMOVEL_AVISO_DOCUMENTO, hoje);
         Set<Long> vistos = new HashSet<>();
         return servico.documentosDo(imovel).stream().map(d -> {
             boolean substituido = !vistos.add(d.getTipoDocumentoId());
             ItemApoioImovel t = a.get(d.getTipoDocumentoId());
             return new DocumentoDto(d.getId(), d.getTipoDocumentoId(), t == null ? null : t.getDescricao(), d.getNumero(),
                     d.getOrgaoEmissor(), d.getDataEmissao(), d.getDataValidade(), d.getObservacao(),
-                    situacao(d.getDataValidade(), hoje), substituido, Versao.de(d));
+                    situacao(d.getDataValidade(), hoje, limite), substituido, Versao.de(d));
         }).toList();
     }
 
-    static String situacao(LocalDate validade, LocalDate hoje) {
+    static String situacao(LocalDate validade, LocalDate hoje, LocalDate limite) {
         if (validade == null) {
             return "SEM_VALIDADE";
         }
         if (validade.isBefore(hoje)) {
             return "VENCIDO";
         }
-        return validade.isAfter(hoje.plusDays(90)) ? "VIGENTE" : "VENCE_EM_BREVE";
+        return validade.isAfter(limite) ? "VIGENTE" : "VENCE_EM_BREVE";
     }
 
     @PostMapping("/documentos")

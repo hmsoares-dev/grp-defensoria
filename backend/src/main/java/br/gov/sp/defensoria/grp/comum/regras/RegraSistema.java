@@ -56,6 +56,31 @@ public enum RegraSistema {
             "Abaixo disso o GRP não aceita a sanção (art. 156, § 5º).", Numero.inteiro("36", "1", "240", Unidade.MESES)),
     SANCAO_INIDONEIDADE_MAXIMA(Area.CONTRATOS, "Declaração de inidoneidade: prazo máximo",
             "Acima disso o GRP não aceita a sanção (art. 156, § 5º).", Numero.inteiro("72", "1", "240", Unidade.MESES)),
+    CONTRATO_AVISO_VENCIMENTO_1(Area.CONTRATOS, "Aviso de vencimento: vermelho",
+            "Até quantos dias antes do vencimento o contrato aparece em vermelho.",
+            Numero.inteiro("30", "1", "1095", Unidade.DIAS)),
+    CONTRATO_AVISO_VENCIMENTO_2(Area.CONTRATOS, "Aviso de vencimento: laranja",
+            "Depois do vermelho, até quantos dias antes fica em laranja. Para usar menos cores, repita o número da faixa anterior.",
+            Numero.inteiro("75", "1", "1095", Unidade.DIAS)),
+    CONTRATO_AVISO_VENCIMENTO_3(Area.CONTRATOS, "Aviso de vencimento: verde",
+            "Depois do laranja, até quantos dias antes fica em verde.",
+            Numero.inteiro("120", "1", "1095", Unidade.DIAS)),
+    CONTRATO_AVISO_VENCIMENTO_4(Area.CONTRATOS, "Aviso de vencimento: cinza",
+            "Depois do verde, até quantos dias antes fica em cinza. Antes disso não há aviso, nem na Tela inicial.",
+            Numero.inteiro("150", "1", "1095", Unidade.DIAS)),
+
+    ATA_AVISO_VENCIMENTO_1(Area.ATAS, "Aviso de vencimento: vermelho",
+            "Até quantos dias antes do vencimento a ata em execução aparece em vermelho.",
+            Numero.inteiro("30", "1", "1095", Unidade.DIAS)),
+    ATA_AVISO_VENCIMENTO_2(Area.ATAS, "Aviso de vencimento: laranja",
+            "Depois do vermelho, até quantos dias antes fica em laranja. Para usar menos cores, repita o número da faixa anterior.",
+            Numero.inteiro("75", "1", "1095", Unidade.DIAS)),
+    ATA_AVISO_VENCIMENTO_3(Area.ATAS, "Aviso de vencimento: verde",
+            "Depois do laranja, até quantos dias antes fica em verde.",
+            Numero.inteiro("120", "1", "1095", Unidade.DIAS)),
+    ATA_AVISO_VENCIMENTO_4(Area.ATAS, "Aviso de vencimento: cinza",
+            "Depois do verde, até quantos dias antes fica em cinza. Antes disso não há aviso, nem na Tela inicial.",
+            Numero.inteiro("150", "1", "1095", Unidade.DIAS)),
 
     LICITACAO_MINIMO_PRECOS(Area.LICITACOES, "Mínimo de preços na pesquisa",
             "Com menos preços válidos que isso, o item pede justificativa (IN SEGES 65/2021, art. 6º, § 5º).",
@@ -76,6 +101,13 @@ public enum RegraSistema {
     LICITACAO_DISPENSA_COMPRAS(Area.LICITACOES, "Dispensa por valor: compras e outros serviços",
             "Limite do art. 75, II, atualizado todo ano por decreto federal. Acima disso o GRP avisa na fase preparatória.",
             Numero.reais("65492.11")),
+    LICITACAO_PRECO_FORA_DA_MEDIA(Area.LICITACOES, "Preço que destoa dos demais",
+            "Na pesquisa com 3 preços ou mais, o GRP marca o preço que fica acima ou abaixo da mediana por mais que este percentual.",
+            Numero.percentual("50", "1", "100")),
+
+    PCA_AVISO_SEM_PROCESSO(Area.PCA, "Aviso de item sem processo de contratação",
+            "Quantos dias antes da data desejada o painel avisa que o item do PCA ainda não tem processo.",
+            Numero.inteiro("90", "1", "730", Unidade.DIAS)),
 
     OBRA_FARO_VALOR(Area.OBRAS, "FARO: valor do contrato que obriga o envio",
             "Contrato acima deste valor precisa enviar a planilha orçamentária ao TCE-SP (Comunicado GP 10/2022).",
@@ -91,6 +123,47 @@ public enum RegraSistema {
     OBRA_GARANTIA_MINIMA(Area.OBRAS, "Garantia mínima da obra",
             "Solidez e segurança da obra depois do recebimento definitivo (Lei 14.133/2021, art. 140, § 6º).",
             Numero.inteiro("5", "1", "30", Unidade.ANOS)),
+    OBRA_ALERTA_DESVIO(Area.OBRAS, "Alerta de obra atrasada: medido abaixo do previsto",
+            "O Painel de obras avisa quando o medido fica abaixo do previsto no cronograma por mais que esta diferença.",
+            Numero.inteiro("10", "0", "100", Unidade.PONTOS)),
+    OBRA_ALERTA_DIARIO(Area.OBRAS, "Alerta de diário de obra parado",
+            "O Painel de obras avisa quando a obra em execução passa mais que isso sem registro no diário.",
+            Numero.inteiro("7", "1", "365", Unidade.DIAS)),
+
+    FROTA_PRAZO_LOCACAO(Area.FROTA, "Prazo do atestado de locação",
+            "Dia do mês seguinte ao do atestado. A mudança vale para os meses que começam a partir da data dela.",
+            Numero.inteiro("10", "1", "28", Unidade.DIA_DO_MES)),
+    FROTA_PRAZO_APLICATIVO(Area.FROTA, "Prazo do atestado de transporte por aplicativo",
+            "Dia do mês seguinte ao do atestado. A mudança vale para os meses que começam a partir da data dela.",
+            Numero.inteiro("10", "1", "28", Unidade.DIA_DO_MES)),
+    FROTA_PRAZO_COMBUSTIVEL_1(Area.FROTA, "Prazo do atestado de combustível: 1ª quinzena",
+            "Dia do mesmo mês. A mudança vale para as quinzenas que começam a partir da data dela.",
+            Numero.inteiro("20", "16", "28", Unidade.DIA_DO_MES)),
+    FROTA_PRAZO_COMBUSTIVEL_2(Area.FROTA, "Prazo do atestado de combustível: 2ª quinzena",
+            "Dia do mês seguinte. A mudança vale para as quinzenas que começam a partir da data dela.",
+            Numero.inteiro("5", "1", "28", Unidade.DIA_DO_MES)),
+    FROTA_AVISO_REVISAO_DIAS(Area.FROTA, "Aviso de revisão do veículo: dias",
+            "Quantos dias antes da data da próxima revisão o painel da Frota avisa.",
+            Numero.inteiro("30", "1", "365", Unidade.DIAS)),
+    FROTA_AVISO_REVISAO_KM(Area.FROTA, "Aviso de revisão do veículo: quilômetros",
+            "Quantos quilômetros antes da próxima revisão o painel da Frota avisa.",
+            Numero.inteiro("1000", "1", "20000", Unidade.KM)),
+
+    IMOVEL_AVISO_DOCUMENTO(Area.IMOVEIS, "Aviso de documento a vencer",
+            "Quantos dias antes do vencimento o GRP avisa sobre AVCB, alvarás e outros documentos do imóvel.",
+            Numero.inteiro("90", "1", "730", Unidade.DIAS)),
+    IMOVEL_AVISO_CESSAO(Area.IMOVEIS, "Aviso de fim da cessão de uso",
+            "Quantos dias antes do fim da cessão o GRP avisa.",
+            Numero.inteiro("90", "1", "730", Unidade.DIAS)),
+    IMOVEL_AVISO_CONTRATO(Area.IMOVEIS, "Aviso de contrato do imóvel a vencer",
+            "Quantos dias antes do vencimento o GRP avisa sobre a locação e os outros contratos ligados ao imóvel.",
+            Numero.inteiro("90", "1", "730", Unidade.DIAS)),
+    IMOVEL_AVISO_REAJUSTE(Area.IMOVEIS, "Aviso de reajuste anual",
+            "Quantos dias antes do reajuste do contrato do imóvel o GRP avisa.",
+            Numero.inteiro("60", "1", "365", Unidade.DIAS)),
+    IMOVEL_AVISO_VISTORIA(Area.IMOVEIS, "Aviso de vistoria",
+            "Quantos dias antes da próxima vistoria o GRP avisa.",
+            Numero.inteiro("30", "1", "365", Unidade.DIAS)),
 
     GERAL_JUSTIFICATIVA_MINIMA(Opcoes.GRUPO_GERAL, "Tamanho mínimo da justificativa",
             "Quantas letras, no mínimo, o Administrador Geral escreve para liberar uma regra.", Opcoes.JUSTIFICATIVA),
@@ -121,7 +194,8 @@ public enum RegraSistema {
 
     public enum Unidade {
         PERCENTUAL("%"), DIAS_UTEIS("dias úteis"), DIAS_CORRIDOS("dias corridos"), MESES("meses"), ANOS("anos"),
-        REAIS("R$"), PRECOS("preços");
+        REAIS("R$"), PRECOS("preços"),
+        DIAS("dias"), KM("km"), PONTOS("pontos percentuais"), DIA_DO_MES("dia do mês");
 
         private final String texto;
 
@@ -252,6 +326,12 @@ public enum RegraSistema {
             case CONTRATO_GARANTIA_MAXIMA -> CONTRATO_GARANTIA_MAXIMA_JUSTIFICADA;
             case SANCAO_MULTA_MINIMA -> SANCAO_MULTA_MAXIMA;
             case SANCAO_INIDONEIDADE_MINIMA -> SANCAO_INIDONEIDADE_MAXIMA;
+            case CONTRATO_AVISO_VENCIMENTO_1 -> CONTRATO_AVISO_VENCIMENTO_2;
+            case CONTRATO_AVISO_VENCIMENTO_2 -> CONTRATO_AVISO_VENCIMENTO_3;
+            case CONTRATO_AVISO_VENCIMENTO_3 -> CONTRATO_AVISO_VENCIMENTO_4;
+            case ATA_AVISO_VENCIMENTO_1 -> ATA_AVISO_VENCIMENTO_2;
+            case ATA_AVISO_VENCIMENTO_2 -> ATA_AVISO_VENCIMENTO_3;
+            case ATA_AVISO_VENCIMENTO_3 -> ATA_AVISO_VENCIMENTO_4;
             default -> null;
         };
     }

@@ -34,9 +34,12 @@ const erro = ref<string | null>(null)
 
 function abrir(r: RegraSistema, atual: string | undefined) {
   editando.value = r
-  Object.assign(form, { valor: r.numero && atual ? Number(atual).toLocaleString('pt-BR', { minimumFractionDigits: r.numero.unidade === 'REAIS' ? 2 : 0, maximumFractionDigits: r.numero.casas }) : (atual ?? ''), inicio: hoje, motivo: '' })
+  Object.assign(form, { valor: r.numero && atual ? Number(atual).toLocaleString('pt-BR', { useGrouping: r.numero.casas > 0, minimumFractionDigits: r.numero.unidade === 'REAIS' ? 2 : 0, maximumFractionDigits: r.numero.casas }) : (atual ?? ''), inicio: hoje, motivo: '' })
   erro.value = null
 }
+
+/** Unidade que vem antes do número; as outras vêm depois. */
+const PREFIXOS: Record<string, string | undefined> = { REAIS: 'R$', DIA_DO_MES: 'dia' }
 
 const faixa = (r: RegraSistema) => (r.numero ? `de ${numeroComUnidade(r.numero, r.numero.minimo)} a ${numeroComUnidade(r.numero, r.numero.maximo)}` : '')
 
@@ -156,8 +159,8 @@ const colunas = (r: RegraSistema) =>
               v-model="form.valor"
               label="Novo valor *"
               inputmode="decimal"
-              :prefix="editando.numero.unidade === 'REAIS' ? 'R$' : undefined"
-              :suffix="editando.numero.unidade === 'REAIS' ? undefined : editando.numero.textoUnidade"
+              :prefix="PREFIXOS[editando.numero.unidade]"
+              :suffix="PREFIXOS[editando.numero.unidade] ? undefined : editando.numero.textoUnidade"
               :hint="`Aceita ${faixa(editando)}`"
               outlined
               dense
