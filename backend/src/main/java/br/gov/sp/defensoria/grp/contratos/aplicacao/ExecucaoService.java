@@ -10,7 +10,6 @@ import br.gov.sp.defensoria.grp.comum.UnidadeGestoraRepository;
 import br.gov.sp.defensoria.grp.comum.acesso.Area;
 import br.gov.sp.defensoria.grp.comum.regras.RegraSistema;
 import br.gov.sp.defensoria.grp.comum.regras.RegrasDoSistema;
-import br.gov.sp.defensoria.grp.contratos.dominio.AliquotaTributo;
 import br.gov.sp.defensoria.grp.contratos.dominio.Contrato;
 import br.gov.sp.defensoria.grp.contratos.dominio.DespesaSemContrato;
 import br.gov.sp.defensoria.grp.contratos.dominio.Empenho;
@@ -607,13 +606,11 @@ public class ExecucaoService {
         return a;
     }
 
-    /** @param aliquota vazia = a que vale em Tabelas na data do pagamento; base vazia = o valor do documento */
-    public record RetencaoInformada(Long tributoId, BigDecimal aliquota, BigDecimal base) {
+    public record RetencaoInformada(Long tributoId, BigDecimal valor) {
     }
 
     /** Impostos retidos no pagamento, só os que estão em uso na data dele. */
-    public List<Pagamento.Retencao> retencoes(List<RetencaoInformada> informadas, java.time.LocalDate dataPagamento,
-                                              BigDecimal valorDocumento) {
+    public List<Pagamento.Retencao> retencoes(List<RetencaoInformada> informadas, java.time.LocalDate dataPagamento) {
         List<Pagamento.Retencao> lista = new ArrayList<>();
         for (RetencaoInformada i : informadas == null ? List.<RetencaoInformada>of() : informadas) {
             TributoRetencao t = tributos.findById(i.tributoId())
@@ -621,11 +618,11 @@ public class ExecucaoService {
             if (lista.stream().anyMatch(r -> r.getTributo().getId().equals(t.getId()))) {
                 throw new RegraNegocioException(t.getNome() + " foi informado duas vezes.");
             }
-            BigDecimal daTabela = t.em(dataPagamento).map(AliquotaTributo::getAliquota)
-                    .orElseThrow(() -> new RegraNegocioException(t.getNome()
-                            + " não estava em uso na data do pagamento (Tabelas, Retenção de impostos)."));
-            lista.add(new Pagamento.Retencao(t, i.aliquota() == null ? daTabela : i.aliquota(),
-                    i.base() == null ? valorDocumento : i.base()));
+            if (!t.emUso(dataPagamento)) {
+                throw new RegraNegocioException(t.getNome()
+                        + " não estava em uso na data do pagamento (Tabelas, Retenção de impostos).");
+            }
+            lista.add(new Pagamento.Retencao(t, i.valor()));
         }
         return lista;
     }

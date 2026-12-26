@@ -252,7 +252,7 @@ describe('AbaExecucao', () => {
         return new Response(JSON.stringify({ podeAlterar: false, regras: [{ codigo: 'DESPESA_ATESTE_ANTES_DA_LIQUIDACAO', opcoes: [], vigencias: [{ valor: 'EXIGE', inicio: '2000-01-01' }] }] }))
       }
       if (u.endsWith('/tributos-retencao')) {
-        return new Response(JSON.stringify({ podeAlterar: false, tributos: [{ id: 5, nome: 'IRRF: demais serviços', descricao: null, vigencias: [{ id: 1, aliquota: 4.8, inicio: '2000-01-01', fim: null, motivo: 'x', registradoPor: 'x' }] }] }))
+        return new Response(JSON.stringify({ podeAlterar: false, tributos: [{ id: 5, nome: 'IRRF', descricao: null, vigencias: [{ id: 1, inicio: '2000-01-01', fim: null, motivo: 'x', registradoPor: 'x' }] }] }))
       }
       if (u.includes('usuario-atual')) return new Response(JSON.stringify(usuarioTeste('OPERADOR', 'op')))
       return new Response('[]')
@@ -290,9 +290,10 @@ describe('AbaExecucao', () => {
     expect(await within(pagamento).findByText(/ou apague a linha/)).toBeInTheDocument()
     await fireEvent.click(within(pagamento).getByLabelText('Imposto *'))
     await fireEvent.click(await screen.findByRole('option', { name: /IRRF/ }))
+    await fireEvent.update(within(pagamento).getByLabelText('Valor retido (R$) *'), '48,00')
     expect(within(pagamento).getByText(/O fornecedor recebe/)).toHaveTextContent(/48,00.*952,00/)
     await fireEvent.click(within(pagamento).getByRole('button', { name: 'Salvar' }))
     await waitFor(() => expect(posts).toHaveLength(2))
-    expect(posts[1]!.corpo).toMatchObject({ atesteId: 31, valorDocumento: 1000, retencoes: [{ tributoId: 5, aliquota: 4.8, base: 1000 }] })
+    expect(posts[1]!.corpo).toMatchObject({ atesteId: 31, valorDocumento: 1000, retencoes: [{ tributoId: 5, valor: 48 }] })
   })
 })

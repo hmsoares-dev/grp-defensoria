@@ -1,12 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { getJson, postJson } from '../../api/cliente'
 
-/** Imposto ou contribuição retido no pagamento ao fornecedor, com a alíquota de cada período. */
-export interface AliquotaTributo {
+/** Imposto ou contribuição que pode ser retido no pagamento ao fornecedor. O valor é lançado em cada pagamento. */
+export interface VigenciaTributo {
   id: number
-  aliquota: number
   inicio: string
-  /** Nulo na que vale daqui em diante. */
+  /** Nulo quando vale daqui em diante. */
   fim: string | null
   motivo: string
   registradoPor: string
@@ -17,7 +16,7 @@ export interface TributoRetencao {
   nome: string
   descricao: string | null
   /** Da mais nova para a mais antiga. */
-  vigencias: AliquotaTributo[]
+  vigencias: VigenciaTributo[]
 }
 
 const CHAVE = ['tributos-retencao']
@@ -29,17 +28,16 @@ export function useTributosRetencao() {
   })
 }
 
-export interface DadosAliquota {
-  aliquota: number
+export interface DadosVigencia {
   inicio: string
   motivo: string
 }
 
-/** Sem id: inclui o imposto. Com id: nova alíquota do imposto. */
+/** Sem id: inclui o imposto. Com id: volta a ser usado depois de encerrado. */
 export function useSalvarTributo() {
   const cliente = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, nome, descricao, vigencia }: { id: number | null; nome: string; descricao: string | null; vigencia: DadosAliquota }) =>
+    mutationFn: ({ id, nome, descricao, vigencia }: { id: number | null; nome: string; descricao: string | null; vigencia: DadosVigencia }) =>
       id
         ? postJson<TributoRetencao>(`/tributos-retencao/${id}/vigencias`, vigencia)
         : postJson<TributoRetencao>('/tributos-retencao', { nome, descricao, vigencia }),
@@ -55,18 +53,7 @@ export function useEncerrarTributo() {
   })
 }
 
-/** Alíquota em uso na data (aaaa-mm-dd). */
-export function aliquotaEm(t: TributoRetencao, data: string): AliquotaTributo | undefined {
+/** Período de uso que inclui a data (aaaa-mm-dd). */
+export function vigenciaEm(t: TributoRetencao, data: string): VigenciaTributo | undefined {
   return t.vigencias.find((v) => v.inicio <= data && (!v.fim || v.fim >= data))
-}
-
-/** Lê "4,8" ou "0,6500" (até 4 casas); NaN se inválido ou fora de 0 a 100. */
-export function lerAliquota(texto: string): number {
-  const t = texto.trim().replace('%', '').replace(',', '.')
-  const n = /^\d{1,3}(\.\d{1,4})?$/.test(t) ? Number(t) : NaN
-  return n <= 100 ? n : NaN
-}
-
-export function formatarAliquota(v: number): string {
-  return v.toLocaleString('pt-BR', { maximumFractionDigits: 4 })
 }

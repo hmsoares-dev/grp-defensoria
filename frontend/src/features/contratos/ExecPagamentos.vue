@@ -6,7 +6,7 @@ import { ErroApi } from '../../api/cliente'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
 import { moduloDaBase, useAcesso, useAdministradorGeral } from '../inicio/usuario'
 import { formatarData, formatarMoeda, hojeIso } from '../receita/formato'
-import { aliquotaEm, formatarAliquota, lerAliquota, useTributosRetencao } from '../tabelas/tributos'
+import { useTributosRetencao, vigenciaEm } from '../tabelas/tributos'
 import { formatarCompetencia } from './fiscalizacao'
 import MovimentosDocumento from './MovimentosDocumento.vue'
 import {
@@ -21,7 +21,6 @@ import {
   useExcluirExecucao,
   useSalvarExecucao,
   valorOriginal,
-  valorRetencao,
 } from './execucao'
 
 /**
@@ -103,25 +102,18 @@ const valorPago = computed(() => {
 })
 
 // ---- Impostos retidos ----
-interface LinhaRetencao { tributoId: number | null; aliquota: string; base: string }
+interface LinhaRetencao { tributoId: number | null; valor: string }
 const tributos = useTributosRetencao()
 const linhas = ref<LinhaRetencao[]>([])
 const dataBase = computed(() => form.dataPagamento || hojeIso())
 const opcoesTributo = (l: LinhaRetencao) =>
   (tributos.data.value?.tributos ?? [])
-    .filter((t) => t.id === l.tributoId || (aliquotaEm(t, dataBase.value) && !linhas.value.some((x) => x.tributoId === t.id)))
+    .filter((t) => t.id === l.tributoId || (vigenciaEm(t, dataBase.value) && !linhas.value.some((x) => x.tributoId === t.id)))
     .map((t) => ({ value: t.id, label: t.nome }))
-function escolherTributo(l: LinhaRetencao, id: number | null) {
-  l.tributoId = id
-  const t = tributos.data.value?.tributos.find((x) => x.id === id)
-  const a = t && aliquotaEm(t, dataBase.value)
-  l.aliquota = a ? formatarAliquota(a.aliquota) : ''
-}
-/** Sem base digitada, vale o valor do documento. */
-const baseDe = (l: LinhaRetencao) => lerNumeroOuNulo(l.base) ?? lerNumeroOuNulo(valorTexto.value) ?? NaN
+/** Valor retido digitado; nulo se falta o imposto ou o valor não serve. */
 function retidoNaLinha(l: LinhaRetencao): number | null {
-  const v = valorRetencao(baseDe(l), lerAliquota(l.aliquota))
-  return l.tributoId && !Number.isNaN(v) ? v : null
+  const v = lerNumeroOuNulo(l.valor)
+  return l.tributoId && v != null && v > 0 ? v : null
 }
 const totalRetido = computed(() => Math.round(linhas.value.reduce((s, l) => s + (retidoNaLinha(l) ?? 0), 0) * 100) / 100)
 
@@ -131,7 +123,7 @@ function abrir(g: Pagamento | null) {
   valorTexto.value = textoValor(g?.valorDocumento)
   descontoTexto.value = textoValor(g?.desconto)
   pdId.value = g?.programacaoDesembolsoId ?? null
-  linhas.value = (g?.retencoes ?? []).map((r) => ({ tributoId: r.tributoId, aliquota: formatarAliquota(r.aliquota), base: textoValor(r.base) }))
+  linhas.value = (g?.retencoes ?? []).map((r) => ({ tributoId: r.tributoId, valor: textoValor(r.valor) }))
   Object.assign(form, vazio(), g ? {
     atesteId: g.atesteId,
     tipoDocumento: g.tipoDocumento, numeroDocumento: g.numeroDocumento, dataEmissao: g.dataEmissao,
@@ -161,8 +153,7 @@ async function enviar() {
     e.valorDocumento = `O ateste libera ${formatarMoeda(saldoFatura(fatura.value))}`
   if ((form.parcela == null) !== (form.totalParcelas == null)) e.parcela = 'Informe parcela e total'
   else if (form.parcela && form.totalParcelas && form.parcela > form.totalParcelas) e.parcela = 'Maior que o total'
-  if (linhas.value.some((l) => retidoNaLinha(l) == null || baseDe(l) <= 0)) e.retencoes = 'Informe o imposto, a alíquota e a base de cada linha, ou apague a linha'
-  else if (v && linhas.value.some((l) => baseDe(l) > v)) e.retencoes = 'A base de cálculo não pode passar do valor do documento'
+  if (linhas.value.some((l) => retidoNaLinha(l) == null)) e.retencoes = 'Informe o imposto e o valor retido de cada linha, ou apague a linha'
   else if (valorPago.value != null && totalRetido.value > 0 && totalRetido.value >= valorPago.value) e.retencoes = 'Os impostos retidos precisam ser menores que o valor pago'
   erros.value = e
   if (Object.keys(e).length) return
@@ -172,7 +163,7 @@ async function enviar() {
       versao: editando.value?.versao ?? null,
       paiId: pdId.value,
       dados: { ...form, valorDocumento: v, desconto: d ?? 0,
-        retencoes: linhas.value.map((l) => ({ tributoId: l.tributoId!, aliquota: lerAliquota(l.aliquota), base: baseDe(l) })),
+        retencoes: linhas.value.map((l) => ({ tributoId: l.tributoId!, valor: retidoNaLinha(l)! })),
       },
     })
     aberto.value = false
@@ -231,7 +222,7 @@ const colunas = colunasOrdenaveis([
           <q-td class="text-right">
             <span class="codigo">{{ formatarMoeda(g.valorPago) }}</span>
             <div v-if="g.desconto" class="texto-secundario pequeno">documento {{ formatarMoeda(g.valorDocumento) }} − desconto {{ formatarMoeda(g.desconto) }}</div>
-            <div v-if="g.valorRetido" class="texto-secundario pequeno">impostos retidos {{ formatarMoeda(g.valorRetido) }}, líquido {{ formatarMoeda(g.valorLiquido) }}<q-tooltip>{{ g.retencoes.map((r) => `${r.nome} (${formatarAliquota(r.aliquota)}%): ${formatarMoeda(r.valor)}`).join('; ') }}</q-tooltip></div>
+            <div v-if="g.valorRetido" class="texto-secundario pequeno">impostos retidos {{ formatarMoeda(g.valorRetido) }}, líquido {{ formatarMoeda(g.valorLiquido) }}<q-tooltip>{{ g.retencoes.map((r) => `${r.nome}: ${formatarMoeda(r.valor)}`).join('; ') }}</q-tooltip></div>
             <div v-if="g.movimentos.length" class="texto-secundario pequeno">estornado {{ formatarMoeda(valorOriginal(g.valorPago, g.movimentos) - g.valorPago) }}</div>
           </q-td>
           <q-td class="codigo">{{ g.ordemBancaria ?? '—' }}</q-td>
@@ -296,14 +287,12 @@ const colunas = colunasOrdenaveis([
             <fieldset class="col-12 impostos">
               <legend>Impostos retidos</legend>
               <div v-for="(l, i) in linhas" :key="i" class="row q-col-gutter-sm items-center q-mb-sm">
-                <q-select :model-value="l.tributoId" class="col-12 col-sm-4" :options="opcoesTributo(l)" emit-value map-options label="Imposto *" outlined dense @update:model-value="(v) => escolherTributo(l, v)" />
-                <q-input v-model="l.aliquota" class="col-4 col-sm-2" label="Alíquota *" suffix="%" inputmode="decimal" outlined dense />
-                <q-input v-model="l.base" class="col-4 col-sm-3" label="Base (R$)" :placeholder="valorTexto" stack-label inputmode="decimal" outlined dense />
-                <span class="col codigo text-right">{{ retidoNaLinha(l) != null ? formatarMoeda(retidoNaLinha(l)!) : '—' }}</span>
+                <q-select v-model="l.tributoId" class="col" :options="opcoesTributo(l)" emit-value map-options label="Imposto *" outlined dense />
+                <q-input v-model="l.valor" class="col-4" label="Valor retido (R$) *" inputmode="decimal" outlined dense />
                 <div class="col-auto"><q-btn flat dense round color="primary" icon="sym_r_delete" :aria-label="`Apagar imposto ${i + 1}`" @click="linhas.splice(i, 1)" /></div>
               </div>
               <div class="row items-center justify-between">
-                <q-btn flat dense no-caps color="primary" icon="sym_r_add" label="Incluir imposto retido" @click="linhas.push({ tributoId: null, aliquota: '', base: '' })" />
+                <q-btn flat dense no-caps color="primary" icon="sym_r_add" label="Incluir imposto retido" @click="linhas.push({ tributoId: null, valor: '' })" />
                 <span v-if="linhas.length && valorPago != null" aria-live="polite">Retido {{ formatarMoeda(totalRetido) }}. O fornecedor recebe <strong>{{ formatarMoeda(valorPago - totalRetido) }}</strong></span>
               </div>
               <p v-if="erros.retencoes" class="texto-alerta erro-campo">{{ erros.retencoes }}</p>

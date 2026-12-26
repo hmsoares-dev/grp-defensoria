@@ -33,7 +33,7 @@ As migrações ficam em `backend/src/main/resources/db/migration` e rodam sozinh
    `pagamento.valor_pago` guardam o valor **vigente**, já com os movimentos: as somas podem usar essas colunas direto.
    O valor original é o vigente menos os reforços mais as anulações, estornos e cancelamentos.
    `pagamento.valor_pago` é o bruto, que consome o empenho e o ateste. Os impostos retidos ficam em
-   `contratos.retencao_pagamento`, com a alíquota usada; o líquido e a parte devolvida em estorno são calculados
+   `contratos.retencao_pagamento`, pelo valor lançado (o GRP não calcula imposto); o líquido e a parte devolvida em estorno são calculados
    (`Pagamento.valorLiquido` e `Pagamento.vigente`).
 8. **Receita recebida e devolvida:** aqui é o contrário da regra 7. `receita.arrecadacao.valor` não muda com a devolução (só com
    a correção feita pelo Administrador Geral), e cada
@@ -50,8 +50,8 @@ As migrações ficam em `backend/src/main/resources/db/migration` e rodam sozinh
    Limite, prazo ou valor (V46) é uma regra com `Numero` (valor inicial, mínimo, máximo, casas e unidade) em vez de
    opções: quem aplica chama `RegrasDoSistema.numero` ou `inteiro`, e a tela usa `useNumeroRegra`. O mínimo e o máximo
    só evitam erro de digitação. Prazo em dias úteis usa `DiasUteis`, que lê o calendário `comum.dia_nao_util`
-   (Tabelas → Dias sem expediente). As alíquotas de impostos retidos têm tabela própria (`contratos.tributo_retencao`
-   e `contratos.aliquota_tributo`), com o mesmo princípio de início, fim e motivo.
+   (Tabelas → Dias sem expediente). Os impostos que podem ser retidos têm tabela própria (`contratos.tributo_retencao`
+   e `contratos.vigencia_tributo`), com o mesmo princípio de início, fim e motivo.
 10. **Travas que o Administrador Geral libera (V42):** toda regra que recusa por situação (mês fechado, falta de ateste,
     documento com movimento...) e que não seja conta entre documentos deve usar `Liberacao.exigir(Trava.X, ...)` em vez de
     lançar `RegraNegocioException`. Para os outros perfis o efeito é o mesmo. Para o Administrador Geral, a API responde

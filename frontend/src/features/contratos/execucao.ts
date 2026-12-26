@@ -165,8 +165,6 @@ export interface FaturaParaPagar {
 export interface RetencaoPagamento {
   tributoId: number
   nome: string
-  aliquota: number
-  base: number
   /** Já sem a parte devolvida por estorno. */
   valor: number
 }
@@ -270,12 +268,7 @@ export interface DadosPagamento {
   recolhePrevidencia: boolean
   ordemBancaria: string | null
   observacao: string | null
-  retencoes: { tributoId: number; aliquota: number; base: number }[]
-}
-
-/** Mesma conta do servidor: base x alíquota, arredondado para centavos. */
-export function valorRetencao(base: number, aliquota: number): number {
-  return Math.round(Number((base * aliquota).toFixed(6))) / 100
+  retencoes: { tributoId: number; valor: number }[]
 }
 
 export function useExecucao(base: MaybeRefOrGetter<string>) {

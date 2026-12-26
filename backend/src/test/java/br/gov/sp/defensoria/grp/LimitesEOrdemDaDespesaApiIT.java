@@ -182,21 +182,23 @@ class LimitesEOrdemDaDespesaApiIT {
                 .andExpect(jsonPath("$.faturas[?(@.atesteId == " + ateste + ")].saldoALiquidar").value(hasItem(0.0)));
         recusa(post("/api/v1/atestes/" + ateste + "/reabertura"), "", "já foi liquidada na nota 2053NL1");
 
-        // 3) paga a fatura da nota, com os impostos da tabela
+        // 3) paga a fatura da nota, com os impostos lançados pelo valor
         long pd = criar("/api/v1/notas-lancamento/" + nl + "/programacoes-desembolso",
                 "{\"ano\":2053,\"numero\":\"1\",\"data\":\"2053-02-06\",\"valor\":4000}");
-        long ir = tributo("IRRF: demais serviços");
-        long inss = tributo("INSS: cessão de mão de obra");
+        long ir = tributo("IRRF");
+        long inss = tributo("INSS");
         String pagamentos = "/api/v1/programacoes-desembolso/" + pd + "/pagamentos";
         String pagamento = "{\"atesteId\":%s,\"tipoDocumento\":\"NOTA_FISCAL\",\"numeroDocumento\":\"NF 1\",\"dataPagamento\":\"2053-02-10\","
                 + "\"valorDocumento\":4200,\"desconto\":200,\"retencoes\":[%s]}";
         recusa(post(pagamentos), pagamento.formatted(outro, ""), "liquidou outra fatura");
-        recusa(post(pagamentos), pagamento.formatted("null", "{\"tributoId\":%1$d},{\"tributoId\":%1$d}".formatted(ir)), "informado duas vezes");
-        recusa(post(pagamentos), pagamento.formatted("null", "{\"tributoId\":%d,\"base\":4200.01}".formatted(ir)), "base de cálculo");
-        recusa(post(pagamentos), pagamento.formatted("null", "{\"tributoId\":%d,\"aliquota\":100}".formatted(ir)), "menores que o valor a pagar");
+        recusa(post(pagamentos), pagamento.formatted("null", "{\"tributoId\":%1$d,\"valor\":1},{\"tributoId\":%1$d,\"valor\":1}".formatted(ir)), "informado duas vezes");
+        for (String invalido : new String[] {"null", "0", "-5", "1.234"}) {
+            enviar(post(pagamentos), "ADMINISTRADOR", pagamento.formatted("null",
+                    "{\"tributoId\":%d,\"valor\":%s}".formatted(ir, invalido))).andExpect(status().is4xxClientError());
+        }
+        recusa(post(pagamentos), pagamento.formatted("null", "{\"tributoId\":%d,\"valor\":4000}".formatted(ir)), "menores que o valor a pagar");
         long pago = criar(pagamentos, pagamento.formatted("null",
-                "{\"tributoId\":%d},{\"tributoId\":%d,\"aliquota\":3.5,\"base\":1000}".formatted(ir, inss)));
-        // 4,8% de 4.200 = 201,60 e 3,5% de 1.000 = 35,00
+                "{\"tributoId\":%d,\"valor\":201.60},{\"tributoId\":%d,\"valor\":35}".formatted(ir, inss)));
         execucaoDoPagamento(contrato, 4000.00, 236.60, 3763.40);
         // o estorno de metade devolve metade dos impostos
         criar("/api/v1/pagamentos/" + pago + "/estorno", "{\"data\":\"2053-03-10\",\"valor\":2000,\"motivo\":\"Erro\"}");
@@ -220,24 +222,26 @@ class LimitesEOrdemDaDespesaApiIT {
     }
 
     @Test
-    void aliquotaDeImpostoTemVigenciaEHistorico() throws Exception {
+    void impostoTemPeriodoDeUsoEHistorico() throws Exception {
         LocalDate hoje = LocalDate.now();
-        String novo = "{\"nome\":\"Imposto de teste\",\"vigencia\":{\"aliquota\":1.5,\"inicio\":\"%s\",\"motivo\":\"Teste\"}}";
+        String novo = "{\"nome\":\"Imposto de teste\",\"vigencia\":{\"inicio\":\"%s\",\"motivo\":\"Teste\"}}";
         enviar(post("/api/v1/tributos-retencao"), "GESTOR", novo.formatted(hoje)).andExpect(status().isForbidden());
         recusa(post("/api/v1/tributos-retencao"), novo.formatted(hoje.minusDays(1)), "a partir de hoje");
         long id = criar("/api/v1/tributos-retencao", novo.formatted(hoje));
         recusa(post("/api/v1/tributos-retencao"), novo.formatted(hoje), "Já existe um imposto com esse nome");
 
         String url = "/api/v1/tributos-retencao/" + id;
-        String mudanca = "{\"aliquota\":%s,\"inicio\":\"%s\",\"motivo\":\"Norma nova\"}";
-        recusa(post(url + "/vigencias"), mudanca.formatted("2", hoje), "Escolha uma data depois");
-        criar(url + "/vigencias", mudanca.formatted("2", hoje.plusDays(5)));
+        String retomada = "{\"inicio\":\"%s\",\"motivo\":\"Norma nova\"}";
+        recusa(post(url + "/vigencias"), retomada.formatted(hoje.plusDays(1)), "já está em uso");
+        enviar(post(url + "/fim"), "ADMINISTRADOR", "{\"aPartirDe\":\"%s\"}".formatted(hoje.plusDays(3))).andExpect(status().isOk());
+        recusa(post(url + "/vigencias"), retomada.formatted(hoje.plusDays(2)), "Escolha uma data depois");
+        criar(url + "/vigencias", retomada.formatted(hoje.plusDays(5)));
         enviar(get("/api/v1/tributos-retencao"), "ADMINISTRADOR", "").andExpect(jsonPath("$.podeAlterar").value(true))
-                .andExpect(jsonPath("$.tributos[?(@.id == " + id + ")].vigencias[0].aliquota").value(hasItem(2.0)))
-                .andExpect(jsonPath("$.tributos[?(@.id == " + id + ")].vigencias[1].fim").value(hasItem(hoje.plusDays(4).toString())));
-        recusa(post(url + "/fim"), "{\"aPartirDe\":\"%s\"}".formatted(hoje.plusDays(9)), "Já existe uma alíquota marcada");
+                .andExpect(jsonPath("$.tributos[?(@.id == " + id + ")].vigencias[0].inicio").value(hasItem(hoje.plusDays(5).toString())))
+                .andExpect(jsonPath("$.tributos[?(@.id == " + id + ")].vigencias[1].fim").value(hasItem(hoje.plusDays(2).toString())));
+        recusa(post(url + "/fim"), "{\"aPartirDe\":\"%s\"}".formatted(hoje.plusDays(9)), "já tem início marcado");
         enviar(put(url), "ADMINISTRADOR", "{}").andExpect(status().is4xxClientError());
-        jdbc.update("DELETE FROM contratos.aliquota_tributo WHERE tributo_id = ?", id);
+        jdbc.update("DELETE FROM contratos.vigencia_tributo WHERE tributo_id = ?", id);
         jdbc.update("DELETE FROM contratos.tributo_retencao WHERE id = ?", id);
     }
 }

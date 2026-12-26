@@ -14,7 +14,6 @@ import br.gov.sp.defensoria.grp.contratos.dominio.TipoDocumentoPagamento;
 import br.gov.sp.defensoria.grp.contratos.fiscalizacao.AtestesParaPagamento.AtesteParaPagar;
 import br.gov.sp.defensoria.grp.orcamento.OrcamentoParaContratos.Dotacao;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Max;
@@ -125,7 +124,7 @@ class ExecucaoController {
                      BigDecimal valorAPagar, BigDecimal pago, BigDecimal saldo) {
     }
 
-    record RetencaoDto(Long tributoId, String nome, BigDecimal aliquota, BigDecimal base, BigDecimal valor) {
+    record RetencaoDto(Long tributoId, String nome, BigDecimal valor) {
     }
 
     /** retencoes e valorRetido: vigentes, já sem a parte estornada. valorLiquido: o que o fornecedor recebe. */
@@ -215,7 +214,7 @@ class ExecucaoController {
                     g.getTotalParcelas() == null ? null : g.getTotalParcelas().intValue(), g.getValorDocumento(),
                     g.getDesconto(), g.getValorPago(),
                     g.getRetencoes().stream().map(r -> new RetencaoDto(r.getTributo().getId(), r.getTributo().getNome(),
-                            r.getAliquota(), r.getBase(), g.vigente(r))).toList(), g.valorRetido(), g.valorLiquido(), g.isRecolhePrevidencia(), g.getOrdemBancaria(),
+                            g.vigente(r))).toList(), g.valorRetido(), g.valorLiquido(), g.isRecolhePrevidencia(), g.getOrdemBancaria(),
                     g.getObservacao(), alteradoEm(g), alteradoPor(g), Versao.de(g),
                     movimentosDe(x, MovimentoExecucao::getPagamentoId, g.getId()));
         }).toList();
@@ -381,10 +380,9 @@ class ExecucaoController {
 
     record RetencaoRequest(
             @NotNull(message = "Escolha o imposto") Long tributoId,
-            @DecimalMin(value = "0", message = "Alíquota inválida") @DecimalMax(value = "100", message = "Alíquota inválida")
-            @Digits(integer = 3, fraction = 4, message = "Alíquota com no máximo 4 casas decimais") BigDecimal aliquota,
-            @DecimalMin(value = "0.01", message = "A base de cálculo precisa ser maior que zero")
-            @Digits(integer = 13, fraction = 2, message = "Valor com no máximo 2 casas decimais") BigDecimal base) {
+            @NotNull(message = "Informe o valor retido")
+            @DecimalMin(value = "0.01", message = "O valor retido precisa ser maior que zero")
+            @Digits(integer = 13, fraction = 2, message = "Valor com no máximo 2 casas decimais") BigDecimal valor) {
     }
 
     record PagamentoRequest(
@@ -409,7 +407,7 @@ class ExecucaoController {
 
         Pagamento.Dados dados(ExecucaoService servico) {
             var impostos = servico.retencoes(retencoes == null ? List.of() : retencoes.stream()
-                    .map(x -> new RetencaoInformada(x.tributoId(), x.aliquota(), x.base())).toList(), dataPagamento, valorDocumento);
+                    .map(x -> new RetencaoInformada(x.tributoId(), x.valor())).toList(), dataPagamento);
             return new Pagamento.Dados(atesteId, tipoDocumento, numeroDocumento, dataEmissao, dataVencimento, dataPagamento,
                     parcela, totalParcelas, valorDocumento, desconto, Boolean.TRUE.equals(recolhePrevidencia),
                     ordemBancaria, observacao, impostos);

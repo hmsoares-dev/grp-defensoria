@@ -29,8 +29,7 @@ public class Pagamento extends EntidadeAuditavel {
     private ProgramacaoDesembolso programacaoDesembolso;
 
     /**
-     * Imposto retido: sai do valor pago e fica com a Defensoria para recolher. Guarda a alíquota usada, para que uma
-     * mudança em Tabelas não altere o que já foi pago.
+     * Imposto retido: sai do valor pago e fica com a Defensoria para recolher. Quem lança informa o valor retido.
      */
     @Embeddable
     public static class Retencao {
@@ -39,28 +38,18 @@ public class Pagamento extends EntidadeAuditavel {
         @JoinColumn(name = "tributo_id")
         private TributoRetencao tributo;
 
-        @Column(nullable = false, precision = 7, scale = 4)
-        private BigDecimal aliquota;
-
-        @Column(name = "base_calculo", nullable = false, precision = 15, scale = 2)
-        private BigDecimal base;
-
         @Column(nullable = false, precision = 15, scale = 2)
         private BigDecimal valor;
 
         protected Retencao() {
         }
 
-        public Retencao(TributoRetencao tributo, BigDecimal aliquota, BigDecimal base) {
+        public Retencao(TributoRetencao tributo, BigDecimal valor) {
             this.tributo = tributo;
-            this.aliquota = aliquota;
-            this.base = base;
-            this.valor = base.multiply(aliquota).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+            this.valor = valor;
         }
 
         public TributoRetencao getTributo() { return tributo; }
-        public BigDecimal getAliquota() { return aliquota; }
-        public BigDecimal getBase() { return base; }
         public BigDecimal getValor() { return valor; }
     }
 
@@ -163,10 +152,6 @@ public class Pagamento extends EntidadeAuditavel {
         }
         BigDecimal retido = BigDecimal.ZERO;
         for (Retencao r : d.retencoes()) {
-            if (r.getBase().compareTo(d.valorDocumento()) > 0) {
-                throw new RegraNegocioException("A base de cálculo de " + r.getTributo().getNome()
-                        + " não pode passar do valor do documento.");
-            }
             retido = retido.add(r.getValor());
         }
         if (retido.signum() > 0 && retido.compareTo(d.valorDocumento().subtract(desc)) >= 0) {

@@ -74,7 +74,7 @@ final class Descricoes {
             Map.entry("NotaLancamento", "Nota de lançamento"),
             Map.entry("Pagamento", "Pagamento"),
             Map.entry("TributoRetencao", "Imposto retido no pagamento"),
-            Map.entry("AliquotaTributo", "Alíquota de imposto retido"),
+            Map.entry("VigenciaTributo", "Período de uso de imposto retido"),
             Map.entry("PedidoAta", "Pedido da ata"),
             Map.entry("ProgramacaoDesembolso", "Programação de desembolso"),
             Map.entry("Responsavel", "Gestor ou fiscal"),
@@ -133,7 +133,7 @@ final class Descricoes {
 
     /** Cadastros de apoio que ficam no módulo Tabelas, embora a classe more em outro pacote. */
     private static final Set<String> DE_TABELAS = Set.of("UnidadeGestora", "NaturezaReceita", "FonteRecurso",
-            "FiltroReceita", "ClassificacaoDespesa", "ItemApoio", "ItemApoioImovel", "TributoRetencao", "AliquotaTributo");
+            "FiltroReceita", "ClassificacaoDespesa", "ItemApoio", "ItemApoioImovel", "TributoRetencao", "VigenciaTributo");
 
     /** Palavras com acento, para os nomes dos campos (o nome no código é sem acento). */
     private static final Map<String, String> ACENTOS = Map.ofEntries(

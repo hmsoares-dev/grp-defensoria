@@ -84,7 +84,7 @@ INSERT INTO comum.dia_nao_util (nome, tipo, dia, mes, dias_da_pascoa, inicio, mo
 -- 4) Reforma de edifício ou de equipamento tem outro limite de acréscimo (art. 125 da Lei 14.133/2021)
 ALTER TABLE contratos.contrato ADD COLUMN reforma BOOLEAN NOT NULL DEFAULT FALSE;
 
--- 5) Impostos retidos no pagamento, com a alíquota de cada período
+-- 5) Impostos retidos no pagamento, lançados pelo valor. Tabelas guarda quais impostos estão em uso
 CREATE TABLE contratos.tributo_retencao (
     id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     nome          VARCHAR(100) NOT NULL,
@@ -97,10 +97,9 @@ CREATE TABLE contratos.tributo_retencao (
 );
 CREATE UNIQUE INDEX uq_tributo_retencao_nome ON contratos.tributo_retencao (lower(nome));
 
-CREATE TABLE contratos.aliquota_tributo (
+CREATE TABLE contratos.vigencia_tributo (
     id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     tributo_id    BIGINT       NOT NULL REFERENCES contratos.tributo_retencao (id),
-    aliquota      NUMERIC(7,4) NOT NULL CHECK (aliquota BETWEEN 0 AND 100),
     inicio        DATE         NOT NULL,
     fim           DATE,
     motivo        VARCHAR(500) NOT NULL,
@@ -109,30 +108,24 @@ CREATE TABLE contratos.aliquota_tributo (
     alterado_em   TIMESTAMPTZ,
     alterado_por  VARCHAR(100),
     versao        BIGINT       NOT NULL DEFAULT 0,
-    CONSTRAINT ck_aliquota_tributo_periodo CHECK (fim IS NULL OR fim >= inicio),
-    CONSTRAINT uq_aliquota_tributo_inicio UNIQUE (tributo_id, inicio)
+    CONSTRAINT ck_vigencia_tributo_periodo CHECK (fim IS NULL OR fim >= inicio),
+    CONSTRAINT uq_vigencia_tributo_inicio UNIQUE (tributo_id, inicio)
 );
 
 CREATE TABLE contratos.retencao_pagamento (
     pagamento_id  BIGINT        NOT NULL REFERENCES contratos.pagamento (id) ON DELETE CASCADE,
     tributo_id    BIGINT        NOT NULL REFERENCES contratos.tributo_retencao (id),
-    aliquota      NUMERIC(7,4)  NOT NULL CHECK (aliquota BETWEEN 0 AND 100),
-    base_calculo  NUMERIC(15,2) NOT NULL CHECK (base_calculo > 0),
-    valor         NUMERIC(15,2) NOT NULL CHECK (valor >= 0),
+    valor         NUMERIC(15,2) NOT NULL CHECK (valor > 0),
     PRIMARY KEY (pagamento_id, tributo_id)
 );
-COMMENT ON TABLE contratos.retencao_pagamento IS 'Imposto retido em cada pagamento, com a alíquota usada na época';
+COMMENT ON TABLE contratos.retencao_pagamento IS 'Valor retido de cada imposto no pagamento, como foi lançado';
 
 WITH novos AS (
     INSERT INTO contratos.tributo_retencao (nome, descricao, criado_por) VALUES
-        ('IRRF: bens e serviços com material', 'IN RFB 1.234/2012, anexo I (código 6147): bens em geral, energia elétrica, serviço com emprego de material.', 'migracao'),
-        ('IRRF: transporte de passageiros', 'IN RFB 1.234/2012, anexo I (código 6175).', 'migracao'),
-        ('IRRF: demais serviços', 'IN RFB 1.234/2012, anexo I (código 6190): limpeza, vigilância, locação de mão de obra, telefone, água e demais serviços.', 'migracao'),
-        ('INSS: cessão de mão de obra', 'Lei 8.212/1991, art. 31, sobre o valor bruto da nota.', 'migracao'),
-        ('ISS', 'A alíquota depende do município e do serviço: confira na nota fiscal. A sugestão é o máximo da LC 116/2003 (5%).', 'migracao')
-    RETURNING id, nome)
-INSERT INTO contratos.aliquota_tributo (tributo_id, aliquota, inicio, motivo, criado_por)
-SELECT id, CASE nome WHEN 'IRRF: bens e serviços com material' THEN 1.2 WHEN 'IRRF: transporte de passageiros' THEN 2.4
-                     WHEN 'IRRF: demais serviços' THEN 4.8 WHEN 'INSS: cessão de mão de obra' THEN 11 ELSE 5 END,
-       DATE '2000-01-01', 'Alíquota inicial do GRP. Confira com a Contabilidade.', 'migracao'
+        ('IRRF', 'Imposto de renda retido na fonte.', 'migracao'),
+        ('INSS', 'Contribuição previdenciária retida na nota.', 'migracao'),
+        ('ISS', 'Imposto municipal sobre serviços.', 'migracao')
+    RETURNING id)
+INSERT INTO contratos.vigencia_tributo (tributo_id, inicio, motivo, criado_por)
+SELECT id, DATE '2000-01-01', 'Imposto inicial do GRP.', 'migracao'
   FROM novos;

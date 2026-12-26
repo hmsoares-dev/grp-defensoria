@@ -4,7 +4,6 @@ import { renderizar } from '../../test/renderizar'
 import { hojeIso } from '../receita/formato'
 import DiasSemExpedientePage from './DiasSemExpedientePage.vue'
 import RetencaoImpostosPage from './RetencaoImpostosPage.vue'
-import { lerAliquota } from './tributos'
 
 const base = { inicio: '2000-01-01', fim: null, motivo: 'Feriado nacional.', motivoFim: null, registradoPor: 'migracao', dia: null, mes: null, diasDaPascoa: null }
 const dias = [
@@ -13,8 +12,8 @@ const dias = [
   { ...base, id: 3, nome: 'Ponto facultativo', tipo: 'DATA_UNICA', inicio: '2099-12-24', fim: '2099-12-24' },
 ]
 const tributo = {
-  id: 5, nome: 'IRRF: demais serviços', descricao: 'Limpeza, vigilância.',
-  vigencias: [{ id: 9, aliquota: 4.8, inicio: '2000-01-01', fim: null, motivo: 'Inicial', registradoPor: 'migracao' }],
+  id: 5, nome: 'IRRF', descricao: 'Limpeza, vigilância.',
+  vigencias: [{ id: 9, inicio: '2000-01-01', fim: null, motivo: 'Inicial', registradoPor: 'migracao' }],
 }
 
 function simular(corpo: unknown) {
@@ -28,13 +27,6 @@ const enviado = (f: ReturnType<typeof simular>) => {
 
 describe('Calendário e impostos em Tabelas', () => {
   afterEach(() => vi.restoreAllMocks())
-
-  it('lê alíquotas com até 4 casas', () => {
-    expect(lerAliquota('4,8')).toBe(4.8)
-    expect(lerAliquota('0,6525%')).toBe(0.6525)
-    expect(lerAliquota('101')).toBeNaN()
-    expect(lerAliquota('')).toBeNaN()
-  })
 
   it('mostra quando cada dia cai e inclui um ponto facultativo', async () => {
     const fetch = simular({ podeAlterar: true, dias })
@@ -53,22 +45,34 @@ describe('Calendário e impostos em Tabelas', () => {
     await waitFor(() => expect(enviado(fetch)?.corpo).toMatchObject({ nome: 'Véspera', tipo: 'DATA_UNICA', data: '2099-12-31', inicio: null }))
   })
 
-  it('muda a alíquota com data e motivo; quem não é administrador só consulta', async () => {
-    const fetch = simular({ podeAlterar: true, tributos: [tributo] })
-    const tela = await renderizar(RetencaoImpostosPage)
-    await fireEvent.click(await screen.findByRole('button', { name: 'Mudar alíquota: IRRF: demais serviços' }))
-    await fireEvent.update(await screen.findByLabelText('Alíquota *'), '5,25')
-    await fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
+  it('encerra e volta a usar um imposto, sem percentual; quem não é administrador só consulta', async () => {
+    let fetch = simular({ podeAlterar: true, tributos: [tributo] })
+    let tela = await renderizar(RetencaoImpostosPage)
+    await fireEvent.click(await screen.findByRole('button', { name: 'Encerrar: IRRF' }))
+    expect(screen.queryByRole('button', { name: /Voltar a usar/ })).not.toBeInTheDocument()
+    await fireEvent.click(await screen.findByRole('button', { name: 'Salvar' }))
+    await waitFor(() => expect(enviado(fetch)).toEqual({ url: '/api/v1/tributos-retencao/5/fim', corpo: { aPartirDe: hojeIso() } }))
+    tela.unmount()
+    vi.restoreAllMocks()
+
+    const encerrado = { ...tributo, vigencias: [{ ...tributo.vigencias[0], fim: '2020-01-01' }] }
+    fetch = simular({ podeAlterar: true, tributos: [encerrado] })
+    tela = await renderizar(RetencaoImpostosPage)
+    expect(await screen.findByText('Fora de uso')).toBeInTheDocument()
+    await fireEvent.click(screen.getByRole('button', { name: 'Voltar a usar: IRRF' }))
+    expect(screen.queryByLabelText(/Alíquota/)).not.toBeInTheDocument()
+    await fireEvent.click(await screen.findByRole('button', { name: 'Salvar' }))
     expect(await screen.findByText('Informe o motivo ou a norma.')).toBeInTheDocument()
-    await fireEvent.update(screen.getByLabelText(/Motivo ou norma/), 'Nova IN')
+    await fireEvent.update(screen.getByLabelText(/Motivo ou norma/), 'Nova norma')
     await fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
     await waitFor(() => expect(enviado(fetch)).toEqual({
-      url: '/api/v1/tributos-retencao/5/vigencias', corpo: { aliquota: 5.25, inicio: hojeIso(), motivo: 'Nova IN' },
+      url: '/api/v1/tributos-retencao/5/vigencias', corpo: { inicio: hojeIso(), motivo: 'Nova norma' },
     }))
     tela.unmount()
+    vi.restoreAllMocks()
     simular({ podeAlterar: false, tributos: [tributo] })
     await renderizar(RetencaoImpostosPage)
-    expect((await screen.findAllByText('4,8%')).length).toBeGreaterThan(0)
-    expect(screen.queryByRole('button', { name: /Mudar alíquota/ })).not.toBeInTheDocument()
+    expect(await screen.findByText('Em uso')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Encerrar/ })).not.toBeInTheDocument()
   })
 })

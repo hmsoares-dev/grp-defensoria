@@ -4,9 +4,9 @@ import { computed, reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
 import { colunasOrdenaveis } from '../../componentes/ordenacao'
 import { formatarData, hojeIso } from '../receita/formato'
-import { type AliquotaTributo, aliquotaEm, formatarAliquota, lerAliquota, type TributoRetencao, useEncerrarTributo, useSalvarTributo, useTributosRetencao } from './tributos'
+import { type TributoRetencao, useEncerrarTributo, useSalvarTributo, useTributosRetencao, vigenciaEm, type VigenciaTributo } from './tributos'
 
-/** Impostos que podem ser retidos no pagamento, com a alíquota de cada período. O que já foi pago não muda. */
+/** Impostos que podem ser retidos no pagamento, com o período de uso. O valor é lançado em cada pagamento. */
 const $q = useQuasar()
 const consulta = useTributosRetencao()
 const salvar = useSalvarTributo()
@@ -15,38 +15,36 @@ const hoje = hojeIso()
 const podeAlterar = computed(() => consulta.data.value?.podeAlterar === true)
 const tributos = computed(() =>
   (consulta.data.value?.tributos ?? []).map((t) => ({
-    t, atual: aliquotaEm(t, hoje), marcada: t.vigencias.find((v) => v.inicio > hoje),
+    t, atual: vigenciaEm(t, hoje), marcada: t.vigencias.find((v) => v.inicio > hoje),
   })),
 )
 
 const aberto = ref(false)
 const editando = ref<TributoRetencao | null>(null)
-/** 'aliquota' = inclusão ou nova alíquota; 'fim' = deixa de ser usado. */
-const modo = ref<'aliquota' | 'fim'>('aliquota')
-const form = reactive({ nome: '', descricao: '', aliquota: '', inicio: hoje, motivo: '' })
+/** 'inicio' = inclusão ou volta ao uso; 'fim' = deixa de ser usado. */
+const modo = ref<'inicio' | 'fim'>('inicio')
+const form = reactive({ nome: '', descricao: '', inicio: hoje, motivo: '' })
 const erro = ref<string | null>(null)
 
-function abrir(t: TributoRetencao | null, m: 'aliquota' | 'fim' = 'aliquota') {
+function abrir(t: TributoRetencao | null, m: 'inicio' | 'fim' = 'inicio') {
   editando.value = t
   modo.value = m
-  Object.assign(form, { nome: '', descricao: '', aliquota: '', inicio: hoje, motivo: '' })
+  Object.assign(form, { nome: '', descricao: '', inicio: hoje, motivo: '' })
   erro.value = null
   aberto.value = true
 }
 
 async function enviar() {
   const t = editando.value
-  const n = lerAliquota(form.aliquota)
   if (!t && !form.nome.trim()) return void (erro.value = 'Informe o nome.')
   if (!form.inicio) return void (erro.value = 'Informe a data.')
-  if (modo.value === 'aliquota' && Number.isNaN(n)) return void (erro.value = 'Informe a alíquota de 0 a 100, com até 4 casas decimais.')
-  if (modo.value === 'aliquota' && !form.motivo.trim()) return void (erro.value = 'Informe o motivo ou a norma.')
+  if (modo.value === 'inicio' && !form.motivo.trim()) return void (erro.value = 'Informe o motivo ou a norma.')
   try {
     if (modo.value === 'fim') await encerrar.mutateAsync({ id: t!.id, aPartirDe: form.inicio })
     else {
       await salvar.mutateAsync({
         id: t?.id ?? null, nome: form.nome.trim(), descricao: form.descricao.trim() || null,
-        vigencia: { aliquota: n, inicio: form.inicio, motivo: form.motivo.trim() },
+        vigencia: { inicio: form.inicio, motivo: form.motivo.trim() },
       })
     }
     aberto.value = false
@@ -57,11 +55,10 @@ async function enviar() {
 }
 
 const colunas = colunasOrdenaveis([
-  { name: 'aliquota', label: 'Alíquota', field: 'aliquota', align: 'right' as const },
   { name: 'inicio', label: 'Início', field: 'inicio', align: 'left' as const },
-  { name: 'fim', label: 'Fim', field: (v: AliquotaTributo) => v.fim ?? '9999', align: 'left' as const },
+  { name: 'fim', label: 'Fim', field: (v: VigenciaTributo) => v.fim ?? '9999', align: 'left' as const },
   { name: 'motivo', label: 'Motivo', field: 'motivo', align: 'left' as const },
-  { name: 'registro', label: 'Registrada por', field: 'registradoPor', align: 'left' as const },
+  { name: 'registro', label: 'Registrado por', field: 'registradoPor', align: 'left' as const },
 ])
 </script>
 
@@ -75,8 +72,8 @@ const colunas = colunasOrdenaveis([
       <q-btn v-if="podeAlterar" unelevated color="primary" icon="sym_r_add" label="Incluir imposto" @click="abrir(null)" />
     </header>
     <p class="texto-secundario q-mb-none">
-      Impostos que podem ser retidos no pagamento a fornecedores. A alíquota daqui é a sugestão: ao registrar o pagamento,
-      ela pode ser trocada pela da nota fiscal.
+      Impostos que podem ser retidos no pagamento a fornecedores. O valor retido é digitado em cada pagamento; o GRP não
+      calcula percentual.
     </p>
     <p v-if="consulta.isPending.value" class="texto-secundario">Carregando…</p>
     <p v-else-if="consulta.isError.value" role="alert" class="aviso aviso--alerta"><q-icon name="sym_r_error" />Não foi possível carregar os impostos.</p>
@@ -86,21 +83,20 @@ const colunas = colunasOrdenaveis([
           <h2 class="titulo-imposto">{{ t.nome }}</h2>
           <p v-if="t.descricao" class="texto-secundario q-mb-sm">{{ t.descricao }}</p>
           <p class="q-mb-none">
-            <template v-if="atual"><strong>{{ formatarAliquota(atual.aliquota) }}%</strong>, desde {{ formatarData(atual.inicio) }}<template v-if="atual.fim"> até {{ formatarData(atual.fim) }}</template></template>
+            <template v-if="atual"><strong>Em uso</strong> desde {{ formatarData(atual.inicio) }}<template v-if="atual.fim"> até {{ formatarData(atual.fim) }}</template></template>
             <template v-else>Fora de uso</template>
           </p>
-          <p v-if="marcada" class="q-mb-none">A partir de {{ formatarData(marcada.inicio) }}: <strong>{{ formatarAliquota(marcada.aliquota) }}%</strong></p>
+          <p v-if="marcada" class="q-mb-none">{{ t.vigencias.length > 1 ? 'Volta a ser usado' : 'Começa a ser usado' }} em {{ formatarData(marcada.inicio) }}</p>
         </div>
         <div v-if="podeAlterar && !marcada" class="col-auto q-gutter-sm">
-          <q-btn outline color="primary" icon="sym_r_edit" label="Mudar alíquota" :aria-label="`Mudar alíquota: ${t.nome}`" @click="abrir(t)" />
+          <q-btn v-if="!atual || atual.fim" outline color="primary" label="Voltar a usar" :aria-label="`Voltar a usar: ${t.nome}`" @click="abrir(t)" />
           <q-btn v-if="atual && !atual.fim" flat color="primary" label="Encerrar" :aria-label="`Encerrar: ${t.nome}`" @click="abrir(t, 'fim')" />
         </div>
       </q-card-section>
       <q-expansion-item :label="`Histórico (${t.vigencias.length})`" header-class="texto-secundario" dense>
         <q-table class="tabela-grp" flat dense :rows="t.vigencias" :columns="colunas" row-key="id" hide-bottom :pagination="{ rowsPerPage: 0 }">
-          <template #body="{ row: v }: { row: AliquotaTributo }">
+          <template #body="{ row: v }: { row: VigenciaTributo }">
             <q-tr>
-              <q-td class="text-right">{{ formatarAliquota(v.aliquota) }}%</q-td>
               <q-td class="text-no-wrap">{{ formatarData(v.inicio) }}</q-td>
               <q-td class="text-no-wrap">{{ v.fim ? formatarData(v.fim) : 'Sem fim' }}</q-td>
               <q-td class="quebra">{{ v.motivo }}</q-td>
@@ -115,16 +111,15 @@ const colunas = colunasOrdenaveis([
       <q-card class="dialogo" role="dialog" aria-labelledby="titulo-imposto">
         <q-form novalidate @submit.prevent="enviar">
           <q-card-section>
-            <h2 id="titulo-imposto" class="titulo-dialogo">{{ !editando ? 'Incluir imposto' : modo === 'fim' ? `Encerrar ${editando.nome}` : `Mudar alíquota: ${editando.nome}` }}</h2>
+            <h2 id="titulo-imposto" class="titulo-dialogo">{{ !editando ? 'Incluir imposto' : modo === 'fim' ? `Encerrar ${editando.nome}` : `Voltar a usar ${editando.nome}` }}</h2>
           </q-card-section>
           <q-card-section class="row q-col-gutter-md q-pt-none">
             <template v-if="!editando">
               <q-input v-model="form.nome" class="col-12" label="Nome *" maxlength="100" outlined dense />
               <q-input v-model="form.descricao" class="col-12" type="textarea" autogrow label="Quando se aplica" maxlength="500" outlined dense />
             </template>
-            <q-input v-if="modo === 'aliquota'" v-model="form.aliquota" class="col-6" label="Alíquota *" suffix="%" inputmode="decimal" outlined dense />
             <q-input v-model="form.inicio" class="col-6" type="date" stack-label :label="modo === 'fim' ? 'Deixa de ser usado em *' : 'Vale a partir de *'" :min="hoje" outlined dense />
-            <q-input v-if="modo === 'aliquota'" v-model="form.motivo" class="col-12" type="textarea" rows="2" label="Motivo ou norma *" maxlength="500" outlined dense />
+            <q-input v-if="modo === 'inicio'" v-model="form.motivo" class="col-12" type="textarea" rows="2" label="Motivo ou norma *" maxlength="500" outlined dense />
             <div v-if="erro" class="col-12"><p role="alert" class="aviso aviso--alerta q-mb-none"><q-icon name="sym_r_error" />{{ erro }}</p></div>
           </q-card-section>
           <q-card-actions align="right" class="q-pa-md">

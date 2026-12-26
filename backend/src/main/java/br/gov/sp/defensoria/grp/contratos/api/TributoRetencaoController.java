@@ -7,13 +7,9 @@ import br.gov.sp.defensoria.grp.contratos.dominio.TributoRetencao;
 import br.gov.sp.defensoria.grp.contratos.infra.TributoRetencaoRepository;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.DecimalMax;
-import jakarta.validation.constraints.DecimalMin;
-import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import org.springframework.http.HttpStatus;
@@ -38,14 +34,14 @@ class TributoRetencaoController {
         this.tributos = tributos;
     }
 
-    record AliquotaDto(Long id, BigDecimal aliquota, LocalDate inicio, LocalDate fim, String motivo, String registradoPor) {
+    record VigenciaDto(Long id, LocalDate inicio, LocalDate fim, String motivo, String registradoPor) {
     }
 
     /** vigencias: da mais nova para a mais antiga. */
-    record TributoDto(Long id, String nome, String descricao, List<AliquotaDto> vigencias) {
+    record TributoDto(Long id, String nome, String descricao, List<VigenciaDto> vigencias) {
         static TributoDto de(TributoRetencao t) {
-            return new TributoDto(t.getId(), t.getNome(), t.getDescricao(), t.getAliquotas().stream()
-                    .map(a -> new AliquotaDto(a.getId(), a.getAliquota(), a.getInicio(), a.getFim(), a.getMotivo(),
+            return new TributoDto(t.getId(), t.getNome(), t.getDescricao(), t.getVigencias().stream()
+                    .map(a -> new VigenciaDto(a.getId(), a.getInicio(), a.getFim(), a.getMotivo(),
                             a.getCriadoPor())).toList());
         }
     }
@@ -53,10 +49,7 @@ class TributoRetencaoController {
     record TributosDto(boolean podeAlterar, List<TributoDto> tributos) {
     }
 
-    record MudancaRequest(
-            @NotNull(message = "Informe a alíquota") @DecimalMin(value = "0", message = "Alíquota inválida")
-            @DecimalMax(value = "100", message = "Alíquota inválida")
-            @Digits(integer = 3, fraction = 4, message = "No máximo 4 casas decimais") BigDecimal aliquota,
+    record VigenciaRequest(
             @NotNull(message = "Informe a data") LocalDate inicio,
             @NotBlank(message = "Informe o motivo") @Size(max = 500, message = "No máximo 500 caracteres") String motivo) {
     }
@@ -64,7 +57,7 @@ class TributoRetencaoController {
     record TributoRequest(
             @NotBlank(message = "Informe o nome") @Size(max = 100, message = "No máximo 100 caracteres") String nome,
             @Size(max = 500, message = "No máximo 500 caracteres") String descricao,
-            @NotNull(message = "Informe a alíquota") @Valid MudancaRequest vigencia) {
+            @NotNull(message = "Informe o início") @Valid VigenciaRequest vigencia) {
     }
 
     record FimRequest(@NotNull(message = "Informe a data") LocalDate aPartirDe) {
@@ -84,15 +77,15 @@ class TributoRetencaoController {
         if (tributos.existsByNomeIgnoreCaseAndIdNot(r.nome().trim(), -1L)) {
             throw new RegraNegocioException("Já existe um imposto com esse nome.");
         }
-        return TributoDto.de(tributos.save(new TributoRetencao(r.nome(), r.descricao(), r.vigencia().aliquota(),
-                r.vigencia().inicio(), r.vigencia().motivo(), LocalDate.now())));
+        return TributoDto.de(tributos.save(new TributoRetencao(r.nome(), r.descricao(), r.vigencia().inicio(),
+                r.vigencia().motivo(), LocalDate.now())));
     }
 
     @PostMapping("/{id}/vigencias")
     @ResponseStatus(HttpStatus.CREATED)
-    TributoDto mudar(@PathVariable Long id, @Valid @RequestBody MudancaRequest r) {
+    TributoDto retomar(@PathVariable Long id, @Valid @RequestBody VigenciaRequest r) {
         TributoRetencao t = tributo(id);
-        t.mudar(r.aliquota(), r.inicio(), r.motivo(), LocalDate.now());
+        t.retomar(r.inicio(), r.motivo(), LocalDate.now());
         return TributoDto.de(tributos.saveAndFlush(t));
     }
 

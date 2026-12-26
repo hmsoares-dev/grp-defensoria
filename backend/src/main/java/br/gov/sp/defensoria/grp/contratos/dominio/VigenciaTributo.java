@@ -7,21 +7,16 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
-import java.math.BigDecimal;
 import java.time.LocalDate;
 
-/** Alíquota de um {@link TributoRetencao} em um período. Sem fim, é a que vale daqui em diante. */
+/** Período em que um {@link TributoRetencao} é usado. Sem fim, vale daqui em diante. */
 @Entity
-@Table(schema = "contratos", name = "aliquota_tributo")
-public class AliquotaTributo extends EntidadeAuditavel {
+@Table(schema = "contratos", name = "vigencia_tributo")
+public class VigenciaTributo extends EntidadeAuditavel {
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "tributo_id", updatable = false)
     private TributoRetencao tributo;
-
-    /** Em %. */
-    @Column(nullable = false, updatable = false, precision = 7, scale = 4)
-    private BigDecimal aliquota;
 
     @Column(nullable = false, updatable = false)
     private LocalDate inicio;
@@ -31,12 +26,11 @@ public class AliquotaTributo extends EntidadeAuditavel {
     @Column(nullable = false, updatable = false, length = 500)
     private String motivo;
 
-    protected AliquotaTributo() {
+    protected VigenciaTributo() {
     }
 
-    AliquotaTributo(TributoRetencao tributo, BigDecimal aliquota, LocalDate inicio, String motivo) {
+    VigenciaTributo(TributoRetencao tributo, LocalDate inicio, String motivo) {
         this.tributo = tributo;
-        this.aliquota = aliquota;
         this.inicio = inicio;
         this.motivo = motivo.trim();
     }
@@ -49,7 +43,6 @@ public class AliquotaTributo extends EntidadeAuditavel {
         return !data.isBefore(inicio) && (fim == null || !data.isAfter(fim));
     }
 
-    public BigDecimal getAliquota() { return aliquota; }
     public LocalDate getInicio() { return inicio; }
     public LocalDate getFim() { return fim; }
     public String getMotivo() { return motivo; }
