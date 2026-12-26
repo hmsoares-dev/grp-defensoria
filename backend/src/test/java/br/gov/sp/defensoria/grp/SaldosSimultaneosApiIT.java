@@ -106,7 +106,7 @@ class SaldosSimultaneosApiIT {
 
     private Cenario cenario(int ano, String codigo, String cnpj, int valor) throws Exception {
         long ug = buscar("/api/v1/unidades-gestoras", "", "codigo", "420101");
-        long tesouro = buscar("/api/v1/fontes-recurso", "", "codigo", "001.001.001");
+        long tesouro = buscar("/api/v1/fontes-recurso", "", "codigo", "1.500.10");
         long outra = criar("/api/v1/fontes-recurso", "{\"codigo\":\"09" + codigo.charAt(3) + ".009.009\",\"descricao\":\"Fundo de teste\"}");
         long funcao = buscar("/api/v1/classificacoes-despesa", "FUNCAO", "codigo", "04");
         long subfuncao = buscar("/api/v1/classificacoes-despesa", "SUBFUNCAO", "codigo", "122");
@@ -384,7 +384,7 @@ class SaldosSimultaneosApiIT {
         enviar(url, "{}").andExpect(status().isConflict())
                 .andExpect(jsonPath("$.confirmar").value(true))
                 .andExpect(jsonPath("$.detail").value(allOf(startsWith("Esta alteração troca a fonte de recurso"),
-                        containsString("a fonte 092.009.009 perde"), containsString("a fonte 001.001.001 ganha"))));
+                        containsString("a fonte 092.009.009 perde"), containsString("a fonte 1.500.10 ganha"))));
         // Regra em Tabelas pode bloquear sempre, mesmo com justificativa
         RegraDeTeste.com(jdbc, "ORCAMENTO_TROCA_DE_FONTE", "BLOQUEIA", () ->
                 enviar(url, "{\"justificativaFontes\":\"Autorizado pelo Decreto 80.001, art. 3º\"}")

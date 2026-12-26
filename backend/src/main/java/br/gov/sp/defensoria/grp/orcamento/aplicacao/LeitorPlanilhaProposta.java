@@ -245,7 +245,7 @@ public final class LeitorPlanilhaProposta {
                 c.setCellValue(cab[i]);
                 c.setCellStyle(negrito);
             }
-            String[] ex = {"420101", "03", "092", "4200", "6288", "3.1.90.11", "001.001.001"};
+            String[] ex = {"420101", "03", "092", "4200", "6288", "3.1.90.11", "1.500.10"};
             Row r1 = aba.createRow(1);
             for (int i = 0; i < ex.length; i++) {
                 Cell c = r1.createCell(i);
@@ -266,7 +266,7 @@ public final class LeitorPlanilhaProposta {
                 "Uma linha por dotação: UG + função + subfunção + programa + ação + natureza + fonte, com o valor proposto.",
                 "UG: código da Unidade Gestora (ex.: 420101). Se ficar vazia, o GRP usa a UG escolhida na importação.",
                 "Em vez de Função/Subfunção/Programa/Ação, pode usar uma coluna \"Programa de trabalho\" no formato 03.092.4200.6288.",
-                "Natureza: 3.3.90.39, 339039 ou só o grupo (3.3). Fonte: o código da fonte no GRP (ex.: 001.001.001) ou o da LOA (ex.: 1.500.10).",
+                "Natureza: 3.3.90.39, 339039 ou só o grupo (3.3). Fonte: o código da fonte (ex.: 1.500.10).",
                 "Valor em reais, sem R$. As colunas de descrição são opcionais e servem para cadastrar códigos novos.",
                 "Antes de gravar, o GRP mostra tudo o que leu para você conferir e corrigir."
             };

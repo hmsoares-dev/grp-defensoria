@@ -114,7 +114,7 @@ class TabelasApiIT {
                 """);
         mvc.perform(post("/api/v1/arrecadacoes").with(perfil("OPERADOR"))
                         .contentType(MediaType.APPLICATION_JSON).content("""
-                                {"unidadeGestoraId":%d,"dataCredito":"2026-11-10","naturezaId":1,"fonteId":2,"valor":10,
+                                {"unidadeGestoraId":%d,"dataCredito":"2026-11-10","naturezaId":1,"fonteId":13,"valor":10,
                                  "tipoDocumento":"DEPOSITO","numeroDocumento":"DOC-UG-TAB","historico":"Teste"}
                                 """.formatted(id)))
                 .andExpect(status().isUnprocessableContent())

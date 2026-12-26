@@ -45,9 +45,9 @@ class ArrecadacaoApiIT {
     }
 
     static String receita(String documento, String valor, String data) {
-        // UG 1 = 420101, natureza 1 = 1122.01.11, fonte 2 = 002.001.055
+        // UG 1 = 420101, natureza 1 = 1122.01.11, fonte 13 = 1.760.20
         return """
-                {"unidadeGestoraId":1,"dataCredito":"%s","naturezaId":1,"fonteId":2,"valor":%s,
+                {"unidadeGestoraId":1,"dataCredito":"%s","naturezaId":1,"fonteId":13,"valor":%s,
                  "tipoDocumento":"DEPOSITO","numeroDocumento":"%s","historico":"Taxa extrajudicial"}
                 """.formatted(data, valor, documento);
     }

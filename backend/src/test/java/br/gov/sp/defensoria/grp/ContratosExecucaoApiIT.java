@@ -92,7 +92,7 @@ class ContratosExecucaoApiIT {
     void cadeiaEmpenhoLiquidacaoDesembolsoPagamento() throws Exception {
         int ano = 2033;
         long ug = idUg("420101");
-        long fonte = buscar("/api/v1/fontes-recurso", "", "codigo", "001.001.001");
+        long fonte = buscar("/api/v1/fontes-recurso", "", "codigo", "1.500.10");
         mvc.perform(post("/api/v1/loas").with(gestor()).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"exercicio\":%d}".formatted(ano))).andExpect(status().isCreated());
         long programa = criar("/api/v1/classificacoes-despesa", administrador(), "{\"tipo\":\"PROGRAMA\",\"codigo\":\"4810\",\"descricao\":\"Programa X\"}");

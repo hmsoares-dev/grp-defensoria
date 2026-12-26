@@ -387,7 +387,7 @@ const { linhas: linhasConferencia, ordenacao: ordenacaoLinhas } = useOrdenacao((
       <div>
         <h2 class="subtitulo">Fontes de recurso</h2>
         <p class="texto-secundario text-caption">
-          A LOA usa o código novo da fonte (ex.: 1.760.20). Escolha a fonte equivalente já cadastrada ou crie uma nova.
+          Confira a fonte sugerida para cada código da LOA (ex.: 1.760.20). Escolha outra já cadastrada ou crie uma nova.
         </p>
         <q-markup-table flat bordered dense class="tabela-grp">
           <thead>

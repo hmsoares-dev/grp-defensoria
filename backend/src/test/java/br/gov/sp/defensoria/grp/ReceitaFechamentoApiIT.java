@@ -66,7 +66,7 @@ class ReceitaFechamentoApiIT {
 
     private ResultActions lancar(String data, String valor, String documento, String extra) throws Exception {
         return enviar(post("/api/v1/arrecadacoes"), """
-                {"unidadeGestoraId":1,"dataCredito":"%s","naturezaId":1,"fonteId":2,"valor":%s,"tipoDocumento":"DEPOSITO"%s%s}
+                {"unidadeGestoraId":1,"dataCredito":"%s","naturezaId":1,"fonteId":13,"valor":%s,"tipoDocumento":"DEPOSITO"%s%s}
                 """.formatted(data, valor, documento == null ? "" : ",\"numeroDocumento\":\"" + documento + "\"", extra));
     }
 
@@ -184,7 +184,7 @@ class ReceitaFechamentoApiIT {
     }
 
     private static NovaArrecadacao nova(String data, String documento) {
-        return new NovaArrecadacao(null, 1L, LocalDate.parse(data), null, 1L, 2L, new BigDecimal("55"), TipoDocumento.DEPOSITO,
+        return new NovaArrecadacao(null, 1L, LocalDate.parse(data), null, 1L, 13L, new BigDecimal("55"), TipoDocumento.DEPOSITO,
                 documento, null, false);
     }
 

@@ -70,7 +70,7 @@ class PrevisaoReceitaApiIT {
     @Test
     void incluiPrevisaoRevisaGuardandoHistoricoECompara() throws Exception {
         String resposta = mvc.perform(post("/api/v1/previsoes-receita").with(gestor())
-                        .contentType(MediaType.APPLICATION_JSON).content(previsao(1, "10000")))
+                        .contentType(MediaType.APPLICATION_JSON).content(previsao(11, "10000")))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.valorInicial").value(120000.00))
                 .andExpect(jsonPath("$.valorAtual").value(120000.00))
@@ -82,13 +82,13 @@ class PrevisaoReceitaApiIT {
 
         // a mesma UG + exercício + natureza + fonte não pode ter duas previsões iniciais
         mvc.perform(post("/api/v1/previsoes-receita").with(gestor())
-                        .contentType(MediaType.APPLICATION_JSON).content(previsao(1, "5")))
+                        .contentType(MediaType.APPLICATION_JSON).content(previsao(11, "5")))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.startsWith("Já existe previsão de 2026")));
 
         // operador não inclui previsão nem revisa
         mvc.perform(post("/api/v1/previsoes-receita").with(operador())
-                        .contentType(MediaType.APPLICATION_JSON).content(previsao(2, "5")))
+                        .contentType(MediaType.APPLICATION_JSON).content(previsao(13, "5")))
                 .andExpect(status().isForbidden());
 
         mvc.perform(post("/api/v1/previsoes-receita/" + id + "/revisoes").with(gestor())
@@ -136,8 +136,8 @@ class PrevisaoReceitaApiIT {
                 .andExpect(jsonPath("$.totalAtual").value(129000.00));
 
         // arrecadado: 33.000 na mesma classificação (em maio) + 500 numa fonte sem previsão
-        arrecadar("2026-05-10", 1, "33000", "PRV-1");
-        arrecadar("2026-09-10", 2, "500", "PRV-2");
+        arrecadar("2026-05-10", 11, "33000", "PRV-1");
+        arrecadar("2026-09-10", 13, "500", "PRV-2");
 
         mvc.perform(get("/api/v1/previsoes-receita/comparativo").param("exercicio", "2026")
                         .param("unidadeGestoraId", "2").param("ate", "2026-12-31").with(consulta()))
@@ -162,7 +162,7 @@ class PrevisaoReceitaApiIT {
 
         // mês a mês, só a fonte com previsão: maio previsto 11.000 (2ª revisão), realizado 33.000
         mvc.perform(get("/api/v1/previsoes-receita/comparativo-mensal").param("exercicio", "2026")
-                        .param("unidadeGestoraId", "2").param("fonteId", "1").param("ate", "2026-12-31")
+                        .param("unidadeGestoraId", "2").param("fonteId", "11").param("ate", "2026-12-31")
                         .with(consulta()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.meses.length()").value(12))
@@ -206,12 +206,12 @@ class PrevisaoReceitaApiIT {
 
         // janeiro fechado não recebe valor na LOA
         mvc.perform(post("/api/v1/previsoes-receita").with(gestor())
-                        .contentType(MediaType.APPLICATION_JSON).content(previsao(2025, 3, meses("100"))))
+                        .contentType(MediaType.APPLICATION_JSON).content(previsao(2025, 12, meses("100"))))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.detail").value("O mês de janeiro de 2025 está fechado e não pode receber valor."));
         String resposta = mvc.perform(post("/api/v1/previsoes-receita").with(gestor())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(previsao(2025, 3, "[0,100,100,100,100,100,100,100,100,100,100,100]")))
+                        .content(previsao(2025, 12, "[0,100,100,100,100,100,100,100,100,100,100,100]")))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         int id = JsonPath.read(resposta, "$.id");
@@ -239,7 +239,7 @@ class PrevisaoReceitaApiIT {
         // o fechamento vale também para a receita arrecadada: lançamento e estorno
         String credito = mvc.perform(post("/api/v1/arrecadacoes").with(operador()).contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"unidadeGestoraId":2,"dataCredito":"2025-04-10","naturezaId":2,"fonteId":3,"valor":50,
+                                {"unidadeGestoraId":2,"dataCredito":"2025-04-10","naturezaId":2,"fonteId":12,"valor":50,
                                  "tipoDocumento":"PIX","numeroDocumento":"FCH-1"}
                                 """))
                 .andExpect(status().isCreated())
@@ -250,7 +250,7 @@ class PrevisaoReceitaApiIT {
                 .andExpect(status().isOk());
         mvc.perform(post("/api/v1/arrecadacoes").with(operador()).contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"unidadeGestoraId":2,"dataCredito":"2025-04-11","naturezaId":2,"fonteId":3,"valor":50,
+                                {"unidadeGestoraId":2,"dataCredito":"2025-04-11","naturezaId":2,"fonteId":12,"valor":50,
                                  "tipoDocumento":"PIX","numeroDocumento":"FCH-2"}
                                 """))
                 .andExpect(status().isUnprocessableContent())

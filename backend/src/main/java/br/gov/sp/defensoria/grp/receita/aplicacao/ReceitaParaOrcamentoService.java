@@ -18,12 +18,14 @@ class ReceitaParaOrcamentoService implements ReceitaParaOrcamento {
     private final FonteRecursoRepository fontes;
     private final PrevisaoReceitaRepository previsoes;
     private final TravaReceita trava;
+    private final NomenclaturaDasFontes nomenclatura;
 
     ReceitaParaOrcamentoService(FonteRecursoRepository fontes, PrevisaoReceitaRepository previsoes,
-                                TravaReceita trava) {
+                                TravaReceita trava, NomenclaturaDasFontes nomenclatura) {
         this.fontes = fontes;
         this.previsoes = previsoes;
         this.trava = trava;
+        this.nomenclatura = nomenclatura;
     }
 
     @Override
@@ -61,11 +63,7 @@ class ReceitaParaOrcamentoService implements ReceitaParaOrcamento {
     @Override
     @Transactional
     public Fonte criarFonte(String codigo, String descricao) {
-        String cod = codigo.trim();
-        if (fontes.existsByCodigo(cod)) {
-            throw new br.gov.sp.defensoria.grp.comum.RegraNegocioException("Já existe fonte de recurso com o código " + cod + ".");
-        }
-        return de(fontes.save(new FonteRecurso(cod, descricao.trim())));
+        return de(nomenclatura.incluir(codigo, descricao));
     }
 
     private static Fonte de(FonteRecurso f) {

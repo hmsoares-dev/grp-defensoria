@@ -7,6 +7,4 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface FonteRecursoRepository extends JpaRepository<FonteRecurso, Long> {
 
     List<FonteRecurso> findAllByOrderByCodigoAsc();
-
-    boolean existsByCodigo(String codigo);
 }

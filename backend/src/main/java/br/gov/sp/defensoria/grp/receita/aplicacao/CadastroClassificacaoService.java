@@ -19,7 +19,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Inclusão, alteração e exclusão de naturezas de receita e fontes de recurso (módulo Tabelas, só Administrador).
- * O que já foi usado não é excluído nem muda de código, para não alterar lançamentos e orçamentos antigos.
+ * O que já foi usado não é excluído, para não alterar lançamentos e orçamentos antigos. Natureza usada também não muda
+ * de código; a fonte muda, com data e histórico ({@link NomenclaturaDasFontes}).
  */
 @Service
 @Transactional
@@ -27,16 +28,19 @@ public class CadastroClassificacaoService {
 
     private final NaturezaReceitaRepository naturezas;
     private final FonteRecursoRepository fontes;
+    private final NomenclaturaDasFontes nomenclatura;
     private final FiltroReceitaRepository filtros;
     private final ArrecadacaoRepository arrecadacoes;
     private final PrevisaoReceitaRepository previsoes;
     private final List<UsoDaFonte> usosEmOutrosModulos;
 
     public CadastroClassificacaoService(NaturezaReceitaRepository naturezas, FonteRecursoRepository fontes,
+                                        NomenclaturaDasFontes nomenclatura,
                                         FiltroReceitaRepository filtros, ArrecadacaoRepository arrecadacoes,
                                         PrevisaoReceitaRepository previsoes, List<UsoDaFonte> usosEmOutrosModulos) {
         this.naturezas = naturezas;
         this.fontes = fontes;
+        this.nomenclatura = nomenclatura;
         this.filtros = filtros;
         this.arrecadacoes = arrecadacoes;
         this.previsoes = previsoes;
@@ -55,11 +59,7 @@ public class CadastroClassificacaoService {
     }
 
     public FonteRecurso incluirFonte(String codigo, String descricao) {
-        String cod = codigo.trim();
-        if (fontes.existsByCodigo(cod)) {
-            throw new RegraNegocioException("Já existe fonte de recurso com o código " + cod + ".");
-        }
-        return fontes.save(new FonteRecurso(cod, descricao.trim()));
+        return nomenclatura.incluir(codigo, descricao);
     }
 
     public NaturezaReceita alterarNatureza(Long id, String codigo, String descricao, boolean analitica,
@@ -70,23 +70,29 @@ public class CadastroClassificacaoService {
             if (naturezas.existsByCodigo(cod)) {
                 throw new RegraNegocioException("Já existe natureza de receita com o código " + cod + ".");
             }
-            exigirCodigoLivre("natureza", natureza.getCodigo(), usosDaNatureza(id));
+            exigirCodigoLivre(natureza.getCodigo(), usosDaNatureza(id));
         }
         exigirVigenciaValida(vigenciaInicio, vigenciaFim);
         natureza.alterar(cod, descricao.trim(), analitica, vigenciaInicio, vigenciaFim);
         return natureza;
     }
 
-    public FonteRecurso alterarFonte(Long id, String codigo, String descricao, boolean ativa) {
+    /** O código e a descrição podem mudar mesmo com uso: a mudança tem data e o nome anterior fica no histórico. */
+    public FonteRecurso alterarFonte(Long id, String codigo, String descricao, boolean ativa,
+                                     LocalDate aPartirDe, String motivo) {
         FonteRecurso fonte = fonte(id);
         String cod = codigo.trim();
-        if (!cod.equals(fonte.getCodigo())) {
-            if (fontes.existsByCodigo(cod)) {
-                throw new RegraNegocioException("Já existe fonte de recurso com o código " + cod + ".");
-            }
-            exigirCodigoLivre("fonte", fonte.getCodigo(), usosDaFonte(id));
+        String nome = descricao.trim();
+        if (!cod.equals(fonte.getCodigo()) || !nome.equals(fonte.getDescricao())) {
+            nomenclatura.mudar(fonte, cod, nome, aPartirDe, motivo);
         }
-        fonte.alterar(cod, descricao.trim(), ativa);
+        fonte.setAtiva(ativa);
+        return fonte;
+    }
+
+    public FonteRecurso cancelarMudancaDaFonte(Long id) {
+        FonteRecurso fonte = fonte(id);
+        nomenclatura.cancelarMudanca(fonte);
         return fonte;
     }
 
@@ -148,9 +154,9 @@ public class CadastroClassificacaoService {
         return usos;
     }
 
-    private static void exigirCodigoLivre(String tipo, String codigo, List<String> usos) {
+    private static void exigirCodigoLivre(String codigo, List<String> usos) {
         if (!usos.isEmpty()) {
-            throw new RegraNegocioException("O código da " + tipo + " " + codigo + " não pode mudar, porque ela já é usada em: "
+            throw new RegraNegocioException("O código da natureza " + codigo + " não pode mudar, porque ela já é usada em: "
                     + String.join(", ", usos) + ". Os outros campos podem ser alterados.");
         }
     }

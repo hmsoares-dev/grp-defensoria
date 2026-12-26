@@ -43,6 +43,7 @@ final class Descricoes {
             Map.entry("Arrecadacao", "Receita arrecadada"),
             Map.entry("FiltroReceita", "Filtro de receita"),
             Map.entry("FonteRecurso", "Fonte de recurso"),
+            Map.entry("NomenclaturaFonte", "Código e nome da fonte de recurso"),
             Map.entry("MesReceita", "Mês da receita (fechamento)"),
             Map.entry("MovimentoReceita", "Estorno, restituição ou dedução"),
             Map.entry("NaturezaReceita", "Natureza da receita"),
@@ -133,7 +134,7 @@ final class Descricoes {
             Map.entry("SubstituicaoAr", "AR: substituição"));
 
     /** Cadastros de apoio que ficam no módulo Tabelas, embora a classe more em outro pacote. */
-    private static final Set<String> DE_TABELAS = Set.of("UnidadeGestora", "NaturezaReceita", "FonteRecurso",
+    private static final Set<String> DE_TABELAS = Set.of("UnidadeGestora", "NaturezaReceita", "FonteRecurso", "NomenclaturaFonte",
             "FiltroReceita", "ClassificacaoDespesa", "ItemApoio", "ItemApoioImovel", "TributoRetencao", "VigenciaTributo");
 
     /** Palavras com acento, para os nomes dos campos (o nome no código é sem acento). */

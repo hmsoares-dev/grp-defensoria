@@ -76,6 +76,11 @@ As migrações ficam em `backend/src/main/resources/db/migration` e rodam sozinh
     caracteres). Trava nova pede também um item `GERAL_<TRAVA>` em `RegraSistema` e a linha inicial em migração: é ali
     que o Administrador decide se ela pode ser liberada (V45). `processo_item.pncp_*` guarda o que o PNCP já tem de cada item, para retificar em vez de incluir de novo.
 
+11. **Código e nome da fonte de recurso (V49):** seguem a nomenclatura da Secretaria da Fazenda e Planejamento (1.500.10, 1.759.30,
+    1.760.20...) e ficam em `receita.nomenclatura_fonte`, uma linha por período (início, fim e motivo). `receita.fonte_recurso`
+    só tem a identidade e a situação: `FonteRecurso.codigo` e `descricao` são lidos do período que vale hoje. Quem precisa do
+    nome em SQL deve juntar com `nomenclatura_fonte`. Mesmo a fonte já usada pode mudar de nome, em Tabelas → Fontes de recurso.
+
 ## Números que não existem
 
 | Número | Motivo |

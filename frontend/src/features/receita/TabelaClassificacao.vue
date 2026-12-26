@@ -7,6 +7,8 @@ import { computed, ref, toRef } from 'vue'
 import { deleteJson, ErroApi, getJson } from '../../api/cliente'
 import { data as dataBr, usePodeAlterarTabelas, usePodeExcluirTabelas } from '../tabelas/tabelas'
 import DialogoClassificacao, { type ItemClassificacao, type TipoClassificacao } from './DialogoClassificacao.vue'
+import DialogoHistoricoFonte from './DialogoHistoricoFonte.vue'
+import { hojeIso } from './formato'
 
 const props = defineProps<{ titulo: string; caminho: string; tipo: TipoClassificacao }>()
 
@@ -17,6 +19,8 @@ const podeExcluir = usePodeExcluirTabelas()
 const filtro = ref('')
 const aberto = ref(false)
 const editando = ref<ItemClassificacao | null>(null)
+const historicoAberto = ref(false)
+const historicoId = ref<number | null>(null)
 const aviso = ref<string | null>(null)
 const erro = ref<string | null>(null)
 useMostrarAviso(aviso, erro)
@@ -33,6 +37,19 @@ const itens = computed(() => {
   )
 })
 
+const fonteDoHistorico = computed(() => data.value?.find((i) => i.id === historicoId.value) ?? null)
+function abrirHistorico(item: ItemClassificacao) {
+  historicoId.value = item.id
+  historicoAberto.value = true
+}
+
+/** "Ativa. Muda para 1.500.11 em 01/02/2027" */
+function situacao(i: ItemClassificacao) {
+  const marcada = i.nomenclaturas?.find((n) => n.inicio > hojeIso())
+  const nome = marcada && (marcada.codigo === i.codigo ? `“${marcada.descricao}”` : marcada.codigo)
+  return (i.ativa === false ? 'Inativa' : 'Ativa') + (marcada ? `. Muda para ${nome} em ${dataBr(marcada.inicio)}` : '')
+}
+
 const vigencia = (i: ItemClassificacao) =>
   i.vigenciaFim ? `${dataBr(i.vigenciaInicio ?? null)} a ${dataBr(i.vigenciaFim)}` : `desde ${dataBr(i.vigenciaInicio ?? null)}`
 
@@ -44,8 +61,8 @@ const colunas = computed(() => colunasOrdenaveis([
         { name: 'classe', label: 'Tipo', field: (i: ItemClassificacao) => (i.analitica === false ? 'Sintética' : 'Analítica'), align: 'left' as const },
         { name: 'vigencia', label: 'Vigência', field: (i: ItemClassificacao) => i.vigenciaInicio, format: (_: unknown, i: ItemClassificacao) => vigencia(i), align: 'left' as const },
       ]
-    : [{ name: 'situacao', label: 'Situação', field: (i: ItemClassificacao) => (i.ativa === false ? 'Inativa' : 'Ativa'), align: 'left' as const }]),
-  ...(podeEditar.value || podeExcluir.value
+    : [{ name: 'situacao', label: 'Situação', field: situacao, align: 'left' as const, style: 'white-space: normal' }]),
+  ...(podeEditar.value || podeExcluir.value || props.tipo === 'fonte'
     ? [{ name: 'acoes', label: 'Ações', field: 'id', align: 'right' as const, headerClasses: 'sr-only' }]
     : []),
 ]))
@@ -117,6 +134,13 @@ function confirmarExclusao(item: ItemClassificacao) {
       @salvo="(codigo) => (aviso = `Código ${codigo} ${editando ? 'alterado' : 'incluído'} com sucesso.`)"
     />
 
+    <DialogoHistoricoFonte
+      v-if="tipo === 'fonte'"
+      v-model="historicoAberto"
+      :fonte="fonteDoHistorico"
+      :pode-cancelar="podeExcluir"
+    />
+
     <p v-if="isPending" class="texto-secundario">Carregando…</p>
     <p v-else-if="error" class="texto-alerta">Não foi possível carregar: {{ error.message }}</p>
 
@@ -135,6 +159,7 @@ function confirmarExclusao(item: ItemClassificacao) {
       >
         <template #body-cell-acoes="{ row }">
           <q-td class="text-right acoes">
+            <q-btn v-if="tipo === 'fonte'" flat dense no-caps color="primary" icon="sym_r_history" label="Histórico" :aria-label="`Histórico ${row.codigo}`" @click="abrirHistorico(row)" />
             <q-btn v-if="podeEditar" flat dense no-caps color="primary" icon="sym_r_edit" label="Alterar" :aria-label="`Alterar ${row.codigo}`" @click="abrir(row)" />
             <q-btn v-if="podeExcluir" flat dense no-caps color="negative" icon="sym_r_delete" label="Excluir" :aria-label="`Excluir ${row.codigo}`" @click="confirmarExclusao(row)" />
           </q-td>

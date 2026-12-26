@@ -61,7 +61,7 @@ class ClassificacaoApiIT {
         mvc.perform(get("/api/v1/fontes-recurso")
                         .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CONSULTA"))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(greaterThanOrEqualTo(18)));
+                .andExpect(jsonPath("$.length()").value(greaterThanOrEqualTo(3)));
     }
 
     @Test
