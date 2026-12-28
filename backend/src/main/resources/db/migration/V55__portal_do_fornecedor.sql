@@ -88,6 +88,25 @@ CREATE TABLE portal.arquivo_envio (
     versao           BIGINT       NOT NULL DEFAULT 0
 );
 
+-- Que documentos cada contrato pede, por mês de referência. Contrato sem nada definido aceita qualquer tipo da lista.
+CREATE TABLE portal.documento_contrato (
+    id               BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    contrato_id      BIGINT       NOT NULL REFERENCES contratos.contrato (id),
+    documento_codigo VARCHAR(30)  NOT NULL,
+    inicio           DATE         NOT NULL CHECK (EXTRACT(DAY FROM inicio) = 1),
+    fim              DATE         CHECK (EXTRACT(DAY FROM fim) = 1),
+    criado_em        TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    criado_por       VARCHAR(100) NOT NULL,
+    alterado_em      TIMESTAMPTZ,
+    alterado_por     VARCHAR(100),
+    versao           BIGINT       NOT NULL DEFAULT 0,
+    CONSTRAINT ck_documento_contrato_periodo CHECK (fim >= inicio)
+);
+CREATE INDEX ix_documento_contrato ON portal.documento_contrato (contrato_id);
+CREATE UNIQUE INDEX ux_documento_contrato_aberto ON portal.documento_contrato (contrato_id, documento_codigo) WHERE fim IS NULL;
+COMMENT ON COLUMN portal.documento_contrato.inicio IS 'Primeiro mês de referência em que o documento é pedido (dia 1)';
+COMMENT ON COLUMN portal.documento_contrato.fim IS 'Último mês de referência em que o documento é pedido (dia 1); vazio = sem fim';
+
 INSERT INTO comum.regra_vigencia (regra, valor, inicio, motivo, criado_por) VALUES
     ('PORTAL_CONSULTA_PAGAMENTOS', 'NAO_PERMITE', DATE '2000-01-01', 'Regra inicial do GRP.', 'migracao'),
     ('PORTAL_DOCUMENTOS', 'TODAS', DATE '2000-01-01', 'Regra inicial do GRP.', 'migracao'),
@@ -254,7 +273,8 @@ SELECT 'UNIDADE_DEFENSORIA', u.codigo, u.nome, DATE '2000-01-01',
     ('BRASILIA_NUCLEO_DE_2_INSTA', 'Brasília - Núcleo de 2ª Instância')
   ) AS u (codigo, nome);
 
--- Perfis padrão. PORTAL: receber e conferir as notas. PORTAL_ACESSOS: dar e tirar o acesso dos fornecedores.
+-- Perfis padrão. PORTAL: receber e conferir as notas. PORTAL_ACESSOS: dar e tirar o acesso dos
+-- fornecedores. PORTAL_DOCUMENTOS: definir os documentos que cada contrato pede.
 INSERT INTO comum.perfil_acesso (perfil_id, area, nivel)
 SELECT p.id, n.area, n.nivel
   FROM comum.perfil p
@@ -263,5 +283,8 @@ SELECT p.id, n.area, n.nivel
                ('DIRETOR_CONTRATOS', 'PORTAL', 'COMPLETO'), ('DIRETOR_CONTRATOS', 'PORTAL_ACESSOS', 'COMPLETO'),
                ('OPERADOR', 'PORTAL', 'EDICAO'),
                ('CONSULTA', 'PORTAL', 'CONSULTA'), ('AUDITORIA', 'PORTAL', 'CONSULTA'),
-               ('AUDITORIA', 'PORTAL_ACESSOS', 'CONSULTA')) AS n (codigo, area, nivel)
+               ('AUDITORIA', 'PORTAL_ACESSOS', 'CONSULTA'),
+               ('MASTER', 'PORTAL_DOCUMENTOS', 'COMPLETO'), ('GESTOR', 'PORTAL_DOCUMENTOS', 'COMPLETO'),
+               ('DIRETOR_CONTRATOS', 'PORTAL_DOCUMENTOS', 'COMPLETO'), ('OPERADOR', 'PORTAL_DOCUMENTOS', 'CONSULTA'),
+               ('CONSULTA', 'PORTAL_DOCUMENTOS', 'CONSULTA'), ('AUDITORIA', 'PORTAL_DOCUMENTOS', 'CONSULTA')) AS n (codigo, area, nivel)
     ON n.codigo = p.codigo;

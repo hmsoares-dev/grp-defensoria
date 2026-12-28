@@ -245,6 +245,7 @@ rotas.push(
 // ---------- Módulo de Imóveis e Unidades ----------
 rotas.push(
   { path: '/portal-fornecedor', component: () => import('./features/portalFornecedor/EnviosRecebidosPage.vue') },
+  { path: '/portal-fornecedor/documentos', component: () => import('./features/portalFornecedor/DocumentosContratosPage.vue') },
   { path: '/portal-fornecedor/acessos', component: () => import('./features/portalFornecedor/AcessosPage.vue') },
   { path: '/imoveis', name: 'painel-imoveis', component: () => import('./features/imoveis/PainelImoveisPage.vue') },
   { path: '/imoveis/pesquisa', name: 'imoveis', component: () => import('./features/imoveis/ImoveisPage.vue') },

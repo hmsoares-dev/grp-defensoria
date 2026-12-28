@@ -12,12 +12,15 @@ import { criarRotas } from './rotas'
 const SESSAO = { nome: 'Rita Souza', email: 'rita@limpeza.example', fornecedor: 'Limpeza Ltda', documento: '90550101000129', pagamentosLiberados: false }
 const FORMULARIO = {
   unidades: [{ codigo: 'U1', nome: 'Unidade Santos' }],
-  documentos: [{ codigo: 'FGTS', nome: 'FGTS (CRF)' }, { codigo: 'CNDT', nome: 'Trabalhista' }, { codigo: 'OUTRO', nome: 'Outro documento' }],
   regraDocumentos: 'TODAS', exigeTexto: true, tamanhoMaximoMb: 1,
 }
 const CONTRATOS = [
   { id: 3, numero: '12/2026', unidadeGestora: 'DPG', objeto: 'Limpeza', vigente: true, meses: ['2026-12', '2026-11'] },
   { id: 4, numero: '40/2025', unidadeGestora: 'DPG', objeto: 'Vigilância', vigente: true, meses: ['2026-10'] },
+]
+const DOCUMENTOS = [
+  { codigo: 'FGTS', nome: 'FGTS (CRF)', pedido: true }, { codigo: 'CNDT', nome: 'Trabalhista', pedido: true },
+  { codigo: 'OUTRO', nome: 'Outro documento', pedido: false },
 ]
 const ENVIO: Envio = {
   id: 7, protocolo: '2026-000007', contratoId: 3, contrato: '12/2026', mesReferencia: '2026-11', documentoCodigo: null, documento: null,
@@ -45,6 +48,7 @@ describe('portal do fornecedor', () => {
     respostas = {
       'GET /sessao': () => json(SESSAO), 'GET /envios': () => json([ENVIO]),
       'GET /formulario': () => json(FORMULARIO), 'GET /contratos': () => json(CONTRATOS),
+      'GET /contratos/3/documentos?mes=2026-11': () => json(DOCUMENTOS),
     }
     vi.stubGlobal('fetch', async (url: string, o: RequestInit) => {
       const rota = `${o.method} ${url.replace('/api/v1/portal', '')}`
@@ -105,7 +109,7 @@ describe('portal do fornecedor', () => {
     expect(await screen.findByText('Notas fiscais')).toBeVisible()
     expect(screen.getByText('Demais documentos')).toBeVisible()
     expect(screen.getByText('Nota fiscal 55')).toBeVisible()
-    expect(screen.getByText('Falta enviar: FGTS (CRF); Trabalhista.')).toBeVisible()
+    expect(await screen.findAllByText('Falta enviar')).toHaveLength(2)
   })
 
   it('trocar o contrato fecha o mês e os envios', async () => {
@@ -142,16 +146,18 @@ describe('portal do fornecedor', () => {
     })
   })
 
-  it('envia os demais documentos à parte e atualiza o que falta', async () => {
+  it('clica no tipo de documento, junta o arquivo e atualiza o que falta', async () => {
     respostas['POST /documentos'] = () =>
       json({ ...ENVIO, id: 9, documentoCodigo: 'FGTS', documento: 'FGTS (CRF)', numeroNota: null, dataEmissao: null, valorTotal: null, unidade: null, situacao: 'ENVIADA', motivoDevolucao: null }, 201)
     await abrir('/enviar?contrato=3&mes=2026-11')
-    await userEvent.click(await screen.findByRole('button', { name: 'Incluir documento' }))
-    await userEvent.click(screen.getByLabelText('Tipo do documento *'))
-    await userEvent.click(await screen.findByRole('option', { name: 'FGTS (CRF)' }))
-    await userEvent.upload(screen.getByLabelText(/PDF do documento/), pdf('fgts.pdf'))
-    await userEvent.click(screen.getByRole('button', { name: 'Enviar documento' }))
-    expect(await screen.findByText('Falta enviar: Trabalhista.')).toBeVisible()
+    await userEvent.click(await screen.findByRole('button', { name: /FGTS/ }))
+    await userEvent.upload(screen.getByLabelText('PDF do documento'), pdf('grande.pdf', 1024 * 1024 + 1))
+    expect(await screen.findByText('O arquivo passa de 1 MB')).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: /FGTS/ }))
+    await userEvent.upload(screen.getByLabelText('PDF do documento'), pdf('fgts.pdf'))
+    await userEvent.click(await screen.findByRole('button', { name: 'Enviar documento' }))
+    await waitFor(() => expect(screen.getAllByText('Falta enviar')).toHaveLength(1))
+    expect(screen.getByRole('button', { name: /FGTS.*Juntar outro/ })).toBeVisible()
     const corpo = pedidos.find((p) => p.rota === 'POST /documentos')!.corpo as FormData
     expect(await dadosDe(corpo)).toEqual({ contratoId: 3, mesReferencia: '2026-11', tipo: 'FGTS' })
   })

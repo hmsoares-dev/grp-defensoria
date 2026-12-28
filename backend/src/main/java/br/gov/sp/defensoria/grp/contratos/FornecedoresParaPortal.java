@@ -27,6 +27,13 @@ public interface FornecedoresParaPortal {
     /** Contratos em que a empresa é fornecedora, também os encerrados, porque a última nota chega depois do fim. */
     List<Contrato> contratos(Long fornecedorId);
 
+    /** @param empresas nomes dos fornecedores do contrato */
+    record ContratoComEmpresas(Contrato contrato, List<String> empresas) {
+    }
+
+    /** Todos os contratos que têm fornecedor, do mais novo para o mais antigo. */
+    List<ContratoComEmpresas> contratosComEmpresas();
+
     Map<Long, String> numerosDosContratos(Collection<Long> ids);
 
     Map<Long, Fornecedor> fornecedores(Collection<Long> ids);

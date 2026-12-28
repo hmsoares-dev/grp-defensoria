@@ -102,7 +102,9 @@ Cada perfil tem um "grupo no login" para ligá-lo a um grupo do AD. As regras de
 - A API do fornecedor é só `/api/v1/portal/**`, com filtro de segurança próprio (`portal/api/SegurancaPortal.java`): a
   sessão dele não abre nenhum outro endereço, e o login de servidor não abre o portal.
 - A consulta de pagamentos nasce fechada. Para liberar: Tabelas → Regras do sistema → "Consulta de pagamentos pelo
-  fornecedor". Lá também ficam os documentos pedidos em cada mês, o tamanho dos arquivos, o PDF com texto e as regras de senha.
+  fornecedor". Lá também ficam o aviso dos documentos que faltam, o tamanho dos arquivos, o PDF com texto e as regras de senha.
+- Cada contrato pede os próprios documentos: os tipos são criados em Tabelas → Tipos de documento do portal e escolhidos em
+  Portal do fornecedor → Documentos por contrato, com mês de início e de fim. Contrato sem definição aceita todos os tipos.
 - Para publicar na internet: exponha somente `/portal/`, `/assets/` e `/api/v1/portal/**`, com HTTPS (o cookie exige) e
   limite de tentativas por endereço IP no servidor de entrada. **Nunca** exponha o perfil `local`, que não pede login.
 

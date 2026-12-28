@@ -129,6 +129,7 @@ final class Descricoes {
             // Portal do fornecedor
             Map.entry("AcessoFornecedor", "Acesso de fornecedor ao portal"),
             Map.entry("ArquivoEnvio", "Arquivo enviado pelo fornecedor"),
+            Map.entry("DocumentoContrato", "Documento pedido ao fornecedor no contrato"),
             Map.entry("Envio", "Documento enviado pelo fornecedor"),
             // Tabelas
             Map.entry("AssinanteAr", "AR: assinatura"),

@@ -3,6 +3,7 @@ package br.gov.sp.defensoria.grp.portal.api;
 import br.gov.sp.defensoria.grp.comum.api.ArquivoGuardado;
 import br.gov.sp.defensoria.grp.contratos.FornecedoresParaPortal.Pagamento;
 import br.gov.sp.defensoria.grp.portal.aplicacao.Credenciais;
+import br.gov.sp.defensoria.grp.portal.aplicacao.DocumentosContratoService.DocumentoDoMes;
 import br.gov.sp.defensoria.grp.portal.aplicacao.EnviosService;
 import br.gov.sp.defensoria.grp.portal.aplicacao.EnviosService.ContratoDto;
 import br.gov.sp.defensoria.grp.portal.aplicacao.EnviosService.DadosNota;
@@ -36,6 +37,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -134,6 +136,11 @@ class PortalController {
     @GetMapping("/contratos")
     List<ContratoDto> contratos(@AuthenticationPrincipal FornecedorLogado f) {
         return envios.contratos(f);
+    }
+
+    @GetMapping("/contratos/{id}/documentos")
+    List<DocumentoDoMes> documentos(@AuthenticationPrincipal FornecedorLogado f, @PathVariable Long id, @RequestParam YearMonth mes) {
+        return envios.documentos(f, new Destino(id, mes));
     }
 
     @PostMapping(path = "/notas", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

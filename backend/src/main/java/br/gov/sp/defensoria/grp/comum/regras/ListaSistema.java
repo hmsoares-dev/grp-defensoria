@@ -10,8 +10,8 @@ public enum ListaSistema {
 
     UNIDADE_DEFENSORIA(Area.PORTAL, "Unidades da Defensoria",
             "Unidades que o fornecedor escolhe ao enviar a nota fiscal pelo portal.", false),
-    DOCUMENTO_PORTAL(Area.PORTAL, "Documentos do portal do fornecedor",
-            "Certidões e outros documentos que o fornecedor envia em cada contrato e mês, à parte da nota fiscal.", false),
+    DOCUMENTO_PORTAL(Area.PORTAL, "Tipos de documento do portal",
+            "Documentos que o fornecedor junta pelo portal, à parte da nota fiscal. Quais deles cada contrato pede se define em Portal do fornecedor, Documentos por contrato.", false),
     DOCUMENTO_PAGAMENTO(Area.CONTRATOS, "Tipos de documento de pagamento",
             "Usados no ateste da fatura e no pagamento, em contratos e em despesas sem contrato.", false),
     AUDESP_CATEGORIA(Area.OBRAS, "TCE-SP: categoria do processo", "Categoria da obra no arquivo do Ajuste.", true),

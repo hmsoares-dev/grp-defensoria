@@ -35,6 +35,7 @@ const TODAS_AREAS = [
   'orcamento.importacao',
   'obras.reabertura-medicao',
   'portal.acessos',
+  'portal.documentos',
   'tabelas',
   'perfis',
   'auditoria',

@@ -11,6 +11,7 @@ import br.gov.sp.defensoria.grp.contratos.FornecedoresParaPortal;
 import br.gov.sp.defensoria.grp.contratos.FornecedoresParaPortal.Contrato;
 import br.gov.sp.defensoria.grp.contratos.FornecedoresParaPortal.Fornecedor;
 import br.gov.sp.defensoria.grp.contratos.FornecedoresParaPortal.Pagamento;
+import br.gov.sp.defensoria.grp.portal.aplicacao.DocumentosContratoService.DocumentoDoMes;
 import br.gov.sp.defensoria.grp.portal.dominio.AcessoFornecedor;
 import br.gov.sp.defensoria.grp.portal.dominio.ArquivoEnvio;
 import br.gov.sp.defensoria.grp.portal.dominio.Envio;
@@ -39,9 +40,12 @@ public class EnviosService {
     private final FornecedoresParaPortal fornecedores;
     private final RegrasDoSistema regras;
     private final ListasDoSistema listas;
+    private final DocumentosContratoService documentos;
 
     EnviosService(EnvioRepository envios, ArquivoEnvioRepository arquivos, AcessoFornecedorRepository acessos,
-            FornecedoresParaPortal fornecedores, RegrasDoSistema regras, ListasDoSistema listas) {
+            FornecedoresParaPortal fornecedores, RegrasDoSistema regras, ListasDoSistema listas,
+            DocumentosContratoService documentos) {
+        this.documentos = documentos;
         this.envios = envios;
         this.arquivos = arquivos;
         this.acessos = acessos;
@@ -57,7 +61,7 @@ public class EnviosService {
     }
 
     /** O que a tela de envio precisa saber: as listas e as regras de hoje. */
-    public record Formulario(List<Opcao> unidades, List<Opcao> documentos, String regraDocumentos, boolean exigeTexto,
+    public record Formulario(List<Opcao> unidades, String regraDocumentos, boolean exigeTexto,
                              int tamanhoMaximoMb) {
     }
 
@@ -96,7 +100,7 @@ public class EnviosService {
     public Formulario formulario() {
         LocalDate hoje = LocalDate.now();
         return new Formulario(Opcao.de(listas.emUso(ListaSistema.UNIDADE_DEFENSORIA, hoje)),
-                Opcao.de(listas.emUso(ListaSistema.DOCUMENTO_PORTAL, hoje)), regras.valor(RegraSistema.PORTAL_DOCUMENTOS, hoje),
+                regras.valor(RegraSistema.PORTAL_DOCUMENTOS, hoje),
                 exigeTexto(hoje), regras.inteiro(RegraSistema.ARQUIVO_PORTAL, hoje));
     }
 
@@ -141,11 +145,17 @@ public class EnviosService {
 
     public EnvioDto enviarDocumento(FornecedorLogado quem, Destino destino, String tipo, Pdf pdf) {
         Envio.Origem origem = origem(quem, destino);
-        String nome = listas.emUso(ListaSistema.DOCUMENTO_PORTAL, LocalDate.now()).get(tipo);
-        if (nome == null) {
-            throw new RegraNegocioException("Escolha o tipo do documento na lista.");
-        }
+        String nome = documentos.doMes(destino.contratoId(), destino.mesReferencia()).stream().filter(d -> d.codigo().equals(tipo))
+                .findFirst().map(DocumentoDoMes::nome)
+                .orElseThrow(() -> new RegraNegocioException("Escolha um tipo de documento pedido neste contrato e mês."));
         return gravar(Envio.documento(origem, tipo, nome), nome, pdf);
+    }
+
+    /** Os tipos que o fornecedor pode juntar no contrato e mês escolhidos. */
+    @Transactional(readOnly = true)
+    public List<DocumentoDoMes> documentos(FornecedorLogado quem, Destino destino) {
+        origem(quem, destino);
+        return documentos.doMes(destino.contratoId(), destino.mesReferencia());
     }
 
     /** O contrato precisa ser da própria empresa: um número de outra responde como se não existisse. */

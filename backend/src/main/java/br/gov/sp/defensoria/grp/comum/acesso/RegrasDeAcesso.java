@@ -20,6 +20,7 @@ import static br.gov.sp.defensoria.grp.comum.acesso.Area.ORCAMENTO_PUBLICACAO;
 import static br.gov.sp.defensoria.grp.comum.acesso.Area.PERFIS;
 import static br.gov.sp.defensoria.grp.comum.acesso.Area.PORTAL;
 import static br.gov.sp.defensoria.grp.comum.acesso.Area.PORTAL_ACESSOS;
+import static br.gov.sp.defensoria.grp.comum.acesso.Area.PORTAL_DOCUMENTOS;
 import static br.gov.sp.defensoria.grp.comum.acesso.Area.RECEITA;
 import static br.gov.sp.defensoria.grp.comum.acesso.Area.RECEITA_EXCLUSAO;
 import static br.gov.sp.defensoria.grp.comum.acesso.Area.RECEITA_FECHAMENTO;
@@ -202,6 +203,7 @@ public class RegrasDeAcesso implements AuthorizationManager<RequestAuthorization
             // Portal do fornecedor, lado da Defensoria. O que o fornecedor usa (/api/v1/portal/**) tem login e filtro
             // próprios, em portal/api/SegurancaPortal, e nunca chega aqui.
             regra(QUALQUER, modulo(PORTAL), "/api/v1/envios-fornecedores/**"),
+            regra(QUALQUER, modulo(PORTAL_DOCUMENTOS), "/api/v1/documentos-contratos/**"),
             regra(QUALQUER, modulo(PORTAL_ACESSOS), "/api/v1/acessos-fornecedores/**"));
 
     private final ServicoAcesso servico;

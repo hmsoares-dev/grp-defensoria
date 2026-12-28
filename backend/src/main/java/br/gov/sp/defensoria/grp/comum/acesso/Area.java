@@ -50,6 +50,8 @@ public enum Area {
             "Notas fiscais e documentos enviados pelos fornecedores: receber, conferir e devolver."),
     PORTAL_ACESSOS("portal.acessos", "Dar acesso aos fornecedores", PORTAL,
             "Autorizar pessoas a usar o portal em nome de um fornecedor, gerar convite e retirar o acesso."),
+    PORTAL_DOCUMENTOS("portal.documentos", "Definir os documentos de cada contrato", PORTAL,
+            "Escolher os tipos de documento que o fornecedor deve juntar em cada contrato, a partir de que mês e até quando."),
     TABELAS("tabelas", "Tabelas", null,
             "Unidades Gestoras, naturezas, fontes, classificações e demais tabelas do sistema."),
     PERFIS("perfis", "Perfis de acesso", null, "Criar perfis e dar acesso aos usuários."),

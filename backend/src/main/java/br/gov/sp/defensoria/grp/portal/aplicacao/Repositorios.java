@@ -2,6 +2,7 @@ package br.gov.sp.defensoria.grp.portal.aplicacao;
 
 import br.gov.sp.defensoria.grp.portal.dominio.AcessoFornecedor;
 import br.gov.sp.defensoria.grp.portal.dominio.ArquivoEnvio;
+import br.gov.sp.defensoria.grp.portal.dominio.DocumentoContrato;
 import br.gov.sp.defensoria.grp.portal.dominio.Envio;
 import java.time.LocalDate;
 import java.util.Collection;
@@ -27,6 +28,11 @@ interface EnvioRepository extends JpaRepository<Envio, Long> {
                AND ltrim(upper(numero_nota), '0') = ltrim(upper(:numero), '0') AND data_emissao = :emissao)
             """)
     boolean jaEnviada(Long fornecedor, String numero, LocalDate emissao);
+}
+
+interface DocumentoContratoRepository extends JpaRepository<DocumentoContrato, Long> {
+
+    List<DocumentoContrato> findAllByContratoId(Long contratoId);
 }
 
 interface ArquivoEnvioRepository extends JpaRepository<ArquivoEnvio, Long> {

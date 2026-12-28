@@ -36,10 +36,19 @@ class FornecedoresParaPortalService implements FornecedoresParaPortal {
 
     @Override
     public List<Contrato> contratos(Long fornecedorId) {
-        return contratos.doFornecedor(fornecedorId).stream()
-                .map(c -> new Contrato(c.getId(), numero(c), c.getUnidadeGestora().getSigla(), c.getObjeto(), c.getSituacao().vigente(),
-                        c.getDataInicioVigencia(), c.getDataFinalAtual()))
+        return contratos.doFornecedor(fornecedorId).stream().map(FornecedoresParaPortalService::contrato).toList();
+    }
+
+    @Override
+    public List<ContratoComEmpresas> contratosComEmpresas() {
+        return contratos.comFornecedores().stream()
+                .map(c -> new ContratoComEmpresas(contrato(c), c.getFornecedores().stream().map(f -> f.getNome()).sorted().toList()))
                 .toList();
+    }
+
+    private static Contrato contrato(br.gov.sp.defensoria.grp.contratos.dominio.Contrato c) {
+        return new Contrato(c.getId(), numero(c), c.getUnidadeGestora().getSigla(), c.getObjeto(), c.getSituacao().vigente(),
+                c.getDataInicioVigencia(), c.getDataFinalAtual());
     }
 
     @Override

@@ -1,8 +1,10 @@
 import userEvent from '@testing-library/user-event'
 import { screen, waitFor } from '@testing-library/vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { hojeIso } from '../receita/formato'
 import { renderizar, usuarioTeste } from '../../test/renderizar'
 import AcessosPage from './AcessosPage.vue'
+import DocumentosContratosPage from './DocumentosContratosPage.vue'
 import EnviosRecebidosPage from './EnviosRecebidosPage.vue'
 import type { EnvioRecebido } from './portalFornecedor'
 
@@ -26,6 +28,11 @@ const ACESSO = {
   situacao: 'CONVIDADO', conviteExpiraEm: '2027-01-04T12:00:00Z', ultimoAcessoEm: null,
 }
 
+const CONTRATO = {
+  id: 3, numero: '12/2026', unidadeGestora: 'DPG', objeto: 'Limpeza', vigente: true, inicio: '2026-03', fim: '2099-02', fornecedores: ['Limpeza Ltda'],
+  documentos: [{ id: 5, codigo: 'FGTS', nome: 'FGTS (CRF)', inicio: '2026-03', fim: null, incluidoPor: 'admin', incluidoEm: '2026-12-01T12:00:00Z' }],
+}
+
 function simular(perfil: string) {
   const envios: { url: string; corpo: unknown }[] = []
   vi.stubGlobal('fetch', async (url: string, o: RequestInit = {}) => {
@@ -36,6 +43,8 @@ function simular(perfil: string) {
     }
     if (url.endsWith('/usuario-atual')) return resposta(usuarioTeste(perfil))
     if (url.includes('/envios-fornecedores')) return resposta([NOTA, FGTS])
+    if (url.endsWith('/documentos-contratos/tipos')) return resposta([{ codigo: 'FGTS', nome: 'FGTS (CRF)' }, { codigo: 'FOLHA', nome: 'Folha de ponto' }])
+    if (url.endsWith('/documentos-contratos')) return resposta([CONTRATO])
     if (url.includes('/acessos-fornecedores')) return resposta([ACESSO])
     return resposta([])
   })
@@ -65,6 +74,29 @@ describe('portal do fornecedor, lado da Defensoria', () => {
     expect(await screen.findByRole('button', { name: 'Fechar' })).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Devolver' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Marcar como conferido' })).toBeNull()
+  })
+
+  it('define os documentos do contrato: oferece só o que ele ainda não pede', async () => {
+    const envios = simular('ADMINISTRADOR')
+    await renderizar(DocumentosContratosPage)
+    await userEvent.click(await screen.findByRole('button', { name: 'Definir documentos do contrato 12/2026' }))
+    expect(screen.queryByRole('checkbox', { name: 'FGTS (CRF)' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Incluir no contrato' }))
+    expect(await screen.findByText(/Marque ao menos um/)).toBeVisible()
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Folha de ponto' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Incluir no contrato' }))
+    await waitFor(() => expect(envios).toEqual([
+      { url: '/api/v1/documentos-contratos', corpo: { contratoId: 3, tipos: ['FOLHA'], inicio: hojeIso().slice(0, 7) } },
+    ]))
+  })
+
+  it('quem só consulta vê os documentos do contrato, sem mudar', async () => {
+    simular('CONSULTA')
+    await renderizar(DocumentosContratosPage)
+    await userEvent.click(await screen.findByRole('button', { name: 'Ver documentos do contrato 12/2026' }))
+    expect(await screen.findByText(/desde Março\/2026/)).toBeVisible()
+    expect(screen.queryByRole('button', { name: /Deixar de pedir/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Incluir no contrato' })).toBeNull()
   })
 
   it('novo convite mostra o link uma vez', async () => {

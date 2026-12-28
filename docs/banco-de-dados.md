@@ -87,6 +87,7 @@ As migrações ficam em `backend/src/main/resources/db/migration` e rodam sozinh
     só como resumo (hash), e são gravados por JDBC. Não mapear em entidade JPA: o que é JPA vai para a trilha de
     auditoria. A nota enviada não muda; se houver erro, é devolvida com motivo e o fornecedor envia outra. O código e o
     nome da Unidade e do documento são copiados das listas no envio, para o registro não mudar se a lista mudar.
+    `portal.documento_contrato` guarda os documentos que cada contrato pede; início e fim são meses de referência (dia 1).
 
 ## Números que não existem
 

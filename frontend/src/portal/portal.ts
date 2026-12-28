@@ -11,10 +11,13 @@ export interface Sessao {
 export interface Opcao { codigo: string; nome: string }
 export interface Formulario {
   unidades: Opcao[]
-  documentos: Opcao[]
   regraDocumentos: 'AO_MENOS_UMA' | 'TODAS' | 'OPCIONAL'
   exigeTexto: boolean
   tamanhoMaximoMb: number
+}
+/** Pedido: o contrato cobra este documento no mês. Os outros podem ser juntados, sem cobrança. */
+export interface TipoDocumento extends Opcao {
+  pedido: boolean
 }
 export interface Contrato {
   id: number

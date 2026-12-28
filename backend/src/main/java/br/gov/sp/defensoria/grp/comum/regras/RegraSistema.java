@@ -93,9 +93,9 @@ public enum RegraSistema {
     PORTAL_CONSULTA_PAGAMENTOS(Area.PORTAL, "Consulta de pagamentos pelo fornecedor",
             "Libera, para todos os fornecedores com acesso ao portal, a tela em que cada um vê os próprios pagamentos.",
             Opcoes.CONSULTA_PAGAMENTOS),
-    PORTAL_DOCUMENTOS(Area.PORTAL, "Documentos pedidos em cada mês",
+    PORTAL_DOCUMENTOS(Area.PORTAL, "Aviso dos documentos que faltam",
             "O portal avisa o fornecedor do que falta em cada contrato e mês. O aviso não impede enviar a nota fiscal. "
-                    + "A lista fica em Documentos do portal.", Opcoes.DOCUMENTOS_PORTAL),
+                    + "O que cada contrato pede se define em Portal do fornecedor, Documentos por contrato.", Opcoes.DOCUMENTOS_PORTAL),
     PORTAL_PDF_COM_TEXTO(Area.PORTAL, "PDF com texto (editável)",
             "Se o portal aceita documento digitalizado, em que o PDF é só uma imagem.", Opcoes.PDF_COM_TEXTO),
     ARQUIVO_PORTAL(Area.PORTAL, "Tamanho máximo dos arquivos",
@@ -411,9 +411,9 @@ public enum RegraSistema {
                 new Opcao(RegraSistema.NAO_PERMITE, "Não liberada", "O portal não mostra a tela nem entrega os dados."),
                 new Opcao(RegraSistema.PERMITE, "Liberada", "Cada fornecedor vê os pagamentos feitos a ele."));
         static final List<Opcao> DOCUMENTOS_PORTAL = List.of(
-                new Opcao(RegraSistema.TODAS, "Todos da lista", "Avisa cada documento em uso na lista que falta, menos “Outro documento”."),
+                new Opcao(RegraSistema.TODAS, "Todos os pedidos", "Avisa cada documento pedido no contrato que ainda falta."),
                 new Opcao(RegraSistema.AO_MENOS_UMA, "Ao menos um", "Avisa só se nenhum documento foi enviado."),
-                new Opcao(RegraSistema.OPCIONAL, "Opcionais", "Não avisa."));
+                new Opcao(RegraSistema.OPCIONAL, "Sem aviso", "Não avisa."));
         static final List<Opcao> PDF_COM_TEXTO = List.of(
                 new Opcao(RegraSistema.EXIGE, "Só aceita PDF com texto", "Recusa o PDF digitalizado, que é só uma imagem."),
                 new Opcao(RegraSistema.NAO_EXIGE, "Aceita qualquer PDF", "Aceita também o documento digitalizado."));

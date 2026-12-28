@@ -33,6 +33,17 @@ export const SITUACOES: Record<SituacaoEnvio, { rotulo: string; cor: string; ico
 
 export const tituloDoEnvio = (e: Envio) => e.documento ?? `Nota fiscal ${e.numeroNota}`
 
+/** Meses de "de" até "ate", no formato "2026-11", com os dois incluídos. */
+export function mesesEntre(de: string, ate: string): string[] {
+  const meses: string[] = []
+  for (let m = de; m <= ate; m = mesSeguinte(m)) meses.push(m)
+  return meses
+}
+export function mesSeguinte(m: string): string {
+  const [ano = 0, mes = 0] = m.split('-').map(Number)
+  return mes === 12 ? `${ano + 1}-01` : `${ano}-${String(mes + 1).padStart(2, '0')}`
+}
+
 const instante = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' })
 export const formatarInstante = (iso: string) => instante.format(new Date(iso))
 

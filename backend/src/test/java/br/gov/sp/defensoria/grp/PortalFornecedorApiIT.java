@@ -1,6 +1,7 @@
 package br.gov.sp.defensoria.grp;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
@@ -243,7 +244,7 @@ class PortalFornecedorApiIT {
         Cookie b = ativar(convidar(concorrente, "b@concorrente.example").convite());
         String unidade = unidade(a);
         mvc.perform(get(PORTAL + "/formulario").cookie(a)).andExpect(jsonPath("$.unidades", hasSize(139)))
-                .andExpect(jsonPath("$.documentos", hasSize(6))).andExpect(jsonPath("$.regraDocumentos").value("TODAS"));
+                .andExpect(jsonPath("$.regraDocumentos").value("TODAS"));
 
         // só os contratos da própria empresa, com os meses da vigência (15/01 a novembro de 2026)
         mvc.perform(get(PORTAL + "/contratos").cookie(a)).andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(1)))
@@ -256,7 +257,7 @@ class PortalFornecedorApiIT {
         recusa(nota(a, c, "2025-12", "1", unidade, pdf()), "fora da vigência");
         recusa(documento(a, c, "2027-06", "FGTS", pdf()), "fora da vigência");
         recusa(nota(a, c, "2026-08", "1", "NAO_EXISTE", pdf()), "Escolha a Unidade na lista.");
-        recusa(documento(a, c, "2026-08", "NAO_EXISTE", pdf()), "tipo do documento");
+        recusa(documento(a, c, "2026-08", "NAO_EXISTE", pdf()), "tipo de documento");
         recusa(nota(a, c, "2026-08", "1", unidade, pdf(null, null)), "imagem digitalizada");
         recusa(nota(a, c, "2026-08", "1", unidade, pdf("Texto", "segredo")), "sem senha");
         recusa(nota(a, c, "2026-08", "1", unidade, "isto não é um pdf".getBytes()), "");
@@ -304,6 +305,58 @@ class PortalFornecedorApiIT {
         int nova = ler(nota(a, c, "2026-08", "123", unidade, pdf()).andExpect(status().isCreated()), "$.id");
         assertThat(jdbc.queryForObject("SELECT criado_por FROM portal.envio WHERE id = ?", String.class, nova))
                 .isEqualTo("portal:a@vigilancia.example");
+    }
+
+    @Test
+    void cadaContratoPedeOsPropriosDocumentos() throws Exception {
+        String url = "/api/v1/documentos-contratos";
+        int empresa = fornecedor("90550106000151", "Copeiragem Portal Ltda");
+        int c = contrato(empresa, 9553);
+        int outro = contrato(empresa, 9554);
+        Cookie a = ativar(convidar(empresa, "a@copeiragem.example").convite());
+        String pedir = "{\"contratoId\":%d,\"tipos\":%s,\"inicio\":\"%s\"}";
+        String doMes = PORTAL + "/contratos/" + c + "/documentos";
+
+        // sem definição, aceita qualquer tipo da lista e não cobra nenhum
+        mvc.perform(get(doMes).param("mes", "2026-08").cookie(a)).andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(6)))
+                .andExpect(jsonPath("$[?(@.pedido == true)]", hasSize(0)));
+        equipe(post(url), "OPERADOR", pedir.formatted(c, "[\"FGTS\"]", "2026-08")).andExpect(status().isForbidden());
+        equipe(post(url), "GESTOR", pedir.formatted(c, "[]", "2026-08")).andExpect(status().isBadRequest());
+        recusa(equipe(post(url), "GESTOR", pedir.formatted(c, "[\"OUTRO\"]", "2026-08")), "na lista");
+        recusa(equipe(post(url), "GESTOR", pedir.formatted(c, "[\"FGTS\"]", "2025-08")), "dentro da vigência");
+        int id = ler(equipe(post(url), "GESTOR", pedir.formatted(c, "[\"FGTS\"]", "2026-08")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.fornecedores[0]").value("Copeiragem Portal Ltda")), "$.documentos[0].id");
+        recusa(equipe(post(url), "GESTOR", pedir.formatted(c, "[\"FGTS\"]", "2026-09")), "já pede");
+
+        // vale a partir do mês escolhido, só naquele contrato, e a API recusa o que não foi pedido
+        mvc.perform(get(doMes).param("mes", "2026-08").cookie(a)).andExpect(jsonPath("$[*].codigo", contains("FGTS", "OUTRO")))
+                .andExpect(jsonPath("$[0].pedido").value(true)).andExpect(jsonPath("$[1].pedido").value(false));
+        mvc.perform(get(doMes).param("mes", "2026-07").cookie(a)).andExpect(jsonPath("$", hasSize(6)));
+        mvc.perform(get(PORTAL + "/contratos/" + outro + "/documentos").param("mes", "2026-08").cookie(a)).andExpect(jsonPath("$", hasSize(6)));
+        recusa(documento(a, c, "2026-08", "MUNICIPAL", pdf()), "pedido neste contrato");
+        documento(a, c, "2026-08", "FGTS", pdf()).andExpect(status().isCreated());
+        documento(a, c, "2026-08", "OUTRO", pdf()).andExpect(status().isCreated());
+
+        // tipo novo criado pelo Administrador em Tabelas entra só no contrato que o pedir
+        equipe(post("/api/v1/listas-sistema/DOCUMENTO_PORTAL/itens"), "ADMINISTRADOR",
+                "{\"descricao\":\"Folha de ponto\",\"inicio\":\"%s\",\"motivo\":\"Pedido do contrato\"}".formatted(java.time.LocalDate.now()))
+                .andExpect(status().is2xxSuccessful());
+        try {
+            mvc.perform(get(doMes).param("mes", "2026-08").cookie(a)).andExpect(jsonPath("$", hasSize(2)));
+            mvc.perform(get(url + "/tipos").with(perfil("GESTOR"))).andExpect(jsonPath("$[*].codigo", hasItem("FOLHA_DE_PONTO")))
+                    .andExpect(jsonPath("$[*].codigo", not(hasItem("OUTRO"))));
+            equipe(post(url), "GESTOR", pedir.formatted(c, "[\"FOLHA_DE_PONTO\"]", "2026-08")).andExpect(status().isOk());
+            mvc.perform(get(doMes).param("mes", "2026-08").cookie(a)).andExpect(jsonPath("$[*].nome", hasItem("Folha de ponto")));
+        } finally {
+            jdbc.update("DELETE FROM comum.item_lista WHERE codigo = 'FOLHA_DE_PONTO'");
+        }
+
+        // o fim guarda o histórico; o passado não muda
+        recusa(equipe(put(url + "/" + id + "/fim"), "GESTOR", "{\"aPartirDe\":\"2026-09\"}"), "já foi pedido");
+        String proximo = java.time.YearMonth.now().plusMonths(1).toString();
+        equipe(put(url + "/" + id + "/fim"), "GESTOR", "{\"aPartirDe\":\"" + proximo + "\"}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.documentos[?(@.id == " + id + ")].fim").value(java.time.YearMonth.now().toString()));
+        recusa(equipe(put(url + "/" + id + "/fim"), "GESTOR", "{\"aPartirDe\":\"" + proximo + "\"}"), "já tem fim");
     }
 
     @Test

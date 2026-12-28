@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import SelectPesquisavel from '../componentes/SelectPesquisavel.vue'
 import CartaoEnvio from './CartaoEnvio.vue'
-import FormularioDocumento from './FormularioDocumento.vue'
+import DocumentosDoMes from './DocumentosDoMes.vue'
 import FormularioNota from './FormularioNota.vue'
 import { chamar, type Contrato, type Envio, type Formulario, formatarMes, mensagemDe } from './portal'
 
@@ -47,13 +47,6 @@ const opcoesMes = computed(() => (contrato.value?.meses ?? []).map((m) => ({ val
 const daqui = computed(() => envios.value.filter((e) => e.contratoId === contrato.value?.id && e.mesReferencia === mes.value))
 const notas = computed(() => daqui.value.filter((e) => !e.documento))
 const documentos = computed(() => daqui.value.filter((e) => e.documento))
-/** Só avisa: não impede enviar a nota. */
-const falta = computed(() => {
-  const enviados = new Set(documentos.value.filter((e) => e.situacao !== 'DEVOLVIDA').map((e) => e.documentoCodigo))
-  if (opcoes.value?.regraDocumentos === 'AO_MENOS_UMA') return enviados.size ? [] : ['ao menos um documento']
-  if (opcoes.value?.regraDocumentos !== 'TODAS') return []
-  return opcoes.value.documentos.filter((d) => d.codigo !== 'OUTRO' && !enviados.has(d.codigo)).map((d) => d.nome)
-})
 const incluir = (e: Envio) => (envios.value = [e, ...envios.value])
 </script>
 
@@ -85,9 +78,7 @@ const incluir = (e: Envio) => (envios.value = [e, ...envios.value])
 
         <div class="passo">
           <h2 class="passo__titulo"><span class="passo__numero">4</span>Demais documentos</h2>
-          <p v-if="falta.length" class="aviso"><q-icon name="sym_r_info" /><span>Falta enviar: {{ falta.join('; ') }}.</span></p>
-          <ul v-if="documentos.length" class="lista"><CartaoEnvio v-for="e in documentos" :key="e.id" :envio="e" /></ul>
-          <FormularioDocumento :key="`${contrato.id}-${mes}`" :contrato-id="contrato.id" :mes="mes" :opcoes="opcoes" @enviado="incluir" />
+          <DocumentosDoMes :key="`${contrato.id}-${mes}`" :contrato-id="contrato.id" :mes="mes" :opcoes="opcoes" :enviados="documentos" @enviado="incluir" />
         </div>
       </template>
     </template>

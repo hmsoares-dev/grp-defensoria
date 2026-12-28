@@ -50,6 +50,51 @@ export function useAnalisarEnvio() {
   })
 }
 
+/** Período em que o contrato pede o documento, em meses de referência ("2026-11"). Sem fim, vale daqui em diante. */
+export interface DocumentoPedido {
+  id: number
+  codigo: string
+  nome: string
+  inicio: string
+  fim: string | null
+  incluidoPor: string
+  incluidoEm: string
+}
+export interface ContratoDocumentos {
+  id: number
+  numero: string
+  unidadeGestora: string
+  objeto: string
+  vigente: boolean
+  inicio: string
+  fim: string
+  fornecedores: string[]
+  documentos: DocumentoPedido[]
+}
+
+export function useDocumentosContratos() {
+  return useQuery({ queryKey: ['documentos-contratos'], queryFn: () => getJson<ContratoDocumentos[]>('/documentos-contratos') })
+}
+
+export function useTiposDocumento() {
+  return useQuery({ queryKey: ['documentos-contratos', 'tipos'], queryFn: () => getJson<{ codigo: string; nome: string }[]>('/documentos-contratos/tipos') })
+}
+
+export function useMudarDocumentosContrato() {
+  const cache = useQueryClient()
+  const onSettled = () => cache.invalidateQueries({ queryKey: ['documentos-contratos'] })
+  return {
+    incluir: useMutation({
+      mutationFn: (dados: { contratoId: number; tipos: string[]; inicio: string }) => postJson<ContratoDocumentos>('/documentos-contratos', dados),
+      onSettled,
+    }),
+    encerrar: useMutation({
+      mutationFn: ({ id, aPartirDe }: { id: number; aPartirDe: string }) => putJson<ContratoDocumentos>(`/documentos-contratos/${id}/fim`, { aPartirDe }, null),
+      onSettled,
+    }),
+  }
+}
+
 export function useAcessosFornecedores() {
   return useQuery({ queryKey: ['acessos-fornecedores'], queryFn: () => getJson<AcessoFornecedor[]>('/acessos-fornecedores') })
 }

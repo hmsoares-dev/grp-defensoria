@@ -288,6 +288,7 @@ export const MODULOS: Record<ChaveModulo, Modulo> = {
         titulo: 'Portal do fornecedor',
         itens: [
           { id: 'portal.envios', para: '/portal-fornecedor', rotulo: 'Documentos recebidos', icone: 'sym_r_inbox' },
+          { id: 'portal.documentos', para: '/portal-fornecedor/documentos', rotulo: 'Documentos por contrato', icone: 'sym_r_checklist' },
           { id: 'portal.acessos', para: '/portal-fornecedor/acessos', rotulo: 'Acesso dos fornecedores', icone: 'sym_r_key' },
         ],
       },
@@ -376,7 +377,7 @@ export const MODULOS: Record<ChaveModulo, Modulo> = {
         titulo: 'Portal do fornecedor',
         itens: [
           { id: 'tabelas.unidades-defensoria', para: '/tabelas/unidades-defensoria', rotulo: 'Unidades da Defensoria', icone: 'sym_r_location_city' },
-          { id: 'tabelas.documentos-portal', para: '/tabelas/documentos-portal', rotulo: 'Documentos do portal', icone: 'sym_r_verified' },
+          { id: 'tabelas.documentos-portal', para: '/tabelas/documentos-portal', rotulo: 'Tipos de documento do portal', icone: 'sym_r_verified' },
         ],
       },
       {
