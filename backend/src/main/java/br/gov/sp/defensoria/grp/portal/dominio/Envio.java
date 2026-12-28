@@ -2,16 +2,24 @@ package br.gov.sp.defensoria.grp.portal.dominio;
 
 import br.gov.sp.defensoria.grp.comum.EntidadeAuditavel;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.MapKeyColumn;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneId;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import org.hibernate.annotations.BatchSize;
 
 /**
  * Uma nota fiscal ou um dos demais documentos, sempre de um contrato e de um mês. Não muda depois de enviado: se houver
@@ -56,11 +64,13 @@ public class Envio extends EntidadeAuditavel {
     @Column(name = "mes_referencia", nullable = false, updatable = false)
     private LocalDate mesReferencia;
 
-    @Column(name = "unidade_codigo", updatable = false, length = 30)
-    private String unidadeCodigo;
-
-    @Column(name = "unidade_nome", updatable = false, length = 300)
-    private String unidadeNome;
+    /** Unidades a que a nota se refere, código e nome do dia do envio; vazio nos demais documentos. */
+    @ElementCollection
+    @BatchSize(size = 200)
+    @CollectionTable(schema = "portal", name = "envio_unidade", joinColumns = @JoinColumn(name = "envio_id"))
+    @MapKeyColumn(name = "codigo", length = 30)
+    @Column(name = "nome", nullable = false, length = 300)
+    private Map<String, String> unidades = new HashMap<>();
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 10)
@@ -79,7 +89,7 @@ public class Envio extends EntidadeAuditavel {
     public record Origem(Long fornecedorId, Long acessoId, Long contratoId, YearMonth mesReferencia) {
     }
 
-    public record Nota(String numero, LocalDate dataEmissao, BigDecimal valorTotal, String unidadeCodigo, String unidadeNome) {
+    public record Nota(String numero, LocalDate dataEmissao, BigDecimal valorTotal, Map<String, String> unidades) {
     }
 
     protected Envio() {
@@ -100,8 +110,7 @@ public class Envio extends EntidadeAuditavel {
         e.numeroNota = n.numero().strip();
         e.dataEmissao = n.dataEmissao();
         e.valorTotal = n.valorTotal();
-        e.unidadeCodigo = n.unidadeCodigo();
-        e.unidadeNome = n.unidadeNome();
+        e.unidades.putAll(n.unidades());
         return e;
     }
 
@@ -144,8 +153,7 @@ public class Envio extends EntidadeAuditavel {
     public LocalDate getDataEmissao() { return dataEmissao; }
     public BigDecimal getValorTotal() { return valorTotal; }
     public LocalDate getMesReferencia() { return mesReferencia; }
-    public String getUnidadeCodigo() { return unidadeCodigo; }
-    public String getUnidadeNome() { return unidadeNome; }
+    public List<String> getUnidades() { return unidades.values().stream().sorted().toList(); }
     public Situacao getSituacao() { return situacao; }
     public Instant getAnalisadoEm() { return analisadoEm; }
     public String getAnalisadoPor() { return analisadoPor; }

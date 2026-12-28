@@ -11,7 +11,7 @@ import { criarRotas } from './rotas'
 
 const SESSAO = { nome: 'Rita Souza', email: 'rita@limpeza.example', fornecedor: 'Limpeza Ltda', documento: '90550101000129', pagamentosLiberados: false }
 const FORMULARIO = {
-  unidades: [{ codigo: 'U1', nome: 'Unidade Santos' }],
+  unidades: [{ codigo: 'U1', nome: 'Unidade Santos' }, { codigo: 'U2', nome: 'Unidade Sorocaba' }],
   regraDocumentos: 'TODAS', exigeTexto: true, tamanhoMaximoMb: 1,
 }
 const CONTRATOS = [
@@ -24,7 +24,7 @@ const DOCUMENTOS = [
 ]
 const ENVIO: Envio = {
   id: 7, protocolo: '2026-000007', contratoId: 3, contrato: '12/2026', mesReferencia: '2026-11', documentoCodigo: null, documento: null,
-  numeroNota: '55', dataEmissao: '2026-11-30', valorTotal: 1234.56, unidade: 'Unidade Santos', situacao: 'DEVOLVIDA',
+  numeroNota: '55', dataEmissao: '2026-11-30', valorTotal: 1234.56, unidades: ['Unidade Santos'], situacao: 'DEVOLVIDA',
   enviadoEm: '2026-12-01T12:00:00Z', analisadoEm: null, motivoDevolucao: 'Valor diferente do PDF.', arquivo: { id: 1, nome: 'nota.pdf', tamanho: 10 },
 }
 
@@ -124,14 +124,15 @@ describe('portal do fornecedor', () => {
     await abrir('/enviar?contrato=3&mes=2026-11')
     await userEvent.click(await screen.findByRole('button', { name: 'Incluir outra nota fiscal' }))
     await userEvent.click(screen.getByRole('button', { name: 'Enviar nota' }))
-    for (const m of ['Informe o número da nota', 'Informe a data da emissão', 'Escolha a Unidade', 'Anexe o arquivo em PDF']) {
+    for (const m of ['Informe o número da nota', 'Informe a data da emissão', 'Escolha ao menos uma Unidade', 'Anexe o arquivo em PDF']) {
       expect(await screen.findByText(m)).toBeInTheDocument()
     }
     await userEvent.type(screen.getByLabelText('Número da nota fiscal *'), '56')
     await userEvent.type(screen.getByLabelText('Data da emissão *'), hojeIso())
     await userEvent.type(screen.getByLabelText('Valor total *'), '1.234,56')
-    await userEvent.click(screen.getByLabelText('Unidade do serviço *'))
-    await userEvent.click(await screen.findByRole('option', { name: 'Unidade Santos' }))
+    await userEvent.click(screen.getByLabelText('Unidades do serviço *'))
+    await userEvent.click(await screen.findByRole('option', { name: /Unidade Santos/ }))
+    await userEvent.click(await screen.findByRole('option', { name: /Unidade Sorocaba/ }))
     await userEvent.upload(screen.getByLabelText(/PDF da nota fiscal/), pdf('nota.pdf', 1024 * 1024 + 1))
     await userEvent.click(screen.getByRole('button', { name: 'Enviar nota' }))
     expect(await screen.findByText('O arquivo passa de 1 MB')).toBeInTheDocument()
@@ -142,13 +143,13 @@ describe('portal do fornecedor', () => {
     expect(await screen.findByText('Nota fiscal 56')).toBeVisible()
     const corpo = pedidos.find((p) => p.rota === 'POST /notas')!.corpo as FormData
     expect(await dadosDe(corpo)).toEqual({
-      contratoId: 3, mesReferencia: '2026-11', numeroNota: '56', dataEmissao: hojeIso(), unidade: 'U1', valorTotal: 1234.56,
+      contratoId: 3, mesReferencia: '2026-11', numeroNota: '56', dataEmissao: hojeIso(), unidades: ['U1', 'U2'], valorTotal: 1234.56,
     })
   })
 
   it('clica no tipo de documento, junta o arquivo e atualiza o que falta', async () => {
     respostas['POST /documentos'] = () =>
-      json({ ...ENVIO, id: 9, documentoCodigo: 'FGTS', documento: 'FGTS (CRF)', numeroNota: null, dataEmissao: null, valorTotal: null, unidade: null, situacao: 'ENVIADA', motivoDevolucao: null }, 201)
+      json({ ...ENVIO, id: 9, documentoCodigo: 'FGTS', documento: 'FGTS (CRF)', numeroNota: null, dataEmissao: null, valorTotal: null, unidades: [], situacao: 'ENVIADA', motivoDevolucao: null }, 201)
     await abrir('/enviar?contrato=3&mes=2026-11')
     await userEvent.click(await screen.findByRole('button', { name: /FGTS/ }))
     await userEvent.upload(screen.getByLabelText('PDF do documento'), pdf('grande.pdf', 1024 * 1024 + 1))

@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import { useQuasar } from 'quasar'
+import { type QSelect, useQuasar } from 'quasar'
 import { computed, reactive, ref } from 'vue'
 import { z } from 'zod'
-import SelectPesquisavel from '../componentes/SelectPesquisavel.vue'
 import { validar } from '../componentes/validacao'
 import { hojeIso, lerValor } from '../features/receita/formato'
 import { chamar, comArquivo, type Envio, erroDoPdf, ErroPortal, type Formulario, mensagemDe } from './portal'
@@ -10,19 +9,23 @@ import { chamar, comArquivo, type Envio, erroDoPdf, ErroPortal, type Formulario,
 const props = defineProps<{ contratoId: number; mes: string; opcoes: Formulario; primeira: boolean }>()
 const emit = defineEmits<{ enviada: [Envio] }>()
 const $q = useQuasar()
-const vazio = () => ({ numeroNota: '', dataEmissao: '', valor: '', unidade: null as string | null, arquivo: null as File | null })
+const vazio = () => ({ numeroNota: '', dataEmissao: '', valor: '', unidades: [] as string[], arquivo: null as File | null })
 const form = reactive(vazio())
 const aberto = ref(false)
 const erros = ref<Record<string, string>>({})
 const erro = ref<string | null>(null)
 const enviando = ref(false)
 const unidades = computed(() => props.opcoes.unidades.map((u) => ({ value: u.codigo, label: u.nome })))
+const seletor = ref<QSelect>()
+const termo = ref('')
+const filtradas = computed(() => unidades.value.filter((u) => u.label.toLowerCase().includes(termo.value.trim().toLowerCase())))
+const filtrar = (valor: string, atualizar: (fn: () => void) => void) => atualizar(() => { termo.value = valor })
 
 const esquema = z.object({
   numeroNota: z.string().trim().min(1, 'Informe o número da nota').max(30, 'No máximo 30 caracteres'),
   dataEmissao: z.string().min(1, 'Informe a data da emissão').refine((d) => d <= hojeIso(), 'A data não pode ser futura'),
   valor: z.string().refine((v) => lerValor(v) > 0, 'Informe o valor, como 1.234,56'),
-  unidade: z.string('Escolha a Unidade'),
+  unidades: z.array(z.string()).min(1, 'Escolha ao menos uma Unidade'),
 })
 
 function fechar() {
@@ -39,8 +42,8 @@ async function enviar() {
   if (Object.keys(erros.value).length) return
   enviando.value = true
   try {
-    const { numeroNota, dataEmissao, unidade } = form
-    const dados = { contratoId: props.contratoId, mesReferencia: props.mes, numeroNota, dataEmissao, unidade, valorTotal: lerValor(form.valor) }
+    const { numeroNota, dataEmissao, unidades: escolhidas } = form
+    const dados = { contratoId: props.contratoId, mesReferencia: props.mes, numeroNota, dataEmissao, unidades: escolhidas, valorTotal: lerValor(form.valor) }
     const envio = await chamar<Envio>('POST', '/notas', comArquivo(dados, form.arquivo!))
     emit('enviada', envio)
     fechar()
@@ -61,7 +64,19 @@ async function enviar() {
       <q-input v-model="form.numeroNota" class="col-12 col-sm-4" label="Número da nota fiscal *" maxlength="30" outlined :error="!!erros.numeroNota" :error-message="erros.numeroNota" />
       <q-input v-model="form.dataEmissao" class="col-12 col-sm-4" type="date" stack-label label="Data da emissão *" :max="hojeIso()" outlined :error="!!erros.dataEmissao" :error-message="erros.dataEmissao" />
       <q-input v-model="form.valor" class="col-12 col-sm-4" label="Valor total *" prefix="R$" inputmode="decimal" outlined :error="!!erros.valor" :error-message="erros.valor" />
-      <SelectPesquisavel v-model="form.unidade" class="col-12 col-sm-6" :dense="false" :opcoes="unidades" rotulo="Unidade do serviço *" vazio="Nenhuma Unidade com esse nome" :error="!!erros.unidade" :error-message="erros.unidade" />
+      <q-select
+        v-model="form.unidades" class="col-12 col-sm-6" :options="filtradas" multiple use-chips use-input emit-value map-options input-debounce="0"
+        label="Unidades do serviço *" hint="Pode escolher mais de uma" outlined :error="!!erros.unidades" :error-message="erros.unidades"
+        @filter="filtrar" @update:model-value="seletor?.updateInputValue('')" ref="seletor"
+      >
+        <template #option="{ itemProps, opt, selected }">
+          <q-item v-bind="itemProps">
+            <q-item-section side><q-icon :name="selected ? 'sym_r_check_box' : 'sym_r_check_box_outline_blank'" /></q-item-section>
+            <q-item-section>{{ opt.label }}</q-item-section>
+          </q-item>
+        </template>
+        <template #no-option><q-item><q-item-section class="texto-secundario">Nenhuma Unidade com esse nome</q-item-section></q-item></template>
+      </q-select>
       <q-file v-model="form.arquivo" class="col-12 col-sm-6" accept=".pdf,application/pdf" label="PDF da nota fiscal *" outlined clearable clear-icon="sym_r_close" :error="!!erros.arquivo" :error-message="erros.arquivo">
         <template #prepend><q-icon name="sym_r_picture_as_pdf" /></template>
       </q-file>

@@ -19,6 +19,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.io.IOException;
@@ -26,6 +27,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
+import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -83,7 +85,7 @@ class PortalController {
             @NotNull(message = "Informe a data da emissão") LocalDate dataEmissao,
             @NotNull(message = "Informe o valor total") @DecimalMin(value = "0.01", message = "Valor inválido")
             @Digits(integer = 13, fraction = 2, message = "Valor com no máximo 2 casas decimais") BigDecimal valorTotal,
-            @NotBlank(message = "Escolha a Unidade") String unidade) {
+            @NotEmpty(message = "Escolha ao menos uma Unidade") Set<@NotNull String> unidades) {
     }
 
     record DocumentoRequest(
@@ -148,7 +150,7 @@ class PortalController {
     EnvioDto enviarNota(@AuthenticationPrincipal FornecedorLogado f, @Valid @RequestPart("dados") NotaRequest r,
                         @RequestPart("arquivo") MultipartFile arquivo) throws IOException {
         return envios.enviarNota(f, new Destino(r.contratoId(), r.mesReferencia()),
-                new DadosNota(r.numeroNota(), r.dataEmissao(), r.valorTotal(), r.unidade()), pdf(arquivo));
+                new DadosNota(r.numeroNota(), r.dataEmissao(), r.valorTotal(), r.unidades()), pdf(arquivo));
     }
 
     @PostMapping(path = "/documentos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

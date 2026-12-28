@@ -12,7 +12,7 @@ defineProps<{ envio: Envio; comOrigem?: boolean }>()
       <div class="col-12 col-sm">
         <h3 class="envio__titulo">{{ tituloDoEnvio(envio) }}</h3>
         <p v-if="comOrigem" class="q-my-none">Contrato {{ envio.contrato }} · {{ formatarMes(envio.mesReferencia) }}</p>
-        <p v-if="envio.dataEmissao" class="q-my-none">Emitida em {{ formatarData(envio.dataEmissao) }} · {{ envio.unidade }}</p>
+        <p v-if="envio.dataEmissao" class="q-my-none">Emitida em {{ formatarData(envio.dataEmissao) }} · {{ envio.unidades.join(', ') }}</p>
         <p class="texto-secundario q-my-none">Enviado em {{ formatarInstante(envio.enviadoEm) }}. Protocolo {{ envio.protocolo }}.</p>
       </div>
       <div class="col-12 col-sm-auto envio__valor">

@@ -49,8 +49,6 @@ CREATE TABLE portal.envio (
     numero_nota      VARCHAR(30),
     data_emissao     DATE,
     valor_total      NUMERIC(15,2) CHECK (valor_total > 0),
-    unidade_codigo   VARCHAR(30),
-    unidade_nome     VARCHAR(300),
     situacao         VARCHAR(10)   NOT NULL CHECK (situacao IN ('ENVIADA', 'CONFERIDA', 'DEVOLVIDA')),
     analisado_em     TIMESTAMPTZ,
     analisado_por    VARCHAR(100),
@@ -63,9 +61,9 @@ CREATE TABLE portal.envio (
     CONSTRAINT ck_envio_devolucao CHECK ((situacao = 'DEVOLVIDA') = (motivo_devolucao IS NOT NULL)),
     CONSTRAINT ck_envio_nota_ou_documento CHECK (
         (documento_codigo IS NULL AND documento_nome IS NULL
-            AND num_nulls(numero_nota, data_emissao, valor_total, unidade_codigo, unidade_nome) = 0)
+            AND num_nulls(numero_nota, data_emissao, valor_total) = 0)
         OR (documento_codigo IS NOT NULL AND documento_nome IS NOT NULL
-            AND num_nonnulls(numero_nota, data_emissao, valor_total, unidade_codigo, unidade_nome) = 0))
+            AND num_nonnulls(numero_nota, data_emissao, valor_total) = 0))
 );
 CREATE INDEX ix_envio_fornecedor ON portal.envio (fornecedor_id);
 CREATE INDEX ix_envio_contrato ON portal.envio (contrato_id, mes_referencia);
@@ -73,7 +71,15 @@ CREATE INDEX ix_envio_contrato ON portal.envio (contrato_id, mes_referencia);
 CREATE UNIQUE INDEX ux_envio_nota ON portal.envio (fornecedor_id, ltrim(upper(numero_nota), '0'), data_emissao)
     WHERE numero_nota IS NOT NULL AND situacao <> 'DEVOLVIDA';
 COMMENT ON COLUMN portal.envio.documento_codigo IS 'Tipo do documento (lista DOCUMENTO_PORTAL); vazio na nota fiscal';
-COMMENT ON COLUMN portal.envio.unidade_nome IS 'Nome da Unidade no dia do envio (lista UNIDADE_DEFENSORIA)';
+
+-- Unidades a que a nota se refere: uma ou mais. O valor total da nota não é dividido entre elas.
+CREATE TABLE portal.envio_unidade (
+    envio_id  BIGINT       NOT NULL REFERENCES portal.envio (id),
+    codigo    VARCHAR(30)  NOT NULL,
+    nome      VARCHAR(300) NOT NULL,
+    PRIMARY KEY (envio_id, codigo)
+);
+COMMENT ON COLUMN portal.envio_unidade.nome IS 'Nome da Unidade no dia do envio (lista UNIDADE_DEFENSORIA)';
 
 CREATE TABLE portal.arquivo_envio (
     id               BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

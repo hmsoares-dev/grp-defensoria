@@ -11,7 +11,7 @@ import type { EnvioRecebido } from './portalFornecedor'
 const NOTA: EnvioRecebido = {
   envio: {
     id: 7, protocolo: '2026-000007', contratoId: 3, contrato: '12/2026', mesReferencia: '2026-11', documentoCodigo: null, documento: null,
-    numeroNota: '55', dataEmissao: '2026-11-30', valorTotal: 1234.56, unidade: 'Unidade Santos', situacao: 'ENVIADA',
+    numeroNota: '55', dataEmissao: '2026-11-30', valorTotal: 1234.56, unidades: ['Unidade Santos'], situacao: 'ENVIADA',
     enviadoEm: '2026-12-01T12:00:00Z', analisadoEm: null, motivoDevolucao: null, arquivo: { id: 1, nome: 'nota.pdf', tamanho: 10 },
   },
   fornecedor: 'Limpeza Ltda', documento: '90550101000129', enviadoPor: 'Rita (rita@limpeza.example)', analisadoPor: null,
@@ -20,7 +20,7 @@ const FGTS: EnvioRecebido = {
   ...NOTA,
   envio: {
     ...NOTA.envio, id: 8, documentoCodigo: 'FGTS', documento: 'FGTS (CRF)', numeroNota: null, dataEmissao: null, valorTotal: null,
-    unidade: null, situacao: 'CONFERIDA', arquivo: { id: 2, nome: 'fgts.pdf', tamanho: 10 },
+    unidades: [], situacao: 'CONFERIDA', arquivo: { id: 2, nome: 'fgts.pdf', tamanho: 10 },
   },
 }
 const ACESSO = {

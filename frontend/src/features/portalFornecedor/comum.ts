@@ -17,7 +17,8 @@ export interface Envio {
   numeroNota: string | null
   dataEmissao: string | null
   valorTotal: number | null
-  unidade: string | null
+  /** A nota pode ser de mais de uma Unidade; vazio nos demais documentos. */
+  unidades: string[]
   situacao: SituacaoEnvio
   enviadoEm: string
   analisadoEm: string | null

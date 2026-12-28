@@ -21,8 +21,10 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -73,7 +75,7 @@ public class EnviosService {
     public record Destino(Long contratoId, YearMonth mesReferencia) {
     }
 
-    public record DadosNota(String numero, LocalDate dataEmissao, BigDecimal valorTotal, String unidade) {
+    public record DadosNota(String numero, LocalDate dataEmissao, BigDecimal valorTotal, Set<String> unidades) {
     }
 
     public record Pdf(String nome, byte[] conteudo) {
@@ -85,7 +87,7 @@ public class EnviosService {
     /** O que o próprio fornecedor vê. Na nota, "documento" é nulo; nos demais, os dados da nota são nulos. */
     public record EnvioDto(Long id, String protocolo, Long contratoId, String contrato, YearMonth mesReferencia,
                            String documentoCodigo, String documento, String numeroNota, LocalDate dataEmissao, BigDecimal valorTotal,
-                           String unidade, Envio.Situacao situacao, Instant enviadoEm, Instant analisadoEm,
+                           List<String> unidades, Envio.Situacao situacao, Instant enviadoEm, Instant analisadoEm,
                            String motivoDevolucao, ArquivoDto arquivo) {
     }
 
@@ -131,16 +133,17 @@ public class EnviosService {
     public EnvioDto enviarNota(FornecedorLogado quem, Destino destino, DadosNota dados, Pdf pdf) {
         LocalDate hoje = LocalDate.now();
         Envio.Origem origem = origem(quem, destino);
-        String unidade = listas.emUso(ListaSistema.UNIDADE_DEFENSORIA, hoje).get(dados.unidade());
-        if (unidade == null) {
-            throw new RegraNegocioException("Escolha a Unidade na lista.");
+        Map<String, String> unidades = new HashMap<>(listas.emUso(ListaSistema.UNIDADE_DEFENSORIA, hoje));
+        if (dados.unidades().isEmpty() || !unidades.keySet().containsAll(dados.unidades())) {
+            throw new RegraNegocioException("Escolha as Unidades na lista.");
         }
+        unidades.keySet().retainAll(dados.unidades());
         if (envios.jaEnviada(quem.fornecedorId(), dados.numero().strip(), dados.dataEmissao())) {
             throw new RegraNegocioException("A nota " + dados.numero().strip() + " com esta data de emissão já foi enviada. "
                     + "Veja em Meus envios.");
         }
         return gravar(Envio.nota(origem, new Envio.Nota(dados.numero(), dados.dataEmissao(), dados.valorTotal(),
-                dados.unidade(), unidade), hoje), "Nota fiscal", pdf);
+                unidades), hoje), "Nota fiscal", pdf);
     }
 
     public EnvioDto enviarDocumento(FornecedorLogado quem, Destino destino, String tipo, Pdf pdf) {
@@ -266,7 +269,7 @@ public class EnviosService {
         Map<Long, String> contratos = fornecedores.numerosDosContratos(lista.stream().map(Envio::getContratoId).distinct().toList());
         return lista.stream().map(e -> new EnvioDto(e.getId(), e.protocolo(), e.getContratoId(), contratos.get(e.getContratoId()),
                 YearMonth.from(e.getMesReferencia()), e.getDocumentoCodigo(), e.getDocumentoNome(), e.getNumeroNota(), e.getDataEmissao(),
-                e.getValorTotal(), e.getUnidadeNome(), e.getSituacao(), e.getCriadoEm(), e.getAnalisadoEm(),
+                e.getValorTotal(), e.getUnidades(), e.getSituacao(), e.getCriadoEm(), e.getAnalisadoEm(),
                 e.getMotivoDevolucao(), porEnvio.get(e.getId()))).toList();
     }
 }

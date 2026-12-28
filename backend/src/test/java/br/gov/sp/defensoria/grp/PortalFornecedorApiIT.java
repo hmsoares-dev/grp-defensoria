@@ -152,8 +152,8 @@ class PortalFornecedorApiIT {
 
     private ResultActions nota(Cookie sessao, int contrato, String mes, String numero, String unidade, byte[] arquivo) throws Exception {
         return enviar(sessao, "/notas", """
-                {"contratoId":%d,"mesReferencia":"%s","numeroNota":"%s","dataEmissao":"2026-08-31","valorTotal":1234.56,"unidade":"%s"}
-                """.formatted(contrato, mes, numero, unidade), arquivo);
+                {"contratoId":%d,"mesReferencia":"%s","numeroNota":"%s","dataEmissao":"2026-08-31","valorTotal":1234.56,"unidades":[%s]}
+                """.formatted(contrato, mes, numero, unidade.isEmpty() ? "" : '"' + unidade.replace(",", "\",\"") + '"'), arquivo);
     }
 
     private ResultActions documento(Cookie sessao, int contrato, String mes, String tipo, byte[] arquivo) throws Exception {
@@ -256,7 +256,7 @@ class PortalFornecedorApiIT {
         recusa(documento(a, doOutro, "2026-08", "FGTS", pdf()), "contrato da sua empresa");
         recusa(nota(a, c, "2025-12", "1", unidade, pdf()), "fora da vigência");
         recusa(documento(a, c, "2027-06", "FGTS", pdf()), "fora da vigência");
-        recusa(nota(a, c, "2026-08", "1", "NAO_EXISTE", pdf()), "Escolha a Unidade na lista.");
+        recusa(nota(a, c, "2026-08", "1", "NAO_EXISTE", pdf()), "Escolha as Unidades na lista.");
         recusa(documento(a, c, "2026-08", "NAO_EXISTE", pdf()), "tipo de documento");
         recusa(nota(a, c, "2026-08", "1", unidade, pdf(null, null)), "imagem digitalizada");
         recusa(nota(a, c, "2026-08", "1", unidade, pdf("Texto", "segredo")), "sem senha");
@@ -272,7 +272,12 @@ class PortalFornecedorApiIT {
         int id = ler(enviada, "$.id");
         int arquivo = ler(enviada, "$.arquivo.id");
         recusa(nota(a, c, "2026-09", "123", unidade, pdf()), "já foi enviada");
-        nota(a, c, "2026-08", "124", unidade, pdf()).andExpect(status().isCreated());
+        // a mesma nota pode se referir a mais de uma Unidade
+        nota(a, c, "2026-08", "125", "", pdf()).andExpect(status().isBadRequest());
+        recusa(nota(a, c, "2026-08", "125", "SOROCABA,NAO_EXISTE", pdf()), "Escolha as Unidades na lista.");
+        nota(a, c, "2026-08", "124", "SOROCABA,SAO_VICENTE", pdf()).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.unidades", contains("Unidade Sorocaba", "Unidade São Vicente")));
+        mvc.perform(get(PORTAL + "/envios").cookie(a)).andExpect(jsonPath("$[0].unidades", hasSize(2)));
         int doc = ler(documento(a, c, "2026-08", "FGTS", pdf()).andExpect(status().isCreated())
                 .andExpect(jsonPath("$.documento").value(containsString("FGTS"))).andExpect(jsonPath("$.numeroNota").isEmpty()), "$.id");
         RegraDeTeste.com(jdbc, "PORTAL_PDF_COM_TEXTO", "NAO_EXIGE",

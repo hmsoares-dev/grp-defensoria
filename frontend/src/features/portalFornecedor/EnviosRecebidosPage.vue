@@ -24,7 +24,7 @@ const filtrados = computed(() => {
   const daSituacao = lista.data.value?.filter((r) => !situacao.value || r.envio.situacao === situacao.value)
   if (!t) return daSituacao
   return daSituacao?.filter((r) =>
-    [r.fornecedor, r.documento, formatarDocumento(r.documento), tituloDoEnvio(r.envio), r.envio.contrato, r.envio.unidade ?? '', r.envio.protocolo].some((v) => v.toLowerCase().includes(t)),
+    [r.fornecedor, r.documento, formatarDocumento(r.documento), tituloDoEnvio(r.envio), r.envio.contrato, ...r.envio.unidades, r.envio.protocolo].some((v) => v.toLowerCase().includes(t)),
   )
 })
 const { linhas, ordenacao } = useOrdenacao(() => filtrados.value, {
@@ -107,7 +107,7 @@ async function concluir(devolver: boolean) {
           <td>{{ r.fornecedor }}<div class="texto-secundario codigo">{{ formatarDocumento(r.documento) }}</div></td>
           <td class="codigo">{{ r.envio.contrato }}</td>
           <td>{{ formatarMes(r.envio.mesReferencia) }}</td>
-          <td class="unidade">{{ tituloDoEnvio(r.envio) }}<div v-if="r.envio.unidade" class="texto-secundario">{{ r.envio.unidade }}</div></td>
+          <td class="unidade">{{ tituloDoEnvio(r.envio) }}<div v-if="r.envio.unidades.length" class="texto-secundario">{{ r.envio.unidades.join(', ') }}</div></td>
           <td class="text-right codigo">{{ r.envio.valorTotal === null ? '—' : formatarMoeda(r.envio.valorTotal) }}</td>
           <td><q-badge :color="SITUACOES[r.envio.situacao].cor" :label="SITUACOES[r.envio.situacao].rotulo" /></td>
         </tr>
@@ -127,7 +127,7 @@ async function concluir(devolver: boolean) {
             <template v-if="aberto.envio.dataEmissao && aberto.envio.valorTotal !== null">
               <div><dt>Emissão</dt><dd>{{ formatarData(aberto.envio.dataEmissao) }}</dd></div>
               <div><dt>Valor total</dt><dd>{{ formatarMoeda(aberto.envio.valorTotal) }}</dd></div>
-              <div><dt>Unidade</dt><dd>{{ aberto.envio.unidade }}</dd></div>
+              <div><dt>{{ aberto.envio.unidades.length > 1 ? 'Unidades' : 'Unidade' }}</dt><dd>{{ aberto.envio.unidades.join(', ') }}</dd></div>
             </template>
             <div><dt>Protocolo</dt><dd>{{ aberto.envio.protocolo }}</dd></div>
             <div><dt>Enviado por</dt><dd>{{ aberto.enviadoPor }}, em {{ formatarInstante(aberto.envio.enviadoEm) }}</dd></div>
