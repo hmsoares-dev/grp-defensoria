@@ -1,3 +1,4 @@
+import { formatarDocumento } from '../../componentes/documento'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, type MaybeRefOrGetter, toValue } from 'vue'
 import { deleteJson, getJson, postForm, postJson, putJson } from '../../api/cliente'
@@ -126,11 +127,7 @@ export const PADRAO_PROCESSO = /^\d{4}\/\d{7}$/
 export const MASCARA_PROCESSO = '####/#######'
 
 /** 11222333000181 → 11.222.333/0001-81; 12ABC34501DE35 → 12.ABC.345/01DE-35; 52998224725 → 529.982.247-25. */
-export function formatarDocumento(doc: string): string {
-  if (doc.length === 14) return doc.replace(/^(\w{2})(\w{3})(\w{3})(\w{4})(\d{2})$/, '$1.$2.$3/$4-$5')
-  if (doc.length === 11) return doc.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4')
-  return doc
-}
+export { formatarDocumento }
 
 function digitos(s: string): number[] {
   return s.replace(/\D/g, '').split('').map(Number)

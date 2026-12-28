@@ -20,6 +20,14 @@ public interface PagamentoRepository extends JpaRepository<Pagamento, Long> {
             """)
     List<Pagamento> daDespesa(@Param("despesa") Long despesaId);
 
+    /** Pagamentos vigentes a um fornecedor, por contrato ou por despesa sem contrato. */
+    @Query("""
+            SELECT g FROM Pagamento g JOIN FETCH g.programacaoDesembolso p JOIN FETCH p.notaLancamento n
+            JOIN FETCH n.empenho e LEFT JOIN FETCH e.contrato LEFT JOIN FETCH e.despesa
+            WHERE e.fornecedor.id = :fornecedor AND g.valorPago > 0 ORDER BY g.dataPagamento DESC, g.id DESC
+            """)
+    List<Pagamento> doFornecedor(@Param("fornecedor") Long fornecedorId);
+
     List<Pagamento> findAllByProgramacaoDesembolsoId(Long programacaoDesembolsoId);
 
     List<Pagamento> findAllByAtesteId(Long atesteId);

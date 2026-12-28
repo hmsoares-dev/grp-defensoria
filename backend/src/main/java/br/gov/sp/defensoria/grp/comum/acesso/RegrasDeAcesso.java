@@ -18,6 +18,9 @@ import static br.gov.sp.defensoria.grp.comum.acesso.Area.ORCAMENTO;
 import static br.gov.sp.defensoria.grp.comum.acesso.Area.ORCAMENTO_IMPORTACAO;
 import static br.gov.sp.defensoria.grp.comum.acesso.Area.ORCAMENTO_PUBLICACAO;
 import static br.gov.sp.defensoria.grp.comum.acesso.Area.PERFIS;
+import static br.gov.sp.defensoria.grp.comum.acesso.Area.PORTAL;
+import static br.gov.sp.defensoria.grp.comum.acesso.Area.PORTAL_ACESSOS;
+import static br.gov.sp.defensoria.grp.comum.acesso.Area.PORTAL_DOCUMENTOS;
 import static br.gov.sp.defensoria.grp.comum.acesso.Area.RECEITA;
 import static br.gov.sp.defensoria.grp.comum.acesso.Area.RECEITA_EXCLUSAO;
 import static br.gov.sp.defensoria.grp.comum.acesso.Area.RECEITA_FECHAMENTO;
@@ -172,7 +175,7 @@ public class RegrasDeAcesso implements AuthorizationManager<RequestAuthorization
             regra(QUALQUER, modulo(CONTRATOS, ATAS, DESPESAS), "/api/v1/anexos/**"),
             regra(QUALQUER, modulo(CONTRATOS, DESPESAS), "/api/v1/empenhos/**", "/api/v1/notas-lancamento/**",
                     "/api/v1/programacoes-desembolso/**", "/api/v1/pagamentos/**"),
-            regra(QUALQUER, modulo(List.of(CONTRATOS, ATAS, DESPESAS), List.of(OBRAS, FROTA, LICITACOES)), "/api/v1/fornecedores/**"),
+            regra(QUALQUER, modulo(List.of(CONTRATOS, ATAS, DESPESAS), List.of(OBRAS, FROTA, LICITACOES, PORTAL_ACESSOS)), "/api/v1/fornecedores/**"),
             // Fiscalização: reabrir fatura já atestada exige acesso completo
             regra(POST, fixo(COMPLETO, CONTRATOS), "/api/v1/atestes/*/reabertura"),
             regra(QUALQUER, modulo(CONTRATOS), "/api/v1/ocorrencias/**", "/api/v1/indicadores-imr/**",
@@ -195,7 +198,13 @@ public class RegrasDeAcesso implements AuthorizationManager<RequestAuthorization
             regra(QUALQUER, modulo(FROTA), "/api/v1/frota/**"),
 
             // Imóveis e Unidades (contratos e obras são lidos pelo próprio módulo)
-            regra(QUALQUER, modulo(IMOVEIS), "/api/v1/imoveis/**"));
+            regra(QUALQUER, modulo(IMOVEIS), "/api/v1/imoveis/**"),
+
+            // Portal do fornecedor, lado da Defensoria. O que o fornecedor usa (/api/v1/portal/**) tem login e filtro
+            // próprios, em portal/api/SegurancaPortal, e nunca chega aqui.
+            regra(QUALQUER, modulo(PORTAL), "/api/v1/envios-fornecedores/**"),
+            regra(QUALQUER, modulo(PORTAL_DOCUMENTOS), "/api/v1/documentos-contratos/**"),
+            regra(QUALQUER, modulo(PORTAL_ACESSOS), "/api/v1/acessos-fornecedores/**"));
 
     private final ServicoAcesso servico;
 

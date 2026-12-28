@@ -18,8 +18,8 @@ Documento de arquitetura e modelo de dados: https://claude.ai/artifact/1zdmK9ZfW
 ## Estrutura
 
 ```
-backend/    API Java, um pacote por módulo (comum, receita, orcamento, contratos, obras, frota, imoveis, licitacoes, tabelas)
-frontend/   Aplicação Vue 3 + Quasar (telas em src/features/<módulo>)
+backend/    API Java, um pacote por módulo (comum, receita, orcamento, contratos, obras, frota, imoveis, licitacoes, portal, tabelas)
+frontend/   Aplicação Vue 3 + Quasar (telas em src/features/<módulo>; o portal do fornecedor, em src/portal)
 infra/      docker-compose de desenvolvimento (PostgreSQL + Keycloak)
 docs/       Decisões de arquitetura (ADRs), regras do banco (docs/banco-de-dados.md) e padrão de tabelas (docs/padrao-tabelas.md)
 ```
@@ -80,6 +80,7 @@ cd frontend && npm test          # componentes Vue (Vitest)
 | Obras | `/obras` | Cadastro no padrão TCE-SP, FARO, termo aditivo, cronograma, medições, diário, recebimento e arquivos JSON do Audesp |
 | Frota | `/frota` | Atestados das Unidades, veículos, revisões e reparos, painel do DIM |
 | Imóveis e Unidades | `/imoveis` | Locações, contas, AVCB/alvarás, vistorias, gastos de adaptação e custo por Unidade |
+| Portal do fornecedor | `/portal-fornecedor` | Notas fiscais e demais documentos enviados pelos fornecedores, por contrato e mês (conferir ou devolver) e quem tem acesso ao portal. O fornecedor usa outra página, `/portal/` |
 | Tabelas | `/tabelas` | Unidades Gestoras, naturezas, fontes, classificações do orçamento, listas de apoio e regras do sistema |
 | Perfis | `/perfis` | Perfis de acesso e usuários |
 | Auditoria | `/auditoria` | Trilha de alterações, estornos, exclusões e mudanças de perfil de todos os módulos |
@@ -93,6 +94,19 @@ acesso completo). Perfis que já vêm prontos: Administrador, Master (acesso com
 Requisitante de demandas, Controle Interno e Corregedoria e Consulta.
 Cada perfil tem um "grupo no login" para ligá-lo a um grupo do AD. As regras de cada endereço da API ficam em
 `comum/acesso/RegrasDeAcesso.java`; no frontend, o menu e as telas mostram só o que o perfil enxerga.
+
+## Portal do fornecedor
+
+- Página separada (`/portal/`, código em `frontend/src/portal`), com login próprio por e-mail e senha. A Defensoria gera
+  um link de convite em Portal do fornecedor → Acesso dos fornecedores; o GRP não envia e-mail.
+- A API do fornecedor é só `/api/v1/portal/**`, com filtro de segurança próprio (`portal/api/SegurancaPortal.java`): a
+  sessão dele não abre nenhum outro endereço, e o login de servidor não abre o portal.
+- A consulta de pagamentos nasce fechada. Para liberar: Tabelas → Regras do sistema → "Consulta de pagamentos pelo
+  fornecedor". Lá também ficam o aviso dos documentos que faltam, o tamanho dos arquivos, o PDF com texto e as regras de senha.
+- Cada contrato pede os próprios documentos: os tipos são criados em Tabelas → Tipos de documento do portal e escolhidos em
+  Portal do fornecedor → Documentos por contrato, com mês de início e de fim. Contrato sem definição aceita todos os tipos.
+- Para publicar na internet: exponha somente `/portal/`, `/assets/` e `/api/v1/portal/**`, com HTTPS (o cookie exige) e
+  limite de tentativas por endereço IP no servidor de entrada. **Nunca** exponha o perfil `local`, que não pede login.
 
 ## Importações e arquivos gerados
 

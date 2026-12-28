@@ -83,6 +83,12 @@ As migrações ficam em `backend/src/main/resources/db/migration` e rodam sozinh
     só tem a identidade e a situação: `FonteRecurso.codigo` e `descricao` são lidos do período que vale hoje. Quem precisa do
     nome em SQL deve juntar com `nomenclatura_fonte`. Mesmo a fonte já usada pode mudar de nome, em Tabelas → Fontes de recurso.
 
+12. **Portal do fornecedor (V55, schema `portal`):** senha, convite e sessão ficam em `portal.credencial` e `portal.sessao`,
+    só como resumo (hash), e são gravados por JDBC. Não mapear em entidade JPA: o que é JPA vai para a trilha de
+    auditoria. A nota enviada não muda; se houver erro, é devolvida com motivo e o fornecedor envia outra. O código e o
+    nome das Unidades (`portal.envio_unidade`, uma ou mais por nota) e do documento são copiados das listas no envio, para o registro não mudar se a lista mudar.
+    `portal.documento_contrato` guarda os documentos que cada contrato pede; início e fim são meses de referência (dia 1).
+
 ## Números que não existem
 
 | Número | Motivo |
