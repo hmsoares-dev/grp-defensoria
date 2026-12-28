@@ -157,6 +157,11 @@ class ImoveisApiIT {
         return ids.getFirst();
     }
 
+    private long regional(String nome) throws Exception {
+        return criar("/api/v1/unidades", gestor(), """
+                {"regional":true,"nome":"%s","inicio":"2020-01-01","motivo":"Teste"}""".formatted(nome));
+    }
+
     private String imovelJson(String nome, String ocupacao, long regional, String extra) throws Exception {
         return imovelJson(nome, tipoImovel(ocupacao), regional, extra);
     }
@@ -175,9 +180,9 @@ class ImoveisApiIT {
         String s = UUID.randomUUID().toString().substring(0, 6);
         mvc.perform(get("/api/v1/apoio-imoveis/TIPO_DOCUMENTO").with(consulta())).andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.codigo == 'AVCB')]").exists());
-        enviar(post("/api/v1/apoio-imoveis/REGIONAL"), gestor(), "{\"descricao\":\"Regional X\"}")
+        enviar(post("/api/v1/apoio-imoveis/CARACTERISTICA"), gestor(), "{\"descricao\":\"Poço\",\"tipoResposta\":\"SIM_NAO\"}")
                 .andExpect(status().isForbidden());
-        long regional = criar("/api/v1/apoio-imoveis/REGIONAL", administrador(), "{\"descricao\":\"Regional " + s + "\"}");
+        long regional = regional("Regional " + s);
         enviar(post("/api/v1/apoio-imoveis/CARACTERISTICA"), administrador(), "{\"descricao\":\"Poço artesiano " + s + "\"}")
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.detail").value("Informe o tipo de resposta."));
@@ -189,9 +194,9 @@ class ImoveisApiIT {
                 .andExpect(status().isUnprocessableContent());
         criar("/api/v1/imoveis", operador(), imovelJson("Unidade Tabelas " + s, "PROPRIO", regional,
                 ",\"caracteristicas\":{\"%d\":\"sim\"}".formatted(poco)));
-        mvc.perform(delete("/api/v1/apoio-imoveis/REGIONAL/" + regional).with(administrador()))
+        mvc.perform(delete("/api/v1/apoio-imoveis/CARACTERISTICA/" + poco).with(administrador()))
                 .andExpect(status().isUnprocessableContent())
-                .andExpect(jsonPath("$.detail").value("“Regional " + s + "” está em uso em 1 cadastro. Desative em vez de excluir."));
+                .andExpect(jsonPath("$.detail").value("“Poço artesiano " + s + "” está em uso em 1 cadastro. Desative em vez de excluir."));
 
         // tipos de imóvel: os três do sistema e novos, cada um funcionando como próprio, cedido ou alugado
         mvc.perform(get("/api/v1/apoio-imoveis/TIPO_IMOVEL").with(consulta())).andExpect(status().isOk())
@@ -223,7 +228,7 @@ class ImoveisApiIT {
     @Test
     void cadastroContratosContasGastosAvisosECusto() throws Exception {
         String s = UUID.randomUUID().toString().substring(0, 6);
-        long regional = criar("/api/v1/apoio-imoveis/REGIONAL", administrador(), "{\"descricao\":\"Regional Campinas " + s + "\"}");
+        long regional = regional("Regional Campinas " + s);
         long salas = apoio("CARACTERISTICA", "Salas de atendimento");
         long gerador = apoio("CARACTERISTICA", "Gerador de energia");
 
@@ -330,8 +335,8 @@ class ImoveisApiIT {
         assertThat(mensagens).anyMatch(m -> m.startsWith("Reajuste anual do contrato 3901/2026"));
 
         // documento de uma terceira Unidade vence em 100 dias: só avisa quando a regra manda avisar antes
-        long terceiro = criar("/api/v1/imoveis", operador(), imovelJson("Unidade Sumaré " + s, "PROPRIO", criar(
-                "/api/v1/apoio-imoveis/REGIONAL", administrador(), "{\"descricao\":\"Regional Sumaré " + s + "\"}"), ""));
+        long terceiro = criar("/api/v1/imoveis", operador(), imovelJson("Unidade Sumaré " + s, "PROPRIO", 
+                regional("Regional Sumaré " + s), ""));
         LocalDate validade = LocalDate.now().plusDays(100);
         criar("/api/v1/imoveis/" + terceiro + "/documentos", operador(),
                 "{\"tipoDocumentoId\":%d,\"numero\":\"9\",\"dataEmissao\":\"2024-01-10\",\"dataValidade\":\"%s\"}".formatted(avcb, validade));

@@ -25,7 +25,7 @@ export async function renderizar(componente: Component, opcoes: { props?: Record
   return { ...r, router }
 }
 
-const MODULOS_NEGOCIO = ['receita', 'orcamento', 'contratos', 'atas', 'despesas', 'obras', 'frota', 'imoveis', 'portal']
+const MODULOS_NEGOCIO = ['receita', 'orcamento', 'contratos', 'atas', 'despesas', 'obras', 'frota', 'imoveis', 'unidades', 'portal']
 const TODAS_AREAS = [
   ...MODULOS_NEGOCIO,
   'receita.fechamento-meses',
@@ -46,7 +46,7 @@ const nivelEm = (areas: string[], nivel: string) => Object.fromEntries(areas.map
 export const ACESSOS_PADRAO: Record<string, Record<string, string>> = {
   ADMINISTRADOR: nivelEm(TODAS_AREAS, 'COMPLETO'),
   GESTOR: nivelEm(MODULOS_NEGOCIO, 'COMPLETO'),
-  OPERADOR: nivelEm(['receita', 'contratos', 'atas', 'despesas', 'obras', 'frota', 'imoveis'], 'EDICAO'),
+  OPERADOR: { ...nivelEm(['receita', 'contratos', 'atas', 'despesas', 'obras', 'frota', 'imoveis'], 'EDICAO'), unidades: 'CONSULTA' },
   CONSULTA: nivelEm(MODULOS_NEGOCIO, 'CONSULTA'),
   OPERADOR_CONTRATOS: { contratos: 'COMPLETO' },
   DIRETOR_CONTRATOS: nivelEm(['contratos', 'contratos.direcao-fiscalizacao', 'atas'], 'COMPLETO'),

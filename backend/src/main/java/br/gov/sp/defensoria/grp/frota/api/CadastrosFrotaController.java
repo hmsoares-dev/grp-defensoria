@@ -39,11 +39,11 @@ class CadastrosFrotaController {
         this.cadastros = cadastros;
     }
 
-    record UnidadeDto(Long id, String nome, String sigla, String regional, String endereco, boolean ativa,
+    record UnidadeDto(Long id, Long unidadeDefensoriaId, String nome, String sigla, String regional, String endereco, boolean ativa,
                       boolean usaVeiculoProprio, boolean usaLocacao, boolean usaAplicativo, boolean usaCombustivel,
                       long veiculos, Versao versao) {
         static UnidadeDto de(Unidade u, long veiculos) {
-            return new UnidadeDto(u.getId(), u.getNome(), u.getSigla(), u.getRegional(), u.getEndereco(), u.isAtiva(),
+            return new UnidadeDto(u.getId(), u.getUnidadeDefensoriaId(), u.getNome(), u.getSigla(), u.getRegional(), u.getEndereco(), u.isAtiva(),
                     u.isUsaVeiculoProprio(), u.isUsaLocacao(), u.isUsaAplicativo(), u.isUsaCombustivel(), veiculos, Versao.de(u));
         }
     }

@@ -168,10 +168,11 @@ function pararSimulacao() {
 .cabecalho__sigla { color: var(--grp-primario); font-weight: 800; font-size: 1.35rem; }
 .cabecalho__nome { color: var(--grp-primario); font-weight: 600; }
 /* se os módulos não couberem, rolam aqui dentro: o botão de aparência continua à vista */
-.modulos { display: flex; gap: 0.25rem; min-width: 0; overflow-x: auto; }
+.modulos { display: flex; gap: 0; min-width: 0; overflow-x: auto; }
 .modulos__item {
   color: var(--grp-texto);
-  padding: 4px 10px;
+  padding: 4px 7px;
+  white-space: nowrap;
   border-bottom: 3px solid transparent;
   border-radius: 0;
 }

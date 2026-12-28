@@ -677,6 +677,8 @@ export interface DadosResponsavel {
   nome: string
   identificacao: string | null
   centroCustoId: number | null
+  /** Unidade da Defensoria em que o servidor trabalha. */
+  unidadeId: number | null
   atoDesignacao: string | null
   dataInicio: string | null
   dataPublicacao: string | null
@@ -691,6 +693,8 @@ export interface Responsavel {
   nome: string
   identificacao: string | null
   centroCusto: RefApoio | null
+  unidadeId: number | null
+  unidade: string | null
   atoDesignacao: string | null
   dataInicio: string | null
   dataPublicacao: string | null

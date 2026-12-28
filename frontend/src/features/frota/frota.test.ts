@@ -86,7 +86,7 @@ describe('telas da frota', () => {
       if (String(url).endsWith('/frota/unidades'))
         return new Response(
           JSON.stringify([
-            { id: 1, nome: 'Unidade São Carlos', sigla: 'UNSC', regional: 'São Carlos', endereco: null, ativa: true, usaVeiculoProprio: false, usaLocacao: true, usaAplicativo: false, usaCombustivel: true, veiculos: 1 },
+            { id: 1, unidadeDefensoriaId: 30, nome: 'Unidade São Carlos', sigla: 'UNSC', regional: 'São Carlos', endereco: null, ativa: true, usaVeiculoProprio: false, usaLocacao: true, usaAplicativo: false, usaCombustivel: true, veiculos: 1 },
           ]),
         )
       return usuario('GESTOR')
@@ -94,7 +94,7 @@ describe('telas da frota', () => {
     await renderizar(UnidadesPage)
     expect(await screen.findByText('Unidade São Carlos')).toBeInTheDocument()
     expect(screen.getByText(/locação 1 · aplicativo 0 · cartão combustível 1/)).toBeInTheDocument()
-    expect(await screen.findByRole('button', { name: /Nova unidade/ })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /Incluir Unidade/ })).toBeInTheDocument()
   })
 
   it('atestado de combustível: inclui abastecimento e salva', async () => {

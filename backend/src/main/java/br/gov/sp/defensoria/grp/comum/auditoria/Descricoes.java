@@ -99,7 +99,7 @@ final class Descricoes {
             Map.entry("Corrida", "Corrida por aplicativo"),
             Map.entry("Empresa", "Empresa"),
             Map.entry("Manutencao", "Revisão ou reparo"),
-            Map.entry("Unidade", "Unidade"),
+            Map.entry("Unidade", "Serviços de transporte da Unidade"),
             Map.entry("Veiculo", "Veículo"),
             Map.entry("VeiculoAtestado", "Veículo do atestado"),
             // Imóveis
@@ -131,6 +131,9 @@ final class Descricoes {
             Map.entry("ArquivoEnvio", "Arquivo enviado pelo fornecedor"),
             Map.entry("DocumentoContrato", "Documento pedido ao fornecedor no contrato"),
             Map.entry("Envio", "Documento enviado pelo fornecedor"),
+            // Unidades da Defensoria
+            Map.entry("UnidadeDefensoria", "Unidade da Defensoria"),
+            Map.entry("PeriodoUnidade", "Dados da Unidade da Defensoria"),
             // Tabelas
             Map.entry("AssinanteAr", "AR: assinatura"),
             Map.entry("Conta", "Conta"),
@@ -220,6 +223,7 @@ final class Descricoes {
             case "licitacoes" -> DO_PCA.contains(nome) ? Area.PCA : Area.LICITACOES;
             case "portal" -> Area.PORTAL;
             case "tabelas" -> Area.TABELAS;
+            case "unidades" -> Area.UNIDADES;
             case "comum" -> nome.equals("Perfil") || nome.equals("Usuario") ? Area.PERFIS : Area.TABELAS;
             default -> Area.TABELAS;
         };

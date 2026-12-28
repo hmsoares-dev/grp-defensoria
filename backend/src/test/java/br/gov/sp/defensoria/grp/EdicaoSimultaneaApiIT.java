@@ -103,8 +103,10 @@ class EdicaoSimultaneaApiIT {
     @Test
     void mudarSoAListaDeDentroTambemConta() throws Exception {
         String s = unico();
-        String unidade = criar("/api/v1/frota/unidades",
-                "{\"nome\":\"Unidade " + s + "\",\"ativa\":true,\"usaAplicativo\":true}");
+        String cadastro = criar("/api/v1/unidades", """
+                {"nome":"Unidade %s","tipo":"UNIDADE","noPortal":false,"inicio":"2020-01-01","motivo":"Teste"}""".formatted(s));
+        String unidade = criar("/api/v1/frota/unidades", "{\"unidadeDefensoriaId\":%d,\"ativa\":true,\"usaAplicativo\":true}"
+                .formatted((Integer) JsonPath.read(cadastro, "$.id")));
         String atestado = criar("/api/v1/frota/atestados", "{\"tipo\":\"APLICATIVO\",\"unidadeId\":%d,\"ano\":2026,\"mes\":3}"
                 .formatted((Integer) JsonPath.read(unidade, "$.id")));
         String url = "/api/v1/frota/atestados/" + JsonPath.read(atestado, "$.resumo.id");

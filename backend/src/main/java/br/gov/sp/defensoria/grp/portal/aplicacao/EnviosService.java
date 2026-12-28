@@ -17,6 +17,7 @@ import br.gov.sp.defensoria.grp.portal.dominio.ArquivoEnvio;
 import br.gov.sp.defensoria.grp.portal.dominio.Envio;
 import java.math.BigDecimal;
 import java.time.Instant;
+import br.gov.sp.defensoria.grp.unidades.UnidadesDaDefensoria;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
@@ -43,10 +44,12 @@ public class EnviosService {
     private final RegrasDoSistema regras;
     private final ListasDoSistema listas;
     private final DocumentosContratoService documentos;
+    private final UnidadesDaDefensoria unidadesDaDefensoria;
 
     EnviosService(EnvioRepository envios, ArquivoEnvioRepository arquivos, AcessoFornecedorRepository acessos,
             FornecedoresParaPortal fornecedores, RegrasDoSistema regras, ListasDoSistema listas,
-            DocumentosContratoService documentos) {
+            DocumentosContratoService documentos, UnidadesDaDefensoria unidadesDaDefensoria) {
+        this.unidadesDaDefensoria = unidadesDaDefensoria;
         this.documentos = documentos;
         this.envios = envios;
         this.arquivos = arquivos;
@@ -101,7 +104,7 @@ public class EnviosService {
     @Transactional(readOnly = true)
     public Formulario formulario() {
         LocalDate hoje = LocalDate.now();
-        return new Formulario(Opcao.de(listas.emUso(ListaSistema.UNIDADE_DEFENSORIA, hoje)),
+        return new Formulario(Opcao.de(unidadesDaDefensoria.doPortal(hoje)),
                 regras.valor(RegraSistema.PORTAL_DOCUMENTOS, hoje),
                 exigeTexto(hoje), regras.inteiro(RegraSistema.ARQUIVO_PORTAL, hoje));
     }
@@ -133,7 +136,7 @@ public class EnviosService {
     public EnvioDto enviarNota(FornecedorLogado quem, Destino destino, DadosNota dados, Pdf pdf) {
         LocalDate hoje = LocalDate.now();
         Envio.Origem origem = origem(quem, destino);
-        Map<String, String> unidades = new HashMap<>(listas.emUso(ListaSistema.UNIDADE_DEFENSORIA, hoje));
+        Map<String, String> unidades = new HashMap<>(unidadesDaDefensoria.doPortal(hoje));
         if (dados.unidades().isEmpty() || !unidades.keySet().containsAll(dados.unidades())) {
             throw new RegraNegocioException("Escolha as Unidades na lista.");
         }

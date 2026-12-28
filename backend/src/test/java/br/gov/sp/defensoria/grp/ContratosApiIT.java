@@ -403,6 +403,15 @@ class ContratosApiIT {
         mvc.perform(get("/api/v1/contratos/" + id + "/responsaveis").with(consulta()))
                 .andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].centroCusto.descricao").value("CTI"));
+        // Unidade em que o servidor trabalha: vem do cadastro e aparece na página da Unidade
+        String fiscal = "{\"papel\":\"FISCAL_TECNICO\",\"nome\":\"Maria Fiscal\",\"dataInicio\":\"2026-03-05\",\"unidadeId\":%d}";
+        Integer unidade = jdbc.queryForObject("SELECT id FROM unidades.unidade WHERE codigo = 'SOROCABA'", Integer.class);
+        mvc.perform(put("/api/v1/responsaveis/" + r).with(operador()).contentType(MediaType.APPLICATION_JSON).content(fiscal.formatted(-1))).andExpect(status().isUnprocessableContent());
+        mvc.perform(put("/api/v1/responsaveis/" + r).with(operador()).contentType(MediaType.APPLICATION_JSON).content(fiscal.formatted(unidade))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.unidade").value("Unidade Sorocaba"));
+        mvc.perform(get("/api/v1/unidades/" + unidade).with(consulta())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.usos.responsaveis[0].nome").value("Maria Fiscal"))
+                .andExpect(jsonPath("$.usos.responsaveis[0].papel").value("FISCAL_TECNICO"));
         mvc.perform(delete("/api/v1/responsaveis/" + r).with(operador())).andExpect(status().isForbidden());
         mvc.perform(delete("/api/v1/responsaveis/" + r).with(gestor())).andExpect(status().isNoContent());
 

@@ -3,7 +3,7 @@ import { TIPOS_APOIO as TIPOS_APOIO_IMOVEIS } from '../imoveis/imoveis'
 import { TIPOS_DESPESA } from '../orcamento/orcamento'
 import { TIPOS_TABELA, type TipoTabela } from '../tabelas/tabelas'
 
-export type ChaveModulo = 'receita' | 'orcamento' | 'pca' | 'licitacoes' | 'contratos' | 'atas' | 'despesas' | 'obras' | 'frota' | 'imoveis' | 'portal' | 'tabelas' | 'perfis' | 'auditoria'
+export type ChaveModulo = 'receita' | 'orcamento' | 'pca' | 'licitacoes' | 'contratos' | 'atas' | 'despesas' | 'obras' | 'frota' | 'imoveis' | 'unidades' | 'portal' | 'tabelas' | 'perfis' | 'auditoria'
 
 export interface ItemMenu {
   /** Identificador do atalho na tela inicial: "<módulo>.<item>". */
@@ -182,6 +182,7 @@ export const MODULOS: Record<ChaveModulo, Modulo> = {
   },
   atas: {
     nome: 'Atas de Registro de Preço',
+    curto: 'Atas',
     descricao: 'ARPs, itens e preços registrados, consumo (pedidos) e contratos assinados a partir delas.',
     icone: 'sym_r_inventory_2',
     inicio: '/atas',
@@ -197,6 +198,7 @@ export const MODULOS: Record<ChaveModulo, Modulo> = {
   },
   despesas: {
     nome: 'Despesa sem contrato',
+    curto: 'Despesas',
     descricao: 'Despesas por processo administrativo, sem contrato: empenhos, liquidação, pagamentos e anexos.',
     icone: 'sym_r_receipt_long',
     inicio: '/despesas',
@@ -262,7 +264,7 @@ export const MODULOS: Record<ChaveModulo, Modulo> = {
     ],
   },
   imoveis: {
-    nome: 'Imóveis e Unidades',
+    nome: 'Imóveis',
     descricao: 'Imóveis próprios, cedidos e alugados por regional: contratos, obras, contas, AVCB, vistorias e quanto custa cada Unidade.',
     icone: 'sym_r_apartment',
     inicio: '/imoveis',
@@ -273,6 +275,22 @@ export const MODULOS: Record<ChaveModulo, Modulo> = {
           { id: 'imoveis.painel', para: '/imoveis', rotulo: 'Painel de imóveis', icone: 'sym_r_dashboard' },
           { id: 'imoveis.pesquisa', para: '/imoveis/pesquisa', rotulo: 'Pesquisa de imóveis', icone: 'sym_r_search' },
           { id: 'imoveis.novo', para: '/imoveis/novo', rotulo: 'Novo imóvel', icone: 'sym_r_add_circle' },
+        ],
+      },
+    ],
+  },
+  unidades: {
+    nome: 'Unidades da Defensoria',
+    curto: 'Unidades',
+    descricao: 'Cadastro das Unidades e das Regionais: endereço, Regional, Unidades que ficam dentro de outra e histórico.',
+    icone: 'sym_r_location_city',
+    inicio: '/unidades',
+    secoes: [
+      {
+        titulo: 'Unidades da Defensoria',
+        itens: [
+          { id: 'unidades.lista', para: '/unidades', rotulo: 'Unidades', icone: 'sym_r_location_city' },
+          { id: 'unidades.regionais', para: '/unidades/regionais', rotulo: 'Regionais', icone: 'sym_r_map' },
         ],
       },
     ],
@@ -374,9 +392,12 @@ export const MODULOS: Record<ChaveModulo, Modulo> = {
         ),
       },
       {
+        titulo: 'Unidades da Defensoria',
+        itens: [{ id: 'tabelas.tipos-unidade', para: '/tabelas/tipos-unidade', rotulo: 'Tipos de Unidade', icone: 'sym_r_category' }],
+      },
+      {
         titulo: 'Portal do fornecedor',
         itens: [
-          { id: 'tabelas.unidades-defensoria', para: '/tabelas/unidades-defensoria', rotulo: 'Unidades da Defensoria', icone: 'sym_r_location_city' },
           { id: 'tabelas.documentos-portal', para: '/tabelas/documentos-portal', rotulo: 'Tipos de documento do portal', icone: 'sym_r_verified' },
         ],
       },
@@ -428,6 +449,7 @@ export function moduloDaRota(caminho: string): ChaveModulo | null {
   if (caminho === '/obras' || caminho.startsWith('/obras/')) return 'obras'
   if (caminho === '/frota' || caminho.startsWith('/frota/')) return 'frota'
   if (caminho === '/imoveis' || caminho.startsWith('/imoveis/')) return 'imoveis'
+  if (caminho === '/unidades' || caminho.startsWith('/unidades/')) return 'unidades'
   if (caminho === '/portal-fornecedor' || caminho.startsWith('/portal-fornecedor/')) return 'portal'
   if (caminho === '/tabelas' || caminho.startsWith('/tabelas/')) return 'tabelas'
   if (caminho === '/perfis' || caminho.startsWith('/perfis/')) return 'perfis'

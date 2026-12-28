@@ -9,5 +9,5 @@ public interface UnidadeRepository extends JpaRepository<Unidade, Long> {
 
     List<Unidade> findAllByOrderByNome();
 
-    Optional<Unidade> findByNomeIgnoreCase(String nome);
+    Optional<Unidade> findByUnidadeDefensoriaId(Long unidadeDefensoriaId);
 }

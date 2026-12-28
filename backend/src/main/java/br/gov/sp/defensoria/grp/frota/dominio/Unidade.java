@@ -4,22 +4,27 @@ import br.gov.sp.defensoria.grp.comum.EntidadeAuditavel;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.Formula;
 
 /** Unidade da Defensoria (fiscal dos serviços) e os serviços de transporte de que dispõe. */
 @Entity
 @Table(schema = "frota", name = "unidade")
 public class Unidade extends EntidadeAuditavel {
 
-    @Column(nullable = false, length = 150)
+    /** Unidade no cadastro da Defensoria, de onde vêm o nome, a sigla, a Regional e o endereço. */
+    @Column(name = "unidade_defensoria_id", nullable = false, updatable = false)
+    private Long unidadeDefensoriaId;
+
+    @Formula("(SELECT a.nome FROM unidades.unidade_atual a WHERE a.id = unidade_defensoria_id)")
     private String nome;
 
-    @Column(length = 20)
+    @Formula("(SELECT a.sigla FROM unidades.unidade_atual a WHERE a.id = unidade_defensoria_id)")
     private String sigla;
 
-    @Column(length = 100)
+    @Formula("(SELECT a.nome FROM unidades.unidade_atual a WHERE a.id = unidades.regional_de(unidade_defensoria_id))")
     private String regional;
 
-    @Column(length = 300)
+    @Formula("(SELECT a.endereco FROM unidades.unidade_atual a WHERE a.id = unidade_defensoria_id)")
     private String endereco;
 
     @Column(nullable = false)
@@ -37,12 +42,14 @@ public class Unidade extends EntidadeAuditavel {
     @Column(name = "usa_combustivel", nullable = false)
     private boolean usaCombustivel;
 
-    public void alterar(String nome, String sigla, String regional, String endereco, boolean ativa,
-                        boolean veiculoProprio, boolean locacao, boolean aplicativo, boolean combustivel) {
-        this.nome = Textos.obrigatorio(nome, 150, "O nome da unidade");
-        this.sigla = Textos.opcional(sigla, 20, "A sigla");
-        this.regional = Textos.opcional(regional, 100, "A regional");
-        this.endereco = Textos.opcional(endereco, 300, "O endereço");
+    protected Unidade() {
+    }
+
+    public Unidade(Long unidadeDefensoriaId) {
+        this.unidadeDefensoriaId = unidadeDefensoriaId;
+    }
+
+    public void alterar(boolean ativa, boolean veiculoProprio, boolean locacao, boolean aplicativo, boolean combustivel) {
         this.ativa = ativa;
         this.usaVeiculoProprio = veiculoProprio;
         this.usaLocacao = locacao;
@@ -57,6 +64,10 @@ public class Unidade extends EntidadeAuditavel {
             case APLICATIVO -> usaAplicativo;
             case COMBUSTIVEL -> usaCombustivel;
         };
+    }
+
+    public Long getUnidadeDefensoriaId() {
+        return unidadeDefensoriaId;
     }
 
     public String getNome() {

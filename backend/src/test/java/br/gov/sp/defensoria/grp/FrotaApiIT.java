@@ -85,6 +85,12 @@ class FrotaApiIT {
                    String placaLocado) {
     }
 
+    /** A Frota usa as Unidades do cadastro da Defensoria. */
+    private long unidadeDefensoria(String nome, String extra) throws Exception {
+        return criar("/api/v1/unidades", gestor(), """
+                {"nome":"%s","tipo":"UNIDADE",%s"noPortal":false,"inicio":"2020-01-01","motivo":"Teste"}""".formatted(nome, extra));
+    }
+
     private Cenario cenario() throws Exception {
         String s = UUID.randomUUID().toString().substring(0, 6);
         long locadora = criar("/api/v1/frota/empresas", gestor(), """
@@ -93,12 +99,14 @@ class FrotaApiIT {
                 {"servico":"COMBUSTIVEL","nome":"Link Card %s","ativa":true}""".formatted(s));
         long app = criar("/api/v1/frota/empresas", gestor(), """
                 {"servico":"APLICATIVO","nome":"i9 Solutions %s","ativa":true}""".formatted(s));
+        long regional = criar("/api/v1/unidades", gestor(), """
+                {"regional":true,"nome":"São Carlos %s","inicio":"2020-01-01","motivo":"Teste"}""".formatted(s));
         long unidade = criar("/api/v1/frota/unidades", gestor(), """
-                {"nome":"Unidade São Carlos %s","sigla":"UNSC","regional":"São Carlos","endereco":"Rua Belarmino, 549",
-                 "ativa":true,"usaVeiculoProprio":true,"usaLocacao":true,"usaAplicativo":true,"usaCombustivel":true}"""
-                .formatted(s));
+                {"unidadeDefensoriaId":%d,"ativa":true,"usaVeiculoProprio":true,"usaLocacao":true,"usaAplicativo":true,"usaCombustivel":true}"""
+                .formatted(unidadeDefensoria("Unidade São Carlos " + s, """
+                        "sigla":"UNSC","regionalId":%d,"logradouro":"Rua Belarmino","numero":"549",""".formatted(regional))));
         long semApp = criar("/api/v1/frota/unidades", gestor(), """
-                {"nome":"Unidade Tupã %s","ativa":true,"usaLocacao":true}""".formatted(s));
+                {"unidadeDefensoriaId":%d,"ativa":true,"usaLocacao":true}""".formatted(unidadeDefensoria("Unidade Tupã " + s, "")));
         String pl = placa();
         long locado = criar("/api/v1/frota/veiculos", gestor(), """
                 {"propriedade":"LOCADO","placa":"%s","marcaModelo":"VW Polo Sense","anoFabricacao":2026,"anoModelo":2026,
@@ -113,8 +121,19 @@ class FrotaApiIT {
     @Test
     void cadastrosSoGestorEPlacaValidada() throws Exception {
         Cenario c = cenario();
-        enviar(post("/api/v1/frota/unidades"), operador(), "{\"nome\":\"X\",\"ativa\":true}")
+        enviar(post("/api/v1/frota/unidades"), operador(), "{\"unidadeDefensoriaId\":1,\"ativa\":true}")
                 .andExpect(status().isForbidden());
+        // nome, sigla, Regional e endereço vêm do cadastro de Unidades; a mesma Unidade não entra duas vezes
+        String lista = mvc.perform(get("/api/v1/frota/unidades").with(consulta())).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        String uma = "$[?(@.id == " + c.unidade() + ")]";
+        assertThat(JsonPath.<java.util.List<String>>read(lista, uma + ".sigla")).containsExactly("UNSC");
+        assertThat(JsonPath.<java.util.List<String>>read(lista, uma + ".endereco")).containsExactly("Rua Belarmino, 549");
+        assertThat(JsonPath.<java.util.List<String>>read(lista, uma + ".regional").getFirst()).startsWith("São Carlos");
+        int cadastro = JsonPath.<java.util.List<Integer>>read(lista, uma + ".unidadeDefensoriaId").getFirst();
+        enviar(post("/api/v1/frota/unidades"), gestor(), "{\"unidadeDefensoriaId\":" + cadastro + "}")
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("já está na Frota")));
         enviar(post("/api/v1/frota/veiculos"), gestor(), """
                 {"propriedade":"PROPRIO","placa":"12-ABC","marcaModelo":"X","combustivel":"FLEX","unidadeId":%d,"ativo":true}"""
                 .formatted(c.unidade())).andExpect(status().isUnprocessableEntity())

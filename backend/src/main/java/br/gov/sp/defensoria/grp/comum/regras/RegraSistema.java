@@ -90,6 +90,11 @@ public enum RegraSistema {
     ARQUIVO_CONTRATOS(Area.CONTRATOS, "Tamanho máximo dos arquivos",
             "Arquivo maior que isso não é aceito. O servidor aceita até 60 MB.", Numero.inteiro("20", "1", "60", Unidade.MB)),
 
+    UNIDADE_REGIONAL(Area.UNIDADES, "Regional no cadastro da Unidade",
+            "Se a Unidade só pode ser gravada com a Regional. A que fica dentro de outra Unidade usa a Regional dela.", Opcoes.REGIONAL_DA_UNIDADE),
+    UNIDADE_ENDERECO(Area.UNIDADES, "Endereço completo no cadastro da Unidade",
+            "Se a Unidade só pode ser gravada com CEP, logradouro, número, bairro e município.", Opcoes.ENDERECO_DA_UNIDADE),
+
     PORTAL_CONSULTA_PAGAMENTOS(Area.PORTAL, "Consulta de pagamentos pelo fornecedor",
             "Libera, para todos os fornecedores com acesso ao portal, a tela em que cada um vê os próprios pagamentos.",
             Opcoes.CONSULTA_PAGAMENTOS),
@@ -414,6 +419,12 @@ public enum RegraSistema {
                 new Opcao(RegraSistema.TODAS, "Todos os pedidos", "Avisa cada documento pedido no contrato que ainda falta."),
                 new Opcao(RegraSistema.AO_MENOS_UMA, "Ao menos um", "Avisa só se nenhum documento foi enviado."),
                 new Opcao(RegraSistema.OPCIONAL, "Sem aviso", "Não avisa."));
+        static final List<Opcao> REGIONAL_DA_UNIDADE = List.of(
+                new Opcao(RegraSistema.NAO_EXIGE, "Opcional", "A Unidade sem Regional é gravada e aparece marcada na lista."),
+                new Opcao(RegraSistema.EXIGE, "Obrigatória", "Não grava a Unidade sem Regional."));
+        static final List<Opcao> ENDERECO_DA_UNIDADE = List.of(
+                new Opcao(RegraSistema.NAO_EXIGE, "Opcional", "A Unidade com endereço incompleto é gravada e aparece marcada na lista."),
+                new Opcao(RegraSistema.EXIGE, "Obrigatório", "Não grava a Unidade com endereço incompleto. O complemento continua opcional."));
         static final List<Opcao> PDF_COM_TEXTO = List.of(
                 new Opcao(RegraSistema.EXIGE, "Só aceita PDF com texto", "Recusa o PDF digitalizado, que é só uma imagem."),
                 new Opcao(RegraSistema.NAO_EXIGE, "Aceita qualquer PDF", "Aceita também o documento digitalizado."));

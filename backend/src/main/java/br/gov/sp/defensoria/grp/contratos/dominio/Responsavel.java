@@ -47,6 +47,10 @@ public class Responsavel extends EntidadeAuditavel {
     @JoinColumn(name = "centro_custo_id")
     private ItemApoio centroCusto;
 
+    /** Unidade da Defensoria em que o servidor trabalha. */
+    @Column(name = "unidade_id")
+    private Long unidadeId;
+
     @Column(name = "data_publicacao")
     private LocalDate dataPublicacao;
 
@@ -54,7 +58,7 @@ public class Responsavel extends EntidadeAuditavel {
     private LocalDate dataFim;
 
     public record Dados(PapelResponsavel papel, boolean substituto, String nome, String identificacao,
-                        ItemApoio centroCusto, String atoDesignacao, LocalDate dataInicio, LocalDate dataPublicacao,
+                        ItemApoio centroCusto, Long unidadeId, String atoDesignacao, LocalDate dataInicio, LocalDate dataPublicacao,
                         LocalDate dataFim) {
     }
 
@@ -84,6 +88,7 @@ public class Responsavel extends EntidadeAuditavel {
         this.nome = d.nome().trim();
         this.identificacao = Fornecedor.vazioComoNulo(d.identificacao());
         this.centroCusto = d.centroCusto() == null ? null : d.centroCusto().exigirTipo(TipoItemApoio.CENTRO_CUSTO);
+        this.unidadeId = d.unidadeId();
         this.dataPublicacao = d.dataPublicacao();
         this.dataFim = d.dataFim();
     }
@@ -120,6 +125,7 @@ public class Responsavel extends EntidadeAuditavel {
     public String getNome() { return nome; }
     public String getIdentificacao() { return identificacao; }
     public ItemApoio getCentroCusto() { return centroCusto; }
+    public Long getUnidadeId() { return unidadeId; }
     public LocalDate getDataPublicacao() { return dataPublicacao; }
     public LocalDate getDataFim() { return dataFim; }
 }

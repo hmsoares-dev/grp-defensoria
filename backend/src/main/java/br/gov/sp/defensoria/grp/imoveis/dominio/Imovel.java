@@ -14,8 +14,11 @@ import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Pattern;
+import org.hibernate.annotations.Formula;
 
 /** Imóvel ocupado por uma Unidade da Defensoria; o tipo vem da tabela de apoio e funciona como próprio, cedido ou alugado. */
 @Entity
@@ -23,7 +26,7 @@ import java.util.regex.Pattern;
 public class Imovel extends EntidadeAuditavel {
 
     /** O que se digita no cadastro do imóvel (as características ficam à parte). */
-    public record Dados(String nome, String sigla, Long regionalId, Long tipoImovelId, Boolean ativo, String cep,
+    public record Dados(String nome, String sigla, Long regionalId, Set<Long> unidades, Long tipoImovelId, Boolean ativo, String cep,
                         String logradouro, String numero, String complemento, String bairro, String municipio,
                         String uf, String matricula, String cartorio, String inscricaoIptu, String proprietario,
                         String instrumentoCessao, LocalDate cessaoFim, LocalDate dataOcupacao,
@@ -41,8 +44,20 @@ public class Imovel extends EntidadeAuditavel {
     @Column(length = 20)
     private String sigla;
 
+    /** Regional escolhida na tela; vale quando as Unidades não dizem qual é. */
     @Column(name = "regional_id")
     private Long regionalId;
+
+    /** Regional das Unidades que ficam no imóvel, quando é uma só. */
+    @Formula("(SELECT CASE WHEN count(DISTINCT unidades.regional_de(iu.unidade_id)) = 1 THEN min(unidades.regional_de(iu.unidade_id)) END"
+            + " FROM imoveis.imovel_unidade iu WHERE iu.imovel_id = id)")
+    private Long regionalDasUnidades;
+
+    /** Unidades da Defensoria que ficam no imóvel. */
+    @ElementCollection
+    @CollectionTable(schema = "imoveis", name = "imovel_unidade", joinColumns = @JoinColumn(name = "imovel_id"))
+    @Column(name = "unidade_id", nullable = false)
+    private Set<Long> unidades = new HashSet<>();
 
     @Column(name = "tipo_imovel_id", nullable = false)
     private Long tipoImovelId;
@@ -139,6 +154,7 @@ public class Imovel extends EntidadeAuditavel {
         this.nome = Textos.obrigatorio(d.nome(), 150, "O nome da Unidade");
         this.sigla = Textos.opcional(d.sigla(), 20, "A sigla");
         this.regionalId = d.regionalId();
+        definirUnidades(d.unidades() == null ? Set.of() : d.unidades());
         this.tipoImovelId = Textos.exigir(d.tipoImovelId(), "O tipo do imóvel");
         this.ocupacao = Textos.exigir(natureza, "O tipo do imóvel");
         this.ativo = d.ativo() == null || d.ativo();
@@ -182,6 +198,15 @@ public class Imovel extends EntidadeAuditavel {
         this.observacao = Textos.opcional(d.observacao(), 2000, "A observação");
     }
 
+    private void definirUnidades(Set<Long> escolhidas) {
+        unidades.retainAll(escolhidas);
+        unidades.addAll(escolhidas);
+    }
+
+    public Set<Long> getUnidades() {
+        return Set.copyOf(unidades);
+    }
+
     /** Troca as características pelas informadas (só as respondidas). */
     public void definirCaracteristicas(Map<Long, String> respostas) {
         caracteristicas.clear();
@@ -200,8 +225,9 @@ public class Imovel extends EntidadeAuditavel {
         return sigla;
     }
 
+    /** A Regional das Unidades do imóvel ou, sem elas (ou com mais de uma), a escolhida na tela. */
     public Long getRegionalId() {
-        return regionalId;
+        return regionalDasUnidades != null ? regionalDasUnidades : regionalId;
     }
 
     public Long getTipoImovelId() {
