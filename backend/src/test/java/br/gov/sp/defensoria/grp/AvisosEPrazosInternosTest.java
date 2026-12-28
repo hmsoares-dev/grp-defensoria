@@ -18,7 +18,8 @@ class AvisosEPrazosInternosTest {
 
     @Test
     void faixasDeVencimentoIniciaisSaoAsDeAntes() {
-        for (FaixasVencimento f : new FaixasVencimento[] {FaixasVencimento.deContratos(INICIAL), FaixasVencimento.deAtas(INICIAL)}) {
+        for (FaixasVencimento f : new FaixasVencimento[] {FaixasVencimento.deContratos(INICIAL),
+                FaixasVencimento.deGarantias(INICIAL), FaixasVencimento.deAtas(INICIAL)}) {
             assertThat(f).isEqualTo(new FaixasVencimento(30, 75, 120, 150));
             assertThat(f.alerta(true, -1)).isEqualTo(AlertaVencimento.VENCIDO);
             assertThat(f.alerta(true, 0)).isEqualTo(AlertaVencimento.FAIXA_1);

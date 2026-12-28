@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor } from '@testing-library/vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderizar } from '../../test/renderizar'
+import { filtrosVazios, parametros } from './contratos'
 import ContratosPage from './ContratosPage.vue'
 
 const contrato = {
@@ -21,6 +22,7 @@ const contrato = {
   dataFinalAtual: '2026-12-31',
   diasParaVencimento: 13,
   alerta: 'FAIXA_1',
+  garantia: { validade: '2026-12-20', diasParaVencimento: -3, alerta: 'VENCIDO', terminaAntesDoContrato: true },
   centrosCusto: [{ id: 9, descricao: 'CTI' }],
   alteradoEm: '2026-12-18T02:00:00Z',
   alteradoPor: 'maria',
@@ -30,6 +32,14 @@ const regras = [45, 90, 90, 200].map((valor, i) => ({
   codigo: `CONTRATO_AVISO_VENCIMENTO_${i + 1}`,
   vigencias: [{ id: i, valor: String(valor), inicio: '2000-01-01', fim: null }],
 }))
+
+describe('filtro da garantia', () => {
+  it('manda os dias ou a situação da garantia', () => {
+    expect(parametros({ ...filtrosVazios(), garantia: '60' })).toContain('garantiaVencendoEmDias=60')
+    expect(parametros({ ...filtrosVazios(), garantia: 'SEM_VALIDADE' })).toContain('garantia=SEM_VALIDADE')
+    expect(parametros(filtrosVazios())).not.toContain('garantia')
+  })
+})
 
 describe('ContratosPage', () => {
   afterEach(() => vi.restoreAllMocks())
@@ -49,6 +59,8 @@ describe('ContratosPage', () => {
     expect(screen.getByText('Centro de Integração Empresa Escola - CIEE')).toBeInTheDocument()
     expect(screen.getByText('11.222.333/0001-81')).toBeInTheDocument()
     expect(screen.getByText(/Vence em 13 dias/)).toBeInTheDocument()
+    expect(screen.getByText('Garantia até 20/12/2026')).toBeInTheDocument()
+    expect(screen.getByText(/Venceu há 3 dias/)).toBeInTheDocument()
     // legenda com os dias das regras; faixa com o mesmo número da anterior não aparece
     expect(await screen.findByText('Vence em até 45 dias')).toBeInTheDocument()
     expect(screen.getByText('Vence de 46 a 90 dias')).toBeInTheDocument()

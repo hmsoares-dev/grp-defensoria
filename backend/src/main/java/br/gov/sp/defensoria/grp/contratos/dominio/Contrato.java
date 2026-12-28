@@ -153,6 +153,10 @@ public class Contrato extends EntidadeAuditavel implements ProcessoFinanceiro {
     @Column(name = "garantia_data_recebimento")
     private LocalDate garantiaDataRecebimento;
 
+    /** Até quando vale a apólice, a fiança ou o título; vazio na caução em dinheiro. */
+    @Column(name = "garantia_data_validade")
+    private LocalDate garantiaDataValidade;
+
     @Column(name = "garantia_data_devolucao")
     private LocalDate garantiaDataDevolucao;
 
@@ -177,7 +181,8 @@ public class Contrato extends EntidadeAuditavel implements ProcessoFinanceiro {
                         int prazoVigencia, UnidadePrazo unidadePrazo, boolean comReajuste, ItemApoio indiceReajuste,
                         Integer mesReajuste, LocalDate dataReajuste, boolean comGarantia,
                         BigDecimal garantiaPercentual, ItemApoio garantiaModalidade,
-                        LocalDate garantiaDataRecebimento, LocalDate garantiaDataDevolucao,
+                        LocalDate garantiaDataRecebimento, LocalDate garantiaDataValidade,
+                        LocalDate garantiaDataDevolucao,
                         Collection<Fornecedor> fornecedores, Collection<ItemApoio> centrosCusto, boolean reforma) {
     }
 
@@ -254,6 +259,10 @@ public class Contrato extends EntidadeAuditavel implements ProcessoFinanceiro {
                 && d.garantiaDataDevolucao().isBefore(d.garantiaDataRecebimento())) {
             throw new RegraNegocioException("A devolução da garantia não pode ser anterior ao recebimento.");
         }
+        if (d.comGarantia() && d.garantiaDataRecebimento() != null && d.garantiaDataValidade() != null
+                && d.garantiaDataValidade().isBefore(d.garantiaDataRecebimento())) {
+            throw new RegraNegocioException("A validade da garantia não pode ser anterior ao recebimento.");
+        }
         if (d.rateioCentrosCusto() && (d.centrosCusto() == null || d.centrosCusto().size() < 2)) {
             throw new RegraNegocioException("Para ratear entre centros de custo, informe ao menos dois centros de custo.");
         }
@@ -290,6 +299,7 @@ public class Contrato extends EntidadeAuditavel implements ProcessoFinanceiro {
         this.garantiaPercentual = d.comGarantia() ? d.garantiaPercentual() : null;
         this.garantiaModalidade = d.comGarantia() ? tipo(d.garantiaModalidade(), TipoItemApoio.MODALIDADE_GARANTIA) : null;
         this.garantiaDataRecebimento = d.comGarantia() ? d.garantiaDataRecebimento() : null;
+        this.garantiaDataValidade = d.comGarantia() ? d.garantiaDataValidade() : null;
         this.garantiaDataDevolucao = d.comGarantia() ? d.garantiaDataDevolucao() : null;
         this.fornecedores.clear();
         this.fornecedores.addAll(d.fornecedores());
@@ -364,6 +374,7 @@ public class Contrato extends EntidadeAuditavel implements ProcessoFinanceiro {
     public BigDecimal getGarantiaPercentual() { return garantiaPercentual; }
     public ItemApoio getGarantiaModalidade() { return garantiaModalidade; }
     public LocalDate getGarantiaDataRecebimento() { return garantiaDataRecebimento; }
+    public LocalDate getGarantiaDataValidade() { return garantiaDataValidade; }
     public LocalDate getGarantiaDataDevolucao() { return garantiaDataDevolucao; }
     @Override
     public Set<Fornecedor> getFornecedores() { return fornecedores; }

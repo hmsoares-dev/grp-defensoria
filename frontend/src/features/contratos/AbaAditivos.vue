@@ -68,6 +68,7 @@ function vazio(especie: EspecieAditivo): DadosAditivo {
     garantiaValor: null,
     garantiaModalidadeId: null,
     garantiaDataRecebimento: null,
+    garantiaDataValidade: null,
     garantiaDataDevolucao: null,
     observacao: null,
   }
@@ -109,6 +110,7 @@ function abrir(a: Aditivo | null, especie: EspecieAditivo = 'ADITIVO') {
     garantiaValor: a.garantiaValor,
     garantiaModalidadeId: a.garantiaModalidade?.id ?? null,
     garantiaDataRecebimento: a.garantiaDataRecebimento,
+    garantiaDataValidade: a.garantiaDataValidade,
     garantiaDataDevolucao: a.garantiaDataDevolucao,
     observacao: a.observacao,
   } : {
@@ -186,6 +188,8 @@ async function enviar() {
     if (gv != null && Number.isNaN(gv)) e.garantiaValor = 'Valor inválido'
     if (gp == null && gv == null) e.garantiaPercentual = 'Informe o percentual ou o valor'
     if (!form.garantiaModalidadeId) e.garantiaModalidadeId = 'Informe a modalidade'
+    if (form.garantiaDataRecebimento && form.garantiaDataValidade && form.garantiaDataValidade < form.garantiaDataRecebimento)
+      e.garantiaDataValidade = 'Não pode ser anterior ao recebimento'
     form.garantiaPercentual = gp
     form.garantiaValor = gv
   }
@@ -330,6 +334,7 @@ const colunas = colunasOrdenaveis([
                   {{ a.garantiaPercentual != null ? pct(a.garantiaPercentual) : '' }}
                   {{ a.garantiaValor != null ? formatarMoeda(a.garantiaValor) : '' }}
                 </div>
+                <div v-if="a.garantiaDataValidade" class="texto-secundario">válida até {{ formatarData(a.garantiaDataValidade) }}</div>
               </template>
               <span v-else class="texto-secundario">—</span>
             </q-td>
@@ -560,8 +565,23 @@ const colunas = colunasOrdenaveis([
                     :error="!!erros.garantiaValor"
                     :error-message="erros.garantiaValor"
                   />
-                  <q-input v-model="form.garantiaDataRecebimento" class="col-6" type="date" stack-label label="Recebimento" outlined dense />
-                  <q-input v-model="form.garantiaDataDevolucao" class="col-6" type="date" stack-label label="Devolução" outlined dense />
+                  <q-input v-model="form.garantiaDataRecebimento" class="col-6 col-sm-4" type="date" stack-label label="Recebimento" outlined dense />
+                  <q-input
+                    v-model="form.garantiaDataValidade"
+                    class="col-6 col-sm-4"
+                    type="date"
+                    stack-label
+                    label="Validade"
+                    outlined
+                    dense
+                    :error="!!erros.garantiaDataValidade"
+                    :error-message="erros.garantiaDataValidade"
+                  />
+                  <q-input v-model="form.garantiaDataDevolucao" class="col-6 col-sm-4" type="date" stack-label label="Devolução" outlined dense />
+                  <p class="col-12 texto-secundario q-mb-none">
+                    O aviso usa a validade mais distante entre as garantias não devolvidas do contrato e dos aditivos. Se esta
+                    substitui a anterior, informe a devolução da antiga.
+                  </p>
                 </template>
               </div>
             </fieldset></div>

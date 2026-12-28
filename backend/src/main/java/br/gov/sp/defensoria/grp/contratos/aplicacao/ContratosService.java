@@ -16,6 +16,7 @@ import br.gov.sp.defensoria.grp.comum.regras.RegrasDoSistema;
 import br.gov.sp.defensoria.grp.contratos.dominio.EspecieAditivo;
 import br.gov.sp.defensoria.grp.contratos.dominio.FormaContratacao;
 import br.gov.sp.defensoria.grp.contratos.dominio.Fornecedor;
+import br.gov.sp.defensoria.grp.contratos.dominio.GarantiaVigente;
 import br.gov.sp.defensoria.grp.contratos.dominio.ItemApoio;
 import br.gov.sp.defensoria.grp.contratos.dominio.PapelResponsavel;
 import br.gov.sp.defensoria.grp.contratos.dominio.Responsavel;
@@ -36,6 +37,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -90,6 +92,32 @@ public class ContratosService {
     @Transactional(readOnly = true)
     public FaixasVencimento faixasVencimento() {
         return FaixasVencimento.deContratos(r -> regras.inteiro(r, hoje()));
+    }
+
+    /** Faixas do aviso de vencimento da garantia que valem hoje. */
+    @Transactional(readOnly = true)
+    public FaixasVencimento faixasGarantia() {
+        return FaixasVencimento.deGarantias(r -> regras.inteiro(r, hoje()));
+    }
+
+    /** Garantia que cada contrato tem hoje, por id; contrato sem garantia (ou já devolvida) não aparece. */
+    @Transactional(readOnly = true)
+    public Map<Long, GarantiaVigente> garantias(Collection<Contrato> lista) {
+        if (lista.isEmpty()) {
+            return Map.of();
+        }
+        LocalDate hoje = hoje();
+        Map<Long, List<Aditivo>> comGarantia = aditivos
+                .findAllByContratoIdInAndComGarantiaTrue(lista.stream().map(Contrato::getId).toList()).stream()
+                .collect(Collectors.groupingBy(a -> a.getContrato().getId()));
+        Map<Long, GarantiaVigente> garantias = new HashMap<>();
+        for (Contrato c : lista) {
+            GarantiaVigente g = GarantiaVigente.de(c, comGarantia.getOrDefault(c.getId(), List.of()), hoje);
+            if (g != null) {
+                garantias.put(c.getId(), g);
+            }
+        }
+        return garantias;
     }
 
     // ---------- Tabelas de apoio ----------
@@ -183,7 +211,8 @@ public class ContratosService {
                                 int prazoVigencia, UnidadePrazo unidadePrazo, boolean comReajuste,
                                 Long indiceReajusteId, Integer mesReajuste, LocalDate dataReajuste,
                                 boolean comGarantia, BigDecimal garantiaPercentual, Long garantiaModalidadeId,
-                                LocalDate garantiaDataRecebimento, LocalDate garantiaDataDevolucao,
+                                LocalDate garantiaDataRecebimento, LocalDate garantiaDataValidade,
+                                LocalDate garantiaDataDevolucao,
                                 List<Long> fornecedorIds, List<Long> centroCustoIds, boolean reforma) {
     }
 
@@ -252,7 +281,7 @@ public class ContratosService {
                 d.dataPublicacao(), d.dataInicioVigencia(), d.dataOrdemServico(), d.prazoVigencia(),
                 d.unidadePrazo(), d.comReajuste(), itemOuNulo(d.indiceReajusteId()), d.mesReajuste(),
                 d.dataReajuste(), d.comGarantia(), d.garantiaPercentual(), itemOuNulo(d.garantiaModalidadeId()),
-                d.garantiaDataRecebimento(), d.garantiaDataDevolucao(), fs, centros, d.reforma());
+                d.garantiaDataRecebimento(), d.garantiaDataValidade(), d.garantiaDataDevolucao(), fs, centros, d.reforma());
     }
 
     /** Datas de início, assinatura e publicação do contrato não podem estar no futuro. */
@@ -288,7 +317,7 @@ public class ContratosService {
                                LocalDate dataInicioVigencia, Integer prazoVigencia, UnidadePrazo unidadePrazo,
                                boolean comGarantia, BigDecimal garantiaPercentual, BigDecimal garantiaValor,
                                Long garantiaModalidadeId, LocalDate garantiaDataRecebimento,
-                               LocalDate garantiaDataDevolucao, String observacao) {
+                               LocalDate garantiaDataValidade, LocalDate garantiaDataDevolucao, String observacao) {
     }
 
     @Transactional(readOnly = true)
@@ -333,7 +362,7 @@ public class ContratosService {
         return new Aditivo.Dados(d.nome(), itemOuNulo(d.tipoAditivoId()), itemOuNulo(d.indiceReajusteId()),
                 d.percentualIndice(), d.valor(), d.dataAssinatura(), d.dataPublicacao(), d.dataInicioVigencia(),
                 d.prazoVigencia(), d.unidadePrazo(), d.comGarantia(), d.garantiaPercentual(), d.garantiaValor(),
-                itemOuNulo(d.garantiaModalidadeId()), d.garantiaDataRecebimento(), d.garantiaDataDevolucao(),
+                itemOuNulo(d.garantiaModalidadeId()), d.garantiaDataRecebimento(), d.garantiaDataValidade(), d.garantiaDataDevolucao(),
                 d.observacao());
     }
 

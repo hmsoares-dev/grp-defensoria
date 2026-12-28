@@ -82,6 +82,10 @@ public class Aditivo extends EntidadeAuditavel {
     @Column(name = "garantia_data_recebimento")
     private LocalDate garantiaDataRecebimento;
 
+    /** Até quando vale a apólice, a fiança ou o título; vazio na caução em dinheiro. */
+    @Column(name = "garantia_data_validade")
+    private LocalDate garantiaDataValidade;
+
     @Column(name = "garantia_data_devolucao")
     private LocalDate garantiaDataDevolucao;
 
@@ -92,7 +96,7 @@ public class Aditivo extends EntidadeAuditavel {
                         BigDecimal valor, LocalDate dataAssinatura, LocalDate dataPublicacao,
                         LocalDate dataInicioVigencia, Integer prazoVigencia, UnidadePrazo unidadePrazo,
                         boolean comGarantia, BigDecimal garantiaPercentual, BigDecimal garantiaValor,
-                        ItemApoio garantiaModalidade, LocalDate garantiaDataRecebimento,
+                        ItemApoio garantiaModalidade, LocalDate garantiaDataRecebimento, LocalDate garantiaDataValidade,
                         LocalDate garantiaDataDevolucao, String observacao) {
     }
 
@@ -155,6 +159,10 @@ public class Aditivo extends EntidadeAuditavel {
                 throw new RegraNegocioException("A devolução da garantia não pode ser anterior ao recebimento.");
             }
         }
+        if (d.comGarantia() && d.garantiaDataRecebimento() != null && d.garantiaDataValidade() != null
+                && d.garantiaDataValidade().isBefore(d.garantiaDataRecebimento())) {
+            throw new RegraNegocioException("A validade da garantia não pode ser anterior ao recebimento.");
+        }
         this.nome = d.nome().trim();
         this.valor = v;
         this.dataAssinatura = d.dataAssinatura();
@@ -165,6 +173,7 @@ public class Aditivo extends EntidadeAuditavel {
         this.garantiaModalidade = d.comGarantia()
                 ? d.garantiaModalidade().exigirTipo(TipoItemApoio.MODALIDADE_GARANTIA) : null;
         this.garantiaDataRecebimento = d.comGarantia() ? d.garantiaDataRecebimento() : null;
+        this.garantiaDataValidade = d.comGarantia() ? d.garantiaDataValidade() : null;
         this.garantiaDataDevolucao = d.comGarantia() ? d.garantiaDataDevolucao() : null;
         this.observacao = Fornecedor.vazioComoNulo(d.observacao());
     }
@@ -187,6 +196,7 @@ public class Aditivo extends EntidadeAuditavel {
     public BigDecimal getGarantiaValor() { return garantiaValor; }
     public ItemApoio getGarantiaModalidade() { return garantiaModalidade; }
     public LocalDate getGarantiaDataRecebimento() { return garantiaDataRecebimento; }
+    public LocalDate getGarantiaDataValidade() { return garantiaDataValidade; }
     public LocalDate getGarantiaDataDevolucao() { return garantiaDataDevolucao; }
     public String getObservacao() { return observacao; }
 }

@@ -14,6 +14,14 @@ public record FaixasVencimento(int faixa1, int faixa2, int faixa3, int faixa4) {
                 valor.applyAsInt(RegraSistema.CONTRATO_AVISO_VENCIMENTO_4));
     }
 
+    /** Vencimento da garantia do contrato. */
+    public static FaixasVencimento deGarantias(ToIntFunction<RegraSistema> valor) {
+        return new FaixasVencimento(valor.applyAsInt(RegraSistema.GARANTIA_AVISO_VENCIMENTO_1),
+                valor.applyAsInt(RegraSistema.GARANTIA_AVISO_VENCIMENTO_2),
+                valor.applyAsInt(RegraSistema.GARANTIA_AVISO_VENCIMENTO_3),
+                valor.applyAsInt(RegraSistema.GARANTIA_AVISO_VENCIMENTO_4));
+    }
+
     public static FaixasVencimento deAtas(ToIntFunction<RegraSistema> valor) {
         return new FaixasVencimento(valor.applyAsInt(RegraSistema.ATA_AVISO_VENCIMENTO_1),
                 valor.applyAsInt(RegraSistema.ATA_AVISO_VENCIMENTO_2),

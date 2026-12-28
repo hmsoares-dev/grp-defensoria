@@ -77,6 +77,7 @@ function vazio(): DadosContrato {
     garantiaPercentual: null,
     garantiaModalidadeId: null,
     garantiaDataRecebimento: null,
+    garantiaDataValidade: null,
     garantiaDataDevolucao: null,
     fornecedorIds: [],
     centroCustoIds: [],
@@ -193,6 +194,8 @@ function validar(): boolean {
     if (form.garantiaDataRecebimento && form.garantiaDataDevolucao && form.garantiaDataDevolucao < form.garantiaDataRecebimento)
       e.garantiaDataDevolucao = 'Não pode ser anterior ao recebimento'
   }
+  if (form.comGarantia && form.garantiaDataRecebimento && form.garantiaDataValidade && form.garantiaDataValidade < form.garantiaDataRecebimento)
+    e.garantiaDataValidade = 'Não pode ser anterior ao recebimento'
   if (form.rateioCentrosCusto && form.centroCustoIds.length < 2)
     e.centroCustoIds = 'Para ratear, informe ao menos dois centros de custo'
   erros.value = e
@@ -551,6 +554,18 @@ async function enviar() {
             label="Recebimento"
             outlined
             dense
+          />
+          <q-input
+            v-model="form.garantiaDataValidade"
+            class="col-6 col-md-3"
+            type="date"
+            stack-label
+            label="Validade"
+            hint="Fim da apólice, da fiança ou do título. Sem a data, o GRP não avisa."
+            outlined
+            dense
+            :error="!!erros.garantiaDataValidade"
+            :error-message="erros.garantiaDataValidade"
           />
           <q-input
             v-model="form.garantiaDataDevolucao"
