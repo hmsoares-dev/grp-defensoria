@@ -212,7 +212,7 @@ public class ContratosService {
                                 Long indiceReajusteId, Integer mesReajuste, LocalDate dataReajuste,
                                 boolean comGarantia, BigDecimal garantiaPercentual, Long garantiaModalidadeId,
                                 LocalDate garantiaDataRecebimento, LocalDate garantiaDataValidade,
-                                LocalDate garantiaDataDevolucao,
+                                boolean garantiaComDevolucao, LocalDate garantiaDataDevolucao,
                                 List<Long> fornecedorIds, List<Long> centroCustoIds, boolean reforma) {
     }
 
@@ -281,7 +281,8 @@ public class ContratosService {
                 d.dataPublicacao(), d.dataInicioVigencia(), d.dataOrdemServico(), d.prazoVigencia(),
                 d.unidadePrazo(), d.comReajuste(), itemOuNulo(d.indiceReajusteId()), d.mesReajuste(),
                 d.dataReajuste(), d.comGarantia(), d.garantiaPercentual(), itemOuNulo(d.garantiaModalidadeId()),
-                d.garantiaDataRecebimento(), d.garantiaDataValidade(), d.garantiaDataDevolucao(), fs, centros, d.reforma());
+                d.garantiaDataRecebimento(), d.garantiaDataValidade(), d.garantiaComDevolucao(),
+                d.garantiaDataDevolucao(), fs, centros, d.reforma());
     }
 
     /** Datas de início, assinatura e publicação do contrato não podem estar no futuro. */
@@ -317,7 +318,8 @@ public class ContratosService {
                                LocalDate dataInicioVigencia, Integer prazoVigencia, UnidadePrazo unidadePrazo,
                                boolean comGarantia, BigDecimal garantiaPercentual, BigDecimal garantiaValor,
                                Long garantiaModalidadeId, LocalDate garantiaDataRecebimento,
-                               LocalDate garantiaDataValidade, LocalDate garantiaDataDevolucao, String observacao) {
+                               LocalDate garantiaDataValidade, boolean garantiaComDevolucao,
+                               LocalDate garantiaDataDevolucao, String observacao) {
     }
 
     @Transactional(readOnly = true)
@@ -362,7 +364,8 @@ public class ContratosService {
         return new Aditivo.Dados(d.nome(), itemOuNulo(d.tipoAditivoId()), itemOuNulo(d.indiceReajusteId()),
                 d.percentualIndice(), d.valor(), d.dataAssinatura(), d.dataPublicacao(), d.dataInicioVigencia(),
                 d.prazoVigencia(), d.unidadePrazo(), d.comGarantia(), d.garantiaPercentual(), d.garantiaValor(),
-                itemOuNulo(d.garantiaModalidadeId()), d.garantiaDataRecebimento(), d.garantiaDataValidade(), d.garantiaDataDevolucao(),
+                itemOuNulo(d.garantiaModalidadeId()), d.garantiaDataRecebimento(), d.garantiaDataValidade(), d.garantiaComDevolucao(),
+                d.garantiaDataDevolucao(),
                 d.observacao());
     }
 

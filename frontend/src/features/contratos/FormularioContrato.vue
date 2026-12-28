@@ -78,6 +78,7 @@ function vazio(): DadosContrato {
     garantiaModalidadeId: null,
     garantiaDataRecebimento: null,
     garantiaDataValidade: null,
+    garantiaComDevolucao: false,
     garantiaDataDevolucao: null,
     fornecedorIds: [],
     centroCustoIds: [],
@@ -191,7 +192,7 @@ function validar(): boolean {
     if (Number.isNaN(p) || p <= 0 || p > 100) e.garantiaPercentual = 'Percentual entre 0,01 e 100'
     else form.garantiaPercentual = p
     if (!form.garantiaModalidadeId) e.garantiaModalidadeId = 'Informe a modalidade'
-    if (form.garantiaDataRecebimento && form.garantiaDataDevolucao && form.garantiaDataDevolucao < form.garantiaDataRecebimento)
+    if (form.garantiaComDevolucao && form.garantiaDataRecebimento && form.garantiaDataDevolucao && form.garantiaDataDevolucao < form.garantiaDataRecebimento)
       e.garantiaDataDevolucao = 'Não pode ser anterior ao recebimento'
   }
   if (form.comGarantia && form.garantiaDataRecebimento && form.garantiaDataValidade && form.garantiaDataValidade < form.garantiaDataRecebimento)
@@ -214,6 +215,7 @@ async function enviar() {
     objeto: form.objeto.trim(),
     modalidadeId: form.modalidadeId,
     garantiaPercentual: form.comGarantia ? form.garantiaPercentual : null,
+    garantiaDataDevolucao: form.garantiaComDevolucao ? form.garantiaDataDevolucao : null,
   }
   try {
     const salvo = await salvar.mutateAsync({ id: props.contrato?.id ?? null, versao: aberto.versao.value, dados })
@@ -567,12 +569,15 @@ async function enviar() {
             :error="!!erros.garantiaDataValidade"
             :error-message="erros.garantiaDataValidade"
           />
+          <q-checkbox v-model="form.garantiaComDevolucao" class="col-12 col-md-3" label="Garantia com devolução" />
           <q-input
             v-model="form.garantiaDataDevolucao"
+            :disable="!form.garantiaComDevolucao"
             class="col-6 col-md-3"
             type="date"
             stack-label
-            label="Devolução"
+            label="Data da devolução"
+            :hint="form.garantiaComDevolucao ? 'Preencha quando a garantia for devolvida.' : undefined"
             outlined
             dense
             :error="!!erros.garantiaDataDevolucao"

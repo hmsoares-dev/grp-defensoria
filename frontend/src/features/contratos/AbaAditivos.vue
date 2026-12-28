@@ -69,6 +69,7 @@ function vazio(especie: EspecieAditivo): DadosAditivo {
     garantiaModalidadeId: null,
     garantiaDataRecebimento: null,
     garantiaDataValidade: null,
+    garantiaComDevolucao: false,
     garantiaDataDevolucao: null,
     observacao: null,
   }
@@ -111,6 +112,7 @@ function abrir(a: Aditivo | null, especie: EspecieAditivo = 'ADITIVO') {
     garantiaModalidadeId: a.garantiaModalidade?.id ?? null,
     garantiaDataRecebimento: a.garantiaDataRecebimento,
     garantiaDataValidade: a.garantiaDataValidade,
+    garantiaComDevolucao: a.garantiaComDevolucao,
     garantiaDataDevolucao: a.garantiaDataDevolucao,
     observacao: a.observacao,
   } : {
@@ -210,6 +212,7 @@ async function enviar() {
     garantiaPercentual: form.comGarantia ? form.garantiaPercentual : null,
     garantiaValor: form.comGarantia ? form.garantiaValor : null,
     garantiaModalidadeId: form.comGarantia ? form.garantiaModalidadeId : null,
+    garantiaDataDevolucao: form.garantiaComDevolucao ? form.garantiaDataDevolucao : null,
   }
   try {
     await salvar.mutateAsync({ id: editando.value?.id ?? null, versao: editando.value?.versao ?? null, dados })
@@ -577,7 +580,18 @@ const colunas = colunasOrdenaveis([
                     :error="!!erros.garantiaDataValidade"
                     :error-message="erros.garantiaDataValidade"
                   />
-                  <q-input v-model="form.garantiaDataDevolucao" class="col-6 col-sm-4" type="date" stack-label label="Devolução" outlined dense />
+                  <div class="col-sm-4 gt-xs" />
+                  <q-checkbox v-model="form.garantiaComDevolucao" class="col-12 col-sm-4" label="Garantia com devolução" />
+                  <q-input
+                    v-model="form.garantiaDataDevolucao"
+                    :disable="!form.garantiaComDevolucao"
+                    class="col-12 col-sm-4"
+                    type="date"
+                    stack-label
+                    label="Data da devolução"
+                    outlined
+                    dense
+                  />
                   <p class="col-12 texto-secundario q-mb-none">
                     O aviso usa a validade mais distante entre as garantias não devolvidas do contrato e dos aditivos. Se esta
                     substitui a anterior, informe a devolução da antiga.

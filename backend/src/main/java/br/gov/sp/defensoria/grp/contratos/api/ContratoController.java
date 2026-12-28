@@ -245,7 +245,7 @@ class ContratoController {
                        AlertaVencimento alerta, boolean comReajuste, Ref indiceReajuste, Integer mesReajuste,
                        LocalDate dataReajuste, boolean reforma, boolean comGarantia, BigDecimal garantiaPercentual,
                        Ref garantiaModalidade, LocalDate garantiaDataRecebimento, LocalDate garantiaDataValidade,
-                       LocalDate garantiaDataDevolucao, GarantiaDto garantia, List<FornecedorRef> fornecedores, List<Ref> centrosCusto, Instant criadoEm, String criadoPor,
+                       boolean garantiaComDevolucao, LocalDate garantiaDataDevolucao, GarantiaDto garantia, List<FornecedorRef> fornecedores, List<Ref> centrosCusto, Instant criadoEm, String criadoPor,
                        Instant alteradoEm, String alteradoPor, Versao versao) {
     }
 
@@ -265,7 +265,7 @@ class ContratoController {
                 servico.faixasVencimento().alerta(c.getSituacao().vigente(), dias), c.isComReajuste(), Ref.de(c.getIndiceReajuste()),
                 c.getMesReajuste() == null ? null : c.getMesReajuste().intValue(), c.getDataReajuste(),
                 c.isReforma(), c.isComGarantia(), c.getGarantiaPercentual(), Ref.de(c.getGarantiaModalidade()),
-                c.getGarantiaDataRecebimento(), c.getGarantiaDataValidade(), c.getGarantiaDataDevolucao(),
+                c.getGarantiaDataRecebimento(), c.getGarantiaDataValidade(), c.isGarantiaComDevolucao(), c.getGarantiaDataDevolucao(),
                 GarantiaDto.de(c, servico.garantias(List.of(c)).get(c.getId()), servico.hoje(), servico.faixasGarantia()),
                 c.getFornecedores().stream().map(FornecedorRef::de).sorted(Comparator.comparing(FornecedorRef::nome)).toList(),
                 c.getCentrosCusto().stream().map(Ref::de).sorted(Comparator.comparing(Ref::descricao)).toList(),
@@ -312,6 +312,7 @@ class ContratoController {
             Long garantiaModalidadeId,
             LocalDate garantiaDataRecebimento,
             LocalDate garantiaDataValidade,
+            Boolean garantiaComDevolucao,
             LocalDate garantiaDataDevolucao,
             @NotEmpty(message = "Informe ao menos um fornecedor") List<Long> fornecedorIds,
             List<Long> centroCustoIds,
@@ -323,7 +324,7 @@ class ContratoController {
                     dispositivoLegalId, valorOriginal, assinadoPor, dataAssinatura, dataPublicacao, dataInicioVigencia,
                     dataOrdemServico, prazoVigencia, unidadePrazo, Boolean.TRUE.equals(comReajuste), indiceReajusteId, mesReajuste,
                     dataReajuste, Boolean.TRUE.equals(comGarantia), garantiaPercentual, garantiaModalidadeId, garantiaDataRecebimento,
-                    garantiaDataValidade, garantiaDataDevolucao, fornecedorIds, centroCustoIds, Boolean.TRUE.equals(reforma));
+                    garantiaDataValidade, Boolean.TRUE.equals(garantiaComDevolucao), garantiaDataDevolucao, fornecedorIds, centroCustoIds, Boolean.TRUE.equals(reforma));
         }
     }
 
@@ -354,7 +355,7 @@ class ContratoController {
                       Integer prazoVigencia, UnidadePrazo unidadePrazo, LocalDate dataFinal, boolean comGarantia,
                       BigDecimal garantiaPercentual, BigDecimal garantiaValor, Ref garantiaModalidade,
                       LocalDate garantiaDataRecebimento, LocalDate garantiaDataValidade,
-                      LocalDate garantiaDataDevolucao, String observacao,
+                      boolean garantiaComDevolucao, LocalDate garantiaDataDevolucao, String observacao,
                       Instant alteradoEm, String alteradoPor, Versao versao) {
     }
 
@@ -369,7 +370,7 @@ class ContratoController {
                 percentual(a.getValor(), a.getContrato().getValorOriginal()), a.getDataAssinatura(),
                 a.getDataPublicacao(), a.getDataInicioVigencia(), a.getPrazoVigencia(), a.getUnidadePrazo(),
                 a.getDataFinal(), a.isComGarantia(), a.getGarantiaPercentual(), a.getGarantiaValor(),
-                Ref.de(a.getGarantiaModalidade()), a.getGarantiaDataRecebimento(), a.getGarantiaDataValidade(), a.getGarantiaDataDevolucao(),
+                Ref.de(a.getGarantiaModalidade()), a.getGarantiaDataRecebimento(), a.getGarantiaDataValidade(), a.isGarantiaComDevolucao(), a.getGarantiaDataDevolucao(),
                 a.getObservacao(), a.getAlteradoEm() != null ? a.getAlteradoEm() : a.getCriadoEm(),
                 a.getAlteradoPor() != null ? a.getAlteradoPor() : a.getCriadoPor(), Versao.de(a));
     }
@@ -432,6 +433,7 @@ class ContratoController {
             Long garantiaModalidadeId,
             LocalDate garantiaDataRecebimento,
             LocalDate garantiaDataValidade,
+            Boolean garantiaComDevolucao,
             LocalDate garantiaDataDevolucao,
             @Size(max = 2000, message = "No máximo 2000 caracteres") String observacao) {
 
@@ -439,7 +441,7 @@ class ContratoController {
             return new DadosAditivo(nome, tipoAditivoId, indiceReajusteId, percentualIndice, valor, dataAssinatura,
                     dataPublicacao, dataInicioVigencia, prazoVigencia, unidadePrazo, Boolean.TRUE.equals(comGarantia),
                     garantiaPercentual, garantiaValor, garantiaModalidadeId, garantiaDataRecebimento,
-                    garantiaDataValidade, garantiaDataDevolucao, observacao);
+                    garantiaDataValidade, Boolean.TRUE.equals(garantiaComDevolucao), garantiaDataDevolucao, observacao);
         }
     }
 

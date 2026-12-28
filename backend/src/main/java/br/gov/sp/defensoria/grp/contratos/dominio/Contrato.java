@@ -157,6 +157,11 @@ public class Contrato extends EntidadeAuditavel implements ProcessoFinanceiro {
     @Column(name = "garantia_data_validade")
     private LocalDate garantiaDataValidade;
 
+    /** A garantia será (ou foi) devolvida; sem isso, não há data de devolução. */
+    @Column(name = "garantia_com_devolucao", nullable = false)
+    private boolean garantiaComDevolucao;
+
+    /** Vazia enquanto a garantia não foi devolvida. */
     @Column(name = "garantia_data_devolucao")
     private LocalDate garantiaDataDevolucao;
 
@@ -182,7 +187,7 @@ public class Contrato extends EntidadeAuditavel implements ProcessoFinanceiro {
                         Integer mesReajuste, LocalDate dataReajuste, boolean comGarantia,
                         BigDecimal garantiaPercentual, ItemApoio garantiaModalidade,
                         LocalDate garantiaDataRecebimento, LocalDate garantiaDataValidade,
-                        LocalDate garantiaDataDevolucao,
+                        boolean garantiaComDevolucao, LocalDate garantiaDataDevolucao,
                         Collection<Fornecedor> fornecedores, Collection<ItemApoio> centrosCusto, boolean reforma) {
     }
 
@@ -255,7 +260,7 @@ public class Contrato extends EntidadeAuditavel implements ProcessoFinanceiro {
         if (d.comGarantia() && (d.garantiaPercentual() == null || d.garantiaModalidade() == null)) {
             throw new RegraNegocioException("Contrato com garantia: informe o percentual e a modalidade da garantia.");
         }
-        if (d.comGarantia() && d.garantiaDataRecebimento() != null && d.garantiaDataDevolucao() != null
+        if (d.comGarantia() && d.garantiaComDevolucao() && d.garantiaDataRecebimento() != null && d.garantiaDataDevolucao() != null
                 && d.garantiaDataDevolucao().isBefore(d.garantiaDataRecebimento())) {
             throw new RegraNegocioException("A devolução da garantia não pode ser anterior ao recebimento.");
         }
@@ -300,7 +305,8 @@ public class Contrato extends EntidadeAuditavel implements ProcessoFinanceiro {
         this.garantiaModalidade = d.comGarantia() ? tipo(d.garantiaModalidade(), TipoItemApoio.MODALIDADE_GARANTIA) : null;
         this.garantiaDataRecebimento = d.comGarantia() ? d.garantiaDataRecebimento() : null;
         this.garantiaDataValidade = d.comGarantia() ? d.garantiaDataValidade() : null;
-        this.garantiaDataDevolucao = d.comGarantia() ? d.garantiaDataDevolucao() : null;
+        this.garantiaComDevolucao = d.comGarantia() && d.garantiaComDevolucao();
+        this.garantiaDataDevolucao = garantiaComDevolucao ? d.garantiaDataDevolucao() : null;
         this.fornecedores.clear();
         this.fornecedores.addAll(d.fornecedores());
         this.centrosCusto.clear();
@@ -375,6 +381,7 @@ public class Contrato extends EntidadeAuditavel implements ProcessoFinanceiro {
     public ItemApoio getGarantiaModalidade() { return garantiaModalidade; }
     public LocalDate getGarantiaDataRecebimento() { return garantiaDataRecebimento; }
     public LocalDate getGarantiaDataValidade() { return garantiaDataValidade; }
+    public boolean isGarantiaComDevolucao() { return garantiaComDevolucao; }
     public LocalDate getGarantiaDataDevolucao() { return garantiaDataDevolucao; }
     @Override
     public Set<Fornecedor> getFornecedores() { return fornecedores; }

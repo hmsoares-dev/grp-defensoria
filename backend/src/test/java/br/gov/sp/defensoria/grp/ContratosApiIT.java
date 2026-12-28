@@ -288,15 +288,31 @@ class ContratosApiIT {
                 .andExpect(jsonPath("$.garantia.alerta").doesNotExist())
                 .andExpect(jsonPath("$.garantia.terminaAntesDoContrato").value(false));
 
-        // sem a renovação, o aviso volta; devolvida ou com o contrato encerrado, não avisa
+        // sem a renovação, o aviso volta; com o contrato encerrado, não avisa
         mvc.perform(delete("/api/v1/aditivos/" + aditivo).with(gestor())).andExpect(status().isNoContent());
         mvc.perform(get("/api/v1/contratos/" + id).with(consulta())).andExpect(jsonPath("$.garantia.alerta").value("FAIXA_2"));
         mvc.perform(put("/api/v1/contratos/" + id).with(operador()).contentType(MediaType.APPLICATION_JSON)
                         .content(corpo.replace("EM_EXECUCAO", "ENCERRADO")))
                 .andExpect(jsonPath("$.garantia.alerta").doesNotExist());
+
+        // sem marcar que há devolução, a data é ignorada
         mvc.perform(put("/api/v1/contratos/" + id).with(operador()).contentType(MediaType.APPLICATION_JSON)
                         .content(corpo.replace("\"comGarantia\":true", "\"comGarantia\":true,\"garantiaDataDevolucao\":\"" + hoje + "\"")))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.garantiaComDevolucao").value(false))
+                .andExpect(jsonPath("$.garantiaDataDevolucao").doesNotExist())
+                .andExpect(jsonPath("$.garantia.alerta").value("FAIXA_2"));
+
+        // com devolução marcada, a data é opcional: sem ela a garantia continua valendo e avisando
+        String comDevolucao = corpo.replace("\"comGarantia\":true", "\"comGarantia\":true,\"garantiaComDevolucao\":true");
+        mvc.perform(put("/api/v1/contratos/" + id).with(operador()).contentType(MediaType.APPLICATION_JSON).content(comDevolucao))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.garantiaComDevolucao").value(true))
+                .andExpect(jsonPath("$.garantia.alerta").value("FAIXA_2"));
+        mvc.perform(put("/api/v1/contratos/" + id).with(operador()).contentType(MediaType.APPLICATION_JSON)
+                        .content(comDevolucao.replace("\"comGarantia\":true", "\"comGarantia\":true,\"garantiaDataDevolucao\":\"" + hoje + "\"")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.garantiaDataDevolucao").value(hoje.toString()))
                 .andExpect(jsonPath("$.garantia").doesNotExist());
     }
 

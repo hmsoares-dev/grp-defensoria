@@ -321,6 +321,8 @@ export interface DadosContrato {
   garantiaModalidadeId: number | null
   garantiaDataRecebimento: string | null
   garantiaDataValidade: string | null
+  /** Nem toda garantia é devolvida; sem isso, não há data de devolução. */
+  garantiaComDevolucao: boolean
   garantiaDataDevolucao: string | null
   fornecedorIds: number[]
   centroCustoIds: number[]
@@ -367,6 +369,8 @@ export interface Contrato {
   garantiaModalidade: RefApoio | null
   garantiaDataRecebimento: string | null
   garantiaDataValidade: string | null
+  /** Nem toda garantia é devolvida; sem isso, não há data de devolução. */
+  garantiaComDevolucao: boolean
   garantiaDataDevolucao: string | null
   garantia: GarantiaVigente | null
   fornecedores: FornecedorRef[]
@@ -415,6 +419,7 @@ export function dadosDoContrato(c: Contrato): DadosContrato {
     garantiaModalidadeId: c.garantiaModalidade?.id ?? null,
     garantiaDataRecebimento: c.garantiaDataRecebimento,
     garantiaDataValidade: c.garantiaDataValidade,
+    garantiaComDevolucao: c.garantiaComDevolucao,
     garantiaDataDevolucao: c.garantiaDataDevolucao,
     fornecedorIds: c.fornecedores.map((f) => f.id),
     centroCustoIds: c.centrosCusto.map((x) => x.id),
@@ -558,6 +563,8 @@ export interface DadosAditivo {
   garantiaModalidadeId: number | null
   garantiaDataRecebimento: string | null
   garantiaDataValidade: string | null
+  /** Nem toda garantia é devolvida; sem isso, não há data de devolução. */
+  garantiaComDevolucao: boolean
   garantiaDataDevolucao: string | null
   observacao: string | null
 }
@@ -583,6 +590,8 @@ export interface Aditivo {
   garantiaModalidade: RefApoio | null
   garantiaDataRecebimento: string | null
   garantiaDataValidade: string | null
+  /** Nem toda garantia é devolvida; sem isso, não há data de devolução. */
+  garantiaComDevolucao: boolean
   garantiaDataDevolucao: string | null
   observacao: string | null
   alteradoEm: string
