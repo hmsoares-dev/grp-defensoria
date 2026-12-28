@@ -100,7 +100,7 @@ class ExigenciasEListasApiIT {
     void listaGuardaInicioFimEHistorico() throws Exception {
         LocalDate hoje = LocalDate.now();
         enviar(get("/api/v1/listas-sistema"), "CONSULTA", "").andExpect(status().isOk())
-                .andExpect(jsonPath("$.podeAlterar").value(false)).andExpect(jsonPath("$.listas", hasSize(9)))
+                .andExpect(jsonPath("$.podeAlterar").value(false)).andExpect(jsonPath("$.listas", hasSize(11)))
                 .andExpect(jsonPath("$.listas[?(@.codigo == 'DOCUMENTO_PAGAMENTO')].itens[*]", hasSize(3)));
         for (String papel : List.of("GESTOR", "OPERADOR", "CONSULTA")) {
             enviar(post(PAGAMENTO), papel, item(null, "Recibo", hoje)).andExpect(status().isForbidden());

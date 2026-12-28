@@ -90,6 +90,26 @@ public enum RegraSistema {
     ARQUIVO_CONTRATOS(Area.CONTRATOS, "Tamanho máximo dos arquivos",
             "Arquivo maior que isso não é aceito. O servidor aceita até 60 MB.", Numero.inteiro("20", "1", "60", Unidade.MB)),
 
+    PORTAL_CONSULTA_PAGAMENTOS(Area.PORTAL, "Consulta de pagamentos pelo fornecedor",
+            "Libera, para todos os fornecedores com acesso ao portal, a tela em que cada um vê os próprios pagamentos.",
+            Opcoes.CONSULTA_PAGAMENTOS),
+    PORTAL_CERTIDOES(Area.PORTAL, "Certidões no envio da nota",
+            "Quais certidões o fornecedor precisa anexar junto com a nota. A lista fica em Listas do sistema.", Opcoes.CERTIDOES),
+    PORTAL_PDF_COM_TEXTO(Area.PORTAL, "PDF com texto (editável)",
+            "Se o portal aceita documento digitalizado, em que o PDF é só uma imagem.", Opcoes.PDF_COM_TEXTO),
+    ARQUIVO_PORTAL(Area.PORTAL, "Tamanho máximo dos arquivos",
+            "Vale para cada PDF. Todos os arquivos de um envio, somados, não podem passar de 60 MB.", Numero.inteiro("5", "1", "60", Unidade.MB)),
+    PORTAL_VALIDADE_CONVITE(Area.PORTAL, "Validade do convite",
+            "Prazo para o fornecedor usar o link de convite e criar a senha.", Numero.inteiro("7", "1", "60", Unidade.DIAS)),
+    PORTAL_SENHA_MINIMA(Area.PORTAL, "Tamanho mínimo da senha", "Vale para as senhas criadas ou trocadas a partir do início da regra.",
+            Numero.inteiro("10", "8", "40", Unidade.CARACTERES)),
+    PORTAL_TENTATIVAS_LOGIN(Area.PORTAL, "Senhas erradas até bloquear a entrada",
+            "Depois dessa quantidade seguida, a entrada fica bloqueada por um tempo.", Numero.inteiro("5", "3", "20", Unidade.TENTATIVAS)),
+    PORTAL_BLOQUEIO_LOGIN(Area.PORTAL, "Tempo de bloqueio da entrada",
+            "Quanto dura o bloqueio depois de errar a senha muitas vezes.", Numero.inteiro("15", "1", "1440", Unidade.MINUTOS)),
+    PORTAL_TEMPO_SEM_USO(Area.PORTAL, "Tempo sem uso até sair do portal",
+            "Depois desse tempo parado, o fornecedor precisa entrar de novo.", Numero.inteiro("30", "5", "480", Unidade.MINUTOS)),
+
     ATA_AVISO_VENCIMENTO_1(Area.ATAS, "Aviso de vencimento: vermelho",
             "Até quantos dias antes do vencimento a ata em execução aparece em vermelho.",
             Numero.inteiro("30", "1", "1095", Unidade.DIAS)),
@@ -308,7 +328,7 @@ public enum RegraSistema {
         PERCENTUAL("%"), DIAS_UTEIS("dias úteis"), DIAS_CORRIDOS("dias corridos"), MESES("meses"), ANOS("anos"),
         REAIS("R$"), PRECOS("preços"),
         DIAS("dias"), KM("km"), PONTOS("pontos percentuais"), DIA_DO_MES("dia do mês"),
-        MB("MB");
+        MB("MB"), CARACTERES("caracteres"), TENTATIVAS("tentativas"), MINUTOS("minutos");
 
         private final String texto;
 
@@ -386,6 +406,16 @@ public enum RegraSistema {
                         "O GRP mostra a diferença, e quem efetiva explica qual norma autoriza a troca."),
                 new Opcao(RegraSistema.BLOQUEIA, "Bloqueia sempre",
                         "A alteração só é efetivada quando o valor sai e entra na mesma fonte."));
+        static final List<Opcao> CONSULTA_PAGAMENTOS = List.of(
+                new Opcao(RegraSistema.NAO_PERMITE, "Não liberada", "O portal não mostra a tela nem entrega os dados."),
+                new Opcao(RegraSistema.PERMITE, "Liberada", "Cada fornecedor vê os pagamentos feitos a ele."));
+        static final List<Opcao> CERTIDOES = List.of(
+                new Opcao(RegraSistema.AO_MENOS_UMA, "Ao menos uma", "O fornecedor escolhe quais anexar, mas não envia sem nenhuma."),
+                new Opcao(RegraSistema.TODAS, "Todas da lista", "A nota só é enviada com todas as certidões em uso na lista."),
+                new Opcao(RegraSistema.OPCIONAL, "Opcionais", "A nota pode ser enviada sem certidão."));
+        static final List<Opcao> PDF_COM_TEXTO = List.of(
+                new Opcao(RegraSistema.EXIGE, "Só aceita PDF com texto", "Recusa o PDF digitalizado, que é só uma imagem."),
+                new Opcao(RegraSistema.NAO_EXIGE, "Aceita qualquer PDF", "Aceita também o documento digitalizado."));
         static final String GRUPO_GERAL = "Administrador Geral";
         static final List<Opcao> JUSTIFICATIVA = List.of(
                 new Opcao("10", "10 letras", "Aceita uma justificativa curta."),
@@ -406,6 +436,8 @@ public enum RegraSistema {
     public static final String AVISO = "AVISO";
     public static final String NAO_SE_APLICA = "NAO_SE_APLICA";
     public static final String OPCIONAL = "OPCIONAL";
+    public static final String AO_MENOS_UMA = "AO_MENOS_UMA";
+    public static final String TODAS = "TODAS";
     public static final String ACEITA = "ACEITA";
     public static final String BLOQUEIA = "BLOQUEIA";
 

@@ -244,6 +244,8 @@ rotas.push(
 
 // ---------- Módulo de Imóveis e Unidades ----------
 rotas.push(
+  { path: '/portal-fornecedor', component: () => import('./features/portalFornecedor/NotasRecebidasPage.vue') },
+  { path: '/portal-fornecedor/acessos', component: () => import('./features/portalFornecedor/AcessosPage.vue') },
   { path: '/imoveis', name: 'painel-imoveis', component: () => import('./features/imoveis/PainelImoveisPage.vue') },
   { path: '/imoveis/pesquisa', name: 'imoveis', component: () => import('./features/imoveis/ImoveisPage.vue') },
   { path: '/imoveis/novo', name: 'novo-imovel', component: () => import('./features/imoveis/ImovelPage.vue'), meta: { nivel: 'EDICAO' } },
@@ -290,6 +292,16 @@ rotas.push(
     path: '/tabelas/tipos-documento-pagamento',
     component: () => import('./features/tabelas/ListasSistemaPage.vue'),
     props: { lista: 'DOCUMENTO_PAGAMENTO' },
+  },
+  {
+    path: '/tabelas/unidades-defensoria',
+    component: () => import('./features/tabelas/ListasSistemaPage.vue'),
+    props: { lista: 'UNIDADE_DEFENSORIA' },
+  },
+  {
+    path: '/tabelas/certidoes-portal',
+    component: () => import('./features/tabelas/ListasSistemaPage.vue'),
+    props: { lista: 'CERTIDAO_PORTAL' },
   },
   { path: '/tabelas/assinatura-ar', component: () => import('./features/tabelas/AssinantesArPage.vue') },
   { path: '/tabelas/substituicao-ar', component: () => import('./features/tabelas/SubstituicoesArPage.vue') },

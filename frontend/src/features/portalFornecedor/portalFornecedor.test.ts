@@ -1,0 +1,69 @@
+import userEvent from '@testing-library/user-event'
+import { screen, waitFor } from '@testing-library/vue'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { renderizar, usuarioTeste } from '../../test/renderizar'
+import AcessosPage from './AcessosPage.vue'
+import NotasRecebidasPage from './NotasRecebidasPage.vue'
+import type { EnvioRecebido } from './portalFornecedor'
+
+const NOTA: EnvioRecebido = {
+  envio: {
+    id: 7, protocolo: '2026-000007', numeroNota: '55', dataEmissao: '2026-11-30', valorTotal: 1234.56, mesReferencia: '2026-11-01',
+    unidade: 'Unidade Santos', situacao: 'ENVIADA', enviadoEm: '2026-12-01T12:00:00Z', analisadoEm: null, motivoDevolucao: null,
+    arquivos: [{ id: 1, certidao: null, nome: 'nota.pdf', tamanho: 10 }, { id: 2, certidao: 'FGTS (CRF)', nome: 'fgts.pdf', tamanho: 10 }],
+  },
+  fornecedor: 'Limpeza Ltda', documento: '90550101000129', enviadoPor: 'Rita (rita@limpeza.example)', analisadoPor: null,
+}
+const ACESSO = {
+  id: 3, fornecedorId: 1, fornecedor: 'Limpeza Ltda', documento: '90550101000129', nome: 'Rita', email: 'rita@limpeza.example',
+  situacao: 'CONVIDADO', conviteExpiraEm: '2027-01-04T12:00:00Z', ultimoAcessoEm: null,
+}
+
+function simular(perfil: string) {
+  const envios: { url: string; corpo: unknown }[] = []
+  vi.stubGlobal('fetch', async (url: string, o: RequestInit = {}) => {
+    const resposta = (c: unknown) => new Response(JSON.stringify(c))
+    if (o.method === 'POST') {
+      envios.push({ url, corpo: JSON.parse(String(o.body)) })
+      return resposta(url.includes('acessos') ? { acesso: ACESSO, convite: 'codigo-do-convite' } : NOTA)
+    }
+    if (url.endsWith('/usuario-atual')) return resposta(usuarioTeste(perfil))
+    if (url.includes('/envios-fornecedores')) return resposta([NOTA])
+    if (url.includes('/acessos-fornecedores')) return resposta([ACESSO])
+    return resposta([])
+  })
+  return envios
+}
+
+describe('portal do fornecedor, lado da Defensoria', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('devolver exige motivo', async () => {
+    const envios = simular('ADMINISTRADOR')
+    await renderizar(NotasRecebidasPage)
+    await userEvent.click(await screen.findByText('Unidade Santos'))
+    expect(screen.getByRole('link', { name: /FGTS/ })).toHaveAttribute('href', '/api/v1/envios-fornecedores/arquivos/2')
+    await userEvent.click(screen.getByRole('button', { name: 'Devolver' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Devolver ao fornecedor' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Informe o motivo')
+    await userEvent.type(screen.getByLabelText(/Motivo da devolução/), 'Valor errado')
+    await userEvent.click(screen.getByRole('button', { name: 'Devolver ao fornecedor' }))
+    await waitFor(() => expect(envios).toEqual([{ url: '/api/v1/envios-fornecedores/7/devolucao', corpo: { motivo: 'Valor errado' } }]))
+  })
+
+  it('quem só consulta não confere nem devolve', async () => {
+    simular('CONSULTA')
+    await renderizar(NotasRecebidasPage)
+    await userEvent.click(await screen.findByText('Unidade Santos'))
+    expect(await screen.findByRole('button', { name: 'Fechar' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Devolver' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Marcar como conferida' })).toBeNull()
+  })
+
+  it('novo convite mostra o link uma vez', async () => {
+    simular('ADMINISTRADOR')
+    await renderizar(AcessosPage)
+    await userEvent.click(await screen.findByRole('button', { name: 'Novo convite' }))
+    expect(await screen.findByLabelText('Link do convite')).toHaveValue(`${window.location.origin}/portal/#/ativar/codigo-do-convite`)
+  })
+})

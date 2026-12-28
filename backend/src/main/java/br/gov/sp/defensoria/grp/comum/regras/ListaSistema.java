@@ -8,6 +8,10 @@ import br.gov.sp.defensoria.grp.comum.acesso.Area;
  */
 public enum ListaSistema {
 
+    UNIDADE_DEFENSORIA(Area.PORTAL, "Unidades da Defensoria",
+            "Unidades que o fornecedor escolhe ao enviar a nota fiscal pelo portal.", false),
+    CERTIDAO_PORTAL(Area.PORTAL, "Certidões do portal do fornecedor",
+            "Certidões que o portal pede junto com a nota fiscal.", false),
     DOCUMENTO_PAGAMENTO(Area.CONTRATOS, "Tipos de documento de pagamento",
             "Usados no ateste da fatura e no pagamento, em contratos e em despesas sem contrato.", false),
     AUDESP_CATEGORIA(Area.OBRAS, "TCE-SP: categoria do processo", "Categoria da obra no arquivo do Ajuste.", true),

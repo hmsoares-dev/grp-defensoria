@@ -32,7 +32,7 @@ final class Descricoes {
 
     /** Campos usados para identificar o registro na descrição, em ordem de preferência. */
     private static final List<String> IDENTIFICADORES =
-            List.of("numero", "codigo", "placa", "nome", "titulo", "numeroDocumento", "descricao");
+            List.of("numero", "codigo", "placa", "nome", "titulo", "numeroDocumento", "numeroNota", "descricao");
 
     private static final Map<String, String> OBJETOS = Map.ofEntries(
             Map.entry("UnidadeGestora", "Unidade Gestora"),
@@ -126,6 +126,10 @@ final class Descricoes {
             Map.entry("Pca", "Plano de Contratações Anual"),
             Map.entry("ProcessoContratacao", "Processo de contratação"),
             Map.entry("UnidadePncp", "Unidade no PNCP"),
+            // Portal do fornecedor
+            Map.entry("AcessoFornecedor", "Acesso de fornecedor ao portal"),
+            Map.entry("ArquivoEnvio", "Arquivo enviado pelo fornecedor"),
+            Map.entry("EnvioNota", "Nota enviada pelo fornecedor"),
             // Tabelas
             Map.entry("AssinanteAr", "AR: assinatura"),
             Map.entry("Conta", "Conta"),
@@ -213,6 +217,7 @@ final class Descricoes {
             case "frota" -> Area.FROTA;
             case "imoveis" -> Area.IMOVEIS;
             case "licitacoes" -> DO_PCA.contains(nome) ? Area.PCA : Area.LICITACOES;
+            case "portal" -> Area.PORTAL;
             case "tabelas" -> Area.TABELAS;
             case "comum" -> nome.equals("Perfil") || nome.equals("Usuario") ? Area.PERFIS : Area.TABELAS;
             default -> Area.TABELAS;

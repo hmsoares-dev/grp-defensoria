@@ -3,7 +3,7 @@ import { TIPOS_APOIO as TIPOS_APOIO_IMOVEIS } from '../imoveis/imoveis'
 import { TIPOS_DESPESA } from '../orcamento/orcamento'
 import { TIPOS_TABELA, type TipoTabela } from '../tabelas/tabelas'
 
-export type ChaveModulo = 'receita' | 'orcamento' | 'pca' | 'licitacoes' | 'contratos' | 'atas' | 'despesas' | 'obras' | 'frota' | 'imoveis' | 'tabelas' | 'perfis' | 'auditoria'
+export type ChaveModulo = 'receita' | 'orcamento' | 'pca' | 'licitacoes' | 'contratos' | 'atas' | 'despesas' | 'obras' | 'frota' | 'imoveis' | 'portal' | 'tabelas' | 'perfis' | 'auditoria'
 
 export interface ItemMenu {
   /** Identificador do atalho na tela inicial: "<módulo>.<item>". */
@@ -277,6 +277,22 @@ export const MODULOS: Record<ChaveModulo, Modulo> = {
       },
     ],
   },
+  portal: {
+    nome: 'Portal do fornecedor',
+    curto: 'Portal',
+    descricao: 'Notas fiscais e certidões enviadas pelos fornecedores, e quem pode usar o portal.',
+    icone: 'sym_r_storefront',
+    inicio: '/portal-fornecedor',
+    secoes: [
+      {
+        titulo: 'Portal do fornecedor',
+        itens: [
+          { id: 'portal.notas', para: '/portal-fornecedor', rotulo: 'Notas recebidas', icone: 'sym_r_inbox' },
+          { id: 'portal.acessos', para: '/portal-fornecedor/acessos', rotulo: 'Acesso dos fornecedores', icone: 'sym_r_key' },
+        ],
+      },
+    ],
+  },
   tabelas: {
     nome: 'Tabelas',
     descricao: 'Tabelas usadas pelos outros módulos: UGs, classificações, listas de contratos e outras.',
@@ -357,6 +373,13 @@ export const MODULOS: Record<ChaveModulo, Modulo> = {
         ),
       },
       {
+        titulo: 'Portal do fornecedor',
+        itens: [
+          { id: 'tabelas.unidades-defensoria', para: '/tabelas/unidades-defensoria', rotulo: 'Unidades da Defensoria', icone: 'sym_r_location_city' },
+          { id: 'tabelas.certidoes-portal', para: '/tabelas/certidoes-portal', rotulo: 'Certidões do portal', icone: 'sym_r_verified' },
+        ],
+      },
+      {
         titulo: 'Parcerias',
         itens: [itemTabela('CATEGORIA_PARCERIA'), itemTabela('SETOR_PARCERIA')],
       },
@@ -404,6 +427,7 @@ export function moduloDaRota(caminho: string): ChaveModulo | null {
   if (caminho === '/obras' || caminho.startsWith('/obras/')) return 'obras'
   if (caminho === '/frota' || caminho.startsWith('/frota/')) return 'frota'
   if (caminho === '/imoveis' || caminho.startsWith('/imoveis/')) return 'imoveis'
+  if (caminho === '/portal-fornecedor' || caminho.startsWith('/portal-fornecedor/')) return 'portal'
   if (caminho === '/tabelas' || caminho.startsWith('/tabelas/')) return 'tabelas'
   if (caminho === '/perfis' || caminho.startsWith('/perfis/')) return 'perfis'
   if (caminho === '/auditoria' || caminho.startsWith('/auditoria/')) return 'auditoria'

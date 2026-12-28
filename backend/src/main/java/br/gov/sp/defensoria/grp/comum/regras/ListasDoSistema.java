@@ -2,11 +2,13 @@ package br.gov.sp.defensoria.grp.comum.regras;
 
 import br.gov.sp.defensoria.grp.comum.RecursoNaoEncontradoException;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
+import java.text.Collator;
 import java.text.Normalizer;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -37,6 +39,17 @@ public class ListasDoSistema {
     static Comparator<ItemLista> ordem(ListaSistema lista) {
         return lista.numerica() ? Comparator.comparingInt(i -> Integer.parseInt(i.getCodigo()))
                 : Comparator.comparing(ItemLista::getCodigo);
+    }
+
+    /** Código e nome dos itens em uso na data, em ordem alfabética. */
+    @Transactional(readOnly = true)
+    public Map<String, String> emUso(ListaSistema lista, LocalDate data) {
+        Collator alfabetica = Collator.getInstance(Locale.of("pt", "BR"));
+        Map<String, String> emUso = new LinkedHashMap<>();
+        itens.findAllByListaOrderByInicioDesc(lista).stream().filter(i -> i.valeEm(data))
+                .sorted(Comparator.comparing(ItemLista::getDescricao, alfabetica))
+                .forEach(i -> emUso.put(i.getCodigo(), i.getDescricao()));
+        return emUso;
     }
 
     /** Último nome de cada código, também dos que já saíram da lista. */

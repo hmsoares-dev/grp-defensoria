@@ -1,0 +1,347 @@
+package br.gov.sp.defensoria.grp;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.not;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.jayway.jsonpath.JsonPath;
+import jakarta.servlet.http.Cookie;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.util.List;
+import java.util.Map;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.encryption.AccessPermission;
+import org.apache.pdfbox.pdmodel.encryption.StandardProtectionPolicy;
+import org.apache.pdfbox.pdmodel.font.PDType1Font;
+import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
+
+/** Portal do fornecedor: convite, login próprio, envio de nota e certidões, conferência e consulta de pagamentos. */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(ClassificacaoApiIT.Banco.class)
+class PortalFornecedorApiIT {
+
+    private static final String PORTAL = "/api/v1/portal";
+    private static final String SENHA = "senha-de-teste-1";
+
+    @Autowired
+    MockMvc mvc;
+    @Autowired
+    JdbcTemplate jdbc;
+
+    private static RequestPostProcessor perfil(String papel) {
+        return jwt().jwt(j -> j.subject(papel.toLowerCase() + ".portal")).authorities(new SimpleGrantedAuthority("ROLE_" + papel));
+    }
+
+    private static <T> T ler(ResultActions r, String caminho) throws Exception {
+        return JsonPath.read(r.andReturn().getResponse().getContentAsString(), caminho);
+    }
+
+    private ResultActions equipe(MockHttpServletRequestBuilder req, String papel, String corpo) throws Exception {
+        return mvc.perform(req.with(perfil(papel)).contentType(MediaType.APPLICATION_JSON).content(corpo));
+    }
+
+    private ResultActions portal(MockHttpServletRequestBuilder req, Cookie sessao, String corpo) throws Exception {
+        req.header("X-GRP-Portal", "1").contentType(MediaType.APPLICATION_JSON).content(corpo);
+        return mvc.perform(sessao == null ? req : req.cookie(sessao));
+    }
+
+    private void recusa(ResultActions r, String mensagem) throws Exception {
+        r.andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.detail").value(containsString(mensagem)));
+    }
+
+    private int fornecedor(String cnpj, String nome) throws Exception {
+        return ler(equipe(post("/api/v1/fornecedores"), "OPERADOR",
+                "{\"tipoPessoa\":\"JURIDICA\",\"documento\":\"%s\",\"nome\":\"%s\"}".formatted(cnpj, nome)).andExpect(status().isCreated()), "$.id");
+    }
+
+    private record Convidado(int acesso, String convite) {
+    }
+
+    private Convidado convidar(int fornecedor, String email) throws Exception {
+        ResultActions r = equipe(post("/api/v1/acessos-fornecedores"), "GESTOR",
+                "{\"fornecedorId\":%d,\"nome\":\"Rita Souza\",\"email\":\"%s\"}".formatted(fornecedor, email))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.acesso.situacao").value("CONVIDADO"));
+        return new Convidado(ler(r, "$.acesso.id"), ler(r, "$.convite"));
+    }
+
+    private Cookie cookie(ResultActions r) throws Exception {
+        MockHttpServletResponse resposta = r.andExpect(status().isNoContent()).andReturn().getResponse();
+        assertThat(resposta.getHeader("Set-Cookie")).contains("HttpOnly", "Secure", "SameSite=Strict", "Path=/api/v1/portal");
+        return resposta.getCookie("GRP_PORTAL");
+    }
+
+    private Cookie ativar(String convite) throws Exception {
+        return cookie(portal(post(PORTAL + "/ativacao"), null, "{\"codigo\":\"%s\",\"senha\":\"%s\"}".formatted(convite, SENHA)));
+    }
+
+    private ResultActions entrar(String email, String senha) throws Exception {
+        return portal(post(PORTAL + "/sessao"), null, "{\"email\":\"%s\",\"senha\":\"%s\"}".formatted(email, senha));
+    }
+
+    private static byte[] pdf(String texto, String senha) throws IOException {
+        try (PDDocument d = new PDDocument(); ByteArrayOutputStream saida = new ByteArrayOutputStream()) {
+            PDPage pagina = new PDPage();
+            d.addPage(pagina);
+            if (texto != null) {
+                try (PDPageContentStream c = new PDPageContentStream(d, pagina)) {
+                    c.beginText();
+                    c.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 11);
+                    c.newLineAtOffset(40, 700);
+                    c.showText(texto);
+                    c.endText();
+                }
+            }
+            if (senha != null) {
+                d.protect(new StandardProtectionPolicy(senha, senha, new AccessPermission()));
+            }
+            d.save(saida);
+            return saida.toByteArray();
+        }
+    }
+
+    private static byte[] pdf() throws IOException {
+        return pdf("Nota fiscal de servico eletronica, prestacao de servicos de limpeza, valor total em reais", null);
+    }
+
+    /** @param certidoes tipo e conteúdo */
+    private ResultActions enviar(Cookie sessao, String numero, String unidade, byte[] nota, Map<String, byte[]> certidoes) throws Exception {
+        String dados = """
+                {"numeroNota":"%s","dataEmissao":"2026-11-30","valorTotal":1234.56,"mesReferencia":"2026-11","unidade":"%s"}
+                """.formatted(numero, unidade);
+        var req = multipart(PORTAL + "/notas");
+        req.file(new MockMultipartFile("dados", "", "application/json", dados.getBytes()));
+        req.file(new MockMultipartFile("nota", "nota.pdf", "application/pdf", nota));
+        for (var c : certidoes.entrySet()) {
+            req.file(new MockMultipartFile("certidoes", "certidao " + c.getKey() + ".pdf", "application/pdf", c.getValue()));
+            req.param("tiposCertidao", c.getKey());
+        }
+        req.header("X-GRP-Portal", "1");
+        return mvc.perform(sessao == null ? req : req.cookie(sessao));
+    }
+
+    private String unidade(Cookie sessao) throws Exception {
+        return ler(mvc.perform(get(PORTAL + "/formulario").cookie(sessao)).andExpect(status().isOk()), "$.unidades[0].codigo");
+    }
+
+    @Test
+    void conviteLoginEFimDoAcesso() throws Exception {
+        int f = fornecedor("90550101000129", "Limpeza Portal Ltda");
+        equipe(post("/api/v1/acessos-fornecedores"), "OPERADOR", "{}").andExpect(status().isForbidden());
+        Convidado c = convidar(f, "Rita@Limpeza.Example");
+        recusa(equipe(post("/api/v1/acessos-fornecedores"), "GESTOR",
+                "{\"fornecedorId\":%d,\"nome\":\"Outra\",\"email\":\"rita@limpeza.example\"}".formatted(f)), "já tem acesso");
+
+        // sem convite usado, não há senha: a resposta é a mesma de quem não existe
+        recusa(entrar("rita@limpeza.example", SENHA), "E-mail ou senha incorretos.");
+        recusa(entrar("ninguem@limpeza.example", SENHA), "E-mail ou senha incorretos.");
+
+        portal(post(PORTAL + "/convite"), null, "{\"codigo\":\"%s\"}".formatted(c.convite())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.fornecedor").value("Limpeza Portal Ltda")).andExpect(jsonPath("$.email").value("rita@limpeza.example"));
+        recusa(portal(post(PORTAL + "/ativacao"), null, "{\"codigo\":\"%s\",\"senha\":\"curta\"}".formatted(c.convite())), "ao menos 10");
+        Cookie sessao = ativar(c.convite());
+        recusa(portal(post(PORTAL + "/ativacao"), null, "{\"codigo\":\"%s\",\"senha\":\"%s\"}".formatted(c.convite(), SENHA)), "não vale mais");
+        mvc.perform(get(PORTAL + "/sessao").cookie(sessao)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.nome").value("Rita Souza")).andExpect(jsonPath("$.pagamentosLiberados").value(false));
+
+        // nada do que é segredo fica legível no banco nem vai para a auditoria
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM portal.sessao WHERE token_hash = ?", Integer.class, sessao.getValue())).isZero();
+        assertThat(jdbc.queryForObject("SELECT senha_hash FROM portal.credencial WHERE acesso_id = ?", String.class, c.acesso()))
+                .startsWith("$2").doesNotContain(SENHA);
+
+        // a sessão do portal não abre o resto do GRP, e o login de servidor não abre o portal
+        mvc.perform(get("/api/v1/fornecedores").cookie(sessao)).andExpect(status().isUnauthorized());
+        mvc.perform(get(PORTAL + "/notas").with(perfil("ADMINISTRADOR"))).andExpect(status().isUnauthorized());
+        mvc.perform(get(PORTAL + "/notas")).andExpect(status().isUnauthorized());
+        // pedido vindo de outra página (sem o cabeçalho do portal)
+        mvc.perform(delete(PORTAL + "/sessao").cookie(sessao)).andExpect(status().isForbidden());
+
+        // trocar a senha encerra as outras sessões
+        recusa(portal(put(PORTAL + "/senha"), sessao, "{\"atual\":\"errada\",\"nova\":\"outra-senha-22\"}"), "não confere");
+        Cookie nova = cookie(portal(put(PORTAL + "/senha"), sessao, "{\"atual\":\"%s\",\"nova\":\"outra-senha-22\"}".formatted(SENHA)));
+        mvc.perform(get(PORTAL + "/sessao").cookie(sessao)).andExpect(status().isUnauthorized());
+        portal(delete(PORTAL + "/sessao"), nova, "").andExpect(status().isNoContent());
+        mvc.perform(get(PORTAL + "/sessao").cookie(nova)).andExpect(status().isUnauthorized());
+
+        // retirar o acesso tira quem está dentro
+        Cookie outra = cookie(entrar("RITA@limpeza.example", "outra-senha-22"));
+        equipe(put("/api/v1/acessos-fornecedores/" + c.acesso() + "/ativo"), "GESTOR", "{\"ativo\":false}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.situacao").value("SEM_ACESSO"));
+        mvc.perform(get(PORTAL + "/sessao").cookie(outra)).andExpect(status().isUnauthorized());
+        recusa(entrar("rita@limpeza.example", "outra-senha-22"), "suspenso");
+        recusa(equipe(post("/api/v1/acessos-fornecedores/" + c.acesso() + "/convite"), "GESTOR", ""), "foi retirado");
+        equipe(put("/api/v1/acessos-fornecedores/" + c.acesso() + "/ativo"), "GESTOR", "{\"ativo\":true}").andExpect(status().isOk());
+
+        // senha errada demais bloqueia, mesmo com a certa; convite novo libera
+        for (int i = 0; i < 5; i++) {
+            recusa(entrar("rita@limpeza.example", "errada" + i), "E-mail ou senha incorretos.");
+        }
+        recusa(entrar("rita@limpeza.example", "outra-senha-22"), "bloqueada");
+        String convite = ler(equipe(post("/api/v1/acessos-fornecedores/" + c.acesso() + "/convite"), "GESTOR", ""), "$.convite");
+        jdbc.update("UPDATE portal.credencial SET convite_expira_em = now() - interval '1 minute' WHERE acesso_id = ?", c.acesso());
+        recusa(portal(post(PORTAL + "/convite"), null, "{\"codigo\":\"%s\"}".formatted(convite)), "não vale mais");
+
+        // sessão parada termina
+        Cookie ultima = ativar(ler(equipe(post("/api/v1/acessos-fornecedores/" + c.acesso() + "/convite"), "GESTOR", ""), "$.convite"));
+        jdbc.update("UPDATE portal.sessao SET expira_em = now() - interval '1 second' WHERE acesso_id = ?", c.acesso());
+        mvc.perform(get(PORTAL + "/sessao").cookie(ultima)).andExpect(status().isUnauthorized());
+
+        String trilha = mvc.perform(get("/api/v1/acessos-fornecedores").with(perfil("AUDITORIA"))).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(trilha).doesNotContain("hash").doesNotContain("$2a");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM comum.evento_auditoria WHERE modulo = 'portal' AND tabela LIKE '%acesso_fornecedor' AND registro_id = ?",
+                Integer.class, String.valueOf(c.acesso()))).isPositive();
+    }
+
+    @Test
+    void envioConferenciaEDevolucao() throws Exception {
+        Cookie a = ativar(convidar(fornecedor("90550102000173", "Vigilância Portal Ltda"), "a@vigilancia.example").convite());
+        Cookie b = ativar(convidar(fornecedor("90550103000118", "Concorrente Portal Ltda"), "b@concorrente.example").convite());
+        String unidade = unidade(a);
+        mvc.perform(get(PORTAL + "/formulario").cookie(a)).andExpect(jsonPath("$.unidades", hasSize(139)))
+                .andExpect(jsonPath("$.certidoes", hasSize(5))).andExpect(jsonPath("$.regraCertidoes").value("AO_MENOS_UMA"));
+
+        Map<String, byte[]> fgts = Map.of("FGTS", pdf());
+        enviar(null, "1", unidade, pdf(), fgts).andExpect(status().isUnauthorized());
+        recusa(enviar(a, "1", "NAO_EXISTE", pdf(), fgts), "Escolha a Unidade na lista.");
+        recusa(enviar(a, "1", unidade, pdf(), Map.of()), "ao menos uma certidão");
+        recusa(enviar(a, "1", unidade, pdf(), Map.of("OUTRA", pdf())), "não está mais na lista");
+        recusa(enviar(a, "1", unidade, pdf(null, null), fgts), "imagem digitalizada");
+        recusa(enviar(a, "1", unidade, pdf("Texto", "segredo"), fgts), "sem senha");
+        recusa(enviar(a, "1", unidade, "isto não é um pdf".getBytes(), fgts), "");
+        recusa(enviar(a, "1", unidade, "%PDF-1.7 estragado".getBytes(), fgts), "não foi possível ler o PDF");
+        recusa(enviar(a, "1", unidade, pdf(), Map.of("FGTS", pdf(null, null))), "FGTS");
+        RegraDeTeste.com(jdbc, "PORTAL_CERTIDOES", "TODAS", () -> recusa(enviar(a, "1", unidade, pdf(), fgts), "Falta anexar"));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM portal.envio_nota WHERE numero_nota = '1'", Integer.class)).isZero();
+
+        ResultActions enviado = enviar(a, "000123", unidade, pdf(), fgts).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.situacao").value("ENVIADA")).andExpect(jsonPath("$.valorTotal").value(1234.56))
+                .andExpect(jsonPath("$.mesReferencia").value("2026-11-01"))
+                .andExpect(jsonPath("$.protocolo").value(org.hamcrest.Matchers.matchesPattern("\\d{4}-\\d{6}")))
+                .andExpect(jsonPath("$.arquivos", hasSize(2)));
+        int id = ler(enviado, "$.id");
+        int arquivo = ler(enviado, "$.arquivos[0].id");
+        recusa(enviar(a, "123", unidade, pdf(), fgts), "já foi enviada");
+        RegraDeTeste.com(jdbc, "PORTAL_PDF_COM_TEXTO", "NAO_EXIGE", () -> RegraDeTeste.com(jdbc, "PORTAL_CERTIDOES", "OPCIONAL",
+                () -> enviar(a, "124", unidade, pdf(null, null), Map.of()).andExpect(status().isCreated())));
+
+        // um fornecedor não vê nada do outro
+        mvc.perform(get(PORTAL + "/notas").cookie(b)).andExpect(jsonPath("$", hasSize(0)));
+        mvc.perform(get(PORTAL + "/arquivos/" + arquivo).cookie(b)).andExpect(status().isNotFound());
+        mvc.perform(get(PORTAL + "/arquivos/" + arquivo).cookie(a)).andExpect(status().isOk());
+        enviar(b, "123", unidade, pdf(), fgts).andExpect(status().isCreated());
+
+        // lado da Defensoria
+        String envio = "/api/v1/envios-fornecedores/" + id;
+        mvc.perform(get("/api/v1/envios-fornecedores").param("situacao", "ENVIADA").with(perfil("CONSULTA")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[*].envio.id", hasItem(id)));
+        mvc.perform(get("/api/v1/envios-fornecedores/arquivos/" + arquivo).with(perfil("CONSULTA"))).andExpect(status().isOk());
+        equipe(post(envio + "/conferencia"), "CONSULTA", "").andExpect(status().isForbidden());
+        equipe(post(envio + "/devolucao"), "OPERADOR", "{\"motivo\":\" \"}").andExpect(status().isBadRequest());
+        equipe(post(envio + "/devolucao"), "OPERADOR", "{\"motivo\":\"Valor diferente do PDF\"}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.envio.situacao").value("DEVOLVIDA")).andExpect(jsonPath("$.analisadoPor").value("operador.portal"));
+        recusa(equipe(post(envio + "/conferencia"), "OPERADOR", ""), "já foi devolvida");
+        mvc.perform(get(PORTAL + "/notas").cookie(a))
+                .andExpect(jsonPath("$[?(@.id == " + id + ")].motivoDevolucao").value("Valor diferente do PDF"))
+                .andExpect(jsonPath("$[0].analisadoPor").doesNotExist());
+
+        // devolvida, a mesma nota pode ser enviada de novo
+        int novo = ler(enviar(a, "123", unidade, pdf(), fgts).andExpect(status().isCreated()), "$.id");
+        equipe(post("/api/v1/envios-fornecedores/" + novo + "/conferencia"), "OPERADOR", "").andExpect(status().isOk())
+                .andExpect(jsonPath("$.envio.situacao").value("CONFERIDA"));
+        assertThat(jdbc.queryForObject("SELECT criado_por FROM portal.envio_nota WHERE id = ?", String.class, novo))
+                .isEqualTo("portal:a@vigilancia.example");
+    }
+
+    @Test
+    void pagamentosSoDepoisDaLiberacao() throws Exception {
+        int ano = 2044;
+        List<Integer> ugs = ler(mvc.perform(get("/api/v1/unidades-gestoras").with(perfil("CONSULTA"))), "$[?(@.codigo == '420101')].id");
+        int ug = ugs.getFirst();
+        List<Integer> fontes = ler(mvc.perform(get("/api/v1/fontes-recurso").with(perfil("CONSULTA"))), "$[?(@.codigo == '1.500.10')].id");
+        equipe(post("/api/v1/loas"), "GESTOR", "{\"exercicio\":%d}".formatted(ano)).andExpect(status().isCreated());
+        int programa = criar("/api/v1/classificacoes-despesa", "{\"tipo\":\"PROGRAMA\",\"codigo\":\"4844\",\"descricao\":\"Programa Portal\"}");
+        int acao = criar("/api/v1/classificacoes-despesa", "{\"tipo\":\"ACAO\",\"codigo\":\"5844\",\"descricao\":\"Ação Portal\"}");
+        int dotacao = criar("/api/v1/loas/" + ano + "/dotacoes", """
+                {"unidadeGestoraId":%d,"funcaoId":%d,"subfuncaoId":%d,"programaId":%d,"acaoId":%d,"naturezaId":%d,"fonteId":%d,"valor":5000}
+                """.formatted(ug, classificacao("FUNCAO", "04"), classificacao("SUBFUNCAO", "122"), programa, acao,
+                classificacao("NATUREZA", "3.3.90.30"), fontes.getFirst()));
+        int pago = fornecedor("90550104000162", "Paga Portal Ltda");
+        int outro = fornecedor("90550105000107", "Outra Portal Ltda");
+        List<Integer> tipos = ler(mvc.perform(get("/api/v1/apoio-contratos").param("tipo", "CLASSIFICACAO").with(perfil("CONSULTA"))), "$[*].id");
+        int despesa = criar("/api/v1/despesas-sem-contrato", """
+                {"unidadeGestoraId":%d,"processoAdministrativo":"0000004444/2044","situacao":"EM_EXECUCAO","objeto":"Água",
+                 "classificacaoId":%d,"fornecedorIds":[%d]}
+                """.formatted(ug, tipos.getFirst(), pago));
+        OrdemDaDespesaSemExigencia.ligar(jdbc);
+        try {
+            int empenho = criar("/api/v1/despesas-sem-contrato/" + despesa + "/empenhos", """
+                    {"unidadeGestoraId":%d,"ano":2044,"numero":"44","dataEmissao":"2044-01-10","dotacaoId":%d,"fornecedorId":%d,"meses":{"1":900}}
+                    """.formatted(ug, dotacao, pago));
+            int nl = criar("/api/v1/empenhos/" + empenho + "/notas-lancamento",
+                    "{\"ano\":2044,\"numero\":\"44\",\"data\":\"2044-02-05\",\"mesReferencia\":1,\"valor\":800}");
+            int pd = criar("/api/v1/notas-lancamento/" + nl + "/programacoes-desembolso",
+                    "{\"ano\":2044,\"numero\":\"44\",\"data\":\"2044-02-06\",\"valor\":800}");
+            String atestes = "/api/v1/despesas-sem-contrato/" + despesa + "/atestes";
+            int ateste = criar(atestes, """
+                    {"competencia":"2026-01-01","tipoDocumento":"FATURA","numeroDocumento":"77","valorDocumento":800,
+                     "dataAteste":"2026-02-03","atestante":"Rosa Dias, Diretora"}
+                    """);
+            equipe(post(atestes + "/" + ateste + "/atestado"), "ADMINISTRADOR", "").andExpect(status().isOk());
+            criar("/api/v1/programacoes-desembolso/" + pd + "/pagamentos", """
+                    {"atesteId":%d,"tipoDocumento":"FATURA","numeroDocumento":"77","dataPagamento":"2044-02-10","valorDocumento":800}
+                    """.formatted(ateste));
+        } finally {
+            OrdemDaDespesaSemExigencia.desligar(jdbc);
+        }
+
+        Cookie a = ativar(convidar(pago, "paga@portal.example").convite());
+        Cookie b = ativar(convidar(outro, "outra@portal.example").convite());
+        recusa(mvc.perform(get(PORTAL + "/pagamentos").cookie(a)), "ainda não foi liberada");
+        RegraDeTeste.com(jdbc, "PORTAL_CONSULTA_PAGAMENTOS", "PERMITE", () -> {
+            mvc.perform(get(PORTAL + "/sessao").cookie(a)).andExpect(jsonPath("$.pagamentosLiberados").value(true));
+            mvc.perform(get(PORTAL + "/pagamentos").cookie(a)).andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(1)))
+                    .andExpect(jsonPath("$[0].origem").value(containsString("4444/2044")))
+                    .andExpect(jsonPath("$[0].numeroDocumento").value("77")).andExpect(jsonPath("$[0].tipoDocumento").value(not("FATURA")))
+                    .andExpect(jsonPath("$[0].valorLiquido").value(800));
+            mvc.perform(get(PORTAL + "/pagamentos").cookie(b)).andExpect(jsonPath("$", hasSize(0)));
+        });
+    }
+
+    private int criar(String url, String corpo) throws Exception {
+        return ler(equipe(post(url), "ADMINISTRADOR", corpo).andExpect(status().isCreated()), "$.id");
+    }
+
+    private int classificacao(String tipo, String codigo) throws Exception {
+        List<Integer> ids = ler(mvc.perform(get("/api/v1/classificacoes-despesa").param("tipo", tipo).with(perfil("CONSULTA"))),
+                "$[?(@.codigo == '" + codigo + "')].id");
+        return ids.getFirst();
+    }
+}
