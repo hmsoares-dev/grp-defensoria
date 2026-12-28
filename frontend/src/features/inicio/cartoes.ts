@@ -60,6 +60,15 @@ export const CARTOES: CartaoInicio[] = [
     componente: defineAsyncComponent(() => import('./cartoes/CartaoVencimentos.vue')),
   },
   {
+    id: 'contratos.garantias',
+    modulo: 'contratos',
+    titulo: 'Garantias a vencer',
+    descricao: 'Garantias dos contratos em execução que venceram ou estão perto de vencer.',
+    icone: 'sym_r_verified_user',
+    para: '/contratos',
+    componente: defineAsyncComponent(() => import('./cartoes/CartaoGarantias.vue')),
+  },
+  {
     id: 'atas.vencimentos',
     modulo: 'atas',
     titulo: 'ARPs a vencer',
@@ -72,6 +81,6 @@ export const CARTOES: CartaoInicio[] = [
 
 /** O que aparece para quem ainda não personalizou a tela (filtrado pelos módulos do perfil). */
 export const PADRAO = {
-  cartoes: ['receita.previsto-realizado', 'orcamento.loa-exercicio', 'contratos.vencimentos', 'receita.ultimas-receitas'],
+  cartoes: ['receita.previsto-realizado', 'orcamento.loa-exercicio', 'contratos.vencimentos', 'contratos.garantias', 'receita.ultimas-receitas'],
   atalhos: ['receita.nova-receita', 'receita.receitas', 'orcamento.loa', 'contratos.pesquisa'],
 }

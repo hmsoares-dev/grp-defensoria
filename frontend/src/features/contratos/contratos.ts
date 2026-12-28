@@ -215,7 +215,7 @@ export type UnidadePrazo = 'DIAS' | 'MESES'
 export type AlertaVencimento = 'VENCIDO' | 'FAIXA_1' | 'FAIXA_2' | 'FAIXA_3' | 'FAIXA_4'
 
 /** Dias de cada faixa do aviso de vencimento que valem hoje (regras do sistema); null enquanto carrega. */
-export function useFaixasVencimento(tipo: 'CONTRATO' | 'ATA') {
+export function useFaixasVencimento(tipo: 'CONTRATO' | 'GARANTIA' | 'ATA') {
   const hoje = hojeIso()
   const dias = [1, 2, 3, 4].map((n) => useNumeroRegra(`${tipo}_AVISO_VENCIMENTO_${n}`, hoje))
   return computed(() => {
@@ -253,6 +253,15 @@ export interface FornecedorRef {
   nome: string
 }
 
+/** Garantia que o contrato tem hoje (a do contrato e as dos aditivos, sem as devolvidas). */
+export interface GarantiaVigente {
+  /** null: sem data informada, e por isso sem aviso. */
+  validade: string | null
+  diasParaVencimento: number | null
+  alerta: AlertaVencimento | null
+  terminaAntesDoContrato: boolean
+}
+
 export interface ContratoResumo {
   id: number
   unidadeGestora: { id: number; codigo: string; nome: string }
@@ -271,6 +280,7 @@ export interface ContratoResumo {
   dataFinalAtual: string
   diasParaVencimento: number
   alerta: AlertaVencimento | null
+  garantia: GarantiaVigente | null
   centrosCusto: RefApoio[]
   alteradoEm: string
   alteradoPor: string
@@ -310,6 +320,9 @@ export interface DadosContrato {
   garantiaPercentual: number | null
   garantiaModalidadeId: number | null
   garantiaDataRecebimento: string | null
+  garantiaDataValidade: string | null
+  /** Nem toda garantia é devolvida; sem isso, não há data de devolução. */
+  garantiaComDevolucao: boolean
   garantiaDataDevolucao: string | null
   fornecedorIds: number[]
   centroCustoIds: number[]
@@ -355,7 +368,11 @@ export interface Contrato {
   garantiaPercentual: number | null
   garantiaModalidade: RefApoio | null
   garantiaDataRecebimento: string | null
+  garantiaDataValidade: string | null
+  /** Nem toda garantia é devolvida; sem isso, não há data de devolução. */
+  garantiaComDevolucao: boolean
   garantiaDataDevolucao: string | null
+  garantia: GarantiaVigente | null
   fornecedores: FornecedorRef[]
   centrosCusto: RefApoio[]
   criadoEm: string
@@ -401,6 +418,8 @@ export function dadosDoContrato(c: Contrato): DadosContrato {
     garantiaPercentual: c.garantiaPercentual,
     garantiaModalidadeId: c.garantiaModalidade?.id ?? null,
     garantiaDataRecebimento: c.garantiaDataRecebimento,
+    garantiaDataValidade: c.garantiaDataValidade,
+    garantiaComDevolucao: c.garantiaComDevolucao,
     garantiaDataDevolucao: c.garantiaDataDevolucao,
     fornecedorIds: c.fornecedores.map((f) => f.id),
     centroCustoIds: c.centrosCusto.map((x) => x.id),
@@ -436,6 +455,7 @@ export interface FiltrosContrato {
   centroCustoId: number | null
   mesReajuste: number | null
   vencimento: '' | 'vencidos' | '15' | '30' | '60' | '90' | '120' | '150' | '180' | '360'
+  garantia: '' | 'VENCIDA' | 'SEM_VALIDADE' | 'TERMINA_ANTES_DO_CONTRATO' | '30' | '60' | '90' | '120' | '150'
 }
 
 export function filtrosVazios(): FiltrosContrato {
@@ -451,6 +471,7 @@ export function filtrosVazios(): FiltrosContrato {
     centroCustoId: null,
     mesReajuste: null,
     vencimento: '',
+    garantia: '',
   }
 }
 
@@ -468,6 +489,8 @@ export function parametros(f: FiltrosContrato): string {
   if (f.mesReajuste) p.set('mesReajuste', String(f.mesReajuste))
   if (f.vencimento === 'vencidos') p.set('vencidos', 'true')
   else if (f.vencimento) p.set('vencendoEmDias', f.vencimento)
+  if (/^\d+$/.test(f.garantia)) p.set('garantiaVencendoEmDias', f.garantia)
+  else if (f.garantia) p.set('garantia', f.garantia)
   const s = p.toString()
   return s ? `?${s}` : ''
 }
@@ -495,6 +518,18 @@ export interface Vencimentos {
 
 export function useVencimentos() {
   return useQuery({ queryKey: ['contratos', 'vencimentos'], queryFn: () => getJson<Vencimentos>('/contratos/vencimentos') })
+}
+
+export interface VencimentosGarantia extends Vencimentos {
+  /** Contratos com garantia, mas sem data de validade informada. */
+  semValidade: number
+}
+
+export function useVencimentosGarantia() {
+  return useQuery({
+    queryKey: ['contratos', 'vencimentos-garantia'],
+    queryFn: () => getJson<VencimentosGarantia>('/contratos/vencimentos-garantia'),
+  })
 }
 
 export function useSalvarContrato() {
@@ -527,6 +562,9 @@ export interface DadosAditivo {
   garantiaValor: number | null
   garantiaModalidadeId: number | null
   garantiaDataRecebimento: string | null
+  garantiaDataValidade: string | null
+  /** Nem toda garantia é devolvida; sem isso, não há data de devolução. */
+  garantiaComDevolucao: boolean
   garantiaDataDevolucao: string | null
   observacao: string | null
 }
@@ -551,6 +589,9 @@ export interface Aditivo {
   garantiaValor: number | null
   garantiaModalidade: RefApoio | null
   garantiaDataRecebimento: string | null
+  garantiaDataValidade: string | null
+  /** Nem toda garantia é devolvida; sem isso, não há data de devolução. */
+  garantiaComDevolucao: boolean
   garantiaDataDevolucao: string | null
   observacao: string | null
   alteradoEm: string

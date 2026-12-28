@@ -15,6 +15,7 @@ import br.gov.sp.defensoria.grp.contratos.dominio.Contrato;
 import br.gov.sp.defensoria.grp.contratos.dominio.EspecieAditivo;
 import br.gov.sp.defensoria.grp.contratos.dominio.FormaContratacao;
 import br.gov.sp.defensoria.grp.contratos.dominio.Fornecedor;
+import br.gov.sp.defensoria.grp.contratos.dominio.GarantiaVigente;
 import br.gov.sp.defensoria.grp.contratos.dominio.ItemApoio;
 import br.gov.sp.defensoria.grp.contratos.dominio.PapelResponsavel;
 import br.gov.sp.defensoria.grp.contratos.dominio.Responsavel;
@@ -42,6 +43,7 @@ import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -91,6 +93,22 @@ class ContratoController {
         }
     }
 
+    /**
+     * Garantia que o contrato tem hoje, somando a do contrato e as dos aditivos. {@code terminaAntesDoContrato}: a
+     * validade acaba antes do fim da vigência atualizada.
+     */
+    record GarantiaDto(LocalDate validade, Long diasParaVencimento, AlertaVencimento alerta,
+                       boolean terminaAntesDoContrato) {
+        static GarantiaDto de(Contrato c, GarantiaVigente g, LocalDate hoje, FaixasVencimento faixas) {
+            if (g == null) {
+                return null;
+            }
+            Long dias = g.diasParaVencimento(hoje);
+            return new GarantiaDto(g.validade(), dias, dias == null ? null : faixas.alerta(c.getSituacao().vigente(), dias),
+                    g.terminaAntesDe(c.getDataFinalAtual()));
+        }
+    }
+
     // ---------- Pesquisa ----------
 
     record ContratoResumoDto(Long id, UnidadeRef unidadeGestora, String numeroFormatado, int numero, int ano,
@@ -98,10 +116,19 @@ class ContratoController {
                              SituacaoContrato situacao, String objeto, BigDecimal valorOriginal,
                              BigDecimal valorAtual, LocalDate dataInicioVigencia, LocalDate dataFinal,
                              LocalDate dataFinalAtual, long diasParaVencimento,
-                             AlertaVencimento alerta, List<Ref> centrosCusto, Instant alteradoEm, String alteradoPor) {
+                             AlertaVencimento alerta, GarantiaDto garantia, List<Ref> centrosCusto, Instant alteradoEm, String alteradoPor) {
     }
 
-    private ContratoResumoDto resumo(Contrato c, LocalDate hoje, FaixasVencimento faixas) {
+    private List<ContratoResumoDto> resumos(List<Contrato> lista) {
+        LocalDate hoje = servico.hoje();
+        FaixasVencimento faixas = servico.faixasVencimento();
+        FaixasVencimento faixasGarantia = servico.faixasGarantia();
+        Map<Long, GarantiaVigente> garantias = servico.garantias(lista);
+        return lista.stream().map(c -> resumo(c, hoje, faixas,
+                GarantiaDto.de(c, garantias.get(c.getId()), hoje, faixasGarantia))).toList();
+    }
+
+    private ContratoResumoDto resumo(Contrato c, LocalDate hoje, FaixasVencimento faixas, GarantiaDto garantia) {
         long dias = c.diasParaVencimento(hoje);
         var ug = c.getUnidadeGestora();
         return new ContratoResumoDto(c.getId(), new UnidadeRef(ug.getId(), ug.getCodigo(), ug.getNome()),
@@ -109,7 +136,7 @@ class ContratoController {
                 c.getFornecedores().stream().map(FornecedorRef::de).sorted(Comparator.comparing(FornecedorRef::nome)).toList(),
                 Ref.de(c.getClassificacao()), c.getSituacao(), c.getObjeto(), c.getValorOriginal(),
                 c.getValorAtual(), c.getDataInicioVigencia(), c.getDataFinal(), c.getDataFinalAtual(), dias,
-                faixas.alerta(c.getSituacao().vigente(), dias),
+                faixas.alerta(c.getSituacao().vigente(), dias), garantia,
                 c.getCentrosCusto().stream().map(Ref::de).sorted(Comparator.comparing(Ref::descricao)).toList(),
                 c.getAlteradoEm() != null ? c.getAlteradoEm() : c.getCriadoEm(),
                 c.getAlteradoPor() != null ? c.getAlteradoPor() : c.getCriadoPor());
@@ -129,12 +156,33 @@ class ContratoController {
                                       @RequestParam(required = false) Long naturezaDespesaId,
                                       @RequestParam(required = false) Integer mesReajuste,
                                       @RequestParam(required = false) Integer vencendoEmDias,
-                                      @RequestParam(required = false) Boolean vencidos) {
-        LocalDate hoje = servico.hoje();
+                                      @RequestParam(required = false) Boolean vencidos,
+                                      @RequestParam(required = false) FiltroGarantia garantia,
+                                      @RequestParam(required = false) Integer garantiaVencendoEmDias) {
         var filtros = new ContratoFiltros(unidadeGestoraId, fornecedor, numero, ano, processo, situacao,
                 classificacaoId, modalidadeId, centroCustoId, naturezaDespesaId, mesReajuste, vencendoEmDias, vencidos);
-        FaixasVencimento faixas = servico.faixasVencimento();
-        return servico.pesquisar(filtros).stream().map(c -> resumo(c, hoje, faixas)).toList();
+        return resumos(servico.pesquisar(filtros)).stream()
+                .filter(r -> garantia == null || garantia.aceita(r.garantia()))
+                .filter(r -> garantiaVencendoEmDias == null || FiltroGarantia.venceEm(r.garantia(), garantiaVencendoEmDias))
+                .toList();
+    }
+
+    /** Filtro da pesquisa pela garantia que o contrato tem hoje. */
+    enum FiltroGarantia {
+        VENCIDA, SEM_VALIDADE, TERMINA_ANTES_DO_CONTRATO;
+
+        boolean aceita(GarantiaDto g) {
+            return g != null && switch (this) {
+                case VENCIDA -> g.diasParaVencimento() != null && g.diasParaVencimento() < 0;
+                case SEM_VALIDADE -> g.validade() == null;
+                case TERMINA_ANTES_DO_CONTRATO -> g.terminaAntesDoContrato();
+            };
+        }
+
+        static boolean venceEm(GarantiaDto g, int dias) {
+            return g != null && g.diasParaVencimento() != null && g.diasParaVencimento() >= 0
+                    && g.diasParaVencimento() <= dias;
+        }
     }
 
     /** Resumo para a tela inicial: quantos contratos vigentes em cada faixa de aviso e os próximos a vencer. */
@@ -144,19 +192,43 @@ class ContratoController {
     @GetMapping("/contratos/vencimentos")
     @Transactional(readOnly = true)
     VencimentosDto vencimentos() {
-        LocalDate hoje = servico.hoje();
-        var filtros = new ContratoFiltros(null, null, null, null, null,
+        List<ContratoResumoDto> comAlerta = vigentes().stream().filter(r -> r.alerta() != null).toList();
+        return new VencimentosDto(porFaixa(comAlerta, ContratoResumoDto::alerta),
+                comAlerta.stream().filter(r -> r.alerta() != AlertaVencimento.VENCIDO).limit(5).toList());
+    }
+
+    /**
+     * O mesmo para a garantia dos contratos vigentes. Aqui a garantia vencida vem na lista, e primeiro: o contrato
+     * continua em execução sem cobertura. {@code semValidade}: têm garantia, mas sem data para avisar.
+     */
+    record VencimentosGarantiaDto(Map<AlertaVencimento, Long> porFaixa, List<ContratoResumoDto> proximos,
+                                  long semValidade) {
+    }
+
+    @GetMapping("/contratos/vencimentos-garantia")
+    @Transactional(readOnly = true)
+    VencimentosGarantiaDto vencimentosGarantia() {
+        List<ContratoResumoDto> comGarantia = vigentes().stream().filter(r -> r.garantia() != null).toList();
+        List<ContratoResumoDto> comAlerta = comGarantia.stream().filter(r -> r.garantia().alerta() != null)
+                .sorted(Comparator.comparing(r -> r.garantia().validade())).toList();
+        return new VencimentosGarantiaDto(porFaixa(comAlerta, r -> r.garantia().alerta()),
+                comAlerta.stream().limit(5).toList(),
+                comGarantia.stream().filter(r -> r.garantia().validade() == null).count());
+    }
+
+    private List<ContratoResumoDto> vigentes() {
+        return resumos(servico.pesquisar(new ContratoFiltros(null, null, null, null, null,
                 List.of(SituacaoContrato.AGUARDANDO_ORDEM_SERVICO, SituacaoContrato.EM_EXECUCAO),
-                null, null, null, null, null, null, null);
-        FaixasVencimento faixas = servico.faixasVencimento();
-        List<ContratoResumoDto> comAlerta = servico.pesquisar(filtros).stream().map(c -> resumo(c, hoje, faixas))
-                .filter(r -> r.alerta() != null).toList();
+                null, null, null, null, null, null, null)));
+    }
+
+    private static Map<AlertaVencimento, Long> porFaixa(List<ContratoResumoDto> lista,
+                                                        Function<ContratoResumoDto, AlertaVencimento> alerta) {
         Map<AlertaVencimento, Long> porFaixa = new EnumMap<>(AlertaVencimento.class);
         for (AlertaVencimento a : AlertaVencimento.values()) {
-            porFaixa.put(a, comAlerta.stream().filter(r -> r.alerta() == a).count());
+            porFaixa.put(a, lista.stream().filter(r -> alerta.apply(r) == a).count());
         }
-        return new VencimentosDto(porFaixa, comAlerta.stream().filter(r -> r.alerta() != AlertaVencimento.VENCIDO)
-                .limit(5).toList());
+        return porFaixa;
     }
 
     // ---------- Cadastro ----------
@@ -172,8 +244,8 @@ class ContratoController {
                        long diasParaVencimento,
                        AlertaVencimento alerta, boolean comReajuste, Ref indiceReajuste, Integer mesReajuste,
                        LocalDate dataReajuste, boolean reforma, boolean comGarantia, BigDecimal garantiaPercentual,
-                       Ref garantiaModalidade, LocalDate garantiaDataRecebimento, LocalDate garantiaDataDevolucao,
-                       List<FornecedorRef> fornecedores, List<Ref> centrosCusto, Instant criadoEm, String criadoPor,
+                       Ref garantiaModalidade, LocalDate garantiaDataRecebimento, LocalDate garantiaDataValidade,
+                       boolean garantiaComDevolucao, LocalDate garantiaDataDevolucao, GarantiaDto garantia, List<FornecedorRef> fornecedores, List<Ref> centrosCusto, Instant criadoEm, String criadoPor,
                        Instant alteradoEm, String alteradoPor, Versao versao) {
     }
 
@@ -193,7 +265,8 @@ class ContratoController {
                 servico.faixasVencimento().alerta(c.getSituacao().vigente(), dias), c.isComReajuste(), Ref.de(c.getIndiceReajuste()),
                 c.getMesReajuste() == null ? null : c.getMesReajuste().intValue(), c.getDataReajuste(),
                 c.isReforma(), c.isComGarantia(), c.getGarantiaPercentual(), Ref.de(c.getGarantiaModalidade()),
-                c.getGarantiaDataRecebimento(), c.getGarantiaDataDevolucao(),
+                c.getGarantiaDataRecebimento(), c.getGarantiaDataValidade(), c.isGarantiaComDevolucao(), c.getGarantiaDataDevolucao(),
+                GarantiaDto.de(c, servico.garantias(List.of(c)).get(c.getId()), servico.hoje(), servico.faixasGarantia()),
                 c.getFornecedores().stream().map(FornecedorRef::de).sorted(Comparator.comparing(FornecedorRef::nome)).toList(),
                 c.getCentrosCusto().stream().map(Ref::de).sorted(Comparator.comparing(Ref::descricao)).toList(),
                 c.getCriadoEm(), c.getCriadoPor(), c.getAlteradoEm(), c.getAlteradoPor(), Versao.de(c));
@@ -238,6 +311,8 @@ class ContratoController {
             @DecimalMax(value = "100", message = "Percentual inválido") BigDecimal garantiaPercentual,
             Long garantiaModalidadeId,
             LocalDate garantiaDataRecebimento,
+            LocalDate garantiaDataValidade,
+            Boolean garantiaComDevolucao,
             LocalDate garantiaDataDevolucao,
             @NotEmpty(message = "Informe ao menos um fornecedor") List<Long> fornecedorIds,
             List<Long> centroCustoIds,
@@ -249,7 +324,7 @@ class ContratoController {
                     dispositivoLegalId, valorOriginal, assinadoPor, dataAssinatura, dataPublicacao, dataInicioVigencia,
                     dataOrdemServico, prazoVigencia, unidadePrazo, Boolean.TRUE.equals(comReajuste), indiceReajusteId, mesReajuste,
                     dataReajuste, Boolean.TRUE.equals(comGarantia), garantiaPercentual, garantiaModalidadeId, garantiaDataRecebimento,
-                    garantiaDataDevolucao, fornecedorIds, centroCustoIds, Boolean.TRUE.equals(reforma));
+                    garantiaDataValidade, Boolean.TRUE.equals(garantiaComDevolucao), garantiaDataDevolucao, fornecedorIds, centroCustoIds, Boolean.TRUE.equals(reforma));
         }
     }
 
@@ -279,7 +354,8 @@ class ContratoController {
                       LocalDate dataAssinatura, LocalDate dataPublicacao, LocalDate dataInicioVigencia,
                       Integer prazoVigencia, UnidadePrazo unidadePrazo, LocalDate dataFinal, boolean comGarantia,
                       BigDecimal garantiaPercentual, BigDecimal garantiaValor, Ref garantiaModalidade,
-                      LocalDate garantiaDataRecebimento, LocalDate garantiaDataDevolucao, String observacao,
+                      LocalDate garantiaDataRecebimento, LocalDate garantiaDataValidade,
+                      boolean garantiaComDevolucao, LocalDate garantiaDataDevolucao, String observacao,
                       Instant alteradoEm, String alteradoPor, Versao versao) {
     }
 
@@ -294,7 +370,7 @@ class ContratoController {
                 percentual(a.getValor(), a.getContrato().getValorOriginal()), a.getDataAssinatura(),
                 a.getDataPublicacao(), a.getDataInicioVigencia(), a.getPrazoVigencia(), a.getUnidadePrazo(),
                 a.getDataFinal(), a.isComGarantia(), a.getGarantiaPercentual(), a.getGarantiaValor(),
-                Ref.de(a.getGarantiaModalidade()), a.getGarantiaDataRecebimento(), a.getGarantiaDataDevolucao(),
+                Ref.de(a.getGarantiaModalidade()), a.getGarantiaDataRecebimento(), a.getGarantiaDataValidade(), a.isGarantiaComDevolucao(), a.getGarantiaDataDevolucao(),
                 a.getObservacao(), a.getAlteradoEm() != null ? a.getAlteradoEm() : a.getCriadoEm(),
                 a.getAlteradoPor() != null ? a.getAlteradoPor() : a.getCriadoPor(), Versao.de(a));
     }
@@ -356,6 +432,8 @@ class ContratoController {
             @Digits(integer = 13, fraction = 2, message = "Valor com no máximo 2 casas decimais") BigDecimal garantiaValor,
             Long garantiaModalidadeId,
             LocalDate garantiaDataRecebimento,
+            LocalDate garantiaDataValidade,
+            Boolean garantiaComDevolucao,
             LocalDate garantiaDataDevolucao,
             @Size(max = 2000, message = "No máximo 2000 caracteres") String observacao) {
 
@@ -363,7 +441,7 @@ class ContratoController {
             return new DadosAditivo(nome, tipoAditivoId, indiceReajusteId, percentualIndice, valor, dataAssinatura,
                     dataPublicacao, dataInicioVigencia, prazoVigencia, unidadePrazo, Boolean.TRUE.equals(comGarantia),
                     garantiaPercentual, garantiaValor, garantiaModalidadeId, garantiaDataRecebimento,
-                    garantiaDataDevolucao, observacao);
+                    garantiaDataValidade, Boolean.TRUE.equals(garantiaComDevolucao), garantiaDataDevolucao, observacao);
         }
     }
 

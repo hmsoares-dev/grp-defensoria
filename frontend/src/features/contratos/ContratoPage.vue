@@ -24,6 +24,7 @@ const router = useRouter()
 const contratoId = computed(() => props.id ?? null)
 const consulta = useContrato(contratoId)
 const contrato = computed(() => consulta.data.value ?? null)
+const vigente = computed(() => contrato.value?.situacao === 'AGUARDANDO_ORDEM_SERVICO' || contrato.value?.situacao === 'EM_EXECUCAO')
 type Aba = 'contrato' | 'aditivos' | 'execucao' | 'responsaveis' | 'ocorrencias' | 'imr' | 'atestes' | 'sancoes' | 'anexos'
 const ABAS: Aba[] = ['contrato', 'aditivos', 'execucao', 'responsaveis', 'ocorrencias', 'imr', 'atestes', 'sancoes', 'anexos']
 const abaInicial = router.currentRoute.value.query.aba as Aba | undefined
@@ -99,6 +100,17 @@ if (router.currentRoute.value.query.salvo === '1') {
         <div><span class="texto-secundario">Valor original</span> {{ formatarMoeda(contrato.valorOriginal) }}</div>
         <div v-if="contrato.valorAtual !== contrato.valorOriginal">
           <span class="texto-secundario">Valor atualizado</span> <strong>{{ formatarMoeda(contrato.valorAtual) }}</strong>
+        </div>
+        <div v-if="contrato.garantia">
+          <span class="texto-secundario">Garantia</span>
+          <template v-if="contrato.garantia.validade">
+            válida até {{ formatarData(contrato.garantia.validade) }}
+            <SeloVencimento :alerta="contrato.garantia.alerta" :dias="contrato.garantia.diasParaVencimento ?? 0" />
+            <span v-if="contrato.garantia.terminaAntesDoContrato && vigente" class="texto-alerta">
+              Termina antes do contrato
+            </span>
+          </template>
+          <template v-else>sem data de validade informada</template>
         </div>
         <div class="col-12 objeto"><span class="texto-secundario">Objeto</span> {{ contrato.objeto }}</div>
         <div v-if="fiscalizacao" class="objeto indicadores-fiscalizacao" aria-label="Fiscalização">

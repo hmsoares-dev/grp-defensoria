@@ -50,6 +50,13 @@ const opcoesVencimento = [
   { value: 'vencidos', label: 'Vencidos' },
   ...['15', '30', '60', '90', '120', '150', '180', '360'].map((d) => ({ value: d, label: `Vencem em até ${d} dias` })),
 ]
+const opcoesGarantia = [
+  { value: '', label: 'Qualquer' },
+  { value: 'VENCIDA', label: 'Garantia vencida' },
+  ...['30', '60', '90', '120', '150'].map((d) => ({ value: d, label: `Garantia vence em até ${d} dias` })),
+  { value: 'TERMINA_ANTES_DO_CONTRATO', label: 'Garantia termina antes do contrato' },
+  { value: 'SEM_VALIDADE', label: 'Garantia sem data de validade' },
+]
 const opcoesMes = MESES.map((m, i) => ({ value: i + 1, label: m }))
 
 function abrir(c: ContratoResumo) {
@@ -111,28 +118,38 @@ const colunas = colunasOrdenaveis([
           outlined
           dense
         />
+        <q-select
+          v-model="form.garantia"
+          class="col-12 col-md-4"
+          :options="opcoesGarantia"
+          label="Garantia"
+          emit-value
+          map-options
+          outlined
+          dense
+        />
         <SelectPesquisavel
           v-model="form.classificacaoId"
-          class="col-12 col-md-3"
+          class="col-12 col-md-4"
           :opcoes="opcoesApoio(classificacoes.data.value, [form.classificacaoId])"
           rotulo="Classificação da despesa"
         />
         <SelectPesquisavel
           v-model="form.modalidadeId"
-          class="col-12 col-md-3"
+          class="col-12 col-md-4"
           :opcoes="opcoesApoio(modalidades.data.value, [form.modalidadeId])"
           rotulo="Modalidade"
         />
         <SelectPesquisavel
           v-model="form.centroCustoId"
-          class="col-12 col-md-3"
+          class="col-12 col-md-4"
           :opcoes="opcoesApoio(centros.data.value, [form.centroCustoId])"
           rotulo="Centro de custo"
           vazio="Nenhum centro de custo cadastrado"
         />
         <q-select
           v-model="form.mesReajuste"
-          class="col-12 col-md-3"
+          class="col-12 col-md-4"
           :options="opcoesMes"
           label="Mês de reajuste"
           emit-value
@@ -149,7 +166,7 @@ const colunas = colunasOrdenaveis([
     </q-form>
 
     <div v-if="legenda.length" class="legenda" aria-label="Legenda do aviso de vencimento">
-      <span class="texto-secundario">Legenda:</span>
+      <span class="texto-secundario">Vigência do contrato:</span>
       <SeloVencimento v-for="[a, texto] in legenda" :key="a" :alerta="a" :dias="0" :rotulo="texto" />
     </div>
 
@@ -194,6 +211,12 @@ const colunas = colunasOrdenaveis([
             <q-td>
               <div>{{ formatarData(c.dataInicioVigencia) }} a {{ formatarData(c.dataFinalAtual) }}</div>
               <SeloVencimento :alerta="c.alerta" :dias="c.diasParaVencimento" />
+              <div v-if="c.garantia" class="pequeno garantia">
+                <span class="texto-secundario">
+                  Garantia {{ c.garantia.validade ? `até ${formatarData(c.garantia.validade)}` : 'sem data de validade' }}
+                </span>
+                <SeloVencimento :alerta="c.garantia.alerta" :dias="c.garantia.diasParaVencimento ?? 0" />
+              </div>
             </q-td>
             <q-td class="text-right codigo">
               {{ formatarMoeda(c.valorAtual) }}
@@ -216,6 +239,7 @@ const colunas = colunasOrdenaveis([
 }
 .legenda { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; font-size: 0.85rem; }
 .pequeno { font-size: 0.75rem; }
+.garantia { display: flex; flex-direction: column; align-items: flex-start; gap: 0.1rem; margin-top: 0.2rem; }
 .quebra { white-space: normal; min-width: 180px; }
 .vazio {
   border: 1px dashed var(--grp-interface);

@@ -52,4 +52,13 @@ describe('FormularioContrato', () => {
     await fireEvent.click(screen.getByRole('button', { name: /Salvar contrato/ }))
     expect(await screen.findByText('Informe o mês')).toBeInTheDocument()
   })
+
+  it('só libera a data da devolução quando a garantia tem devolução', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response('[]'))
+    await renderizar(FormularioContrato)
+    await fireEvent.click(screen.getByLabelText('Contrato com garantia'))
+    expect(await screen.findByLabelText('Data da devolução')).toBeDisabled()
+    await fireEvent.click(screen.getByLabelText('Garantia com devolução'))
+    await waitFor(() => expect(screen.getByLabelText('Data da devolução')).toBeEnabled())
+  })
 })

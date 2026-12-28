@@ -54,7 +54,9 @@ As migrações ficam em `backend/src/main/resources/db/migration` e rodam sozinh
    e `contratos.vigencia_tributo`), com o mesmo princípio de início, fim e motivo.
    Aviso e prazo interno (V47) segue o mesmo caminho: o aviso usa a regra de hoje; o prazo do atestado da Frota usa a
    regra do dia em que o período começa e fica guardado no atestado. As faixas de vencimento (`FaixasVencimento`) são
-   quatro regras em ordem, e a faixa com o mesmo número da anterior não é usada. `tabelas.periodo_vigencia` só guarda
+   quatro regras em ordem, e a faixa com o mesmo número da anterior não é usada. A garantia do contrato (V54) tem as suas
+   (`GARANTIA_AVISO_VENCIMENTO_1` a `4`); a validade usada é a mais distante entre as garantias não devolvidas do contrato e
+   dos aditivos (`GarantiaVigente`), calculada na consulta. `tabelas.periodo_vigencia` só guarda
    e-mails para um envio que ainda não existe.
    Exigência da fase preparatória e seção do ETP (V48) também são regras: a pendência usa a regra de hoje, e o documento
    concluído fica com as seções exigidas no dia da conclusão. O tamanho máximo de arquivo usa

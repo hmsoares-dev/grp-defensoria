@@ -221,6 +221,110 @@ class ContratosApiIT {
     }
 
     @Test
+    void garantiaAvisaVencimentoERenovaPeloAditivo() throws Exception {
+        long ug = idUg("420101");
+        long f = fornecedor("33.400.689/0001-09", "Garantia Ltda");
+        long modalidade = idApoio("MODALIDADE_GARANTIA", "Seguro garantia");
+        LocalDate hoje = LocalDate.now();
+        String garantia = ",\"comGarantia\":true,\"garantiaPercentual\":5,\"garantiaModalidadeId\":" + modalidade
+                + ",\"garantiaDataRecebimento\":\"" + hoje.minusDays(5) + "\"";
+
+        // validade antes do recebimento não existe
+        mvc.perform(post("/api/v1/contratos").with(operador()).contentType(MediaType.APPLICATION_JSON)
+                        .content(contrato(ug, 3001, f, hoje, 24, "MESES",
+                                garantia + ",\"garantiaDataValidade\":\"" + hoje.minusDays(6) + "\"")))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.detail").value("A validade da garantia não pode ser anterior ao recebimento."));
+
+        // contrato de 24 meses com garantia que vence em 40 dias: só a garantia avisa
+        String corpo = contrato(ug, 3001, f, hoje, 24, "MESES",
+                garantia + ",\"garantiaDataValidade\":\"" + hoje.plusDays(40) + "\"");
+        long id = criar("/api/v1/contratos", operador(), corpo);
+        mvc.perform(get("/api/v1/contratos/" + id).with(consulta()))
+                .andExpect(jsonPath("$.alerta").doesNotExist())
+                .andExpect(jsonPath("$.garantiaDataValidade").value(hoje.plusDays(40).toString()))
+                .andExpect(jsonPath("$.garantia.diasParaVencimento").value(40))
+                .andExpect(jsonPath("$.garantia.alerta").value("FAIXA_2"))
+                .andExpect(jsonPath("$.garantia.terminaAntesDoContrato").value(true));
+
+        // a cor segue a regra da garantia em Tabelas, e não a do contrato
+        RegraDeTeste.com(jdbc, "CONTRATO_AVISO_VENCIMENTO_1", "60", () -> mvc.perform(get("/api/v1/contratos/" + id).with(consulta()))
+                .andExpect(jsonPath("$.garantia.alerta").value("FAIXA_2")));
+        RegraDeTeste.com(jdbc, "GARANTIA_AVISO_VENCIMENTO_1", "60", () -> mvc.perform(get("/api/v1/contratos/" + id).with(consulta()))
+                .andExpect(jsonPath("$.garantia.alerta").value("FAIXA_1")));
+
+        // já vencida, sem validade e sem garantia
+        long vencida = criar("/api/v1/contratos", operador(), contrato(ug, 3002, f, hoje, 24, "MESES",
+                garantia + ",\"garantiaDataValidade\":\"" + hoje.minusDays(1) + "\""));
+        long semValidade = criar("/api/v1/contratos", operador(), contrato(ug, 3003, f, hoje, 24, "MESES", garantia));
+        long semGarantia = criar("/api/v1/contratos", operador(), contrato(ug, 3004, f, hoje, 24, "MESES", ""));
+        mvc.perform(get("/api/v1/contratos/" + semValidade).with(consulta()))
+                .andExpect(jsonPath("$.garantia.validade").doesNotExist())
+                .andExpect(jsonPath("$.garantia.alerta").doesNotExist())
+                .andExpect(jsonPath("$.garantia.terminaAntesDoContrato").value(false));
+        mvc.perform(get("/api/v1/contratos/" + semGarantia).with(consulta()))
+                .andExpect(jsonPath("$.garantia").doesNotExist());
+        pesquisaGarantia("garantiaVencendoEmDias", "60", id);
+        pesquisaGarantia("garantiaVencendoEmDias", "39");
+        pesquisaGarantia("garantia", "VENCIDA", vencida);
+        pesquisaGarantia("garantia", "SEM_VALIDADE", semValidade);
+
+        // na Tela inicial a vencida vem primeiro
+        mvc.perform(get("/api/v1/contratos/vencimentos-garantia").with(consulta()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.porFaixa.VENCIDO").value(1))
+                .andExpect(jsonPath("$.porFaixa.FAIXA_2").value(1))
+                .andExpect(jsonPath("$.proximos[*].numero", contains(3002, 3001)))
+                .andExpect(jsonPath("$.semValidade").isNumber());
+
+        // renovação pelo aditivo: passa a valer a validade mais distante
+        long tipo = idApoio("TIPO_ADITIVO", "Substituição de garantia de execução");
+        long aditivo = criar("/api/v1/contratos/" + id + "/aditivos", operador(), """
+                {"especie":"ADITIVO","nome":"1º Termo Aditivo","tipoAditivoId":%d,"valor":0,"comGarantia":true,
+                 "garantiaPercentual":5,"garantiaModalidadeId":%d,"garantiaDataValidade":"%s"}
+                """.formatted(tipo, modalidade, hoje.plusMonths(30)));
+        mvc.perform(get("/api/v1/contratos/" + id).with(consulta()))
+                .andExpect(jsonPath("$.garantia.validade").value(hoje.plusMonths(30).toString()))
+                .andExpect(jsonPath("$.garantia.alerta").doesNotExist())
+                .andExpect(jsonPath("$.garantia.terminaAntesDoContrato").value(false));
+
+        // sem a renovação, o aviso volta; com o contrato encerrado, não avisa
+        mvc.perform(delete("/api/v1/aditivos/" + aditivo).with(gestor())).andExpect(status().isNoContent());
+        mvc.perform(get("/api/v1/contratos/" + id).with(consulta())).andExpect(jsonPath("$.garantia.alerta").value("FAIXA_2"));
+        mvc.perform(put("/api/v1/contratos/" + id).with(operador()).contentType(MediaType.APPLICATION_JSON)
+                        .content(corpo.replace("EM_EXECUCAO", "ENCERRADO")))
+                .andExpect(jsonPath("$.garantia.alerta").doesNotExist());
+
+        // sem marcar que há devolução, a data é ignorada
+        mvc.perform(put("/api/v1/contratos/" + id).with(operador()).contentType(MediaType.APPLICATION_JSON)
+                        .content(corpo.replace("\"comGarantia\":true", "\"comGarantia\":true,\"garantiaDataDevolucao\":\"" + hoje + "\"")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.garantiaComDevolucao").value(false))
+                .andExpect(jsonPath("$.garantiaDataDevolucao").doesNotExist())
+                .andExpect(jsonPath("$.garantia.alerta").value("FAIXA_2"));
+
+        // com devolução marcada, a data é opcional: sem ela a garantia continua valendo e avisando
+        String comDevolucao = corpo.replace("\"comGarantia\":true", "\"comGarantia\":true,\"garantiaComDevolucao\":true");
+        mvc.perform(put("/api/v1/contratos/" + id).with(operador()).contentType(MediaType.APPLICATION_JSON).content(comDevolucao))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.garantiaComDevolucao").value(true))
+                .andExpect(jsonPath("$.garantia.alerta").value("FAIXA_2"));
+        mvc.perform(put("/api/v1/contratos/" + id).with(operador()).contentType(MediaType.APPLICATION_JSON)
+                        .content(comDevolucao.replace("\"comGarantia\":true", "\"comGarantia\":true,\"garantiaDataDevolucao\":\"" + hoje + "\"")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.garantiaDataDevolucao").value(hoje.toString()))
+                .andExpect(jsonPath("$.garantia").doesNotExist());
+    }
+
+    private void pesquisaGarantia(String filtro, String valor, long... esperados) throws Exception {
+        mvc.perform(get("/api/v1/contratos").param("fornecedor", "Garantia Ltda").param(filtro, valor).with(consulta()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(esperados.length)))
+                .andExpect(jsonPath("$[*].id", org.hamcrest.Matchers.is(
+                        java.util.Arrays.stream(esperados).mapToObj(i -> (int) i).toList())));
+    }
+
+    @Test
     void contratoValidaRegrasDeLicitacaoReajusteGarantiaERateio() throws Exception {
         long ug = idUg("420030");
         long f = fornecedor("11.444.777/0001-61", "Regras Ltda");
