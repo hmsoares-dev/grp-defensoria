@@ -37,38 +37,47 @@ CREATE TABLE portal.sessao (
 );
 CREATE INDEX ix_sessao_acesso ON portal.sessao (acesso_id);
 
-CREATE TABLE portal.envio_nota (
-    id              BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    fornecedor_id   BIGINT        NOT NULL REFERENCES contratos.fornecedor (id),
-    acesso_id       BIGINT        NOT NULL REFERENCES portal.acesso_fornecedor (id),
-    numero_nota     VARCHAR(30)   NOT NULL,
-    data_emissao    DATE          NOT NULL,
-    valor_total     NUMERIC(15,2) NOT NULL CHECK (valor_total > 0),
-    mes_referencia  DATE          NOT NULL CHECK (EXTRACT(DAY FROM mes_referencia) = 1),
-    unidade_codigo  VARCHAR(30)   NOT NULL,
-    unidade_nome    VARCHAR(300)  NOT NULL,
-    situacao        VARCHAR(10)   NOT NULL CHECK (situacao IN ('ENVIADA', 'CONFERIDA', 'DEVOLVIDA')),
-    analisado_em    TIMESTAMPTZ,
-    analisado_por   VARCHAR(100),
+-- Cada envio é de um contrato e de um mês: ou uma nota fiscal, ou um dos demais documentos
+CREATE TABLE portal.envio (
+    id               BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    fornecedor_id    BIGINT        NOT NULL REFERENCES contratos.fornecedor (id),
+    acesso_id        BIGINT        NOT NULL REFERENCES portal.acesso_fornecedor (id),
+    contrato_id      BIGINT        NOT NULL REFERENCES contratos.contrato (id),
+    mes_referencia   DATE          NOT NULL CHECK (EXTRACT(DAY FROM mes_referencia) = 1),
+    documento_codigo VARCHAR(30),
+    documento_nome   VARCHAR(300),
+    numero_nota      VARCHAR(30),
+    data_emissao     DATE,
+    valor_total      NUMERIC(15,2) CHECK (valor_total > 0),
+    unidade_codigo   VARCHAR(30),
+    unidade_nome     VARCHAR(300),
+    situacao         VARCHAR(10)   NOT NULL CHECK (situacao IN ('ENVIADA', 'CONFERIDA', 'DEVOLVIDA')),
+    analisado_em     TIMESTAMPTZ,
+    analisado_por    VARCHAR(100),
     motivo_devolucao VARCHAR(1000),
-    criado_em       TIMESTAMPTZ   NOT NULL DEFAULT now(),
-    criado_por      VARCHAR(100)  NOT NULL,
-    alterado_em     TIMESTAMPTZ,
-    alterado_por    VARCHAR(100),
-    versao          BIGINT        NOT NULL DEFAULT 0,
-    CONSTRAINT ck_envio_devolucao CHECK ((situacao = 'DEVOLVIDA') = (motivo_devolucao IS NOT NULL))
+    criado_em        TIMESTAMPTZ   NOT NULL DEFAULT now(),
+    criado_por       VARCHAR(100)  NOT NULL,
+    alterado_em      TIMESTAMPTZ,
+    alterado_por     VARCHAR(100),
+    versao           BIGINT        NOT NULL DEFAULT 0,
+    CONSTRAINT ck_envio_devolucao CHECK ((situacao = 'DEVOLVIDA') = (motivo_devolucao IS NOT NULL)),
+    CONSTRAINT ck_envio_nota_ou_documento CHECK (
+        (documento_codigo IS NULL AND documento_nome IS NULL
+            AND num_nulls(numero_nota, data_emissao, valor_total, unidade_codigo, unidade_nome) = 0)
+        OR (documento_codigo IS NOT NULL AND documento_nome IS NOT NULL
+            AND num_nonnulls(numero_nota, data_emissao, valor_total, unidade_codigo, unidade_nome) = 0))
 );
-CREATE INDEX ix_envio_nota_fornecedor ON portal.envio_nota (fornecedor_id);
+CREATE INDEX ix_envio_fornecedor ON portal.envio (fornecedor_id);
+CREATE INDEX ix_envio_contrato ON portal.envio (contrato_id, mes_referencia);
 -- A mesma nota só entra de novo depois de devolvida
-CREATE UNIQUE INDEX ux_envio_nota ON portal.envio_nota (fornecedor_id, ltrim(upper(numero_nota), '0'), data_emissao)
-    WHERE situacao <> 'DEVOLVIDA';
-COMMENT ON COLUMN portal.envio_nota.unidade_nome IS 'Nome da Unidade no dia do envio (lista UNIDADE_DEFENSORIA)';
+CREATE UNIQUE INDEX ux_envio_nota ON portal.envio (fornecedor_id, ltrim(upper(numero_nota), '0'), data_emissao)
+    WHERE numero_nota IS NOT NULL AND situacao <> 'DEVOLVIDA';
+COMMENT ON COLUMN portal.envio.documento_codigo IS 'Tipo do documento (lista DOCUMENTO_PORTAL); vazio na nota fiscal';
+COMMENT ON COLUMN portal.envio.unidade_nome IS 'Nome da Unidade no dia do envio (lista UNIDADE_DEFENSORIA)';
 
 CREATE TABLE portal.arquivo_envio (
     id               BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    envio_id         BIGINT       NOT NULL REFERENCES portal.envio_nota (id),
-    certidao_codigo  VARCHAR(30),
-    certidao_nome    VARCHAR(300),
+    envio_id         BIGINT       NOT NULL UNIQUE REFERENCES portal.envio (id),
     nome_arquivo     VARCHAR(255) NOT NULL,
     tamanho          BIGINT       NOT NULL,
     conteudo         BYTEA        NOT NULL,
@@ -78,13 +87,10 @@ CREATE TABLE portal.arquivo_envio (
     alterado_por     VARCHAR(100),
     versao           BIGINT       NOT NULL DEFAULT 0
 );
-CREATE INDEX ix_arquivo_envio ON portal.arquivo_envio (envio_id);
-CREATE UNIQUE INDEX ux_arquivo_envio_nota ON portal.arquivo_envio (envio_id) WHERE certidao_codigo IS NULL;
-COMMENT ON COLUMN portal.arquivo_envio.certidao_codigo IS 'Tipo da certidão (lista CERTIDAO_PORTAL); vazio no arquivo da nota fiscal';
 
 INSERT INTO comum.regra_vigencia (regra, valor, inicio, motivo, criado_por) VALUES
     ('PORTAL_CONSULTA_PAGAMENTOS', 'NAO_PERMITE', DATE '2000-01-01', 'Regra inicial do GRP.', 'migracao'),
-    ('PORTAL_CERTIDOES', 'AO_MENOS_UMA', DATE '2000-01-01', 'Regra inicial do GRP.', 'migracao'),
+    ('PORTAL_DOCUMENTOS', 'TODAS', DATE '2000-01-01', 'Regra inicial do GRP.', 'migracao'),
     ('PORTAL_PDF_COM_TEXTO', 'EXIGE', DATE '2000-01-01', 'Regra inicial do GRP.', 'migracao'),
     ('ARQUIVO_PORTAL', '5', DATE '2000-01-01', 'Regra inicial do GRP.', 'migracao'),
     ('PORTAL_VALIDADE_CONVITE', '7', DATE '2000-01-01', 'Regra inicial do GRP.', 'migracao'),
@@ -95,11 +101,12 @@ INSERT INTO comum.regra_vigencia (regra, valor, inicio, motivo, criado_por) VALU
 
 -- Certidões de regularidade fiscal, social e trabalhista (Lei 14.133/2021, art. 68)
 INSERT INTO comum.item_lista (lista, codigo, descricao, inicio, motivo, criado_por) VALUES
-    ('CERTIDAO_PORTAL', 'FEDERAL', 'Tributos federais e dívida ativa da União (inclui INSS)', DATE '2000-01-01', 'Lista inicial do GRP (Lei 14.133/2021, art. 68).', 'migracao'),
-    ('CERTIDAO_PORTAL', 'ESTADUAL', 'Tributos estaduais', DATE '2000-01-01', 'Lista inicial do GRP (Lei 14.133/2021, art. 68).', 'migracao'),
-    ('CERTIDAO_PORTAL', 'MUNICIPAL', 'Tributos municipais', DATE '2000-01-01', 'Lista inicial do GRP (Lei 14.133/2021, art. 68).', 'migracao'),
-    ('CERTIDAO_PORTAL', 'FGTS', 'Regularidade do FGTS (CRF)', DATE '2000-01-01', 'Lista inicial do GRP (Lei 14.133/2021, art. 68).', 'migracao'),
-    ('CERTIDAO_PORTAL', 'TRABALHISTA', 'Débitos trabalhistas (CNDT)', DATE '2000-01-01', 'Lista inicial do GRP (Lei 14.133/2021, art. 68).', 'migracao');
+    ('DOCUMENTO_PORTAL', 'FEDERAL', 'Tributos federais e dívida ativa da União (inclui INSS)', DATE '2000-01-01', 'Lista inicial do GRP (Lei 14.133/2021, art. 68).', 'migracao'),
+    ('DOCUMENTO_PORTAL', 'ESTADUAL', 'Tributos estaduais', DATE '2000-01-01', 'Lista inicial do GRP (Lei 14.133/2021, art. 68).', 'migracao'),
+    ('DOCUMENTO_PORTAL', 'MUNICIPAL', 'Tributos municipais', DATE '2000-01-01', 'Lista inicial do GRP (Lei 14.133/2021, art. 68).', 'migracao'),
+    ('DOCUMENTO_PORTAL', 'FGTS', 'Regularidade do FGTS (CRF)', DATE '2000-01-01', 'Lista inicial do GRP (Lei 14.133/2021, art. 68).', 'migracao'),
+    ('DOCUMENTO_PORTAL', 'TRABALHISTA', 'Débitos trabalhistas (CNDT)', DATE '2000-01-01', 'Lista inicial do GRP (Lei 14.133/2021, art. 68).', 'migracao'),
+    ('DOCUMENTO_PORTAL', 'OUTRO', 'Outro documento', DATE '2000-01-01', 'Lista inicial do GRP.', 'migracao');
 
 -- Unidades: nomes tirados dos centros de custo do sistema de despesa atual (Unidades, postos em fóruns e sedes)
 INSERT INTO comum.item_lista (lista, codigo, descricao, inicio, motivo, criado_por)

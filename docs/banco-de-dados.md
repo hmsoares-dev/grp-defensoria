@@ -86,7 +86,7 @@ As migrações ficam em `backend/src/main/resources/db/migration` e rodam sozinh
 12. **Portal do fornecedor (V55, schema `portal`):** senha, convite e sessão ficam em `portal.credencial` e `portal.sessao`,
     só como resumo (hash), e são gravados por JDBC. Não mapear em entidade JPA: o que é JPA vai para a trilha de
     auditoria. A nota enviada não muda; se houver erro, é devolvida com motivo e o fornecedor envia outra. O código e o
-    nome da Unidade e da certidão são copiados das listas no envio, para o registro não mudar se a lista mudar.
+    nome da Unidade e do documento são copiados das listas no envio, para o registro não mudar se a lista mudar.
 
 ## Números que não existem
 

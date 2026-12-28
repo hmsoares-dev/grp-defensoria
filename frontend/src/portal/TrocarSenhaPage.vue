@@ -20,7 +20,7 @@ async function trocar() {
   try {
     await abrirSessao('PUT', '/senha', { atual: atual.value, nova: nova.value })
     $q.notify({ type: 'positive', message: 'Senha trocada.' })
-    await router.push({ name: 'notas' })
+    await router.push({ name: 'envios' })
   } catch (e) {
     erro.value = mensagemDe(e)
   } finally {

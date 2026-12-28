@@ -13,10 +13,13 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneId;
 
-/** Nota fiscal enviada pelo fornecedor. Não muda depois de enviada: se houver erro, é devolvida e o fornecedor envia outra. */
+/**
+ * Uma nota fiscal ou um dos demais documentos, sempre de um contrato e de um mês. Não muda depois de enviado: se houver
+ * erro, é devolvido e o fornecedor envia outro.
+ */
 @Entity
-@Table(schema = "portal", name = "envio_nota")
-public class EnvioNota extends EntidadeAuditavel {
+@Table(schema = "portal", name = "envio")
+public class Envio extends EntidadeAuditavel {
 
     public enum Situacao {
         ENVIADA, CONFERIDA, DEVOLVIDA
@@ -30,23 +33,33 @@ public class EnvioNota extends EntidadeAuditavel {
     @Column(name = "acesso_id", nullable = false, updatable = false)
     private Long acessoId;
 
-    @Column(name = "numero_nota", nullable = false, updatable = false, length = 30)
+    @Column(name = "contrato_id", nullable = false, updatable = false)
+    private Long contratoId;
+
+    /** Tipo do documento; nulo na nota fiscal. */
+    @Column(name = "documento_codigo", updatable = false, length = 30)
+    private String documentoCodigo;
+
+    @Column(name = "documento_nome", updatable = false, length = 300)
+    private String documentoNome;
+
+    @Column(name = "numero_nota", updatable = false, length = 30)
     private String numeroNota;
 
-    @Column(name = "data_emissao", nullable = false, updatable = false)
+    @Column(name = "data_emissao", updatable = false)
     private LocalDate dataEmissao;
 
-    @Column(name = "valor_total", nullable = false, updatable = false, precision = 15, scale = 2)
+    @Column(name = "valor_total", updatable = false, precision = 15, scale = 2)
     private BigDecimal valorTotal;
 
     /** Sempre dia 1. */
     @Column(name = "mes_referencia", nullable = false, updatable = false)
     private LocalDate mesReferencia;
 
-    @Column(name = "unidade_codigo", nullable = false, updatable = false, length = 30)
+    @Column(name = "unidade_codigo", updatable = false, length = 30)
     private String unidadeCodigo;
 
-    @Column(name = "unidade_nome", nullable = false, updatable = false, length = 300)
+    @Column(name = "unidade_nome", updatable = false, length = 300)
     private String unidadeNome;
 
     @Enumerated(EnumType.STRING)
@@ -62,25 +75,41 @@ public class EnvioNota extends EntidadeAuditavel {
     @Column(name = "motivo_devolucao", length = 1000)
     private String motivoDevolucao;
 
-    public record Dados(String numeroNota, LocalDate dataEmissao, BigDecimal valorTotal, YearMonth mesReferencia,
-                        String unidadeCodigo) {
+    /** De quem, de que contrato e de que mês é o envio. */
+    public record Origem(Long fornecedorId, Long acessoId, Long contratoId, YearMonth mesReferencia) {
     }
 
-    protected EnvioNota() {
+    public record Nota(String numero, LocalDate dataEmissao, BigDecimal valorTotal, String unidadeCodigo, String unidadeNome) {
     }
 
-    public EnvioNota(Long fornecedorId, Long acessoId, Dados d, String unidadeNome, LocalDate hoje) {
-        if (d.dataEmissao().isAfter(hoje)) {
+    protected Envio() {
+    }
+
+    private Envio(Origem o) {
+        this.fornecedorId = o.fornecedorId();
+        this.acessoId = o.acessoId();
+        this.contratoId = o.contratoId();
+        this.mesReferencia = o.mesReferencia().atDay(1);
+    }
+
+    public static Envio nota(Origem origem, Nota n, LocalDate hoje) {
+        if (n.dataEmissao().isAfter(hoje)) {
             throw new RegraNegocioException("A data da emissão da nota não pode ser futura.");
         }
-        this.fornecedorId = fornecedorId;
-        this.acessoId = acessoId;
-        this.numeroNota = d.numeroNota().strip();
-        this.dataEmissao = d.dataEmissao();
-        this.valorTotal = d.valorTotal();
-        this.mesReferencia = d.mesReferencia().atDay(1);
-        this.unidadeCodigo = d.unidadeCodigo();
-        this.unidadeNome = unidadeNome;
+        Envio e = new Envio(origem);
+        e.numeroNota = n.numero().strip();
+        e.dataEmissao = n.dataEmissao();
+        e.valorTotal = n.valorTotal();
+        e.unidadeCodigo = n.unidadeCodigo();
+        e.unidadeNome = n.unidadeNome();
+        return e;
+    }
+
+    public static Envio documento(Origem origem, String codigo, String nome) {
+        Envio e = new Envio(origem);
+        e.documentoCodigo = codigo;
+        e.documentoNome = nome;
+        return e;
     }
 
     public void conferir(String usuario, Instant agora) {
@@ -94,7 +123,7 @@ public class EnvioNota extends EntidadeAuditavel {
 
     private void analisar(Situacao nova, String usuario, Instant agora) {
         if (situacao != Situacao.ENVIADA) {
-            throw new RegraNegocioException("Esta nota já foi " + (situacao == Situacao.CONFERIDA ? "conferida." : "devolvida."));
+            throw new RegraNegocioException("Este envio já foi " + (situacao == Situacao.CONFERIDA ? "conferido." : "devolvido."));
         }
         this.situacao = nova;
         this.analisadoPor = usuario;
@@ -108,6 +137,9 @@ public class EnvioNota extends EntidadeAuditavel {
 
     public Long getFornecedorId() { return fornecedorId; }
     public Long getAcessoId() { return acessoId; }
+    public Long getContratoId() { return contratoId; }
+    public String getDocumentoCodigo() { return documentoCodigo; }
+    public String getDocumentoNome() { return documentoNome; }
     public String getNumeroNota() { return numeroNota; }
     public LocalDate getDataEmissao() { return dataEmissao; }
     public BigDecimal getValorTotal() { return valorTotal; }

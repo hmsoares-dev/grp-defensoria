@@ -15,7 +15,7 @@ async function entrar() {
   enviando.value = true
   try {
     await abrirSessao('POST', '/sessao', { email: email.value, senha: senha.value })
-    await router.push({ name: 'notas' })
+    await router.push({ name: 'envios' })
   } catch (e) {
     erro.value = mensagemDe(e)
   } finally {
@@ -27,7 +27,7 @@ async function entrar() {
 <template>
   <section class="cartao">
     <h1 class="titulo-pagina">Entrar</h1>
-    <p class="texto-secundario">Envie as notas fiscais e as certidões da sua empresa para a Defensoria.</p>
+    <p class="texto-secundario">Envie as notas fiscais e os documentos da sua empresa para a Defensoria.</p>
     <p v-if="sessaoTerminou" class="aviso" role="status"><q-icon name="sym_r_schedule" />Você saiu por segurança. Entre de novo.</p>
     <q-form class="q-gutter-y-md" @submit.prevent="entrar">
       <q-input v-model="email" type="email" label="E-mail" autocomplete="username" outlined autofocus />

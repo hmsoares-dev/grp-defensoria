@@ -93,12 +93,13 @@ public enum RegraSistema {
     PORTAL_CONSULTA_PAGAMENTOS(Area.PORTAL, "Consulta de pagamentos pelo fornecedor",
             "Libera, para todos os fornecedores com acesso ao portal, a tela em que cada um vê os próprios pagamentos.",
             Opcoes.CONSULTA_PAGAMENTOS),
-    PORTAL_CERTIDOES(Area.PORTAL, "Certidões no envio da nota",
-            "Quais certidões o fornecedor precisa anexar junto com a nota. A lista fica em Listas do sistema.", Opcoes.CERTIDOES),
+    PORTAL_DOCUMENTOS(Area.PORTAL, "Documentos pedidos em cada mês",
+            "O portal avisa o fornecedor do que falta em cada contrato e mês. O aviso não impede enviar a nota fiscal. "
+                    + "A lista fica em Documentos do portal.", Opcoes.DOCUMENTOS_PORTAL),
     PORTAL_PDF_COM_TEXTO(Area.PORTAL, "PDF com texto (editável)",
             "Se o portal aceita documento digitalizado, em que o PDF é só uma imagem.", Opcoes.PDF_COM_TEXTO),
     ARQUIVO_PORTAL(Area.PORTAL, "Tamanho máximo dos arquivos",
-            "Vale para cada PDF. Todos os arquivos de um envio, somados, não podem passar de 60 MB.", Numero.inteiro("5", "1", "60", Unidade.MB)),
+            "Vale para cada PDF.", Numero.inteiro("5", "1", "60", Unidade.MB)),
     PORTAL_VALIDADE_CONVITE(Area.PORTAL, "Validade do convite",
             "Prazo para o fornecedor usar o link de convite e criar a senha.", Numero.inteiro("7", "1", "60", Unidade.DIAS)),
     PORTAL_SENHA_MINIMA(Area.PORTAL, "Tamanho mínimo da senha", "Vale para as senhas criadas ou trocadas a partir do início da regra.",
@@ -409,10 +410,10 @@ public enum RegraSistema {
         static final List<Opcao> CONSULTA_PAGAMENTOS = List.of(
                 new Opcao(RegraSistema.NAO_PERMITE, "Não liberada", "O portal não mostra a tela nem entrega os dados."),
                 new Opcao(RegraSistema.PERMITE, "Liberada", "Cada fornecedor vê os pagamentos feitos a ele."));
-        static final List<Opcao> CERTIDOES = List.of(
-                new Opcao(RegraSistema.AO_MENOS_UMA, "Ao menos uma", "O fornecedor escolhe quais anexar, mas não envia sem nenhuma."),
-                new Opcao(RegraSistema.TODAS, "Todas da lista", "A nota só é enviada com todas as certidões em uso na lista."),
-                new Opcao(RegraSistema.OPCIONAL, "Opcionais", "A nota pode ser enviada sem certidão."));
+        static final List<Opcao> DOCUMENTOS_PORTAL = List.of(
+                new Opcao(RegraSistema.TODAS, "Todos da lista", "Avisa cada documento em uso na lista que falta, menos “Outro documento”."),
+                new Opcao(RegraSistema.AO_MENOS_UMA, "Ao menos um", "Avisa só se nenhum documento foi enviado."),
+                new Opcao(RegraSistema.OPCIONAL, "Opcionais", "Não avisa."));
         static final List<Opcao> PDF_COM_TEXTO = List.of(
                 new Opcao(RegraSistema.EXIGE, "Só aceita PDF com texto", "Recusa o PDF digitalizado, que é só uma imagem."),
                 new Opcao(RegraSistema.NAO_EXIGE, "Aceita qualquer PDF", "Aceita também o documento digitalizado."));

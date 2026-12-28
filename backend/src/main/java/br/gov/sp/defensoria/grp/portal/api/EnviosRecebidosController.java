@@ -7,7 +7,6 @@ import br.gov.sp.defensoria.grp.portal.aplicacao.AcessosService.AcessoDto;
 import br.gov.sp.defensoria.grp.portal.aplicacao.EnviosService;
 import br.gov.sp.defensoria.grp.portal.aplicacao.EnviosService.EnvioRecebidoDto;
 import br.gov.sp.defensoria.grp.portal.dominio.ArquivoEnvio;
-import br.gov.sp.defensoria.grp.portal.dominio.EnvioNota;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -24,11 +23,10 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Lado da Defensoria: notas recebidas pelo portal e acesso dos fornecedores. */
+/** Lado da Defensoria: notas e documentos recebidos pelo portal e acesso dos fornecedores. */
 @RestController
 @RequestMapping("/api/v1")
 class EnviosRecebidosController {
@@ -57,8 +55,8 @@ class EnviosRecebidosController {
     }
 
     @GetMapping("/envios-fornecedores")
-    List<EnvioRecebidoDto> recebidos(@RequestParam(required = false) EnvioNota.Situacao situacao) {
-        return envios.recebidos(situacao);
+    List<EnvioRecebidoDto> recebidos() {
+        return envios.recebidos();
     }
 
     @GetMapping("/envios-fornecedores/{id}")

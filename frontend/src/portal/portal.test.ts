@@ -12,13 +12,17 @@ import { criarRotas } from './rotas'
 const SESSAO = { nome: 'Rita Souza', email: 'rita@limpeza.example', fornecedor: 'Limpeza Ltda', documento: '90550101000129', pagamentosLiberados: false }
 const FORMULARIO = {
   unidades: [{ codigo: 'U1', nome: 'Unidade Santos' }],
-  certidoes: [{ codigo: 'FGTS', nome: 'FGTS (CRF)' }],
-  regraCertidoes: 'AO_MENOS_UMA', exigeTexto: true, tamanhoMaximoMb: 1,
+  documentos: [{ codigo: 'FGTS', nome: 'FGTS (CRF)' }, { codigo: 'CNDT', nome: 'Trabalhista' }, { codigo: 'OUTRO', nome: 'Outro documento' }],
+  regraDocumentos: 'TODAS', exigeTexto: true, tamanhoMaximoMb: 1,
 }
+const CONTRATOS = [
+  { id: 3, numero: '12/2026', unidadeGestora: 'DPG', objeto: 'Limpeza', vigente: true, meses: ['2026-12', '2026-11'] },
+  { id: 4, numero: '40/2025', unidadeGestora: 'DPG', objeto: 'Vigilância', vigente: true, meses: ['2026-10'] },
+]
 const ENVIO: Envio = {
-  id: 7, protocolo: '2026-000007', numeroNota: '55', dataEmissao: '2026-11-30', valorTotal: 1234.56, mesReferencia: '2026-11-01',
-  unidade: 'Unidade Santos', situacao: 'DEVOLVIDA', enviadoEm: '2026-12-01T12:00:00Z', analisadoEm: null,
-  motivoDevolucao: 'Valor diferente do PDF.', arquivos: [{ id: 1, certidao: null, nome: 'nota.pdf', tamanho: 10 }],
+  id: 7, protocolo: '2026-000007', contratoId: 3, contrato: '12/2026', mesReferencia: '2026-11', documentoCodigo: null, documento: null,
+  numeroNota: '55', dataEmissao: '2026-11-30', valorTotal: 1234.56, unidade: 'Unidade Santos', situacao: 'DEVOLVIDA',
+  enviadoEm: '2026-12-01T12:00:00Z', analisadoEm: null, motivoDevolucao: 'Valor diferente do PDF.', arquivo: { id: 1, nome: 'nota.pdf', tamanho: 10 },
 }
 
 let respostas: Record<string, () => Response>
@@ -38,7 +42,10 @@ describe('portal do fornecedor', () => {
     sessao.value = undefined
     sessaoTerminou.value = false
     pedidos.length = 0
-    respostas = { 'GET /sessao': () => json(SESSAO), 'GET /notas': () => json([ENVIO]), 'GET /formulario': () => json(FORMULARIO) }
+    respostas = {
+      'GET /sessao': () => json(SESSAO), 'GET /envios': () => json([ENVIO]),
+      'GET /formulario': () => json(FORMULARIO), 'GET /contratos': () => json(CONTRATOS),
+    }
     vi.stubGlobal('fetch', async (url: string, o: RequestInit) => {
       const rota = `${o.method} ${url.replace('/api/v1/portal', '')}`
       pedidos.push({ rota, corpo: o.body, cabecalhos: o.headers as Record<string, string> })
@@ -66,63 +73,99 @@ describe('portal do fornecedor', () => {
 
   it('pagamentos só aparecem quando liberados', async () => {
     const rotas = await abrir('/pagamentos')
-    expect(rotas.currentRoute.value.name).toBe('notas')
+    expect(rotas.currentRoute.value.name).toBe('envios')
     expect(screen.queryByRole('link', { name: 'Pagamentos' })).toBeNull()
 
     sessao.value = { ...SESSAO, pagamentosLiberados: true }
     expect(await screen.findByRole('link', { name: 'Pagamentos' })).toBeVisible()
   })
 
-  it('confere os campos e os arquivos antes de enviar', async () => {
-    await abrir('/nova')
-    await userEvent.click(await screen.findByRole('button', { name: 'Enviar nota' }))
-    for (const m of ['Informe o número da nota', 'Informe a data da emissão', 'Escolha a Unidade', 'Escolha o mês de referência', 'Anexe a nota fiscal', 'Anexe ao menos uma certidão.']) {
+  const pdf = (nome: string, bytes = 8) => new File([new Uint8Array(bytes)], nome, { type: 'application/pdf' })
+  const dadosDe = (corpo: FormData) =>
+    new Promise<unknown>((ok) => {
+      const leitor = new FileReader()
+      leitor.onload = () => ok(JSON.parse(String(leitor.result)))
+      leitor.readAsText(corpo.get('dados') as Blob)
+    })
+
+  it('abre as opções na ordem: contrato, mês e só então notas e demais documentos', async () => {
+    await abrir('/enviar')
+    const contrato = await screen.findByLabelText('Escolha o contrato')
+    expect(screen.queryByLabelText('Escolha o mês e o ano')).toBeNull()
+    expect(screen.queryByText('Notas fiscais')).toBeNull()
+
+    await userEvent.click(contrato)
+    await userEvent.click(await screen.findByRole('option', { name: /12\/2026/ }))
+    const mes = await screen.findByLabelText('Escolha o mês e o ano')
+    expect(screen.queryByText('Notas fiscais')).toBeNull()
+
+    await userEvent.click(mes)
+    expect(screen.queryByRole('option', { name: 'Outubro/2026' })).toBeNull()
+    await userEvent.click(await screen.findByRole('option', { name: 'Novembro/2026' }))
+    expect(await screen.findByText('Notas fiscais')).toBeVisible()
+    expect(screen.getByText('Demais documentos')).toBeVisible()
+    expect(screen.getByText('Nota fiscal 55')).toBeVisible()
+    expect(screen.getByText('Falta enviar: FGTS (CRF); Trabalhista.')).toBeVisible()
+  })
+
+  it('trocar o contrato fecha o mês e os envios', async () => {
+    const rotas = await abrir('/enviar?contrato=3&mes=2026-11')
+    expect(await screen.findByText('Notas fiscais')).toBeVisible()
+    await rotas.replace({ query: { contrato: 4, mes: '2026-11' } })
+    await waitFor(() => expect(screen.queryByText('Notas fiscais')).toBeNull())
+  })
+
+  it('confere e envia a nota com o contrato e o mês escolhidos', async () => {
+    respostas['POST /notas'] = () => json({ ...ENVIO, id: 8, numeroNota: '56', situacao: 'ENVIADA', motivoDevolucao: null }, 201)
+    await abrir('/enviar?contrato=3&mes=2026-11')
+    await userEvent.click(await screen.findByRole('button', { name: 'Incluir outra nota fiscal' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Enviar nota' }))
+    for (const m of ['Informe o número da nota', 'Informe a data da emissão', 'Escolha a Unidade', 'Anexe o arquivo em PDF']) {
       expect(await screen.findByText(m)).toBeInTheDocument()
     }
-    await userEvent.upload(screen.getByLabelText(/Nota fiscal \*/), new File([new Uint8Array(1024 * 1024 + 1)], 'nota.pdf', { type: 'application/pdf' }))
+    await userEvent.type(screen.getByLabelText('Número da nota fiscal *'), '56')
+    await userEvent.type(screen.getByLabelText('Data da emissão *'), hojeIso())
+    await userEvent.type(screen.getByLabelText('Valor total *'), '1.234,56')
+    await userEvent.click(screen.getByLabelText('Unidade do serviço *'))
+    await userEvent.click(await screen.findByRole('option', { name: 'Unidade Santos' }))
+    await userEvent.upload(screen.getByLabelText(/PDF da nota fiscal/), pdf('nota.pdf', 1024 * 1024 + 1))
     await userEvent.click(screen.getByRole('button', { name: 'Enviar nota' }))
     expect(await screen.findByText('O arquivo passa de 1 MB')).toBeInTheDocument()
     expect(pedidos.some((p) => p.rota === 'POST /notas')).toBe(false)
+
+    await userEvent.upload(screen.getByLabelText(/PDF da nota fiscal/), pdf('nota.pdf'))
+    await userEvent.click(screen.getByRole('button', { name: 'Enviar nota' }))
+    expect(await screen.findByText('Nota fiscal 56')).toBeVisible()
+    const corpo = pedidos.find((p) => p.rota === 'POST /notas')!.corpo as FormData
+    expect(await dadosDe(corpo)).toEqual({
+      contratoId: 3, mesReferencia: '2026-11', numeroNota: '56', dataEmissao: hojeIso(), unidade: 'U1', valorTotal: 1234.56,
+    })
   })
 
-  it('envia os dados com a nota e as certidões e mostra o protocolo', async () => {
-    respostas['POST /notas'] = () => json({ ...ENVIO, situacao: 'ENVIADA', motivoDevolucao: null }, 201)
-    await abrir('/nova')
-    const pdf = (nome: string) => new File(['%PDF-1.7'], nome, { type: 'application/pdf' })
-    await userEvent.type(await screen.findByLabelText('Número da nota fiscal *'), '55')
-    await userEvent.type(screen.getByLabelText('Data da emissão *'), hojeIso())
-    await userEvent.type(screen.getByLabelText('Valor total *'), '1.234,56')
-    await userEvent.click(screen.getByLabelText('Mês de referência *'))
-    const [mes] = await screen.findAllByRole('option')
-    await userEvent.click(mes)
-    await userEvent.click(screen.getByLabelText('Unidade do serviço *'))
-    await userEvent.click(await screen.findByRole('option', { name: 'Unidade Santos' }))
-    await userEvent.upload(screen.getByLabelText(/Nota fiscal \*/), pdf('nota.pdf'))
-    await userEvent.upload(screen.getByLabelText(/FGTS/), pdf('fgts.pdf'))
-    await userEvent.click(screen.getByRole('button', { name: 'Enviar nota' }))
-    expect(await screen.findByText('2026-000007')).toBeVisible()
-
-    const corpo = pedidos.find((p) => p.rota === 'POST /notas')!.corpo as FormData
-    expect(corpo.getAll('tiposCertidao')).toEqual(['FGTS'])
-    expect((corpo.get('nota') as File).name).toBe('nota.pdf')
-    const texto = await new Promise<string>((ok) => {
-      const leitor = new FileReader()
-      leitor.onload = () => ok(String(leitor.result))
-      leitor.readAsText(corpo.get('dados') as Blob)
-    })
-    expect(JSON.parse(texto)).toMatchObject({ numeroNota: '55', valorTotal: 1234.56, unidade: 'U1', dataEmissao: hojeIso() })
+  it('envia os demais documentos à parte e atualiza o que falta', async () => {
+    respostas['POST /documentos'] = () =>
+      json({ ...ENVIO, id: 9, documentoCodigo: 'FGTS', documento: 'FGTS (CRF)', numeroNota: null, dataEmissao: null, valorTotal: null, unidade: null, situacao: 'ENVIADA', motivoDevolucao: null }, 201)
+    await abrir('/enviar?contrato=3&mes=2026-11')
+    await userEvent.click(await screen.findByRole('button', { name: 'Incluir documento' }))
+    await userEvent.click(screen.getByLabelText('Tipo do documento *'))
+    await userEvent.click(await screen.findByRole('option', { name: 'FGTS (CRF)' }))
+    await userEvent.upload(screen.getByLabelText(/PDF do documento/), pdf('fgts.pdf'))
+    await userEvent.click(screen.getByRole('button', { name: 'Enviar documento' }))
+    expect(await screen.findByText('Falta enviar: Trabalhista.')).toBeVisible()
+    const corpo = pedidos.find((p) => p.rota === 'POST /documentos')!.corpo as FormData
+    expect(await dadosDe(corpo)).toEqual({ contratoId: 3, mesReferencia: '2026-11', tipo: 'FGTS' })
   })
 
   it('convite vencido explica o que fazer', async () => {
     respostas['POST /convite'] = () => json({ detail: 'Este convite não vale mais.' }, 422)
     await abrir('/ativar/abc')
-    expect(await screen.findByRole('alert')).toHaveTextContent('não vale mais')
+    expect(await screen.findByText(/não vale mais/)).toBeVisible()
   })
 
   it('sessão que termina no meio do uso volta para a entrada', async () => {
     const rotas = await abrir('/')
-    respostas['GET /formulario'] = () => new Response(null, { status: 401 })
-    await rotas.push('/nova')
+    respostas['GET /contratos'] = () => new Response(null, { status: 401 })
+    await rotas.push('/enviar')
     await waitFor(() => expect(rotas.currentRoute.value.name).toBe('entrar'))
     expect(await screen.findByText(/Você saiu por segurança/)).toBeVisible()
   })

@@ -30,7 +30,7 @@ async function criar() {
   enviando.value = true
   try {
     await abrirSessao('POST', '/ativacao', { codigo: props.codigo, senha: senha.value })
-    await router.replace({ name: 'notas' })
+    await router.replace({ name: 'envios' })
   } catch (e) {
     erro.value = mensagemDe(e)
   } finally {

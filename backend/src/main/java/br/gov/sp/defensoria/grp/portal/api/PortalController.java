@@ -1,16 +1,17 @@
 package br.gov.sp.defensoria.grp.portal.api;
 
-import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
 import br.gov.sp.defensoria.grp.comum.api.ArquivoGuardado;
 import br.gov.sp.defensoria.grp.contratos.FornecedoresParaPortal.Pagamento;
 import br.gov.sp.defensoria.grp.portal.aplicacao.Credenciais;
 import br.gov.sp.defensoria.grp.portal.aplicacao.EnviosService;
+import br.gov.sp.defensoria.grp.portal.aplicacao.EnviosService.ContratoDto;
+import br.gov.sp.defensoria.grp.portal.aplicacao.EnviosService.DadosNota;
+import br.gov.sp.defensoria.grp.portal.aplicacao.EnviosService.Destino;
 import br.gov.sp.defensoria.grp.portal.aplicacao.EnviosService.EnvioDto;
 import br.gov.sp.defensoria.grp.portal.aplicacao.EnviosService.Formulario;
 import br.gov.sp.defensoria.grp.portal.aplicacao.EnviosService.Pdf;
 import br.gov.sp.defensoria.grp.portal.aplicacao.FornecedorLogado;
 import br.gov.sp.defensoria.grp.portal.dominio.ArquivoEnvio;
-import br.gov.sp.defensoria.grp.portal.dominio.EnvioNota;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -23,7 +24,6 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.YearMonth;
-import java.util.ArrayList;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -36,7 +36,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -76,12 +75,19 @@ class PortalController {
     }
 
     record NotaRequest(
+            @NotNull(message = "Escolha o contrato") Long contratoId,
+            @NotNull(message = "Escolha o mês de referência") YearMonth mesReferencia,
             @NotBlank(message = "Informe o número da nota") @Size(max = 30, message = "No máximo 30 caracteres") String numeroNota,
             @NotNull(message = "Informe a data da emissão") LocalDate dataEmissao,
             @NotNull(message = "Informe o valor total") @DecimalMin(value = "0.01", message = "Valor inválido")
             @Digits(integer = 13, fraction = 2, message = "Valor com no máximo 2 casas decimais") BigDecimal valorTotal,
-            @NotNull(message = "Informe o mês de referência") YearMonth mesReferencia,
             @NotBlank(message = "Escolha a Unidade") String unidade) {
+    }
+
+    record DocumentoRequest(
+            @NotNull(message = "Escolha o contrato") Long contratoId,
+            @NotNull(message = "Escolha o mês de referência") YearMonth mesReferencia,
+            @NotBlank(message = "Escolha o tipo do documento") String tipo) {
     }
 
     @PostMapping("/sessao")
@@ -125,27 +131,32 @@ class PortalController {
         return envios.formulario();
     }
 
-    /** tiposCertidao e certidoes vêm em pares, na mesma ordem. */
-    @PostMapping(path = "/notas", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @ResponseStatus(HttpStatus.CREATED)
-    EnvioDto enviar(@AuthenticationPrincipal FornecedorLogado f, @Valid @RequestPart("dados") NotaRequest r,
-                    @RequestPart("nota") MultipartFile nota,
-                    @RequestParam(name = "tiposCertidao", required = false) List<String> tipos,
-                    @RequestPart(name = "certidoes", required = false) List<MultipartFile> certidoes) throws IOException {
-        int quantas = certidoes == null ? 0 : certidoes.size();
-        if (quantas != (tipos == null ? 0 : tipos.size())) {
-            throw new RegraNegocioException("Informe o tipo de cada certidão.");
-        }
-        List<Pdf> pdfs = new ArrayList<>();
-        pdfs.add(new Pdf(null, nota.getOriginalFilename(), nota.getBytes()));
-        for (int i = 0; i < quantas; i++) {
-            pdfs.add(new Pdf(tipos.get(i), certidoes.get(i).getOriginalFilename(), certidoes.get(i).getBytes()));
-        }
-        return envios.enviar(f, new EnvioNota.Dados(r.numeroNota(), r.dataEmissao(), r.valorTotal(), r.mesReferencia(), r.unidade()), pdfs);
+    @GetMapping("/contratos")
+    List<ContratoDto> contratos(@AuthenticationPrincipal FornecedorLogado f) {
+        return envios.contratos(f);
     }
 
-    @GetMapping("/notas")
-    List<EnvioDto> notas(@AuthenticationPrincipal FornecedorLogado f) {
+    @PostMapping(path = "/notas", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
+    EnvioDto enviarNota(@AuthenticationPrincipal FornecedorLogado f, @Valid @RequestPart("dados") NotaRequest r,
+                        @RequestPart("arquivo") MultipartFile arquivo) throws IOException {
+        return envios.enviarNota(f, new Destino(r.contratoId(), r.mesReferencia()),
+                new DadosNota(r.numeroNota(), r.dataEmissao(), r.valorTotal(), r.unidade()), pdf(arquivo));
+    }
+
+    @PostMapping(path = "/documentos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
+    EnvioDto enviarDocumento(@AuthenticationPrincipal FornecedorLogado f, @Valid @RequestPart("dados") DocumentoRequest r,
+                             @RequestPart("arquivo") MultipartFile arquivo) throws IOException {
+        return envios.enviarDocumento(f, new Destino(r.contratoId(), r.mesReferencia()), r.tipo(), pdf(arquivo));
+    }
+
+    private static Pdf pdf(MultipartFile arquivo) throws IOException {
+        return new Pdf(arquivo.getOriginalFilename(), arquivo.getBytes());
+    }
+
+    @GetMapping("/envios")
+    List<EnvioDto> envios(@AuthenticationPrincipal FornecedorLogado f) {
         return envios.doFornecedor(f);
     }
 

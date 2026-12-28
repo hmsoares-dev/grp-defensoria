@@ -1,25 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
-import { computed, type MaybeRefOrGetter, toValue } from 'vue'
 import { getJson, postJson, putJson } from '../../api/cliente'
-import type { SITUACOES } from './comum'
-
-export type SituacaoEnvio = keyof typeof SITUACOES
+import type { Envio } from './comum'
 
 export interface EnvioRecebido {
-  envio: {
-    id: number
-    protocolo: string
-    numeroNota: string
-    dataEmissao: string
-    valorTotal: number
-    mesReferencia: string
-    unidade: string
-    situacao: SituacaoEnvio
-    enviadoEm: string
-    analisadoEm: string | null
-    motivoDevolucao: string | null
-    arquivos: { id: number; certidao: string | null; nome: string; tamanho: number }[]
-  }
+  envio: Envio
   fornecedor: string
   documento: string
   enviadoPor: string
@@ -50,14 +34,11 @@ export const linkDoArquivo = (id: number) => `/api/v1/envios-fornecedores/arquiv
 /** O código vai depois do "#", parte do endereço que o navegador não manda ao servidor. */
 export const linkDoConvite = (codigo: string) => `${window.location.origin}/portal/#/ativar/${codigo}`
 
-export function useEnvios(situacao: MaybeRefOrGetter<SituacaoEnvio | null>) {
-  return useQuery({
-    queryKey: computed(() => ['envios-fornecedores', toValue(situacao)]),
-    queryFn: () => getJson<EnvioRecebido[]>(`/envios-fornecedores${toValue(situacao) ? `?situacao=${toValue(situacao)}` : ''}`),
-  })
+export function useEnvios() {
+  return useQuery({ queryKey: ['envios-fornecedores'], queryFn: () => getJson<EnvioRecebido[]>('/envios-fornecedores') })
 }
 
-/** Confere a nota ou, com motivo, devolve ao fornecedor. */
+/** Confere o envio ou, com motivo, devolve ao fornecedor. */
 export function useAnalisarEnvio() {
   const cache = useQueryClient()
   return useMutation({

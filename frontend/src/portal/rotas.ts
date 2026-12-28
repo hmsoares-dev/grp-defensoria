@@ -6,8 +6,8 @@ export function criarRotas(historico: RouterHistory = createWebHashHistory()) {
   const rotas = createRouter({
     history: historico,
     routes: [
-      { path: '/', name: 'notas', component: () => import('./MinhasNotasPage.vue') },
-      { path: '/nova', name: 'nova', component: () => import('./NovaNotaPage.vue') },
+      { path: '/', name: 'envios', component: () => import('./MeusEnviosPage.vue') },
+      { path: '/enviar', name: 'enviar', component: () => import('./EnviarPage.vue') },
       { path: '/pagamentos', name: 'pagamentos', component: () => import('./PagamentosPage.vue') },
       { path: '/senha', name: 'senha', component: () => import('./TrocarSenhaPage.vue') },
       { path: '/entrar', name: 'entrar', component: () => import('./EntrarPage.vue'), meta: { aberta: true } },
@@ -18,8 +18,8 @@ export function criarRotas(historico: RouterHistory = createWebHashHistory()) {
   rotas.beforeEach(async (para) => {
     if (sessao.value === undefined) await carregarSessao()
     if (!para.meta.aberta && !sessao.value) return { name: 'entrar' }
-    if (para.name === 'entrar' && sessao.value) return { name: 'notas' }
-    if (para.name === 'pagamentos' && !sessao.value?.pagamentosLiberados) return { name: 'notas' }
+    if (para.name === 'entrar' && sessao.value) return { name: 'envios' }
+    if (para.name === 'pagamentos' && !sessao.value?.pagamentosLiberados) return { name: 'envios' }
   })
   return rotas
 }

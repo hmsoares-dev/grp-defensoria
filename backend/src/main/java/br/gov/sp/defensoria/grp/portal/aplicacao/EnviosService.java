@@ -8,38 +8,39 @@ import br.gov.sp.defensoria.grp.comum.regras.ListasDoSistema;
 import br.gov.sp.defensoria.grp.comum.regras.RegraSistema;
 import br.gov.sp.defensoria.grp.comum.regras.RegrasDoSistema;
 import br.gov.sp.defensoria.grp.contratos.FornecedoresParaPortal;
+import br.gov.sp.defensoria.grp.contratos.FornecedoresParaPortal.Contrato;
 import br.gov.sp.defensoria.grp.contratos.FornecedoresParaPortal.Fornecedor;
 import br.gov.sp.defensoria.grp.contratos.FornecedoresParaPortal.Pagamento;
 import br.gov.sp.defensoria.grp.portal.dominio.AcessoFornecedor;
 import br.gov.sp.defensoria.grp.portal.dominio.ArquivoEnvio;
-import br.gov.sp.defensoria.grp.portal.dominio.EnvioNota;
+import br.gov.sp.defensoria.grp.portal.dominio.Envio;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Notas e certidões enviadas pelo portal: o envio, do lado do fornecedor, e a conferência, do lado da Defensoria. */
+/** Notas e demais documentos enviados pelo portal, por contrato e mês: o envio, do lado do fornecedor, e a conferência, do lado da Defensoria. */
 @Service
 @Transactional
 public class EnviosService {
 
     private static final String NAO_ENCONTRADO = "Envio não encontrado.";
 
-    private final EnvioNotaRepository envios;
+    private final EnvioRepository envios;
     private final ArquivoEnvioRepository arquivos;
     private final AcessoFornecedorRepository acessos;
     private final FornecedoresParaPortal fornecedores;
     private final RegrasDoSistema regras;
     private final ListasDoSistema listas;
 
-    EnviosService(EnvioNotaRepository envios, ArquivoEnvioRepository arquivos, AcessoFornecedorRepository acessos,
+    EnviosService(EnvioRepository envios, ArquivoEnvioRepository arquivos, AcessoFornecedorRepository acessos,
             FornecedoresParaPortal fornecedores, RegrasDoSistema regras, ListasDoSistema listas) {
         this.envios = envios;
         this.arquivos = arquivos;
@@ -56,22 +57,32 @@ public class EnviosService {
     }
 
     /** O que a tela de envio precisa saber: as listas e as regras de hoje. */
-    public record Formulario(List<Opcao> unidades, List<Opcao> certidoes, String regraCertidoes, boolean exigeTexto,
+    public record Formulario(List<Opcao> unidades, List<Opcao> documentos, String regraDocumentos, boolean exigeTexto,
                              int tamanhoMaximoMb) {
     }
 
-    /** @param certidao código da certidão; nulo no arquivo da nota */
-    public record Pdf(String certidao, String nome, byte[] conteudo) {
+    /** @param meses meses que podem receber envio, do mais novo para o mais antigo */
+    public record ContratoDto(Long id, String numero, String unidadeGestora, String objeto, boolean vigente, List<YearMonth> meses) {
     }
 
-    /** @param certidao nome da certidão; nulo no arquivo da nota */
-    public record ArquivoDto(Long id, String certidao, String nome, long tamanho) {
+    /** O contrato e o mês escolhidos antes de anexar qualquer arquivo. */
+    public record Destino(Long contratoId, YearMonth mesReferencia) {
     }
 
-    /** O que o próprio fornecedor vê. */
-    public record EnvioDto(Long id, String protocolo, String numeroNota, LocalDate dataEmissao, BigDecimal valorTotal,
-                           LocalDate mesReferencia, String unidade, EnvioNota.Situacao situacao, Instant enviadoEm,
-                           Instant analisadoEm, String motivoDevolucao, List<ArquivoDto> arquivos) {
+    public record DadosNota(String numero, LocalDate dataEmissao, BigDecimal valorTotal, String unidade) {
+    }
+
+    public record Pdf(String nome, byte[] conteudo) {
+    }
+
+    public record ArquivoDto(Long id, String nome, long tamanho) {
+    }
+
+    /** O que o próprio fornecedor vê. Na nota, "documento" é nulo; nos demais, os dados da nota são nulos. */
+    public record EnvioDto(Long id, String protocolo, Long contratoId, String contrato, YearMonth mesReferencia,
+                           String documentoCodigo, String documento, String numeroNota, LocalDate dataEmissao, BigDecimal valorTotal,
+                           String unidade, Envio.Situacao situacao, Instant enviadoEm, Instant analisadoEm,
+                           String motivoDevolucao, ArquivoDto arquivo) {
     }
 
     /** O que a Defensoria vê, com quem enviou e quem conferiu. */
@@ -85,7 +96,7 @@ public class EnviosService {
     public Formulario formulario() {
         LocalDate hoje = LocalDate.now();
         return new Formulario(Opcao.de(listas.emUso(ListaSistema.UNIDADE_DEFENSORIA, hoje)),
-                Opcao.de(listas.emUso(ListaSistema.CERTIDAO_PORTAL, hoje)), regras.valor(RegraSistema.PORTAL_CERTIDOES, hoje),
+                Opcao.de(listas.emUso(ListaSistema.DOCUMENTO_PORTAL, hoje)), regras.valor(RegraSistema.PORTAL_DOCUMENTOS, hoje),
                 exigeTexto(hoje), regras.inteiro(RegraSistema.ARQUIVO_PORTAL, hoje));
     }
 
@@ -93,55 +104,66 @@ public class EnviosService {
         return RegraSistema.EXIGE.equals(regras.valor(RegraSistema.PORTAL_PDF_COM_TEXTO, hoje));
     }
 
-    public EnvioDto enviar(FornecedorLogado quem, EnvioNota.Dados dados, List<Pdf> pdfs) {
+    @Transactional(readOnly = true)
+    public List<ContratoDto> contratos(FornecedorLogado quem) {
+        YearMonth ultimo = YearMonth.now().plusMonths(1);
+        return fornecedores.contratos(quem.fornecedorId()).stream()
+                .map(c -> new ContratoDto(c.id(), c.numero(), c.unidadeGestora(), c.objeto(), c.vigente(), meses(c, ultimo)))
+                .filter(c -> !c.meses().isEmpty())
+                .sorted(Comparator.comparing(ContratoDto::vigente).reversed())
+                .toList();
+    }
+
+    /** Do início do contrato até o fim, com os aditivos, sem passar do mês que vem. */
+    private static List<YearMonth> meses(Contrato c, YearMonth ultimo) {
+        YearMonth fim = YearMonth.from(c.fim()).isBefore(ultimo) ? YearMonth.from(c.fim()) : ultimo;
+        List<YearMonth> meses = new ArrayList<>();
+        for (YearMonth m = fim; !m.isBefore(YearMonth.from(c.inicio())); m = m.minusMonths(1)) {
+            meses.add(m);
+        }
+        return meses;
+    }
+
+    public EnvioDto enviarNota(FornecedorLogado quem, Destino destino, DadosNota dados, Pdf pdf) {
         LocalDate hoje = LocalDate.now();
-        String unidade = listas.emUso(ListaSistema.UNIDADE_DEFENSORIA, hoje).get(dados.unidadeCodigo());
+        Envio.Origem origem = origem(quem, destino);
+        String unidade = listas.emUso(ListaSistema.UNIDADE_DEFENSORIA, hoje).get(dados.unidade());
         if (unidade == null) {
             throw new RegraNegocioException("Escolha a Unidade na lista.");
         }
-        if (envios.jaEnviada(quem.fornecedorId(), dados.numeroNota().strip(), dados.dataEmissao())) {
-            throw new RegraNegocioException("A nota " + dados.numeroNota().strip() + " com esta data de emissão já foi enviada. "
-                    + "Veja em Minhas notas.");
+        if (envios.jaEnviada(quem.fornecedorId(), dados.numero().strip(), dados.dataEmissao())) {
+            throw new RegraNegocioException("A nota " + dados.numero().strip() + " com esta data de emissão já foi enviada. "
+                    + "Veja em Meus envios.");
         }
-        Map<String, String> certidoes = listas.emUso(ListaSistema.CERTIDAO_PORTAL, hoje);
-        exigirCertidoes(pdfs, certidoes, regras.valor(RegraSistema.PORTAL_CERTIDOES, hoje));
-        boolean exigeTexto = exigeTexto(hoje);
-        List<ArquivoRecebido> conferidos = new ArrayList<>();
-        for (Pdf p : pdfs) {
-            String rotulo = p.certidao() == null ? "Nota fiscal" : certidoes.get(p.certidao());
-            regras.conferirTamanho(RegraSistema.ARQUIVO_PORTAL, p.conteudo());
-            conferidos.add(PdfComTexto.conferir(rotulo, p.nome(), p.conteudo(), exigeTexto));
-        }
-        EnvioNota e = envios.saveAndFlush(new EnvioNota(quem.fornecedorId(), quem.acessoId(), dados, unidade, hoje));
-        for (int i = 0; i < pdfs.size(); i++) {
-            String certidao = pdfs.get(i).certidao();
-            ArquivoRecebido a = conferidos.get(i);
-            arquivos.save(new ArquivoEnvio(e.getId(), certidao, certidao == null ? null : certidoes.get(certidao), a.nome(), a.conteudo()));
-        }
-        arquivos.flush();
-        return montar(List.of(e)).getFirst();
+        return gravar(Envio.nota(origem, new Envio.Nota(dados.numero(), dados.dataEmissao(), dados.valorTotal(),
+                dados.unidade(), unidade), hoje), "Nota fiscal", pdf);
     }
 
-    private static void exigirCertidoes(List<Pdf> pdfs, Map<String, String> emUso, String regra) {
-        Set<String> enviadas = new LinkedHashSet<>();
-        for (Pdf p : pdfs) {
-            if (p.certidao() == null) {
-                continue;
-            }
-            if (!emUso.containsKey(p.certidao())) {
-                throw new RegraNegocioException("Há uma certidão que não está mais na lista. Atualize a página e confira.");
-            }
-            if (!enviadas.add(p.certidao())) {
-                throw new RegraNegocioException("Envie só um arquivo para cada certidão: " + emUso.get(p.certidao()) + ".");
-            }
+    public EnvioDto enviarDocumento(FornecedorLogado quem, Destino destino, String tipo, Pdf pdf) {
+        Envio.Origem origem = origem(quem, destino);
+        String nome = listas.emUso(ListaSistema.DOCUMENTO_PORTAL, LocalDate.now()).get(tipo);
+        if (nome == null) {
+            throw new RegraNegocioException("Escolha o tipo do documento na lista.");
         }
-        if (RegraSistema.AO_MENOS_UMA.equals(regra) && enviadas.isEmpty()) {
-            throw new RegraNegocioException("Anexe ao menos uma certidão.");
+        return gravar(Envio.documento(origem, tipo, nome), nome, pdf);
+    }
+
+    /** O contrato precisa ser da própria empresa: um número de outra responde como se não existisse. */
+    private Envio.Origem origem(FornecedorLogado quem, Destino destino) {
+        ContratoDto contrato = contratos(quem).stream().filter(c -> c.id().equals(destino.contratoId())).findFirst()
+                .orElseThrow(() -> new RegraNegocioException("Escolha um contrato da sua empresa."));
+        if (!contrato.meses().contains(destino.mesReferencia())) {
+            throw new RegraNegocioException("O mês de referência está fora da vigência do contrato " + contrato.numero() + ".");
         }
-        if (RegraSistema.TODAS.equals(regra) && !enviadas.containsAll(emUso.keySet())) {
-            throw new RegraNegocioException("Falta anexar: " + emUso.entrySet().stream().filter(c -> !enviadas.contains(c.getKey()))
-                    .map(Map.Entry::getValue).collect(Collectors.joining("; ")) + ".");
-        }
+        return new Envio.Origem(quem.fornecedorId(), quem.acessoId(), contrato.id(), destino.mesReferencia());
+    }
+
+    private EnvioDto gravar(Envio envio, String rotulo, Pdf pdf) {
+        regras.conferirTamanho(RegraSistema.ARQUIVO_PORTAL, pdf.conteudo());
+        ArquivoRecebido a = PdfComTexto.conferir(rotulo, pdf.nome(), pdf.conteudo(), exigeTexto(LocalDate.now()));
+        Envio e = envios.saveAndFlush(envio);
+        arquivos.saveAndFlush(new ArquivoEnvio(e.getId(), a.nome(), a.conteudo()));
+        return montar(List.of(e)).getFirst();
     }
 
     @Transactional(readOnly = true)
@@ -179,8 +201,8 @@ public class EnviosService {
     // ---------- Defensoria ----------
 
     @Transactional(readOnly = true)
-    public List<EnvioRecebidoDto> recebidos(EnvioNota.Situacao situacao) {
-        return recebidos(situacao == null ? envios.findAllByOrderByIdDesc() : envios.findAllBySituacaoOrderByIdDesc(situacao));
+    public List<EnvioRecebidoDto> recebidos() {
+        return recebidos(envios.findAllByOrderByIdDesc());
     }
 
     @Transactional(readOnly = true)
@@ -189,13 +211,13 @@ public class EnviosService {
     }
 
     public EnvioRecebidoDto conferir(Long id, String usuario) {
-        EnvioNota e = envio(id);
+        Envio e = envio(id);
         e.conferir(usuario, Instant.now());
         return recebidos(List.of(envios.saveAndFlush(e))).getFirst();
     }
 
     public EnvioRecebidoDto devolver(Long id, String motivo, String usuario) {
-        EnvioNota e = envio(id);
+        Envio e = envio(id);
         e.devolver(motivo, usuario, Instant.now());
         return recebidos(List.of(envios.saveAndFlush(e))).getFirst();
     }
@@ -205,18 +227,18 @@ public class EnviosService {
         return arquivos.findById(id).orElseThrow(() -> new RecursoNaoEncontradoException("Arquivo não encontrado."));
     }
 
-    private EnvioNota envio(Long id) {
+    private Envio envio(Long id) {
         return envios.findById(id).orElseThrow(() -> new RecursoNaoEncontradoException(NAO_ENCONTRADO));
     }
 
-    private List<EnvioRecebidoDto> recebidos(List<EnvioNota> lista) {
+    private List<EnvioRecebidoDto> recebidos(List<Envio> lista) {
         List<EnvioDto> dtos = montar(lista);
-        Map<Long, Fornecedor> empresas = fornecedores.fornecedores(lista.stream().map(EnvioNota::getFornecedorId).distinct().toList());
-        Map<Long, AcessoFornecedor> pessoas = acessos.findAllById(lista.stream().map(EnvioNota::getAcessoId).distinct().toList())
+        Map<Long, Fornecedor> empresas = fornecedores.fornecedores(lista.stream().map(Envio::getFornecedorId).distinct().toList());
+        Map<Long, AcessoFornecedor> pessoas = acessos.findAllById(lista.stream().map(Envio::getAcessoId).distinct().toList())
                 .stream().collect(Collectors.toMap(AcessoFornecedor::getId, a -> a));
         List<EnvioRecebidoDto> saida = new ArrayList<>();
         for (int i = 0; i < lista.size(); i++) {
-            EnvioNota e = lista.get(i);
+            Envio e = lista.get(i);
             Fornecedor f = empresas.get(e.getFornecedorId());
             AcessoFornecedor a = pessoas.get(e.getAcessoId());
             saida.add(new EnvioRecebidoDto(dtos.get(i), f.nome(), f.documento(), a.getNome() + " (" + a.getEmail() + ")",
@@ -225,13 +247,16 @@ public class EnviosService {
         return saida;
     }
 
-    private List<EnvioDto> montar(List<EnvioNota> lista) {
-        Map<Long, List<ArquivoDto>> porEnvio = lista.isEmpty() ? Map.of()
-                : arquivos.resumos(lista.stream().map(EnvioNota::getId).toList()).stream()
-                        .collect(Collectors.groupingBy(ArquivoEnvioRepository.Resumo::envioId, Collectors.mapping(
-                                r -> new ArquivoDto(r.id(), r.certidao(), r.nome(), r.tamanho()), Collectors.toList())));
-        return lista.stream().map(e -> new EnvioDto(e.getId(), e.protocolo(), e.getNumeroNota(), e.getDataEmissao(),
-                e.getValorTotal(), e.getMesReferencia(), e.getUnidadeNome(), e.getSituacao(), e.getCriadoEm(), e.getAnalisadoEm(),
-                e.getMotivoDevolucao(), porEnvio.getOrDefault(e.getId(), List.of()))).toList();
+    private List<EnvioDto> montar(List<Envio> lista) {
+        if (lista.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, ArquivoDto> porEnvio = arquivos.resumos(lista.stream().map(Envio::getId).toList()).stream()
+                .collect(Collectors.toMap(ArquivoEnvioRepository.Resumo::envioId, r -> new ArquivoDto(r.id(), r.nome(), r.tamanho())));
+        Map<Long, String> contratos = fornecedores.numerosDosContratos(lista.stream().map(Envio::getContratoId).distinct().toList());
+        return lista.stream().map(e -> new EnvioDto(e.getId(), e.protocolo(), e.getContratoId(), contratos.get(e.getContratoId()),
+                YearMonth.from(e.getMesReferencia()), e.getDocumentoCodigo(), e.getDocumentoNome(), e.getNumeroNota(), e.getDataEmissao(),
+                e.getValorTotal(), e.getUnidadeNome(), e.getSituacao(), e.getCriadoEm(), e.getAnalisadoEm(),
+                e.getMotivoDevolucao(), porEnvio.get(e.getId()))).toList();
     }
 }

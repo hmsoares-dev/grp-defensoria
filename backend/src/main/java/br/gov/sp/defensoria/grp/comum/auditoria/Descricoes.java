@@ -32,7 +32,7 @@ final class Descricoes {
 
     /** Campos usados para identificar o registro na descrição, em ordem de preferência. */
     private static final List<String> IDENTIFICADORES =
-            List.of("numero", "codigo", "placa", "nome", "titulo", "numeroDocumento", "numeroNota", "descricao");
+            List.of("numero", "codigo", "placa", "nome", "titulo", "numeroDocumento", "numeroNota", "documentoNome", "descricao");
 
     private static final Map<String, String> OBJETOS = Map.ofEntries(
             Map.entry("UnidadeGestora", "Unidade Gestora"),
@@ -129,7 +129,7 @@ final class Descricoes {
             // Portal do fornecedor
             Map.entry("AcessoFornecedor", "Acesso de fornecedor ao portal"),
             Map.entry("ArquivoEnvio", "Arquivo enviado pelo fornecedor"),
-            Map.entry("EnvioNota", "Nota enviada pelo fornecedor"),
+            Map.entry("Envio", "Documento enviado pelo fornecedor"),
             // Tabelas
             Map.entry("AssinanteAr", "AR: assinatura"),
             Map.entry("Conta", "Conta"),

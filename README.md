@@ -80,7 +80,7 @@ cd frontend && npm test          # componentes Vue (Vitest)
 | Obras | `/obras` | Cadastro no padrão TCE-SP, FARO, termo aditivo, cronograma, medições, diário, recebimento e arquivos JSON do Audesp |
 | Frota | `/frota` | Atestados das Unidades, veículos, revisões e reparos, painel do DIM |
 | Imóveis e Unidades | `/imoveis` | Locações, contas, AVCB/alvarás, vistorias, gastos de adaptação e custo por Unidade |
-| Portal do fornecedor | `/portal-fornecedor` | Notas fiscais e certidões enviadas pelos fornecedores (conferir ou devolver) e quem tem acesso ao portal. O fornecedor usa outra página, `/portal/` |
+| Portal do fornecedor | `/portal-fornecedor` | Notas fiscais e demais documentos enviados pelos fornecedores, por contrato e mês (conferir ou devolver) e quem tem acesso ao portal. O fornecedor usa outra página, `/portal/` |
 | Tabelas | `/tabelas` | Unidades Gestoras, naturezas, fontes, classificações do orçamento, listas de apoio e regras do sistema |
 | Perfis | `/perfis` | Perfis de acesso e usuários |
 | Auditoria | `/auditoria` | Trilha de alterações, estornos, exclusões e mudanças de perfil de todos os módulos |
@@ -102,7 +102,7 @@ Cada perfil tem um "grupo no login" para ligá-lo a um grupo do AD. As regras de
 - A API do fornecedor é só `/api/v1/portal/**`, com filtro de segurança próprio (`portal/api/SegurancaPortal.java`): a
   sessão dele não abre nenhum outro endereço, e o login de servidor não abre o portal.
 - A consulta de pagamentos nasce fechada. Para liberar: Tabelas → Regras do sistema → "Consulta de pagamentos pelo
-  fornecedor". Lá também ficam as certidões exigidas, o tamanho dos arquivos, o PDF com texto e as regras de senha.
+  fornecedor". Lá também ficam os documentos pedidos em cada mês, o tamanho dos arquivos, o PDF com texto e as regras de senha.
 - Para publicar na internet: exponha somente `/portal/`, `/assets/` e `/api/v1/portal/**`, com HTTPS (o cookie exige) e
   limite de tentativas por endereço IP no servidor de entrada. **Nunca** exponha o perfil `local`, que não pede login.
 

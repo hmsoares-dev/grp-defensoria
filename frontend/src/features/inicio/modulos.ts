@@ -280,14 +280,14 @@ export const MODULOS: Record<ChaveModulo, Modulo> = {
   portal: {
     nome: 'Portal do fornecedor',
     curto: 'Portal',
-    descricao: 'Notas fiscais e certidões enviadas pelos fornecedores, e quem pode usar o portal.',
+    descricao: 'Notas fiscais e documentos enviados pelos fornecedores, e quem pode usar o portal.',
     icone: 'sym_r_storefront',
     inicio: '/portal-fornecedor',
     secoes: [
       {
         titulo: 'Portal do fornecedor',
         itens: [
-          { id: 'portal.notas', para: '/portal-fornecedor', rotulo: 'Notas recebidas', icone: 'sym_r_inbox' },
+          { id: 'portal.envios', para: '/portal-fornecedor', rotulo: 'Documentos recebidos', icone: 'sym_r_inbox' },
           { id: 'portal.acessos', para: '/portal-fornecedor/acessos', rotulo: 'Acesso dos fornecedores', icone: 'sym_r_key' },
         ],
       },
@@ -376,7 +376,7 @@ export const MODULOS: Record<ChaveModulo, Modulo> = {
         titulo: 'Portal do fornecedor',
         itens: [
           { id: 'tabelas.unidades-defensoria', para: '/tabelas/unidades-defensoria', rotulo: 'Unidades da Defensoria', icone: 'sym_r_location_city' },
-          { id: 'tabelas.certidoes-portal', para: '/tabelas/certidoes-portal', rotulo: 'Certidões do portal', icone: 'sym_r_verified' },
+          { id: 'tabelas.documentos-portal', para: '/tabelas/documentos-portal', rotulo: 'Documentos do portal', icone: 'sym_r_verified' },
         ],
       },
       {

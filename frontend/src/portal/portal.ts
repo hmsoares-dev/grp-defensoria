@@ -11,24 +11,19 @@ export interface Sessao {
 export interface Opcao { codigo: string; nome: string }
 export interface Formulario {
   unidades: Opcao[]
-  certidoes: Opcao[]
-  regraCertidoes: 'AO_MENOS_UMA' | 'TODAS' | 'OPCIONAL'
+  documentos: Opcao[]
+  regraDocumentos: 'AO_MENOS_UMA' | 'TODAS' | 'OPCIONAL'
   exigeTexto: boolean
   tamanhoMaximoMb: number
 }
-export interface Envio {
+export interface Contrato {
   id: number
-  protocolo: string
-  numeroNota: string
-  dataEmissao: string
-  valorTotal: number
-  mesReferencia: string
-  unidade: string
-  situacao: 'ENVIADA' | 'CONFERIDA' | 'DEVOLVIDA'
-  enviadoEm: string
-  analisadoEm: string | null
-  motivoDevolucao: string | null
-  arquivos: { id: number; certidao: string | null; nome: string; tamanho: number }[]
+  numero: string
+  unidadeGestora: string
+  objeto: string
+  vigente: boolean
+  /** Do mais novo para o mais antigo, no formato "2026-11". */
+  meses: string[]
 }
 export interface Pagamento {
   id: number
@@ -84,7 +79,7 @@ export async function chamar<T>(metodo: string, caminho: string, corpo?: unknown
     }
     throw new ErroPortal(
       resposta.status,
-      resposta.status === 401 ? 'Entre de novo para continuar.' : (problema?.detail ?? 'Algo deu errado. Tente de novo em alguns minutos.'),
+      resposta.status === 401 ? 'Entre de novo para continuar.' : (problema?.detail ?? (resposta.status === 413 ? 'O arquivo é grande demais.' : null) ?? 'Algo deu errado. Tente de novo em alguns minutos.'),
       problema?.campos ?? {},
     )
   }
@@ -111,6 +106,20 @@ export async function sair() {
   sessao.value = null
 }
 
+/** Confere o PDF antes de enviar; a API confere de novo, também se ele tem texto. */
+export function erroDoPdf(arquivo: File | null, tamanhoMaximoMb: number): string | null {
+  if (!arquivo) return 'Anexe o arquivo em PDF'
+  if (!arquivo.name.toLowerCase().endsWith('.pdf')) return 'O arquivo precisa ser PDF'
+  return arquivo.size > tamanhoMaximoMb * 1024 * 1024 ? `O arquivo passa de ${tamanhoMaximoMb} MB` : null
+}
+
+export function comArquivo(dados: unknown, arquivo: File): FormData {
+  const corpo = new FormData()
+  corpo.append('dados', new Blob([JSON.stringify(dados)], { type: 'application/json' }))
+  corpo.append('arquivo', arquivo)
+  return corpo
+}
+
 export const mensagemDe = (e: unknown) => (e instanceof Error ? e.message : 'Algo deu errado.')
 
-export { formatarInstante, formatarMes, SITUACOES } from '../features/portalFornecedor/comum'
+export { type Envio, formatarInstante, formatarMes, SITUACOES, tituloDoEnvio } from '../features/portalFornecedor/comum'

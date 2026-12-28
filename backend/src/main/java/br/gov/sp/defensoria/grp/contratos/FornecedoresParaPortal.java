@@ -20,6 +20,15 @@ public interface FornecedoresParaPortal {
                      LocalDate dataPagamento, BigDecimal valorBruto, BigDecimal valorRetido, BigDecimal valorLiquido) {
     }
 
+    /** @param numero número/ano, como a pessoa lê no contrato */
+    record Contrato(Long id, String numero, String unidadeGestora, String objeto, boolean vigente, LocalDate inicio, LocalDate fim) {
+    }
+
+    /** Contratos em que a empresa é fornecedora, também os encerrados, porque a última nota chega depois do fim. */
+    List<Contrato> contratos(Long fornecedorId);
+
+    Map<Long, String> numerosDosContratos(Collection<Long> ids);
+
     Map<Long, Fornecedor> fornecedores(Collection<Long> ids);
 
     /** Só o que está pago hoje; pagamento todo estornado não aparece. Do mais novo para o mais antigo. */

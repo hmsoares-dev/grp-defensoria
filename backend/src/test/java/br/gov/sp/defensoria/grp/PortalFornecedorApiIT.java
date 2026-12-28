@@ -19,7 +19,6 @@ import jakarta.servlet.http.Cookie;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.List;
-import java.util.Map;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
@@ -131,20 +130,34 @@ class PortalFornecedorApiIT {
         return pdf("Nota fiscal de servico eletronica, prestacao de servicos de limpeza, valor total em reais", null);
     }
 
-    /** @param certidoes tipo e conteúdo */
-    private ResultActions enviar(Cookie sessao, String numero, String unidade, byte[] nota, Map<String, byte[]> certidoes) throws Exception {
-        String dados = """
-                {"numeroNota":"%s","dataEmissao":"2026-11-30","valorTotal":1234.56,"mesReferencia":"2026-11","unidade":"%s"}
-                """.formatted(numero, unidade);
-        var req = multipart(PORTAL + "/notas");
+    private int contrato(int fornecedor, int numero) throws Exception {
+        List<Integer> ug = ler(mvc.perform(get("/api/v1/unidades-gestoras").with(perfil("CONSULTA"))), "$[?(@.codigo == '420101')].id");
+        List<Integer> modalidade = ler(mvc.perform(get("/api/v1/apoio-contratos").param("tipo", "MODALIDADE").with(perfil("CONSULTA"))),
+                "$[?(@.descricao == 'Pregão Eletrônico')].id");
+        return criar("/api/v1/contratos", """
+                {"unidadeGestoraId":%d,"numero":%d,"ano":2026,"processoAdministrativo":"2026/000%d","situacao":"EM_EXECUCAO",
+                 "objeto":"Limpeza","formaContratacao":"LICITACAO","modalidadeId":%d,"valorOriginal":50000,
+                 "dataInicioVigencia":"2026-01-15","prazoVigencia":10,"unidadePrazo":"MESES","fornecedorIds":[%d]}
+                """.formatted(ug.getFirst(), numero, numero, modalidade.getFirst(), fornecedor));
+    }
+
+    private ResultActions enviar(Cookie sessao, String caminho, String dados, byte[] arquivo) throws Exception {
+        var req = multipart(PORTAL + caminho);
         req.file(new MockMultipartFile("dados", "", "application/json", dados.getBytes()));
-        req.file(new MockMultipartFile("nota", "nota.pdf", "application/pdf", nota));
-        for (var c : certidoes.entrySet()) {
-            req.file(new MockMultipartFile("certidoes", "certidao " + c.getKey() + ".pdf", "application/pdf", c.getValue()));
-            req.param("tiposCertidao", c.getKey());
-        }
+        req.file(new MockMultipartFile("arquivo", "arquivo.pdf", "application/pdf", arquivo));
         req.header("X-GRP-Portal", "1");
         return mvc.perform(sessao == null ? req : req.cookie(sessao));
+    }
+
+    private ResultActions nota(Cookie sessao, int contrato, String mes, String numero, String unidade, byte[] arquivo) throws Exception {
+        return enviar(sessao, "/notas", """
+                {"contratoId":%d,"mesReferencia":"%s","numeroNota":"%s","dataEmissao":"2026-08-31","valorTotal":1234.56,"unidade":"%s"}
+                """.formatted(contrato, mes, numero, unidade), arquivo);
+    }
+
+    private ResultActions documento(Cookie sessao, int contrato, String mes, String tipo, byte[] arquivo) throws Exception {
+        return enviar(sessao, "/documentos",
+                "{\"contratoId\":%d,\"mesReferencia\":\"%s\",\"tipo\":\"%s\"}".formatted(contrato, mes, tipo), arquivo);
     }
 
     private String unidade(Cookie sessao) throws Exception {
@@ -178,8 +191,8 @@ class PortalFornecedorApiIT {
 
         // a sessão do portal não abre o resto do GRP, e o login de servidor não abre o portal
         mvc.perform(get("/api/v1/fornecedores").cookie(sessao)).andExpect(status().isUnauthorized());
-        mvc.perform(get(PORTAL + "/notas").with(perfil("ADMINISTRADOR"))).andExpect(status().isUnauthorized());
-        mvc.perform(get(PORTAL + "/notas")).andExpect(status().isUnauthorized());
+        mvc.perform(get(PORTAL + "/envios").with(perfil("ADMINISTRADOR"))).andExpect(status().isUnauthorized());
+        mvc.perform(get(PORTAL + "/envios")).andExpect(status().isUnauthorized());
         // pedido vindo de outra página (sem o cabeçalho do portal)
         mvc.perform(delete(PORTAL + "/sessao").cookie(sessao)).andExpect(status().isForbidden());
 
@@ -221,62 +234,75 @@ class PortalFornecedorApiIT {
     }
 
     @Test
-    void envioConferenciaEDevolucao() throws Exception {
-        Cookie a = ativar(convidar(fornecedor("90550102000173", "Vigilância Portal Ltda"), "a@vigilancia.example").convite());
-        Cookie b = ativar(convidar(fornecedor("90550103000118", "Concorrente Portal Ltda"), "b@concorrente.example").convite());
+    void contratoMesNotasEDemaisDocumentos() throws Exception {
+        int empresa = fornecedor("90550102000173", "Vigilância Portal Ltda");
+        int concorrente = fornecedor("90550103000118", "Concorrente Portal Ltda");
+        int c = contrato(empresa, 9551);
+        int doOutro = contrato(concorrente, 9552);
+        Cookie a = ativar(convidar(empresa, "a@vigilancia.example").convite());
+        Cookie b = ativar(convidar(concorrente, "b@concorrente.example").convite());
         String unidade = unidade(a);
         mvc.perform(get(PORTAL + "/formulario").cookie(a)).andExpect(jsonPath("$.unidades", hasSize(139)))
-                .andExpect(jsonPath("$.certidoes", hasSize(5))).andExpect(jsonPath("$.regraCertidoes").value("AO_MENOS_UMA"));
+                .andExpect(jsonPath("$.documentos", hasSize(6))).andExpect(jsonPath("$.regraDocumentos").value("TODAS"));
 
-        Map<String, byte[]> fgts = Map.of("FGTS", pdf());
-        enviar(null, "1", unidade, pdf(), fgts).andExpect(status().isUnauthorized());
-        recusa(enviar(a, "1", "NAO_EXISTE", pdf(), fgts), "Escolha a Unidade na lista.");
-        recusa(enviar(a, "1", unidade, pdf(), Map.of()), "ao menos uma certidão");
-        recusa(enviar(a, "1", unidade, pdf(), Map.of("OUTRA", pdf())), "não está mais na lista");
-        recusa(enviar(a, "1", unidade, pdf(null, null), fgts), "imagem digitalizada");
-        recusa(enviar(a, "1", unidade, pdf("Texto", "segredo"), fgts), "sem senha");
-        recusa(enviar(a, "1", unidade, "isto não é um pdf".getBytes(), fgts), "");
-        recusa(enviar(a, "1", unidade, "%PDF-1.7 estragado".getBytes(), fgts), "não foi possível ler o PDF");
-        recusa(enviar(a, "1", unidade, pdf(), Map.of("FGTS", pdf(null, null))), "FGTS");
-        RegraDeTeste.com(jdbc, "PORTAL_CERTIDOES", "TODAS", () -> recusa(enviar(a, "1", unidade, pdf(), fgts), "Falta anexar"));
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM portal.envio_nota WHERE numero_nota = '1'", Integer.class)).isZero();
+        // só os contratos da própria empresa, com os meses da vigência (15/01 a novembro de 2026)
+        mvc.perform(get(PORTAL + "/contratos").cookie(a)).andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].id").value(c)).andExpect(jsonPath("$[0].numero").value("9551/2026"))
+                .andExpect(jsonPath("$[0].meses", hasItem("2026-08"))).andExpect(jsonPath("$[0].meses", not(hasItem("2025-12"))))
+                .andExpect(jsonPath("$[0].meses", not(hasItem("2026-12"))));
+        nota(null, c, "2026-08", "1", unidade, pdf()).andExpect(status().isUnauthorized());
+        recusa(nota(a, doOutro, "2026-08", "1", unidade, pdf()), "contrato da sua empresa");
+        recusa(documento(a, doOutro, "2026-08", "FGTS", pdf()), "contrato da sua empresa");
+        recusa(nota(a, c, "2025-12", "1", unidade, pdf()), "fora da vigência");
+        recusa(documento(a, c, "2027-06", "FGTS", pdf()), "fora da vigência");
+        recusa(nota(a, c, "2026-08", "1", "NAO_EXISTE", pdf()), "Escolha a Unidade na lista.");
+        recusa(documento(a, c, "2026-08", "NAO_EXISTE", pdf()), "tipo do documento");
+        recusa(nota(a, c, "2026-08", "1", unidade, pdf(null, null)), "imagem digitalizada");
+        recusa(nota(a, c, "2026-08", "1", unidade, pdf("Texto", "segredo")), "sem senha");
+        recusa(nota(a, c, "2026-08", "1", unidade, "isto não é um pdf".getBytes()), "");
+        recusa(documento(a, c, "2026-08", "FGTS", "%PDF-1.7 estragado".getBytes()), "não foi possível ler o PDF");
+        mvc.perform(get(PORTAL + "/envios").cookie(a)).andExpect(jsonPath("$", hasSize(0)));
 
-        ResultActions enviado = enviar(a, "000123", unidade, pdf(), fgts).andExpect(status().isCreated())
+        // mais de uma nota no mesmo contrato e mês, e os documentos à parte
+        ResultActions enviada = nota(a, c, "2026-08", "000123", unidade, pdf()).andExpect(status().isCreated())
                 .andExpect(jsonPath("$.situacao").value("ENVIADA")).andExpect(jsonPath("$.valorTotal").value(1234.56))
-                .andExpect(jsonPath("$.mesReferencia").value("2026-11-01"))
-                .andExpect(jsonPath("$.protocolo").value(org.hamcrest.Matchers.matchesPattern("\\d{4}-\\d{6}")))
-                .andExpect(jsonPath("$.arquivos", hasSize(2)));
-        int id = ler(enviado, "$.id");
-        int arquivo = ler(enviado, "$.arquivos[0].id");
-        recusa(enviar(a, "123", unidade, pdf(), fgts), "já foi enviada");
-        RegraDeTeste.com(jdbc, "PORTAL_PDF_COM_TEXTO", "NAO_EXIGE", () -> RegraDeTeste.com(jdbc, "PORTAL_CERTIDOES", "OPCIONAL",
-                () -> enviar(a, "124", unidade, pdf(null, null), Map.of()).andExpect(status().isCreated())));
+                .andExpect(jsonPath("$.contrato").value("9551/2026")).andExpect(jsonPath("$.mesReferencia").value("2026-08"))
+                .andExpect(jsonPath("$.protocolo").value(org.hamcrest.Matchers.matchesPattern("\\d{4}-\\d{6}")));
+        int id = ler(enviada, "$.id");
+        int arquivo = ler(enviada, "$.arquivo.id");
+        recusa(nota(a, c, "2026-09", "123", unidade, pdf()), "já foi enviada");
+        nota(a, c, "2026-08", "124", unidade, pdf()).andExpect(status().isCreated());
+        int doc = ler(documento(a, c, "2026-08", "FGTS", pdf()).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.documento").value(containsString("FGTS"))).andExpect(jsonPath("$.numeroNota").isEmpty()), "$.id");
+        RegraDeTeste.com(jdbc, "PORTAL_PDF_COM_TEXTO", "NAO_EXIGE",
+                () -> documento(a, c, "2026-08", "OUTRO", pdf(null, null)).andExpect(status().isCreated()));
+        mvc.perform(get(PORTAL + "/envios").cookie(a)).andExpect(jsonPath("$", hasSize(4)));
 
         // um fornecedor não vê nada do outro
-        mvc.perform(get(PORTAL + "/notas").cookie(b)).andExpect(jsonPath("$", hasSize(0)));
+        mvc.perform(get(PORTAL + "/envios").cookie(b)).andExpect(jsonPath("$", hasSize(0)));
         mvc.perform(get(PORTAL + "/arquivos/" + arquivo).cookie(b)).andExpect(status().isNotFound());
         mvc.perform(get(PORTAL + "/arquivos/" + arquivo).cookie(a)).andExpect(status().isOk());
-        enviar(b, "123", unidade, pdf(), fgts).andExpect(status().isCreated());
+        nota(b, doOutro, "2026-08", "123", unidade, pdf()).andExpect(status().isCreated());
 
-        // lado da Defensoria
+        // lado da Defensoria: nota e documento são conferidos um a um
         String envio = "/api/v1/envios-fornecedores/" + id;
-        mvc.perform(get("/api/v1/envios-fornecedores").param("situacao", "ENVIADA").with(perfil("CONSULTA")))
-                .andExpect(status().isOk()).andExpect(jsonPath("$[*].envio.id", hasItem(id)));
+        mvc.perform(get("/api/v1/envios-fornecedores").with(perfil("CONSULTA")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[*].envio.id", hasItem(id))).andExpect(jsonPath("$[*].envio.id", hasItem(doc)));
         mvc.perform(get("/api/v1/envios-fornecedores/arquivos/" + arquivo).with(perfil("CONSULTA"))).andExpect(status().isOk());
         equipe(post(envio + "/conferencia"), "CONSULTA", "").andExpect(status().isForbidden());
         equipe(post(envio + "/devolucao"), "OPERADOR", "{\"motivo\":\" \"}").andExpect(status().isBadRequest());
         equipe(post(envio + "/devolucao"), "OPERADOR", "{\"motivo\":\"Valor diferente do PDF\"}").andExpect(status().isOk())
                 .andExpect(jsonPath("$.envio.situacao").value("DEVOLVIDA")).andExpect(jsonPath("$.analisadoPor").value("operador.portal"));
-        recusa(equipe(post(envio + "/conferencia"), "OPERADOR", ""), "já foi devolvida");
-        mvc.perform(get(PORTAL + "/notas").cookie(a))
+        recusa(equipe(post(envio + "/conferencia"), "OPERADOR", ""), "já foi devolvido");
+        equipe(post("/api/v1/envios-fornecedores/" + doc + "/conferencia"), "OPERADOR", "").andExpect(status().isOk())
+                .andExpect(jsonPath("$.envio.situacao").value("CONFERIDA"));
+        mvc.perform(get(PORTAL + "/envios").cookie(a))
                 .andExpect(jsonPath("$[?(@.id == " + id + ")].motivoDevolucao").value("Valor diferente do PDF"))
                 .andExpect(jsonPath("$[0].analisadoPor").doesNotExist());
 
         // devolvida, a mesma nota pode ser enviada de novo
-        int novo = ler(enviar(a, "123", unidade, pdf(), fgts).andExpect(status().isCreated()), "$.id");
-        equipe(post("/api/v1/envios-fornecedores/" + novo + "/conferencia"), "OPERADOR", "").andExpect(status().isOk())
-                .andExpect(jsonPath("$.envio.situacao").value("CONFERIDA"));
-        assertThat(jdbc.queryForObject("SELECT criado_por FROM portal.envio_nota WHERE id = ?", String.class, novo))
+        int nova = ler(nota(a, c, "2026-08", "123", unidade, pdf()).andExpect(status().isCreated()), "$.id");
+        assertThat(jdbc.queryForObject("SELECT criado_por FROM portal.envio WHERE id = ?", String.class, nova))
                 .isEqualTo("portal:a@vigilancia.example");
     }
 

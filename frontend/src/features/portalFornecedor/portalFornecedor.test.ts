@@ -3,16 +3,23 @@ import { screen, waitFor } from '@testing-library/vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderizar, usuarioTeste } from '../../test/renderizar'
 import AcessosPage from './AcessosPage.vue'
-import NotasRecebidasPage from './NotasRecebidasPage.vue'
+import EnviosRecebidosPage from './EnviosRecebidosPage.vue'
 import type { EnvioRecebido } from './portalFornecedor'
 
 const NOTA: EnvioRecebido = {
   envio: {
-    id: 7, protocolo: '2026-000007', numeroNota: '55', dataEmissao: '2026-11-30', valorTotal: 1234.56, mesReferencia: '2026-11-01',
-    unidade: 'Unidade Santos', situacao: 'ENVIADA', enviadoEm: '2026-12-01T12:00:00Z', analisadoEm: null, motivoDevolucao: null,
-    arquivos: [{ id: 1, certidao: null, nome: 'nota.pdf', tamanho: 10 }, { id: 2, certidao: 'FGTS (CRF)', nome: 'fgts.pdf', tamanho: 10 }],
+    id: 7, protocolo: '2026-000007', contratoId: 3, contrato: '12/2026', mesReferencia: '2026-11', documentoCodigo: null, documento: null,
+    numeroNota: '55', dataEmissao: '2026-11-30', valorTotal: 1234.56, unidade: 'Unidade Santos', situacao: 'ENVIADA',
+    enviadoEm: '2026-12-01T12:00:00Z', analisadoEm: null, motivoDevolucao: null, arquivo: { id: 1, nome: 'nota.pdf', tamanho: 10 },
   },
   fornecedor: 'Limpeza Ltda', documento: '90550101000129', enviadoPor: 'Rita (rita@limpeza.example)', analisadoPor: null,
+}
+const FGTS: EnvioRecebido = {
+  ...NOTA,
+  envio: {
+    ...NOTA.envio, id: 8, documentoCodigo: 'FGTS', documento: 'FGTS (CRF)', numeroNota: null, dataEmissao: null, valorTotal: null,
+    unidade: null, situacao: 'CONFERIDA', arquivo: { id: 2, nome: 'fgts.pdf', tamanho: 10 },
+  },
 }
 const ACESSO = {
   id: 3, fornecedorId: 1, fornecedor: 'Limpeza Ltda', documento: '90550101000129', nome: 'Rita', email: 'rita@limpeza.example',
@@ -28,7 +35,7 @@ function simular(perfil: string) {
       return resposta(url.includes('acessos') ? { acesso: ACESSO, convite: 'codigo-do-convite' } : NOTA)
     }
     if (url.endsWith('/usuario-atual')) return resposta(usuarioTeste(perfil))
-    if (url.includes('/envios-fornecedores')) return resposta([NOTA])
+    if (url.includes('/envios-fornecedores')) return resposta([NOTA, FGTS])
     if (url.includes('/acessos-fornecedores')) return resposta([ACESSO])
     return resposta([])
   })
@@ -38,10 +45,10 @@ function simular(perfil: string) {
 describe('portal do fornecedor, lado da Defensoria', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it('devolver exige motivo', async () => {
+  it('mostra os documentos do mesmo contrato e mês, e devolver exige motivo', async () => {
     const envios = simular('ADMINISTRADOR')
-    await renderizar(NotasRecebidasPage)
-    await userEvent.click(await screen.findByText('Unidade Santos'))
+    await renderizar(EnviosRecebidosPage)
+    await userEvent.click(await screen.findByText('Nota fiscal 55'))
     expect(screen.getByRole('link', { name: /FGTS/ })).toHaveAttribute('href', '/api/v1/envios-fornecedores/arquivos/2')
     await userEvent.click(screen.getByRole('button', { name: 'Devolver' }))
     await userEvent.click(screen.getByRole('button', { name: 'Devolver ao fornecedor' }))
@@ -53,11 +60,11 @@ describe('portal do fornecedor, lado da Defensoria', () => {
 
   it('quem só consulta não confere nem devolve', async () => {
     simular('CONSULTA')
-    await renderizar(NotasRecebidasPage)
-    await userEvent.click(await screen.findByText('Unidade Santos'))
+    await renderizar(EnviosRecebidosPage)
+    await userEvent.click(await screen.findByText('Nota fiscal 55'))
     expect(await screen.findByRole('button', { name: 'Fechar' })).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Devolver' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Marcar como conferida' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Marcar como conferido' })).toBeNull()
   })
 
   it('novo convite mostra o link uma vez', async () => {

@@ -47,7 +47,7 @@ public enum Area {
     IMOVEIS("imoveis", "Imóveis e Unidades", null,
             "Imóveis próprios, cedidos e alugados, contratos e obras de cada Unidade, vistorias, AVCB, contas e custos."),
     PORTAL("portal", "Portal do fornecedor", null,
-            "Notas fiscais e certidões enviadas pelos fornecedores: receber, conferir e devolver."),
+            "Notas fiscais e documentos enviados pelos fornecedores: receber, conferir e devolver."),
     PORTAL_ACESSOS("portal.acessos", "Dar acesso aos fornecedores", PORTAL,
             "Autorizar pessoas a usar o portal em nome de um fornecedor, gerar convite e retirar o acesso."),
     TABELAS("tabelas", "Tabelas", null,

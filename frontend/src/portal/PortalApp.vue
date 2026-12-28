@@ -44,8 +44,8 @@ watch(sessao, (s, antes) => {
         </template>
       </q-toolbar>
       <nav v-if="sessao" aria-label="Menu" class="abas">
-        <router-link to="/" class="abas__item" exact-active-class="abas__item--ativo">Minhas notas</router-link>
-        <router-link to="/nova" class="abas__item" exact-active-class="abas__item--ativo">Enviar nota</router-link>
+        <router-link to="/" class="abas__item" exact-active-class="abas__item--ativo">Meus envios</router-link>
+        <router-link to="/enviar" class="abas__item" exact-active-class="abas__item--ativo">Enviar documentos</router-link>
         <router-link v-if="sessao.pagamentosLiberados" to="/pagamentos" class="abas__item" exact-active-class="abas__item--ativo">
           Pagamentos
         </router-link>

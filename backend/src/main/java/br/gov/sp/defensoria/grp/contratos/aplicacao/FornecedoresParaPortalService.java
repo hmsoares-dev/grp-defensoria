@@ -2,6 +2,7 @@ package br.gov.sp.defensoria.grp.contratos.aplicacao;
 
 import br.gov.sp.defensoria.grp.contratos.FornecedoresParaPortal;
 import br.gov.sp.defensoria.grp.contratos.dominio.Empenho;
+import br.gov.sp.defensoria.grp.contratos.infra.ContratoRepository;
 import br.gov.sp.defensoria.grp.contratos.infra.FornecedorRepository;
 import br.gov.sp.defensoria.grp.contratos.infra.PagamentoRepository;
 import java.util.Collection;
@@ -17,8 +18,11 @@ class FornecedoresParaPortalService implements FornecedoresParaPortal {
 
     private final FornecedorRepository fornecedores;
     private final PagamentoRepository pagamentos;
+    private final ContratoRepository contratos;
 
-    FornecedoresParaPortalService(FornecedorRepository fornecedores, PagamentoRepository pagamentos) {
+    FornecedoresParaPortalService(FornecedorRepository fornecedores, PagamentoRepository pagamentos,
+            ContratoRepository contratos) {
+        this.contratos = contratos;
         this.fornecedores = fornecedores;
         this.pagamentos = pagamentos;
     }
@@ -31,6 +35,24 @@ class FornecedoresParaPortalService implements FornecedoresParaPortal {
     }
 
     @Override
+    public List<Contrato> contratos(Long fornecedorId) {
+        return contratos.doFornecedor(fornecedorId).stream()
+                .map(c -> new Contrato(c.getId(), numero(c), c.getUnidadeGestora().getSigla(), c.getObjeto(), c.getSituacao().vigente(),
+                        c.getDataInicioVigencia(), c.getDataFinalAtual()))
+                .toList();
+    }
+
+    @Override
+    public Map<Long, String> numerosDosContratos(Collection<Long> ids) {
+        return contratos.findAllById(ids).stream()
+                .collect(Collectors.toMap(br.gov.sp.defensoria.grp.contratos.dominio.Contrato::getId, FornecedoresParaPortalService::numero));
+    }
+
+    private static String numero(br.gov.sp.defensoria.grp.contratos.dominio.Contrato c) {
+        return c.getNumero() + "/" + c.getAno();
+    }
+
+    @Override
     public List<Pagamento> pagamentos(Long fornecedorId) {
         return pagamentos.doFornecedor(fornecedorId).stream()
                 .map(p -> new Pagamento(p.getId(), origem(p.getProgramacaoDesembolso().getNotaLancamento().getEmpenho()),
@@ -40,7 +62,7 @@ class FornecedoresParaPortalService implements FornecedoresParaPortal {
     }
 
     private static String origem(Empenho e) {
-        return e.getContrato() != null ? "Contrato " + e.getContrato().getNumero() + "/" + e.getContrato().getAno()
+        return e.getContrato() != null ? "Contrato " + numero(e.getContrato())
                 : "Processo " + e.getDespesa().getProcessoAdministrativo();
     }
 }
