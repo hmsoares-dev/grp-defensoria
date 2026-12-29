@@ -17,7 +17,7 @@ public class VigenciaRegra extends EntidadeAuditavel {
     @Column(nullable = false, updatable = false, length = 60)
     private RegraSistema regra;
 
-    @Column(nullable = false, updatable = false, length = 60)
+    @Column(nullable = false, updatable = false, length = 250)
     private String valor;
 
     @Column(nullable = false, updatable = false)

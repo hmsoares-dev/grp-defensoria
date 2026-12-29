@@ -28,6 +28,15 @@ docs/       Decisões de arquitetura (ADRs), regras do banco (docs/banco-de-dado
 
 **No Windows, o jeito mais fácil:** com o Docker Desktop instalado, dê dois cliques em `iniciar-grp.cmd` (na pasta do projeto). Ele abre o Docker se precisar, sobe banco, backend e frontend em segundo plano (pode fechar a janela depois) e abre http://localhost:5173. Logs em `logs/`. Para desligar, `parar-grp.cmd`.
 
+### Cópia de segurança
+
+Com o GRP rodando no computador (perfil `local`), ele copia o banco inteiro todo dia para a pasta `grp-backups`, ao lado da pasta do
+projeto, e confere o arquivo. Se o GRP estiver desligado no horário, a cópia sai cerca de um minuto depois de ligar. Falha ou atraso
+aparece em todas as telas do Administrador. A situação fica em Tabelas → Cópia de segurança; horário, segunda pasta e tempo de guarda,
+em Tabelas → Regras do sistema. Para voltar a uma cópia, dê dois cliques em `recuperar-copia.cmd`. O arquivo não tem senha.
+
+Num servidor, a rotina nasce desligada (`GRP_COPIA_ATIVA=true` liga; exige `pg_dump` da mesma versão do banco).
+
 Passo a passo manual:
 
 Pré-requisitos: Java 25, Node 24, Docker.

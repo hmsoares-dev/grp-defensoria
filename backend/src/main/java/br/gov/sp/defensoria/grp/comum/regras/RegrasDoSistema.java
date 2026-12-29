@@ -72,6 +72,10 @@ public class RegrasDoSistema {
             if (regra.cor() != null) {
                 throw new RegraNegocioException("Informe a cor no formato #RRGGBB, como #12493C.");
             }
+            if (regra.texto() != null) {
+                throw new RegraNegocioException("Informe o caminho completo da pasta, como E:\\copias-grp, ou "
+                        + regra.texto().padrao() + ".");
+            }
             throw new RegraNegocioException(regra.numero() == null ? "Opção inválida para esta regra."
                     : "Informe um número de " + texto(regra.numero().minimo()) + " a " + texto(regra.numero().maximo())
                             + (regra.numero().casas() == 0 ? ", sem casas decimais." : ", com até 2 casas decimais."));

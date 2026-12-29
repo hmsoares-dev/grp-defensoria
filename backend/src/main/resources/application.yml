@@ -49,6 +49,13 @@ springdoc:
 # monta e guarda o que seria enviado, sem enviar nada. Ambiente: TREINAMENTO (treina.pncp.gov.br) ou
 # PRODUCAO (pncp.gov.br). O usuário e a senha são os do sistema integrador cadastrado no PNCP.
 grp:
+  # Cópia de segurança diária (pg_dump). Desligada por padrão: num servidor, a cópia costuma ser do próprio serviço
+  # de banco. O perfil "local" liga. O horário, as pastas e os prazos ficam em Tabelas > Regras do sistema.
+  copia:
+    ativa: ${GRP_COPIA_ATIVA:false}
+    pasta: ${GRP_COPIA_PASTA:copias-seguranca}
+    # Comando que vem antes de pg_dump e pg_restore. Vazio: os programas estão nesta máquina.
+    prefixo: ${GRP_COPIA_PREFIXO:}
   pncp:
     ambiente: ${GRP_PNCP_AMBIENTE:TREINAMENTO}
     usuario: ${GRP_PNCP_USUARIO:}

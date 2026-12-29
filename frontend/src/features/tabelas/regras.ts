@@ -50,6 +50,8 @@ export interface RegraSistema {
   numero?: NumeroRegra | null
   /** Só na regra de escolher a cor de um tema. */
   cor?: CorRegra | null
+  /** Só na regra de informar uma pasta; "padrao" é a palavra aceita no lugar dela (PADRAO, NENHUMA). */
+  texto?: { padrao: string; maximo: number } | null
   /** Da mais nova para a mais antiga. */
   vigencias: VigenciaRegra[]
 }
@@ -87,13 +89,18 @@ export function useCancelarMudanca() {
 export function numeroComUnidade(n: NumeroRegra, valor: number): string {
   if (n.unidade === 'REAIS') return formatarMoeda(valor)
   const texto = valor.toLocaleString('pt-BR', { maximumFractionDigits: n.casas })
+  if (n.unidade === 'HORA') return `${texto}h`
   if (n.unidade === 'DIA_DO_MES') return `dia ${texto}`
   return n.unidade === 'PERCENTUAL' ? `${texto}%` : `${texto} ${n.textoUnidade}`
 }
 
+/** Palavras aceitas no lugar de uma pasta. */
+const PALAVRAS: Record<string, string | undefined> = { PADRAO: 'Pasta definida na instalação', NENHUMA: 'Nenhuma' }
+
 /** A opção escolhida ou, na regra de número, o número com a unidade; na de cor, o código da cor. */
 export function opcaoDe(regra: RegraSistema, valor: string | undefined): OpcaoRegra {
   if (regra.numero) return { valor: valor ?? '', nome: valor ? numeroComUnidade(regra.numero, Number(valor)) : '—', explicacao: '' }
+  if (regra.texto) return { valor: valor ?? '', nome: valor ? (PALAVRAS[valor] ?? valor) : '—', explicacao: '' }
   if (regra.cor) return { valor: valor ?? '', nome: valor ?? '—', explicacao: '' }
   return regra.opcoes.find((o) => o.valor === valor) ?? regra.opcoes[0]
 }

@@ -333,6 +333,7 @@ export const MODULOS: Record<ChaveModulo, Modulo> = {
           { id: 'tabelas.regras-sistema', para: '/tabelas/regras-sistema', rotulo: 'Regras do sistema', icone: 'sym_r_rule_settings' },
           { id: 'tabelas.listas-sistema', para: '/tabelas/listas-sistema', rotulo: 'Listas do sistema', icone: 'sym_r_list_alt' },
           { id: 'tabelas.dias-sem-expediente', para: '/tabelas/dias-sem-expediente', rotulo: 'Dias sem expediente', icone: 'sym_r_event_busy' },
+          { id: 'tabelas.copia-seguranca', para: '/tabelas/copia-seguranca', rotulo: 'Cópia de segurança', icone: 'sym_r_backup' },
         ],
       },
       {
