@@ -266,6 +266,26 @@ public enum RegraSistema {
             "Quantos dias antes da próxima vistoria o GRP avisa.",
             Numero.inteiro("30", "1", "365", Unidade.DIAS)),
 
+    TCE_PRAZO_RESPOSTA(Area.CONTROLE_INTERNO, "Prazo sugerido para responder ao TCE-SP",
+            "Contado da ciência do apontamento ou do recebimento do pedido. É só uma sugestão: vale o prazo que o Tribunal escreveu no documento.",
+            Numero.inteiro("15", "1", "120", Unidade.DIAS_UTEIS)),
+    TCE_AVISO_PRAZO(Area.CONTROLE_INTERNO, "Aviso de prazo a vencer",
+            "Quantos dias antes do fim do prazo o apontamento ou o pedido aparece como vencendo.",
+            Numero.inteiro("10", "1", "120", Unidade.DIAS)),
+    TCE_PROVIDENCIA(Area.CONTROLE_INTERNO, "Providência para marcar o apontamento como atendido",
+            "Se o apontamento só pode ficar atendido com ao menos uma providência concluída.", Opcoes.PROVIDENCIA_TCE),
+    TCE_PRESTACAO_PRAZO(Area.CONTROLE_INTERNO, "Prazo da prestação de contas anual",
+            "Contado do fim do exercício: 31 dias levam a 31 de janeiro (Instruções TCE-SP 01/2024, art. 43). Vale para as prestações iniciadas depois da mudança.",
+            Numero.inteiro("31", "1", "365", Unidade.DIAS_CORRIDOS)),
+    TCE_PRESTACAO_AVISO(Area.CONTROLE_INTERNO, "Aviso da prestação de contas anual",
+            "Quantos dias antes do prazo de entrega a prestação aparece como vencendo.",
+            Numero.inteiro("60", "1", "365", Unidade.DIAS)),
+    TCE_PRESTACAO_COMPLETA(Area.CONTROLE_INTERNO, "Documentos para registrar o envio",
+            "Se o envio da prestação de contas só é registrado com todos os documentos prontos ou marcados como não se aplica.",
+            Opcoes.PRESTACAO_COMPLETA),
+    ARQUIVO_CONTROLE_INTERNO(Area.CONTROLE_INTERNO, "Tamanho máximo dos arquivos",
+            "Arquivo maior que isso não é aceito. O servidor aceita até 60 MB.", Numero.inteiro("30", "1", "60", Unidade.MB)),
+
     GERAL_JUSTIFICATIVA_MINIMA(Opcoes.GRUPO_GERAL, "Tamanho mínimo da justificativa",
             "Quantas letras, no mínimo, o Administrador Geral escreve para liberar uma regra.", Opcoes.JUSTIFICATIVA),
     GERAL_PAGAMENTO_SEM_ATESTE(Trava.PAGAMENTO_SEM_ATESTE),
@@ -425,6 +445,12 @@ public enum RegraSistema {
         static final List<Opcao> ENDERECO_DA_UNIDADE = List.of(
                 new Opcao(RegraSistema.NAO_EXIGE, "Opcional", "A Unidade com endereço incompleto é gravada e aparece marcada na lista."),
                 new Opcao(RegraSistema.EXIGE, "Obrigatório", "Não grava a Unidade com endereço incompleto. O complemento continua opcional."));
+        static final List<Opcao> PROVIDENCIA_TCE = List.of(
+                new Opcao(RegraSistema.EXIGE, "Obrigatória", "Só marca como atendido com uma providência concluída."),
+                new Opcao(RegraSistema.NAO_EXIGE, "Opcional", "Basta explicar como o apontamento foi resolvido."));
+        static final List<Opcao> PRESTACAO_COMPLETA = List.of(
+                new Opcao(RegraSistema.EXIGE, "Todos resolvidos", "Não registra o envio enquanto faltar documento."),
+                new Opcao(RegraSistema.NAO_EXIGE, "Pode faltar documento", "Registra o envio, e os documentos que faltam continuam à vista."));
         static final List<Opcao> PDF_COM_TEXTO = List.of(
                 new Opcao(RegraSistema.EXIGE, "Só aceita PDF com texto", "Recusa o PDF digitalizado, que é só uma imagem."),
                 new Opcao(RegraSistema.NAO_EXIGE, "Aceita qualquer PDF", "Aceita também o documento digitalizado."));

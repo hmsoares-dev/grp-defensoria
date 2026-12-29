@@ -93,6 +93,11 @@ As migrações ficam em `backend/src/main/resources/db/migration` e rodam sozinh
     com data abre um período novo; correção altera o período atual. Os outros módulos guardam só o id e leem
     `unidades.unidade_atual`. Unidade dentro de outra herda a Regional dela (`unidades.regional_de`). Regional é uma
     Unidade com `regional = true`. No Java, use a classe `UnidadesDaDefensoria`, nunca as tabelas de `unidades` direto.
+14. **Controle Interno (V58, schema `controle_interno`):** apontamento e pedido extraordinário são a mesma tabela,
+    `registro` (`especie`), porque têm prazo, providências, histórico e arquivos iguais. As situações são fixas: elas
+    dizem se o prazo ainda corre e se o registro está encerrado. Tipos, assuntos, origem, quem pede e a lista de documentos
+    da prestação de contas ficam em `comum.item_lista` (listas `TCE_*`). `item_prestacao` copia o nome do documento ao
+    iniciar a prestação, para ela não mudar se a lista mudar. Cada linha de `arquivo` tem um só dono e sai junto com ele.
 
 ## Números que não existem
 

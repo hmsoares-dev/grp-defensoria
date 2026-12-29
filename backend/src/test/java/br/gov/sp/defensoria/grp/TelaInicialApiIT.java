@@ -38,7 +38,7 @@ class TelaInicialApiIT {
                 .andExpect(jsonPath("$.login").value("gestor.inicio"))
                 .andExpect(jsonPath("$.perfis", contains("Gestor")))
                 .andExpect(jsonPath("$.acessos.contratos").value("COMPLETO"))
-                .andExpect(jsonPath("$.modulos[*].chave", contains("receita", "orcamento", "pca", "licitacoes", "contratos", "atas", "despesas", "obras", "frota", "imoveis", "unidades", "portal")))
+                .andExpect(jsonPath("$.modulos[*].chave", contains("receita", "orcamento", "pca", "licitacoes", "contratos", "atas", "despesas", "obras", "frota", "imoveis", "unidades", "portal", "controle-interno")))
                 .andExpect(jsonPath("$.telaInicial.personalizada").value(false))
                 .andExpect(jsonPath("$.telaInicial.cartoes", hasSize(0)));
 

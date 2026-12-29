@@ -1,3 +1,4 @@
+import { LISTAS_CONTROLE } from './features/controleInterno/listas'
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { TIPOS_APOIO, type TipoItemApoio } from './features/contratos/contratos'
 import { TIPOS_DESPESA, type TipoClassificacaoDespesa } from './features/orcamento/orcamento'
@@ -253,6 +254,29 @@ rotas.push(
   },
 )
 
+// ---------- Módulo Controle Interno ----------
+rotas.push(
+  { path: '/controle-interno', component: () => import('./features/controleInterno/RegistrosPage.vue'), props: { especie: 'APONTAMENTO' } },
+  { path: '/controle-interno/pedidos', component: () => import('./features/controleInterno/RegistrosPage.vue'), props: { especie: 'PEDIDO' } },
+  {
+    path: '/controle-interno/registros/:id(\\d+)',
+    component: () => import('./features/controleInterno/RegistroPage.vue'),
+    props: (r) => ({ id: Number(r.params.id) }),
+  },
+  { path: '/controle-interno/processos', component: () => import('./features/controleInterno/ProcessosPage.vue') },
+  {
+    path: '/controle-interno/processos/:id(\\d+)',
+    component: () => import('./features/controleInterno/ProcessoPage.vue'),
+    props: (r) => ({ id: Number(r.params.id) }),
+  },
+  { path: '/controle-interno/prestacao-contas', component: () => import('./features/controleInterno/PrestacoesPage.vue') },
+  {
+    path: '/controle-interno/prestacao-contas/:id(\\d+)',
+    component: () => import('./features/controleInterno/PrestacaoPage.vue'),
+    props: (r) => ({ id: Number(r.params.id) }),
+  },
+)
+
 // ---------- Módulo de Imóveis ----------
 rotas.push(
   { path: '/portal-fornecedor', component: () => import('./features/portalFornecedor/EnviosRecebidosPage.vue') },
@@ -315,6 +339,11 @@ rotas.push(
     component: () => import('./features/tabelas/ListasSistemaPage.vue'),
     props: { lista: 'DOCUMENTO_PORTAL' },
   },
+  ...LISTAS_CONTROLE.map((l) => ({
+    path: `/tabelas/${l.rota}`,
+    component: () => import('./features/tabelas/ListasSistemaPage.vue'),
+    props: { lista: l.lista },
+  })),
   { path: '/tabelas/assinatura-ar', component: () => import('./features/tabelas/AssinantesArPage.vue') },
   { path: '/tabelas/substituicao-ar', component: () => import('./features/tabelas/SubstituicoesArPage.vue') },
   ...(Object.entries(TIPOS_TABELA) as [TipoTabela, (typeof TIPOS_TABELA)[TipoTabela]][]).map(([tipo, c]) => ({

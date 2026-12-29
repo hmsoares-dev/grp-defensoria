@@ -134,6 +134,14 @@ final class Descricoes {
             // Unidades da Defensoria
             Map.entry("UnidadeDefensoria", "Unidade da Defensoria"),
             Map.entry("PeriodoUnidade", "Dados da Unidade da Defensoria"),
+            // Controle Interno
+            Map.entry("ProcessoTce", "Processo do TCE-SP"),
+            Map.entry("RegistroTce", "Apontamento ou pedido do TCE-SP"),
+            Map.entry("Providencia", "Providência do apontamento ou pedido"),
+            Map.entry("HistoricoRegistro", "Situação do apontamento ou pedido"),
+            Map.entry("ArquivoTce", "Arquivo do Controle Interno"),
+            Map.entry("PrestacaoContas", "Prestação de contas anual"),
+            Map.entry("ItemPrestacao", "Documento da prestação de contas"),
             // Tabelas
             Map.entry("AssinanteAr", "AR: assinatura"),
             Map.entry("Conta", "Conta"),
@@ -149,7 +157,7 @@ final class Descricoes {
     private static final Map<String, String> ACENTOS = Map.ofEntries(
             Map.entry("aditivo", "aditivo"), Map.entry("anterior", "anterior"), Map.entry("aprovacao", "aprovação"),
             Map.entry("area", "área"), Map.entry("arrecadacao", "arrecadação"), Map.entry("ate", "até"),
-            Map.entry("codigo", "código"), Map.entry("competencia", "competência"), Map.entry("conteudo", "conteúdo"),
+            Map.entry("orgao", "órgão"), Map.entry("codigo", "código"), Map.entry("competencia", "competência"), Map.entry("conteudo", "conteúdo"),
             Map.entry("credito", "crédito"), Map.entry("ciencia", "ciência"), Map.entry("decisao", "decisão"),
             Map.entry("designacao", "designação"), Map.entry("direcao", "direção"), Map.entry("afericao", "aferição"), Map.entry("infracao", "infração"),
             Map.entry("intimacao", "intimação"), Map.entry("notificacao", "notificação"), Map.entry("sancao", "sanção"),
@@ -224,6 +232,7 @@ final class Descricoes {
             case "portal" -> Area.PORTAL;
             case "tabelas" -> Area.TABELAS;
             case "unidades" -> Area.UNIDADES;
+            case "controleinterno" -> Area.CONTROLE_INTERNO;
             case "comum" -> nome.equals("Perfil") || nome.equals("Usuario") ? Area.PERFIS : Area.TABELAS;
             default -> Area.TABELAS;
         };

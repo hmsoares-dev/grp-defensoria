@@ -1,9 +1,10 @@
+import { LISTAS_CONTROLE } from '../controleInterno/listas'
 import { TIPOS_APOIO } from '../contratos/contratos'
 import { TIPOS_APOIO as TIPOS_APOIO_IMOVEIS } from '../imoveis/imoveis'
 import { TIPOS_DESPESA } from '../orcamento/orcamento'
 import { TIPOS_TABELA, type TipoTabela } from '../tabelas/tabelas'
 
-export type ChaveModulo = 'receita' | 'orcamento' | 'pca' | 'licitacoes' | 'contratos' | 'atas' | 'despesas' | 'obras' | 'frota' | 'imoveis' | 'unidades' | 'portal' | 'tabelas' | 'perfis' | 'auditoria'
+export type ChaveModulo = 'receita' | 'orcamento' | 'pca' | 'licitacoes' | 'contratos' | 'atas' | 'despesas' | 'obras' | 'frota' | 'imoveis' | 'unidades' | 'portal' | 'controle-interno' | 'tabelas' | 'perfis' | 'auditoria'
 
 export interface ItemMenu {
   /** Identificador do atalho na tela inicial: "<módulo>.<item>". */
@@ -312,6 +313,29 @@ export const MODULOS: Record<ChaveModulo, Modulo> = {
       },
     ],
   },
+  'controle-interno': {
+    nome: 'Controle Interno',
+    curto: 'Controle',
+    descricao: 'Apontamentos do TCE-SP, pedidos extraordinários e prestação de contas anual.',
+    icone: 'sym_r_assured_workload',
+    inicio: '/controle-interno',
+    secoes: [
+      {
+        titulo: 'TCE-SP',
+        itens: [
+          { id: 'controle-interno.apontamentos', para: '/controle-interno', rotulo: 'Apontamentos', icone: 'sym_r_report' },
+          { id: 'controle-interno.pedidos', para: '/controle-interno/pedidos', rotulo: 'Pedidos extraordinários', icone: 'sym_r_mark_email_unread' },
+          { id: 'controle-interno.processos', para: '/controle-interno/processos', rotulo: 'Processos do Tribunal', icone: 'sym_r_folder_open' },
+        ],
+      },
+      {
+        titulo: 'Contas anuais',
+        itens: [
+          { id: 'controle-interno.prestacoes', para: '/controle-interno/prestacao-contas', rotulo: 'Prestação de contas', icone: 'sym_r_fact_check' },
+        ],
+      },
+    ],
+  },
   tabelas: {
     nome: 'Tabelas',
     descricao: 'Tabelas usadas pelos outros módulos: UGs, classificações, listas de contratos e outras.',
@@ -402,6 +426,10 @@ export const MODULOS: Record<ChaveModulo, Modulo> = {
         ],
       },
       {
+        titulo: 'Controle Interno',
+        itens: LISTAS_CONTROLE.map((l) => ({ id: `tabelas.${l.rota}`, para: `/tabelas/${l.rota}`, rotulo: l.rotulo, icone: l.icone })),
+      },
+      {
         titulo: 'Parcerias',
         itens: [itemTabela('CATEGORIA_PARCERIA'), itemTabela('SETOR_PARCERIA')],
       },
@@ -451,6 +479,7 @@ export function moduloDaRota(caminho: string): ChaveModulo | null {
   if (caminho === '/imoveis' || caminho.startsWith('/imoveis/')) return 'imoveis'
   if (caminho === '/unidades' || caminho.startsWith('/unidades/')) return 'unidades'
   if (caminho === '/portal-fornecedor' || caminho.startsWith('/portal-fornecedor/')) return 'portal'
+  if (caminho === '/controle-interno' || caminho.startsWith('/controle-interno/')) return 'controle-interno'
   if (caminho === '/tabelas' || caminho.startsWith('/tabelas/')) return 'tabelas'
   if (caminho === '/perfis' || caminho.startsWith('/perfis/')) return 'perfis'
   if (caminho === '/auditoria' || caminho.startsWith('/auditoria/')) return 'auditoria'
