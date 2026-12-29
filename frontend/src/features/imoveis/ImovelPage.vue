@@ -71,7 +71,7 @@ function confirmarExclusao() {
   <section class="q-gutter-y-md">
     <header>
       <q-btn flat dense no-caps color="primary" icon="sym_r_arrow_back" label="Voltar para a pesquisa" to="/imoveis/pesquisa" />
-      <p class="sobretitulo q-mt-sm">Imóveis e Unidades</p>
+      <p class="sobretitulo q-mt-sm">Imóveis</p>
       <div class="row items-center justify-between">
         <h1 class="titulo-pagina">{{ id ? (imovel?.nome ?? 'Imóvel') : 'Novo imóvel' }}</h1>
         <q-btn v-if="imovel && podeExcluir" flat no-caps color="negative" icon="sym_r_delete" label="Excluir imóvel" @click="confirmarExclusao" />
@@ -89,6 +89,10 @@ function confirmarExclusao() {
           <q-badge v-if="!imovel.ativo" color="grey-7" label="Fora de uso" class="q-ml-xs" />
         </div>
         <div><q-icon name="sym_r_map" color="primary" class="q-mr-xs" />{{ imovel.regional ?? 'Sem regional' }}</div>
+        <div v-if="imovel.unidades.length">
+          <span class="texto-secundario">{{ imovel.unidades.length > 1 ? 'Unidades' : 'Unidade' }}</span>
+          <template v-for="(un, n) in imovel.unidades" :key="un.id">{{ n ? ', ' : ' ' }}<router-link :to="`/unidades/${un.id}`">{{ un.nome }}</router-link></template>
+        </div>
         <div><span class="texto-secundario">Município</span> {{ imovel.municipio }}/{{ imovel.uf }}</div>
         <div><span class="texto-secundario">Área construída</span> {{ formatarNumero(imovel.areaConstruida, ' m²') }}</div>
         <div v-if="imovel.dataOcupacao"><span class="texto-secundario">Desde</span> {{ formatarData(imovel.dataOcupacao) }}</div>

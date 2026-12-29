@@ -17,11 +17,14 @@ import br.gov.sp.defensoria.grp.imoveis.dominio.ItemApoioImovel;
 import br.gov.sp.defensoria.grp.imoveis.dominio.ObraImovel;
 import br.gov.sp.defensoria.grp.imoveis.dominio.Ocupacao;
 import br.gov.sp.defensoria.grp.obras.ObrasParaImoveis;
+import br.gov.sp.defensoria.grp.unidades.UnidadesDaDefensoria;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
@@ -44,7 +47,7 @@ import org.springframework.web.bind.annotation.RestController;
 class ImovelController {
 
     /** Cadastro do imóvel com as características respondidas (id da característica → resposta). */
-    record DadosImovel(String nome, String sigla, Long regionalId, Long tipoImovelId, Boolean ativo, String cep,
+    record DadosImovel(String nome, String sigla, Long regionalId, Set<Long> unidades, Long tipoImovelId, Boolean ativo, String cep,
                        String logradouro, String numero, String complemento, String bairro, String municipio,
                        String uf, String matricula, String cartorio, String inscricaoIptu, String proprietario,
                        String instrumentoCessao, LocalDate cessaoFim, LocalDate dataOcupacao,
@@ -53,19 +56,23 @@ class ImovelController {
                        Integer vagasVisitantes, Integer vagasPcd, Integer acessosEntrada, String observacao,
                        Map<Long, String> caracteristicas) {
         Imovel.Dados dados() {
-            return new Imovel.Dados(nome, sigla, regionalId, tipoImovelId, ativo, cep, logradouro, numero, complemento,
+            return new Imovel.Dados(nome, sigla, regionalId, unidades, tipoImovelId, ativo, cep, logradouro, numero, complemento,
                     bairro, municipio, uf, matricula, cartorio, inscricaoIptu, proprietario, instrumentoCessao,
                     cessaoFim, dataOcupacao, dataDesocupacao, valorImovel, areaTerreno, areaConstruida, pisos,
                     elevadores, vagasServidores, vagasVisitantes, vagasPcd, acessosEntrada, observacao);
         }
     }
 
-    record ResumoDto(Long id, String nome, String sigla, Long regionalId, String regional, Long tipoImovelId,
+    /** Unidade da Defensoria que fica no imóvel. */
+    record UnidadeRef(Long id, String nome) {
+    }
+
+    record ResumoDto(Long id, String nome, String sigla, Long regionalId, String regional, List<UnidadeRef> unidades, Long tipoImovelId,
                      String tipoImovel, Ocupacao ocupacao,
                      String endereco, String municipio, BigDecimal areaConstruida, boolean ativo) {
     }
 
-    record ImovelDto(Long id, String nome, String sigla, Long regionalId, String regional, Long tipoImovelId,
+    record ImovelDto(Long id, String nome, String sigla, Long regionalId, String regional, List<UnidadeRef> unidades, Long tipoImovelId,
                      String tipoImovel, Ocupacao ocupacao,
                      boolean ativo, String cep, String logradouro, String numero, String complemento, String bairro,
                      String municipio, String uf, String matricula, String cartorio, String inscricaoIptu,
@@ -103,9 +110,11 @@ class ImovelController {
     private final ApoioImoveisService apoio;
     private final ContratosParaImoveis contratos;
     private final ObrasParaImoveis obras;
+    private final UnidadesDaDefensoria unidades;
 
     ImovelController(ImoveisService servico, ApoioImoveisService apoio, ContratosParaImoveis contratos,
-                     ObrasParaImoveis obras) {
+                     ObrasParaImoveis obras, UnidadesDaDefensoria unidades) {
+        this.unidades = unidades;
         this.servico = servico;
         this.apoio = apoio;
         this.contratos = contratos;
@@ -121,9 +130,20 @@ class ImovelController {
         return i == null ? null : i.getDescricao();
     }
 
+    private static String nome(Map<Long, String> nomes, Long id) {
+        return id == null ? null : nomes.get(id);
+    }
+
+    private static List<UnidadeRef> unidades(Imovel i, Map<Long, String> nomes) {
+        return i.getUnidades().stream().map(id -> new UnidadeRef(id, nomes.get(id)))
+                .sorted(Comparator.comparing(UnidadeRef::nome)).toList();
+    }
+
     private ImovelDto dto(Imovel i) {
         Map<Long, ItemApoioImovel> a = apoio();
-        return new ImovelDto(i.getId(), i.getNome(), i.getSigla(), i.getRegionalId(), descricao(a, i.getRegionalId()),
+        Map<Long, String> nomes = unidades.nomes();
+        return new ImovelDto(i.getId(), i.getNome(), i.getSigla(), i.getRegionalId(), nome(nomes, i.getRegionalId()),
+                unidades(i, nomes),
                 i.getTipoImovelId(), descricao(a, i.getTipoImovelId()), i.getOcupacao(), i.isAtivo(), i.getCep(), i.getLogradouro(), i.getNumero(), i.getComplemento(),
                 i.getBairro(), i.getMunicipio(), i.getUf(), i.getMatricula(), i.getCartorio(), i.getInscricaoIptu(),
                 i.getProprietario(), i.getInstrumentoCessao(), i.getCessaoFim(), i.getDataOcupacao(),
@@ -137,8 +157,9 @@ class ImovelController {
     @Transactional(readOnly = true)
     List<ResumoDto> listar() {
         Map<Long, ItemApoioImovel> a = apoio();
+        Map<Long, String> nomes = unidades.nomes();
         return servico.imoveis().stream().map(i -> new ResumoDto(i.getId(), i.getNome(), i.getSigla(),
-                i.getRegionalId(), descricao(a, i.getRegionalId()), i.getTipoImovelId(), descricao(a, i.getTipoImovelId()),
+                i.getRegionalId(), nome(nomes, i.getRegionalId()), unidades(i, nomes), i.getTipoImovelId(), descricao(a, i.getTipoImovelId()),
                 i.getOcupacao(), i.enderecoResumido(),
                 i.getMunicipio(), i.getAreaConstruida(), i.isAtivo())).toList();
     }

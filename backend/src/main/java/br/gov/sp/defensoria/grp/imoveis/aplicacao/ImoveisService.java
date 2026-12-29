@@ -22,6 +22,8 @@ import br.gov.sp.defensoria.grp.imoveis.infra.ObraImovelRepository;
 import br.gov.sp.defensoria.grp.imoveis.infra.ServicoRepository;
 import br.gov.sp.defensoria.grp.imoveis.infra.VistoriaRepository;
 import br.gov.sp.defensoria.grp.obras.ObrasParaImoveis;
+import br.gov.sp.defensoria.grp.unidades.UnidadesDaDefensoria;
+import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
 import java.text.NumberFormat;
 import java.time.LocalDate;
@@ -60,11 +62,16 @@ public class ImoveisService {
     private final ApoioImoveisService apoio;
     private final ContratosParaImoveis contratos;
     private final ObrasParaImoveis obras;
+    private final UnidadesDaDefensoria unidades;
+    private final EntityManager banco;
 
     ImoveisService(ImovelRepository imoveis, ContratoImovelRepository contratosImovel, ObraImovelRepository obrasImovel,
                    VistoriaRepository vistorias, DocumentoImovelRepository documentos, ServicoRepository servicos,
                    FaturaRepository faturas, GastoRepository gastos, ApoioImoveisService apoio,
-                   ContratosParaImoveis contratos, ObrasParaImoveis obras) {
+                   ContratosParaImoveis contratos, ObrasParaImoveis obras,
+                   UnidadesDaDefensoria unidades, EntityManager banco) {
+        this.unidades = unidades;
+        this.banco = banco;
         this.imoveis = imoveis;
         this.contratosImovel = contratosImovel;
         this.obrasImovel = obrasImovel;
@@ -92,7 +99,10 @@ public class ImoveisService {
 
     public Imovel salvar(Long id, Imovel.Dados d, Map<Long, String> caracteristicas) {
         Imovel i = id == null ? new Imovel() : imovel(id);
-        apoio.exigir(d.regionalId(), TipoApoio.REGIONAL, i.getRegionalId());
+        unidades.exigirRegional(d.regionalId(), i.getRegionalId());
+        if (d.unidades() != null) {
+            unidades.exigirUnidades(d.unidades(), i.getUnidades());
+        }
         ItemApoioImovel tipo = apoio.exigir(Textos.exigir(d.tipoImovelId(), "O tipo do imóvel"),
                 TipoApoio.TIPO_IMOVEL, i.getTipoImovelId());
         i.alterar(d, tipo.getNatureza());
@@ -110,7 +120,10 @@ public class ImoveisService {
             });
         }
         i.definirCaracteristicas(respostas);
-        return imoveis.save(i);
+        imoveis.saveAndFlush(i);
+        // a Regional pode ter mudado junto com as Unidades do imóvel
+        banco.refresh(i);
+        return i;
     }
 
     /** Só exclui imóvel sem nada registrado; com histórico, o caminho é desativar. */

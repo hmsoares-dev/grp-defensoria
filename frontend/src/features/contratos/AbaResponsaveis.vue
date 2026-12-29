@@ -6,6 +6,7 @@ import { ErroApi } from '../../api/cliente'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
 import { useAcesso } from '../inicio/usuario'
 import { formatarData, hojeIso } from '../receita/formato'
+import { opcoesUnidade, useUnidades } from '../unidades/unidades'
 import {
   type DadosResponsavel,
   opcoesApoio,
@@ -25,6 +26,7 @@ const { editar: podeEditar, completo: podeExcluir } = useAcesso('contratos')
 
 const lista = useResponsaveis(() => props.contratoId)
 const centros = useItensApoio('CENTRO_CUSTO')
+const unidades = useUnidades()
 const salvar = useSalvarResponsavel(() => props.contratoId)
 const excluir = useExcluirResponsavel(() => props.contratoId)
 
@@ -68,6 +70,7 @@ const form = reactive<DadosResponsavel>({
   nome: '',
   identificacao: null,
   centroCustoId: null,
+  unidadeId: null,
   atoDesignacao: null,
   dataInicio: null,
   dataPublicacao: null,
@@ -85,6 +88,7 @@ function abrir(r: Responsavel | null) {
     nome: r?.nome ?? '',
     identificacao: r?.identificacao ?? null,
     centroCustoId: r?.centroCusto?.id ?? null,
+    unidadeId: r?.unidadeId ?? null,
     atoDesignacao: r?.atoDesignacao ?? null,
     dataInicio: r?.dataInicio ?? r?.dataPublicacao ?? (r ? null : hojeIso()),
     dataPublicacao: r?.dataPublicacao ?? null,
@@ -130,6 +134,7 @@ const colunas = colunasOrdenaveis([
   { name: 'nome', label: 'Servidor', field: 'nome', align: 'left' as const },
   { name: 'ato', label: 'Ato de designação', field: 'atoDesignacao', align: 'left' as const },
   { name: 'periodo', label: 'Período da designação', field: 'dataInicio', align: 'left' as const },
+  { name: 'unidade', label: 'Unidade', field: 'unidade', align: 'left' as const },
   { name: 'centro', label: 'Centro de custo', field: (r: Responsavel) => r.centroCusto?.descricao, align: 'left' as const },
   { name: 'alterado', label: 'Alterado por/data', field: 'alteradoEm', align: 'left' as const },
   { name: 'acoes', label: 'Ações', field: 'id', align: 'right' as const, headerClasses: 'sr-only' },
@@ -185,6 +190,7 @@ function periodo(r: Responsavel) {
             </q-td>
             <q-td>{{ r.atoDesignacao ?? '—' }}</q-td>
             <q-td>{{ periodo(r) }}</q-td>
+            <q-td class="quebra">{{ r.unidade ?? '—' }}</q-td>
             <q-td>{{ r.centroCusto?.descricao ?? '—' }}</q-td>
             <q-td class="texto-secundario">{{ r.alteradoPor }} · {{ formatarData(r.alteradoEm.slice(0, 10)) }}</q-td>
             <q-td class="text-right">
@@ -232,7 +238,8 @@ function periodo(r: Responsavel) {
               <q-td>{{ r.nome }}</q-td>
               <q-td>{{ r.atoDesignacao ?? '—' }}</q-td>
               <q-td>{{ periodo(r) }}</q-td>
-              <q-td>{{ r.centroCusto?.descricao ?? '—' }}</q-td>
+              <q-td class="quebra">{{ r.unidade ?? '—' }}</q-td>
+            <q-td>{{ r.centroCusto?.descricao ?? '—' }}</q-td>
               <q-td>{{ r.alteradoPor }} · {{ formatarData(r.alteradoEm.slice(0, 10)) }}</q-td>
               <q-td class="text-right">
                 <q-btn v-if="podeEditar" flat dense no-caps color="primary" icon="sym_r_edit" label="Alterar" @click="abrir(r)" />
@@ -304,6 +311,13 @@ function periodo(r: Responsavel) {
               dense
               :error="!!erros.dataFim"
               :error-message="erros.dataFim"
+            />
+            <SelectPesquisavel
+              v-model="form.unidadeId"
+              class="col-12"
+              :opcoes="opcoesUnidade(unidades.data.value, form.unidadeId)"
+              rotulo="Unidade em que trabalha"
+              vazio="Não encontrada em Unidades da Defensoria"
             />
             <SelectPesquisavel
               v-model="form.centroCustoId"

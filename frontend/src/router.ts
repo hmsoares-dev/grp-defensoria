@@ -242,7 +242,18 @@ rotas.push(
   },
 )
 
-// ---------- Módulo de Imóveis e Unidades ----------
+// ---------- Módulo Unidades da Defensoria ----------
+rotas.push(
+  { path: '/unidades', component: () => import('./features/unidades/UnidadesPage.vue') },
+  { path: '/unidades/regionais', component: () => import('./features/unidades/UnidadesPage.vue'), props: { regionais: true } },
+  {
+    path: '/unidades/:id(\\d+)',
+    component: () => import('./features/unidades/UnidadePage.vue'),
+    props: (r) => ({ id: Number(r.params.id) }),
+  },
+)
+
+// ---------- Módulo de Imóveis ----------
 rotas.push(
   { path: '/portal-fornecedor', component: () => import('./features/portalFornecedor/EnviosRecebidosPage.vue') },
   { path: '/portal-fornecedor/documentos', component: () => import('./features/portalFornecedor/DocumentosContratosPage.vue') },
@@ -295,9 +306,9 @@ rotas.push(
     props: { lista: 'DOCUMENTO_PAGAMENTO' },
   },
   {
-    path: '/tabelas/unidades-defensoria',
+    path: '/tabelas/tipos-unidade',
     component: () => import('./features/tabelas/ListasSistemaPage.vue'),
-    props: { lista: 'UNIDADE_DEFENSORIA' },
+    props: { lista: 'TIPO_UNIDADE' },
   },
   {
     path: '/tabelas/documentos-portal',
@@ -311,6 +322,9 @@ rotas.push(
     component: () => import('./features/tabelas/TabelaSimplesPage.vue'),
     props: { tipo },
   })),
+  // as Unidades e as regionais dos imóveis foram para o módulo Unidades da Defensoria
+  { path: '/tabelas/unidades-defensoria', redirect: '/unidades' },
+  { path: '/tabelas/imoveis/regionais', redirect: '/unidades/regionais' },
   // endereços antigos (antes de as tabelas irem para o módulo Tabelas)
   { path: '/cadastros/naturezas', redirect: '/tabelas/naturezas-receita' },
   { path: '/cadastros/fontes', redirect: '/tabelas/fontes-recurso' },

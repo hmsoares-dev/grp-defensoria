@@ -11,6 +11,8 @@ import br.gov.sp.defensoria.grp.frota.dominio.Veiculo.Propriedade;
 import br.gov.sp.defensoria.grp.frota.infra.EmpresaRepository;
 import br.gov.sp.defensoria.grp.frota.infra.UnidadeRepository;
 import br.gov.sp.defensoria.grp.frota.infra.VeiculoRepository;
+import br.gov.sp.defensoria.grp.unidades.UnidadesDaDefensoria;
+import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -22,9 +24,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 public class CadastrosFrotaService {
 
-    public record DadosUnidade(String nome, String sigla, String regional, String endereco, Boolean ativa,
-                               Boolean usaVeiculoProprio, Boolean usaLocacao, Boolean usaAplicativo,
-                               Boolean usaCombustivel) {
+    /** @param unidadeDefensoriaId Unidade do cadastro da Defensoria; só vale ao incluir */
+    public record DadosUnidade(Long unidadeDefensoriaId, Boolean ativa, Boolean usaVeiculoProprio, Boolean usaLocacao,
+                               Boolean usaAplicativo, Boolean usaCombustivel) {
     }
 
     public record DadosEmpresa(Servico servico, String nome, String cnpj, String numeroContrato,
@@ -42,7 +44,13 @@ public class CadastrosFrotaService {
     private final EmpresaRepository empresas;
     private final VeiculoRepository veiculos;
 
-    CadastrosFrotaService(UnidadeRepository unidades, EmpresaRepository empresas, VeiculoRepository veiculos) {
+    private final UnidadesDaDefensoria cadastro;
+    private final EntityManager banco;
+
+    CadastrosFrotaService(UnidadeRepository unidades, EmpresaRepository empresas, VeiculoRepository veiculos,
+                          UnidadesDaDefensoria cadastro, EntityManager banco) {
+        this.cadastro = cadastro;
+        this.banco = banco;
         this.unidades = unidades;
         this.empresas = empresas;
         this.veiculos = veiculos;
@@ -65,13 +73,26 @@ public class CadastrosFrotaService {
     }
 
     public Unidade salvarUnidade(Long id, DadosUnidade d) {
-        Unidade u = id == null ? new Unidade() : unidade(id);
-        u.alterar(d.nome(), d.sigla(), d.regional(), d.endereco(), d.ativa() == null || d.ativa(),
-                sim(d.usaVeiculoProprio()), sim(d.usaLocacao()), sim(d.usaAplicativo()), sim(d.usaCombustivel()));
-        unidades.findByNomeIgnoreCase(u.getNome()).filter(o -> !o.getId().equals(u.getId())).ifPresent(o -> {
-            throw new RegraNegocioException("Já existe a unidade " + o.getNome() + ".");
+        Unidade u = id == null ? novaUnidade(d.unidadeDefensoriaId()) : unidade(id);
+        u.alterar(d.ativa() == null || d.ativa(), sim(d.usaVeiculoProprio()), sim(d.usaLocacao()), sim(d.usaAplicativo()),
+                sim(d.usaCombustivel()));
+        if (id == null) {
+            unidades.saveAndFlush(u);
+            // o nome e o endereço vêm do cadastro de Unidades
+            banco.refresh(u);
+        }
+        return u;
+    }
+
+    private Unidade novaUnidade(Long unidadeDefensoriaId) {
+        if (unidadeDefensoriaId == null) {
+            throw new RegraNegocioException("Escolha a Unidade.");
+        }
+        cadastro.exigirUnidade(unidadeDefensoriaId, null);
+        unidades.findByUnidadeDefensoriaId(unidadeDefensoriaId).ifPresent(o -> {
+            throw new RegraNegocioException("A " + o.getNome() + " já está na Frota.");
         });
-        return unidades.save(u);
+        return new Unidade(unidadeDefensoriaId);
     }
 
     // ---------- Empresas ----------

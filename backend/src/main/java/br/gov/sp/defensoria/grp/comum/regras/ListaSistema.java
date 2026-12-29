@@ -8,8 +8,8 @@ import br.gov.sp.defensoria.grp.comum.acesso.Area;
  */
 public enum ListaSistema {
 
-    UNIDADE_DEFENSORIA(Area.PORTAL, "Unidades da Defensoria",
-            "Unidades que o fornecedor escolhe ao enviar a nota fiscal pelo portal.", false),
+    TIPO_UNIDADE(Area.UNIDADES, "Tipos de Unidade",
+            "Tipo escolhido no cadastro de cada Unidade da Defensoria. As Regionais não têm tipo.", false),
     DOCUMENTO_PORTAL(Area.PORTAL, "Tipos de documento do portal",
             "Documentos que o fornecedor junta pelo portal, à parte da nota fiscal. Quais deles cada contrato pede se define em Portal do fornecedor, Documentos por contrato.", false),
     DOCUMENTO_PAGAMENTO(Area.CONTRATOS, "Tipos de documento de pagamento",

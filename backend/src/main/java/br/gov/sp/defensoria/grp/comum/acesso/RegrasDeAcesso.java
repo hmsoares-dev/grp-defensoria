@@ -25,6 +25,7 @@ import static br.gov.sp.defensoria.grp.comum.acesso.Area.RECEITA;
 import static br.gov.sp.defensoria.grp.comum.acesso.Area.RECEITA_EXCLUSAO;
 import static br.gov.sp.defensoria.grp.comum.acesso.Area.RECEITA_FECHAMENTO;
 import static br.gov.sp.defensoria.grp.comum.acesso.Area.TABELAS;
+import static br.gov.sp.defensoria.grp.comum.acesso.Area.UNIDADES;
 import static br.gov.sp.defensoria.grp.comum.acesso.Nivel.COMPLETO;
 import static br.gov.sp.defensoria.grp.comum.acesso.Nivel.CONSULTA;
 import static br.gov.sp.defensoria.grp.comum.acesso.Nivel.EDICAO;
@@ -123,8 +124,8 @@ public class RegrasDeAcesso implements AuthorizationManager<RequestAuthorization
             regra(GET, fixo(CONSULTA, AUDITORIA), "/api/v1/auditoria/**"),
             // Listas para escolher nas telas: todos consultam; incluir/alterar é do módulo Tabelas
             regra(GET, new Catalogo(), "/api/v1/unidades-gestoras", "/api/v1/naturezas-receita", "/api/v1/fontes-recurso",
-                    "/api/v1/classificacoes-despesa/**", "/api/v1/apoio-contratos/**"),
-            // Tabelas do módulo de Imóveis (regionais, características...): quem usa Imóveis consulta
+                    "/api/v1/classificacoes-despesa/**", "/api/v1/apoio-contratos/**", "/api/v1/unidades"),
+            // Tabelas do módulo de Imóveis (características, tipos de imóvel...): quem usa Imóveis consulta
             regra(QUALQUER, modulo(List.of(TABELAS), List.of(IMOVEIS)), "/api/v1/apoio-imoveis/**"),
             // Regras e listas do sistema, calendário e retenções: todos consultam; mudar é só do Administrador (nem o acesso completo a Tabelas basta)
             regra(GET, new Catalogo(), "/api/v1/regras-sistema", "/api/v1/dias-nao-uteis", "/api/v1/tributos-retencao",
@@ -197,8 +198,11 @@ public class RegrasDeAcesso implements AuthorizationManager<RequestAuthorization
                     "/api/v1/frota/veiculos/**", "/api/v1/frota/atestados/*/devolucao"),
             regra(QUALQUER, modulo(FROTA), "/api/v1/frota/**"),
 
-            // Imóveis e Unidades (contratos e obras são lidos pelo próprio módulo)
+            // Imóveis (contratos e obras são lidos pelo próprio módulo)
             regra(QUALQUER, modulo(IMOVEIS), "/api/v1/imoveis/**"),
+
+            // Unidades da Defensoria: a lista é de todos (acima); registrar mudança e encerrar são edição, como alterar
+            regra(QUALQUER, modulo(UNIDADES), "/api/v1/unidades/**"),
 
             // Portal do fornecedor, lado da Defensoria. O que o fornecedor usa (/api/v1/portal/**) tem login e filtro
             // próprios, em portal/api/SegurancaPortal, e nunca chega aqui.

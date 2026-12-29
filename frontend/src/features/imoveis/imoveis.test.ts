@@ -18,6 +18,7 @@ const imovel = {
   sigla: 'UCAMP',
   regionalId: 1,
   regional: 'Regional Campinas',
+  unidades: [],
   tipoImovelId: 3,
   tipoImovel: 'Alugado',
   ocupacao: 'ALUGADO',
@@ -50,7 +51,7 @@ describe('regras do módulo', () => {
   it('menu do módulo e rotas', () => {
     expect(moduloDaRota('/imoveis/7')).toBe('imoveis')
     expect(telasDoModulo('imoveis').map((t) => t.para)).toEqual(['/imoveis', '/imoveis/pesquisa', '/imoveis/novo'])
-    expect(telasDoModulo('tabelas').some((t) => t.para === '/tabelas/imoveis/regionais')).toBe(true)
+    expect(telasDoModulo('tabelas').some((t) => t.para === '/tabelas/imoveis/regionais')).toBe(false)
   })
 })
 
@@ -59,8 +60,8 @@ describe('telas de imóveis', () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
       const u = String(url)
       if (u.endsWith('/usuario-atual')) return new Response(JSON.stringify(usuarioTeste('CONSULTA')))
-      if (u.includes('/apoio-imoveis/REGIONAL'))
-        return new Response(JSON.stringify([{ id: 1, tipo: 'REGIONAL', codigo: null, descricao: 'Regional Campinas', tipoResposta: null, unidadeMedida: null, ativo: true }]))
+      if (u.endsWith('/unidades'))
+        return new Response(JSON.stringify([{ id: 1, regional: true, nome: 'Regional Campinas', situacao: 'EM_USO' }]))
       if (u.includes('/imoveis/painel'))
         return new Response(
           JSON.stringify({

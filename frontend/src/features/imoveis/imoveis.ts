@@ -11,7 +11,6 @@ import { cores } from '../../tema/temas'
 
 export type Ocupacao = 'PROPRIO' | 'CEDIDO' | 'ALUGADO'
 export type TipoApoio =
-  | 'REGIONAL'
   | 'TIPO_IMOVEL'
   | 'CARACTERISTICA'
   | 'CATEGORIA_GASTO'
@@ -38,13 +37,6 @@ export const GRUPOS: Record<Grupo, { rotulo: string; readonly cor: string; custe
 }
 
 export const TIPOS_APOIO: Record<TipoApoio, { titulo: string; singular: string; rota: string; icone: string; ajuda: string }> = {
-  REGIONAL: {
-    titulo: 'Regionais',
-    singular: 'regional',
-    rota: '/tabelas/imoveis/regionais',
-    icone: 'sym_r_map',
-    ajuda: 'Regionais que agrupam as Unidades no painel de imóveis.',
-  },
   TIPO_IMOVEL: {
     titulo: 'Tipos de imóvel',
     singular: 'tipo de imóvel',
@@ -137,7 +129,10 @@ export interface DadosItemApoio {
 export interface DadosImovel {
   nome: string
   sigla: string | null
+  /** Vale quando as Unidades do imóvel não dizem qual é a Regional. */
   regionalId: number | null
+  /** Unidades da Defensoria que ficam no imóvel. */
+  unidades: number[]
   tipoImovelId: number | null
   ativo: boolean
   cep: string | null
@@ -169,8 +164,14 @@ export interface DadosImovel {
   caracteristicas: Record<string, string>
 }
 
-export interface Imovel extends DadosImovel {
+export interface UnidadeRef {
   id: number
+  nome: string
+}
+
+export interface Imovel extends Omit<DadosImovel, 'unidades'> {
+  id: number
+  unidades: UnidadeRef[]
   regional: string | null
   tipoImovel: string
   ocupacao: Ocupacao
@@ -188,6 +189,7 @@ export interface ImovelResumo {
   sigla: string | null
   regionalId: number | null
   regional: string | null
+  unidades: UnidadeRef[]
   tipoImovelId: number
   tipoImovel: string
   ocupacao: Ocupacao
@@ -523,6 +525,7 @@ export function imovelVazio(): DadosImovel {
     nome: '',
     sigla: null,
     regionalId: null,
+    unidades: [],
     tipoImovelId: null,
     ativo: true,
     cep: null,
@@ -559,6 +562,7 @@ export function dadosDoImovel(i: Imovel): DadosImovel {
   for (const k of Object.keys(d) as (keyof DadosImovel)[]) {
     ;(d as unknown as Record<string, unknown>)[k] = i[k]
   }
+  d.unidades = i.unidades.map((u) => u.id)
   d.caracteristicas = { ...(i.caracteristicas ?? {}) }
   return d
 }

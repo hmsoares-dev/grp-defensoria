@@ -10,6 +10,4 @@ public interface ImovelRepository extends JpaRepository<Imovel, Long> {
     List<Imovel> findAllByOrderByNome();
 
     Optional<Imovel> findByNomeIgnoreCase(String nome);
-
-    boolean existsByRegionalId(Long regionalId);
 }

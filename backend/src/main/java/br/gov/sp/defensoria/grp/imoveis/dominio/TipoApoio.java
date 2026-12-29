@@ -2,7 +2,6 @@ package br.gov.sp.defensoria.grp.imoveis.dominio;
 
 /** Tabelas de apoio do módulo de Imóveis (cadastradas no módulo Tabelas). */
 public enum TipoApoio {
-    REGIONAL("Regionais"),
     CARACTERISTICA("Características do imóvel"),
     CATEGORIA_GASTO("Categorias de gasto"),
     TIPO_DOCUMENTO("Tipos de documento (AVCB, alvarás)"),

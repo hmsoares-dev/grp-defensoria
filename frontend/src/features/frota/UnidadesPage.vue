@@ -3,7 +3,9 @@ import ThOrdenavel from '../../componentes/ThOrdenavel.vue'
 import { useOrdenacao } from '../../componentes/ordenacao'
 import { computed, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
+import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
 import { useAcesso } from '../inicio/usuario'
+import { opcoesUnidade, useUnidades } from '../unidades/unidades'
 import { type DadosUnidade, SERVICOS, type Unidade, useSalvarUnidade, useUnidadesFrota } from './frota'
 
 /** Frota › Unidades e serviços: quais unidades dispõem de cada serviço de transporte (define quem deve atestar). */
@@ -24,10 +26,7 @@ const dialogo = ref(false)
 const editando = ref<number | null>(null)
 const editandoVersao = ref<string | null>(null)
 const vazio = (): DadosUnidade => ({
-  nome: '',
-  sigla: null,
-  regional: null,
-  endereco: null,
+  unidadeDefensoriaId: null,
   ativa: true,
   usaVeiculoProprio: false,
   usaLocacao: false,
@@ -35,19 +34,33 @@ const vazio = (): DadosUnidade => ({
   usaCombustivel: false,
 })
 const form = ref<DadosUnidade>(vazio())
+const escolhida = ref<Unidade | null>(null)
+function dadosDaTela(u: Unidade): DadosUnidade {
+  const d = vazio()
+  for (const k of Object.keys(d) as (keyof DadosUnidade)[]) (d as unknown as Record<string, unknown>)[k] = u[k]
+  return d
+}
+/** Unidades do cadastro que ainda não estão na Frota. */
+const cadastro = useUnidades()
+const opcoes = computed(() => {
+  const naFrota = new Set((lista.data.value ?? []).map((u) => u.unidadeDefensoriaId))
+  return opcoesUnidade(cadastro.data.value).filter((o) => !naFrota.has(o.value))
+})
 const erro = ref<string | null>(null)
 const aviso = ref<string | null>(null)
 
 function abrir(u: Unidade | null) {
   editando.value = u?.id ?? null
   editandoVersao.value = u?.versao ?? null
-  form.value = u ? { ...u } : vazio()
+  form.value = u ? dadosDaTela(u) : vazio()
+  escolhida.value = u
   erro.value = null
   dialogo.value = true
 }
 
 async function gravar() {
   erro.value = null
+  if (editando.value == null && !form.value.unidadeDefensoriaId) return void (erro.value = 'Escolha a Unidade.')
   try {
     const u = await salvar.mutateAsync({ id: editando.value, versao: editandoVersao.value, dados: form.value })
     dialogo.value = false
@@ -78,7 +91,7 @@ const { linhas: unidadesOrdenadas, ordenacao } = useOrdenacao(() => unidades.val
           Marque de quais serviços cada Unidade dispõe. Só as Unidades marcadas precisam enviar o atestado daquele serviço.
         </p>
       </div>
-      <q-btn v-if="podeEditar" unelevated color="primary" no-caps icon="sym_r_add" label="Nova unidade" @click="abrir(null)" />
+      <q-btn v-if="podeEditar" unelevated color="primary" no-caps icon="sym_r_add" label="Incluir Unidade" @click="abrir(null)" />
     </header>
 
     <div class="row items-center q-col-gutter-md">
@@ -128,14 +141,20 @@ const { linhas: unidadesOrdenadas, ordenacao } = useOrdenacao(() => unidades.val
 
     <q-dialog v-model="dialogo">
       <q-card class="dialogo">
-        <q-card-section><h2 class="titulo-dialogo">{{ editando ? 'Editar unidade' : 'Nova unidade' }}</h2></q-card-section>
+        <q-card-section><h2 class="titulo-dialogo">{{ editando ? 'Serviços da Unidade' : 'Incluir Unidade na Frota' }}</h2></q-card-section>
         <q-card-section class="q-pt-none">
-          <div class="row q-col-gutter-md">
-            <q-input v-model="form.nome" class="col-12 col-sm-8" label="Nome *" maxlength="150" outlined dense />
-            <q-input v-model="form.sigla" class="col-12 col-sm-4" label="Sigla" maxlength="20" outlined dense />
-            <q-input v-model="form.regional" class="col-12 col-sm-5" label="Regional" maxlength="100" outlined dense />
-            <q-input v-model="form.endereco" class="col-12 col-sm-7" label="Endereço" maxlength="300" outlined dense />
+          <div v-if="escolhida">
+            <strong>{{ escolhida.nome }}</strong>
+            <div class="texto-secundario">{{ escolhida.endereco ?? 'Sem endereço' }}</div>
+            <router-link :to="`/unidades/${escolhida.unidadeDefensoriaId}`">Nome, Regional e endereço se alteram em Unidades da Defensoria</router-link>
           </div>
+          <SelectPesquisavel
+            v-else
+            v-model="form.unidadeDefensoriaId as number | null"
+            :opcoes="opcoes"
+            rotulo="Unidade *"
+            vazio="Não encontrada. Cadastre primeiro em Unidades da Defensoria."
+          />
           <p class="q-mt-md q-mb-xs"><strong>Serviços de que a unidade dispõe</strong></p>
           <div class="column">
             <q-checkbox v-model="form.usaLocacao" color="primary" :label="SERVICOS.LOCACAO.rotulo + ' (atestado mensal)'" />
@@ -143,7 +162,7 @@ const { linhas: unidadesOrdenadas, ordenacao } = useOrdenacao(() => unidades.val
             <q-checkbox v-model="form.usaCombustivel" color="primary" :label="SERVICOS.COMBUSTIVEL.rotulo + ' (atestado quinzenal)'" />
             <q-checkbox v-model="form.usaVeiculoProprio" color="primary" label="Veículo próprio (sem atestado; revisões e reparos)" />
           </div>
-          <q-toggle v-model="form.ativa" class="q-mt-sm" color="primary" label="Unidade ativa" />
+          <q-toggle v-model="form.ativa" class="q-mt-sm" color="primary" label="Usa a Frota hoje" />
           <p v-if="erro" role="alert" class="aviso aviso--alerta q-mt-md"><q-icon name="sym_r_error" />{{ erro }}</p>
         </q-card-section>
         <q-card-actions align="right">

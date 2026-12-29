@@ -32,6 +32,7 @@ import br.gov.sp.defensoria.grp.contratos.infra.ItemApoioRepository;
 import br.gov.sp.defensoria.grp.contratos.infra.ResponsavelRepository;
 import br.gov.sp.defensoria.grp.orcamento.OrcamentoParaContratos;
 import br.gov.sp.defensoria.grp.orcamento.OrcamentoParaContratos.NaturezaDespesa;
+import br.gov.sp.defensoria.grp.unidades.UnidadesDaDefensoria;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -65,12 +66,15 @@ public class ContratosService {
     private final OrcamentoParaContratos orcamento;
     private final AuditorAware<String> auditor;
     private final RegrasDoSistema regras;
+    private final UnidadesDaDefensoria unidadesDaDefensoria;
     private final Clock relogio;
 
     public ContratosService(ContratoRepository contratos, FornecedorRepository fornecedores, ItemApoioRepository apoio,
                             ResponsavelRepository responsaveis, AnexoRepository anexos, AditivoRepository aditivos,
                             UnidadeGestoraRepository unidades, OrcamentoParaContratos orcamento,
-                            AuditorAware<String> auditor, RegrasDoSistema regras, Optional<Clock> relogio) {
+                            AuditorAware<String> auditor, RegrasDoSistema regras, UnidadesDaDefensoria unidadesDaDefensoria,
+                            Optional<Clock> relogio) {
+        this.unidadesDaDefensoria = unidadesDaDefensoria;
         this.regras = regras;
         this.contratos = contratos;
         this.fornecedores = fornecedores;
@@ -372,7 +376,7 @@ public class ContratosService {
     // ---------- Gestores e fiscais ----------
 
     public record DadosResponsavel(PapelResponsavel papel, boolean substituto, String nome, String identificacao,
-                                   Long centroCustoId, String atoDesignacao, LocalDate dataInicio,
+                                   Long centroCustoId, Long unidadeId, String atoDesignacao, LocalDate dataInicio,
                                    LocalDate dataPublicacao, LocalDate dataFim) {
     }
 
@@ -383,6 +387,7 @@ public class ContratosService {
     }
 
     public Responsavel incluirResponsavel(Long contratoId, DadosResponsavel d) {
+        unidadesDaDefensoria.exigirUnidade(d.unidadeId(), null);
         Responsavel r = new Responsavel(contrato(contratoId), dadosResponsavel(d));
         exigirSemTitularNoPeriodo(r);
         return responsaveis.save(r);
@@ -390,6 +395,7 @@ public class ContratosService {
 
     public Responsavel alterarResponsavel(Long id, DadosResponsavel d) {
         Responsavel r = responsavel(id);
+        unidadesDaDefensoria.exigirUnidade(d.unidadeId(), r.getUnidadeId());
         r.alterar(dadosResponsavel(d));
         exigirSemTitularNoPeriodo(r);
         return r;
@@ -436,7 +442,7 @@ public class ContratosService {
 
     private Responsavel.Dados dadosResponsavel(DadosResponsavel d) {
         return new Responsavel.Dados(d.papel(), d.substituto(), d.nome(), d.identificacao(),
-                itemOuNulo(d.centroCustoId()), d.atoDesignacao(), d.dataInicio(), d.dataPublicacao(), d.dataFim());
+                itemOuNulo(d.centroCustoId()), d.unidadeId(), d.atoDesignacao(), d.dataInicio(), d.dataPublicacao(), d.dataFim());
     }
 
     // ---------- Anexos ----------

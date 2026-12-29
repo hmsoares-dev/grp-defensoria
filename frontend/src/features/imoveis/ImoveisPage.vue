@@ -3,12 +3,13 @@ import ThOrdenavel from '../../componentes/ThOrdenavel.vue'
 import { useOrdenacao } from '../../componentes/ordenacao'
 import { computed, ref } from 'vue'
 import { useAcesso } from '../inicio/usuario'
+import { opcoesRegional, useUnidades } from '../unidades/unidades'
 import { formatarNumero, OCUPACOES, opcoesApoio, useApoioImoveis, useImoveis } from './imoveis'
 
 /** Imóveis › Pesquisa: todas as Unidades, com filtros por regional, tipo do imóvel e situação. */
 const podeIncluir = useAcesso('imoveis').editar
 const lista = useImoveis()
-const regionais = useApoioImoveis('REGIONAL')
+const regionais = useUnidades()
 const tipos = useApoioImoveis('TIPO_IMOVEL')
 
 const texto = ref('')
@@ -21,7 +22,7 @@ const filtrados = computed(() => {
   const t = texto.value.trim().toLowerCase()
   return (lista.data.value ?? []).filter(
     (i) =>
-      (!t || `${i.nome} ${i.sigla ?? ''} ${i.endereco}`.toLowerCase().includes(t)) &&
+      (!t || `${i.nome} ${i.sigla ?? ''} ${i.endereco} ${i.unidades.map((u) => u.nome).join(' ')}`.toLowerCase().includes(t)) &&
       (regionalId.value == null || i.regionalId === regionalId.value) &&
       (tipoImovelId.value == null || i.tipoImovelId === tipoImovelId.value) &&
       (situacao.value === 'TODOS' || i.ativo === (situacao.value === 'ATIVOS')),
@@ -48,7 +49,7 @@ const { linhas: imoveisOrdenados, ordenacao } = useOrdenacao(() => filtrados.val
   <section class="q-gutter-y-md">
     <header class="row items-end justify-between">
       <div>
-        <p class="sobretitulo">Imóveis e Unidades</p>
+        <p class="sobretitulo">Imóveis</p>
         <h1 class="titulo-pagina">Pesquisa de imóveis</h1>
       </div>
       <q-btn v-if="podeIncluir" unelevated color="primary" no-caps icon="sym_r_add" label="Novo imóvel" to="/imoveis/novo" />
@@ -58,7 +59,7 @@ const { linhas: imoveisOrdenados, ordenacao } = useOrdenacao(() => filtrados.val
       <q-input v-model="texto" class="col-12 col-md-4" label="Nome, sigla ou endereço" outlined dense clearable clear-icon="sym_r_close">
         <template #prepend><q-icon name="sym_r_search" /></template>
       </q-input>
-      <q-select v-model="regionalId" class="col-6 col-md-3" :options="opcoesApoio(regionais.data.value)" emit-value map-options clearable clear-icon="sym_r_close" label="Regional" outlined dense />
+      <q-select v-model="regionalId" class="col-6 col-md-3" :options="opcoesRegional(regionais.data.value)" emit-value map-options clearable clear-icon="sym_r_close" label="Regional" outlined dense />
       <q-select v-model="tipoImovelId" class="col-6 col-md-2" :options="opcoesTipo" emit-value map-options clearable clear-icon="sym_r_close" label="Tipo do imóvel" outlined dense />
       <q-select
         v-model="situacao"

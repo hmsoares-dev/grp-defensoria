@@ -3,6 +3,8 @@ import { computed, reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
 import { useRegistroAberto } from '../../api/registroAberto'
 import { useAcesso } from '../inicio/usuario'
+import { opcoesRegional, opcoesUnidade, useUnidades } from '../unidades/unidades'
+import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
 import {
   dadosDoImovel,
   type DadosImovel,
@@ -18,7 +20,7 @@ const props = defineProps<{ imovel?: Imovel | null }>()
 const emit = defineEmits<{ salvo: [imovel: Imovel]; cancelar: [] }>()
 
 const podeEditar = useAcesso('imoveis').editar
-const regionais = useApoioImoveis('REGIONAL')
+const regionais = useUnidades()
 const tipos = useApoioImoveis('TIPO_IMOVEL')
 const caracteristicas = useApoioImoveis('CARACTERISTICA')
 const salvar = useSalvarImovel()
@@ -33,7 +35,18 @@ const aberto = useRegistroAberto({
 })
 const erro = ref<string | null>(null)
 
-const opcoesRegional = computed(() => opcoesApoio(regionais.data.value, props.imovel?.regionalId))
+const listaRegionais = computed(() => opcoesRegional(regionais.data.value, props.imovel?.regionalId))
+/** Unidades que ainda podem ser ligadas ao imóvel. */
+const listaUnidades = computed(() => opcoesUnidade(regionais.data.value).filter((o) => !form.unidades.includes(o.value)))
+const ligadas = computed(() => form.unidades.map((id) => ({ id, unidade: regionais.data.value?.find((u) => u.id === id) })))
+function ligar(id: number | string | null) {
+  if (typeof id === 'number') form.unidades = [...form.unidades, id]
+}
+/** Quando todas as Unidades são de uma Regional só, o imóvel é dessa Regional. */
+const regionalDasUnidades = computed(() => {
+  const r = new Map(ligadas.value.filter((l) => l.unidade?.regionalId).map((l) => [l.unidade!.regionalId!, l.unidade!.regionalNome!]))
+  return r.size === 1 ? [...r.values()][0] : null
+})
 /** Características ativas e as já respondidas (mesmo que desativadas depois). */
 const listaCaracteristicas = computed(() =>
   (caracteristicas.data.value ?? []).filter((c) => c.ativo || form.caracteristicas[c.id] != null),
@@ -84,14 +97,16 @@ async function gravar() {
   <form class="q-gutter-y-lg" @submit.prevent="gravar">
     <fieldset :disabled="!podeEditar" class="sem-borda q-gutter-y-lg">
       <section>
-        <h2 class="titulo-secao">Unidade</h2>
+        <h2 class="titulo-secao">Identificação</h2>
         <div class="row q-col-gutter-md">
-          <q-input v-model="form.nome" class="col-12 col-md-6" label="Nome da Unidade *" maxlength="150" outlined dense />
+          <q-input v-model="form.nome" class="col-12 col-md-6" label="Nome do imóvel *" maxlength="150" outlined dense />
           <q-input v-model="form.sigla" class="col-6 col-md-2" label="Sigla" maxlength="20" outlined dense />
+          <q-input v-if="regionalDasUnidades" :model-value="regionalDasUnidades" class="col-6 col-md-4" label="Regional" readonly outlined dense hint="É a Regional das Unidades do imóvel" />
           <q-select
+            v-else
             v-model="form.regionalId"
             class="col-6 col-md-4"
-            :options="opcoesRegional"
+            :options="listaRegionais"
             emit-value
             map-options
             clearable
@@ -99,7 +114,7 @@ async function gravar() {
             label="Regional"
             outlined
             dense
-            :hint="opcoesRegional.length ? undefined : 'Cadastre as regionais em Tabelas › Imóveis'"
+            :hint="listaRegionais.length ? undefined : 'Cadastre as Regionais em Unidades da Defensoria'"
           />
           <q-select
             v-model="form.tipoImovelId"
@@ -116,6 +131,21 @@ async function gravar() {
           <q-input v-model="form.dataDesocupacao" class="col-6 col-md-3" type="date" stack-label label="Desocupado em" outlined dense />
           <div class="col-12 col-md-2 flex items-center">
             <q-toggle v-model="form.ativo" color="primary" label="Em uso" />
+          </div>
+          <div class="col-12">
+            <SelectPesquisavel :model-value="null" :opcoes="listaUnidades" rotulo="Unidades da Defensoria que ficam neste imóvel: procure e escolha" @update:model-value="ligar" />
+            <div v-if="ligadas.length" class="q-mt-sm">
+              <q-chip
+                v-for="l in ligadas"
+                :key="l.id"
+                :removable="podeEditar"
+                icon-remove="sym_r_close"
+                :remove-aria-label="`Tirar ${l.unidade?.nome}`"
+                @remove="form.unidades = form.unidades.filter((id) => id !== l.id)"
+              >
+                {{ l.unidade?.nome ?? '…' }}
+              </q-chip>
+            </div>
           </div>
         </div>
       </section>

@@ -14,7 +14,7 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Tabelas de apoio do módulo de Imóveis (regionais, características, categorias de gasto...), mantidas em Tabelas. */
+/** Tabelas de apoio do módulo de Imóveis (características, categorias de gasto...), mantidas em Tabelas. */
 @Service
 @Transactional
 public class ApoioImoveisService {
@@ -25,7 +25,6 @@ public class ApoioImoveisService {
 
     /** Onde cada tabela é usada, para não excluir item em uso. */
     private static final Map<TipoApoio, String> USO = Map.of(
-            TipoApoio.REGIONAL, "SELECT count(*) FROM imoveis.imovel WHERE regional_id = :id",
             TipoApoio.CARACTERISTICA, "SELECT count(*) FROM imoveis.imovel_caracteristica WHERE caracteristica_id = :id",
             TipoApoio.CATEGORIA_GASTO, "SELECT count(*) FROM imoveis.gasto WHERE categoria_id = :id",
             TipoApoio.TIPO_DOCUMENTO, "SELECT count(*) FROM imoveis.documento WHERE tipo_documento_id = :id",

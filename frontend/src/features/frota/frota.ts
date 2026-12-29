@@ -92,10 +92,8 @@ export function rotuloCompetencia(mes: number, ano: number, quinzena: number) {
 // ---------- Cadastros ----------
 
 export interface DadosUnidade {
-  nome: string
-  sigla: string | null
-  regional: string | null
-  endereco: string | null
+  /** Unidade do cadastro da Defensoria; só vale ao incluir. */
+  unidadeDefensoriaId: number | null
   ativa: boolean
   usaVeiculoProprio: boolean
   usaLocacao: boolean
@@ -105,6 +103,11 @@ export interface DadosUnidade {
 
 export interface Unidade extends DadosUnidade {
   id: number
+  /** Nome, sigla, Regional e endereço vêm do módulo Unidades da Defensoria. */
+  nome: string
+  sigla: string | null
+  regional: string | null
+  endereco: string | null
   veiculos: number
   /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
   versao: string

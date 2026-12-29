@@ -88,6 +88,11 @@ As migrações ficam em `backend/src/main/resources/db/migration` e rodam sozinh
     auditoria. A nota enviada não muda; se houver erro, é devolvida com motivo e o fornecedor envia outra. O código e o
     nome das Unidades (`portal.envio_unidade`, uma ou mais por nota) e do documento são copiados das listas no envio, para o registro não mudar se a lista mudar.
     `portal.documento_contrato` guarda os documentos que cada contrato pede; início e fim são meses de referência (dia 1).
+13. **Unidades da Defensoria (V56, schema `unidades`):** é o único cadastro de Unidades e Regionais. `unidade` guarda a
+    identidade e `periodo_unidade`, os dados de cada período (nome, tipo, Regional, Unidade superior, endereço). Mudança
+    com data abre um período novo; correção altera o período atual. Os outros módulos guardam só o id e leem
+    `unidades.unidade_atual`. Unidade dentro de outra herda a Regional dela (`unidades.regional_de`). Regional é uma
+    Unidade com `regional = true`. No Java, use a classe `UnidadesDaDefensoria`, nunca as tabelas de `unidades` direto.
 
 ## Números que não existem
 

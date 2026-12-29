@@ -3,19 +3,20 @@ import { computed, ref } from 'vue'
 import ThOrdenavel from '../../componentes/ThOrdenavel.vue'
 import { criarOrdenacao, ordenarLista } from '../../componentes/ordenacao'
 import { formatarMoeda } from '../receita/formato'
-import { formatarNumero, type LinhaPainel, OCUPACOES, opcoesApoio, useApoioImoveis, usePainelImoveis } from './imoveis'
+import { opcoesRegional, useUnidades } from '../unidades/unidades'
+import { formatarNumero, type LinhaPainel, OCUPACOES, useApoioImoveis, usePainelImoveis } from './imoveis'
 
 /** Painel de imóveis: quanto custa cada Unidade no ano, agrupado por regional, e os avisos de todas. */
 const anoAtual = new Date().getFullYear()
 const ano = ref(anoAtual)
 const regionalId = ref<number | null>(null)
-const regionais = useApoioImoveis('REGIONAL')
+const regionais = useUnidades()
 const painel = usePainelImoveis(() => ({ ano: ano.value, regionalId: regionalId.value }))
 const anos = Array.from({ length: 8 }, (_, i) => anoAtual - i)
 const verTodosAvisos = ref(false)
 
 const unidades = computed(() => painel.data.value?.unidades ?? [])
-const nomeRegional = (id: number | null) => regionais.data.value?.find((r) => r.id === id)?.descricao ?? 'Sem regional'
+const nomeRegional = (id: number | null) => regionais.data.value?.find((r) => r.id === id)?.nome ?? 'Sem regional'
 
 // Ordenação pelo cabeçalho: ordena as Unidades dentro de cada regional
 const ordenacao = criarOrdenacao()
@@ -72,14 +73,14 @@ const vencidos = computed(() => avisos.value.filter((a) => a.gravidade === 'VENC
   <section class="q-gutter-y-md">
     <header class="row items-end justify-between q-col-gutter-sm">
       <div class="col">
-        <p class="sobretitulo">Imóveis e Unidades</p>
+        <p class="sobretitulo">Imóveis</p>
         <h1 class="titulo-pagina">Painel de imóveis</h1>
         <p class="texto-secundario q-my-none">Quanto custa cada Unidade no ano e o que precisa de atenção.</p>
       </div>
       <q-select v-model="ano" :options="anos" label="Ano" outlined dense class="campo-ano" />
       <q-select
         v-model="regionalId"
-        :options="opcoesApoio(regionais.data.value)"
+        :options="opcoesRegional(regionais.data.value)"
         emit-value
         map-options
         clearable

@@ -23,6 +23,7 @@ import br.gov.sp.defensoria.grp.contratos.dominio.SituacaoContrato;
 import br.gov.sp.defensoria.grp.contratos.dominio.UnidadePrazo;
 import br.gov.sp.defensoria.grp.contratos.infra.ContratoFiltros;
 import br.gov.sp.defensoria.grp.orcamento.OrcamentoParaContratos.NaturezaDespesa;
+import br.gov.sp.defensoria.grp.unidades.UnidadesDaDefensoria;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
@@ -67,8 +68,10 @@ import org.springframework.web.multipart.MultipartFile;
 class ContratoController {
 
     private final ContratosService servico;
+    private final UnidadesDaDefensoria unidades;
 
-    ContratoController(ContratosService servico) {
+    ContratoController(ContratosService servico, UnidadesDaDefensoria unidades) {
+        this.unidades = unidades;
         this.servico = servico;
     }
 
@@ -468,12 +471,13 @@ class ContratoController {
     // ---------- Gestores e fiscais ----------
 
     record ResponsavelDto(Long id, PapelResponsavel papel, String descricaoPapel, boolean substituto, String nome,
-                          String identificacao, Ref centroCusto, String atoDesignacao, LocalDate dataInicio,
+                          String identificacao, Ref centroCusto, Long unidadeId, String unidade, String atoDesignacao, LocalDate dataInicio,
                           LocalDate dataPublicacao, LocalDate dataFim, boolean vigente, Instant alteradoEm,
                           String alteradoPor, Versao versao) {
-        static ResponsavelDto de(Responsavel r, LocalDate hoje) {
+        static ResponsavelDto de(Responsavel r, LocalDate hoje, Map<Long, String> unidades) {
             return new ResponsavelDto(r.getId(), r.getPapel(), r.descricaoPapel(), r.isSubstituto(), r.getNome(),
-                    r.getIdentificacao(), Ref.de(r.getCentroCusto()), r.getAtoDesignacao(), r.getDataInicio(),
+                    r.getIdentificacao(), Ref.de(r.getCentroCusto()), r.getUnidadeId(),
+                    r.getUnidadeId() == null ? null : unidades.get(r.getUnidadeId()), r.getAtoDesignacao(), r.getDataInicio(),
                     r.getDataPublicacao(), r.getDataFim(), r.vigenteEm(hoje),
                     r.getAlteradoEm() != null ? r.getAlteradoEm() : r.getCriadoEm(),
                     r.getAlteradoPor() != null ? r.getAlteradoPor() : r.getCriadoPor(), Versao.de(r));
@@ -486,6 +490,7 @@ class ContratoController {
             @NotBlank(message = "Informe o nome") @Size(max = 200, message = "No máximo 200 caracteres") String nome,
             @Size(max = 50, message = "No máximo 50 caracteres") String identificacao,
             Long centroCustoId,
+            Long unidadeId,
             @Size(max = 100, message = "No máximo 100 caracteres") String atoDesignacao,
             @NotNull(message = "Informe o início da designação") LocalDate dataInicio,
             LocalDate dataPublicacao,
@@ -493,27 +498,28 @@ class ContratoController {
 
         DadosResponsavel dados() {
             return new DadosResponsavel(papel, Boolean.TRUE.equals(substituto), nome, identificacao, centroCustoId,
-                    atoDesignacao, dataInicio, dataPublicacao, dataFim);
+                    unidadeId, atoDesignacao, dataInicio, dataPublicacao, dataFim);
         }
     }
 
     @GetMapping("/contratos/{id}/responsaveis")
     @Transactional(readOnly = true)
     List<ResponsavelDto> responsaveis(@PathVariable Long id) {
-        return servico.responsaveis(id).stream().map(r -> ResponsavelDto.de(r, servico.hoje())).toList();
+        Map<Long, String> nomes = unidades.nomes();
+        return servico.responsaveis(id).stream().map(r -> ResponsavelDto.de(r, servico.hoje(), nomes)).toList();
     }
 
     @PostMapping("/contratos/{id}/responsaveis")
     @ResponseStatus(HttpStatus.CREATED)
     @Transactional
     ResponsavelDto incluirResponsavel(@PathVariable Long id, @Valid @RequestBody ResponsavelRequest r) {
-        return ResponsavelDto.de(servico.incluirResponsavel(id, r.dados()), servico.hoje());
+        return ResponsavelDto.de(servico.incluirResponsavel(id, r.dados()), servico.hoje(), unidades.nomes());
     }
 
     @PutMapping("/responsaveis/{id}")
     @Transactional
     ResponsavelDto alterarResponsavel(@PathVariable Long id, @Valid @RequestBody ResponsavelRequest r) {
-        return ResponsavelDto.de(servico.alterarResponsavel(id, r.dados()), servico.hoje());
+        return ResponsavelDto.de(servico.alterarResponsavel(id, r.dados()), servico.hoje(), unidades.nomes());
     }
 
     @DeleteMapping("/responsaveis/{id}")
