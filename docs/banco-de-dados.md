@@ -93,7 +93,12 @@ As migrações ficam em `backend/src/main/resources/db/migration` e rodam sozinh
     com data abre um período novo; correção altera o período atual. Os outros módulos guardam só o id e leem
     `unidades.unidade_atual`. Unidade dentro de outra herda a Regional dela (`unidades.regional_de`). Regional é uma
     Unidade com `regional = true`. No Java, use a classe `UnidadesDaDefensoria`, nunca as tabelas de `unidades` direto.
-14. **Controle Interno (V58, schema `controle_interno`):** apontamento e pedido extraordinário são a mesma tabela,
+14. **Cópia de segurança (V57):** `comum/copia` chama `pg_dump` todo dia, relê o arquivo inteiro com `pg_restore`, guarda na segunda
+    pasta e apaga as que passaram do prazo. Cada tentativa, boa ou não, é uma linha em `comum.copia_seguranca`, gravada por JDBC e
+    só no fim. Horário, pastas e prazos são regras `COPIA_*`. A propriedade `grp.copia.ativa` liga a rotina: ligada no perfil
+    `local`, desligada nos servidores, onde a cópia costuma ser do serviço de banco. `infra/recuperar-copia.ps1` monta a cópia num
+    banco novo e troca os nomes; o anterior fica como `grp_antes_<data>`.
+15. **Controle Interno (V58, schema `controle_interno`):** apontamento e pedido extraordinário são a mesma tabela,
     `registro` (`especie`), porque têm prazo, providências, histórico e arquivos iguais. As situações são fixas: elas
     dizem se o prazo ainda corre e se o registro está encerrado. Tipos, assuntos, origem, quem pede e a lista de documentos
     da prestação de contas ficam em `comum.item_lista` (listas `TCE_*`). `item_prestacao` copia o nome do documento ao

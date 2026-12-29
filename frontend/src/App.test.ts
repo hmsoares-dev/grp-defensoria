@@ -26,6 +26,36 @@ async function abrir(caminho: string, perfil: string) {
   render(App, { global: { plugins: [Quasar, [VueQueryPlugin, { queryClient }], router] } })
 }
 
+describe('aviso da cópia de segurança', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  async function comFalha(perfil: string) {
+    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) =>
+      String(url).endsWith('/avisos')
+        ? new Response(JSON.stringify({ avisos: ['A cópia de segurança falhou.'] }))
+        : new Response(JSON.stringify(usuarioTeste(perfil, 'teste', { modulos: [{ chave: 'contratos', nome: 'Contratos' }] }))),
+    )
+    const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/contratos', component: { template: '<p>contratos</p>' } }, { path: '/:p(.*)*', component: { template: '<p/>' } }] })
+    await router.push('/contratos')
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(App, { global: { plugins: [Quasar, [VueQueryPlugin, { queryClient }], router] } })
+    await screen.findByText('contratos')
+    return fetch
+  }
+
+  it('aparece para o Administrador em qualquer tela', async () => {
+    await comFalha('ADMINISTRADOR')
+    expect(await screen.findByText('A cópia de segurança falhou.')).toBeInTheDocument()
+  })
+
+  it('não aparece nem é consultado para os outros perfis', async () => {
+    const fetch = await comFalha('GESTOR')
+    await screen.findByText('Contratos')
+    expect(fetch.mock.calls.some(([u]) => String(u).includes('copias-seguranca'))).toBe(false)
+    expect(screen.queryByText('A cópia de segurança falhou.')).not.toBeInTheDocument()
+  })
+})
+
 describe('telas de inclusão', () => {
   afterEach(() => vi.restoreAllMocks())
 

@@ -81,6 +81,13 @@ async function salvar() {
     }
     valor = String(n)
   }
+  if (r.texto) {
+    valor = valor.trim()
+    if (!valor) {
+      erro.value = `Informe a pasta ou ${r.texto.padrao}.`
+      return
+    }
+  }
   if (r.cor) {
     valor = valor.trim().toUpperCase()
     if (!COR.test(valor)) {
@@ -191,6 +198,15 @@ const colunas = (r: RegraSistema) =>
               :prefix="PREFIXOS[editando.numero.unidade]"
               :suffix="PREFIXOS[editando.numero.unidade] ? undefined : editando.numero.textoUnidade"
               :hint="`Aceita ${faixa(editando)}`"
+              outlined
+              dense
+            />
+            <q-input
+              v-else-if="editando.texto"
+              v-model="form.valor"
+              label="Nova pasta *"
+              :maxlength="editando.texto.maximo"
+              :hint="`Caminho completo, como E:\\copias-grp, ou ${editando.texto.padrao}`"
               outlined
               dense
             />

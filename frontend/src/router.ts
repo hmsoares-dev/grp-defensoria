@@ -322,6 +322,7 @@ rotas.push(
   { path: '/tabelas/periodos-vigencia', component: () => import('./features/tabelas/PeriodosVigenciaPage.vue') },
   { path: '/tabelas/dias-sem-expediente', component: () => import('./features/tabelas/DiasSemExpedientePage.vue') },
   { path: '/tabelas/retencao-impostos', component: () => import('./features/tabelas/RetencaoImpostosPage.vue') },
+  { path: '/tabelas/copia-seguranca', component: () => import('./features/tabelas/CopiaSegurancaPage.vue') },
   { path: '/tabelas/regras-sistema', component: () => import('./features/tabelas/RegrasSistemaPage.vue') },
   { path: '/tabelas/listas-sistema', component: () => import('./features/tabelas/ListasSistemaPage.vue') },
   {

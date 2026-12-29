@@ -3,6 +3,8 @@ package br.gov.sp.defensoria.grp.comum.regras;
 import br.gov.sp.defensoria.grp.comum.Trava;
 import br.gov.sp.defensoria.grp.comum.acesso.Area;
 import java.math.BigDecimal;
+import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
 
@@ -14,8 +16,8 @@ import java.util.Locale;
  * Quem aplica a regra pergunta a {@link RegrasDoSistema#valor} com a data do fato, nunca com a data de hoje, e guarda
  * no próprio registro o resultado, para que uma mudança futura não altere o que já foi feito.
  * <p>
- * A regra é de escolher uma opção, de informar um número ({@link Numero}), com mínimo, máximo e unidade, ou de escolher
- * uma cor ({@link Cor}), com contraste mínimo em relação às outras cores do tema.
+ * A regra é de escolher uma opção, de informar um número ({@link Numero}), com mínimo, máximo e unidade, de escolher
+ * uma cor ({@link Cor}), com contraste mínimo em relação às outras cores do tema, ou de informar uma pasta ({@link Texto}).
  */
 public enum RegraSistema {
 
@@ -309,6 +311,25 @@ public enum RegraSistema {
     GERAL_EXCLUSAO_LICITACAO(Trava.EXCLUSAO_LICITACAO),
     GERAL_PNCP_PUBLICADO(Trava.PNCP_PUBLICADO),
 
+    COPIA_AUTOMATICA(Opcoes.GRUPO_COPIA, "Cópia automática todo dia",
+            "Se o GRP guarda sozinho, uma vez por dia, uma cópia de todos os dados.", Opcoes.COPIA_AUTOMATICA),
+    COPIA_HORARIO(Opcoes.GRUPO_COPIA, "Horário da cópia",
+            "Hora do dia, de 0 a 23. Se o GRP estiver desligado nessa hora, a cópia é feita assim que ele for ligado.",
+            Numero.inteiro("18", "0", "23", Unidade.HORA)),
+    COPIA_PASTA(Opcoes.GRUPO_COPIA, "Pasta das cópias",
+            "Pasta do computador em que o GRP roda. Escreva PADRAO para usar a pasta definida na instalação.", new Texto("PADRAO", 250)),
+    COPIA_SEGUNDA_PASTA(Opcoes.GRUPO_COPIA, "Segunda pasta das cópias",
+            "De preferência em outro disco: se o primeiro quebrar, esta cópia se salva. Escreva NENHUMA para não usar.",
+            new Texto("NENHUMA", 250)),
+    COPIA_GUARDA_DIAS(Opcoes.GRUPO_COPIA, "Por quanto tempo guardar as cópias diárias",
+            "Depois desse prazo, o GRP apaga a cópia, menos a última de cada mês.", Numero.inteiro("30", "7", "365", Unidade.DIAS)),
+    COPIA_GUARDA_MESES(Opcoes.GRUPO_COPIA, "Por quanto tempo guardar a última cópia de cada mês",
+            "Depois desse prazo, o GRP também apaga a cópia do mês. As 3 cópias mais recentes nunca são apagadas.",
+            Numero.inteiro("12", "0", "120", Unidade.MESES)),
+    COPIA_AVISO_DIAS(Opcoes.GRUPO_COPIA, "Aviso de cópia atrasada",
+            "Depois de quantos dias sem cópia o GRP avisa os administradores. Cópia que falha é avisada na hora.",
+            Numero.inteiro("2", "1", "30", Unidade.DIAS)),
+
     LETRA_DAS_TELAS(Opcoes.GRUPO_APARENCIA, "Tipo de fonte das telas",
             "A letra usada em todas as telas e na impressão, para todos os usuários.", LetraTela.opcoes()),
     TEMA_ESCURO_DISPONIVEL(Opcoes.GRUPO_APARENCIA, "Tema escuro",
@@ -354,7 +375,7 @@ public enum RegraSistema {
         PERCENTUAL("%"), DIAS_UTEIS("dias úteis"), DIAS_CORRIDOS("dias corridos"), MESES("meses"), ANOS("anos"),
         REAIS("R$"), PRECOS("preços"),
         DIAS("dias"), KM("km"), PONTOS("pontos percentuais"), DIA_DO_MES("dia do mês"),
-        MB("MB"), CARACTERES("caracteres"), TENTATIVAS("tentativas"), MINUTOS("minutos");
+        MB("MB"), CARACTERES("caracteres"), TENTATIVAS("tentativas"), MINUTOS("minutos"), HORA("h");
 
         private final String texto;
 
@@ -402,7 +423,30 @@ public enum RegraSistema {
         }
     }
 
+    /**
+     * Regra em que o Administrador informa uma pasta do servidor, com o caminho completo.
+     * @param padrao palavra aceita no lugar da pasta (PADRAO, NENHUMA)
+     */
+    public record Texto(String padrao, int maximo) {
+
+        String normalizar(String valor) {
+            String v = valor.trim();
+            if (v.equalsIgnoreCase(padrao)) {
+                return padrao;
+            }
+            try {
+                return v.length() <= maximo && Path.of(v).isAbsolute() ? v : null;
+            } catch (InvalidPathException e) {
+                return null;
+            }
+        }
+    }
+
     private static final class Opcoes {
+        static final String GRUPO_COPIA = "Cópia de segurança";
+        static final List<Opcao> COPIA_AUTOMATICA = List.of(
+                new Opcao(RegraSistema.PERMITE, "Ligada", "O GRP faz a cópia todo dia, no horário definido."),
+                new Opcao(RegraSistema.NAO_PERMITE, "Desligada", "A cópia só é feita quando o Administrador pede."));
         static final String GRUPO_APARENCIA = "Aparência";
         static final List<Opcao> DISPONIBILIDADE = List.of(
                 new Opcao(RegraSistema.PERMITE, "Disponível", "Aparece entre as opções de aparência de todos os usuários."),
@@ -485,6 +529,7 @@ public enum RegraSistema {
     private final List<Opcao> opcoes;
     private final Numero numero;
     private final Cor cor;
+    private final Texto texto;
 
     RegraSistema(Area modulo, String nome, String descricao, List<Opcao> opcoes) {
         this(modulo.nome(), nome, descricao, opcoes);
@@ -505,14 +550,23 @@ public enum RegraSistema {
 
     RegraSistema(Cor cor) {
         this(Opcoes.GRUPO_APARENCIA + ": cores do tema " + cor.tema().nome().toLowerCase(Locale.ROOT), cor.papel().nome(),
-                cor.papel().descricao(), List.of(), null, cor);
+                cor.papel().descricao(), List.of(), null, cor, null);
+    }
+
+    RegraSistema(String grupo, String nome, String descricao, Numero numero) {
+        this(grupo, nome, descricao, List.of(), numero);
+    }
+
+    RegraSistema(String grupo, String nome, String descricao, Texto texto) {
+        this(grupo, nome, descricao, List.of(), null, null, texto);
     }
 
     RegraSistema(String grupo, String nome, String descricao, List<Opcao> opcoes, Numero numero) {
-        this(grupo, nome, descricao, opcoes, numero, null);
+        this(grupo, nome, descricao, opcoes, numero, null, null);
     }
 
-    RegraSistema(String grupo, String nome, String descricao, List<Opcao> opcoes, Numero numero, Cor cor) {
+    RegraSistema(String grupo, String nome, String descricao, List<Opcao> opcoes, Numero numero, Cor cor, Texto texto) {
+        this.texto = texto;
         this.numero = numero;
         this.cor = cor;
         this.grupo = grupo;
@@ -537,9 +591,15 @@ public enum RegraSistema {
     /** Tema, uso e cor inicial; null nas regras que não são de cor. */
     public Cor cor() { return cor; }
 
+    /** Pasta do servidor; null nas outras regras. */
+    public Texto texto() { return texto; }
+
     public String padrao() {
         if (cor != null) {
             return cor.padrao();
+        }
+        if (texto != null) {
+            return texto.padrao();
         }
         return numero == null ? opcoes.getFirst().valor() : numero.padrao().stripTrailingZeros().toPlainString();
     }
@@ -548,6 +608,9 @@ public enum RegraSistema {
     public String normalizar(String valor) {
         if (cor != null) {
             return cor.normalizar(valor);
+        }
+        if (texto != null) {
+            return texto.normalizar(valor);
         }
         if (numero != null) {
             return numero.normalizar(valor);

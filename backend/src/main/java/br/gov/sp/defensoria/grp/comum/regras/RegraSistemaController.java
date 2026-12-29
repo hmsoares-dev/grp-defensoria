@@ -60,9 +60,16 @@ class RegraSistemaController {
         }
     }
 
-    /** numero e cor: preenchidos na regra de informar um número ou uma cor, que vem sem opções. vigencias: da mais nova para a mais antiga. */
+    /** @param padrao palavra aceita no lugar da pasta */
+    record TextoDto(String padrao, int maximo) {
+        static TextoDto de(RegraSistema.Texto t) {
+            return t == null ? null : new TextoDto(t.padrao(), t.maximo());
+        }
+    }
+
+    /** numero, cor e texto: preenchidos na regra de informar um número, uma cor ou uma pasta, que vem sem opções. vigencias: da mais nova para a mais antiga. */
     record RegraDto(RegraSistema codigo, String modulo, String nome, String descricao, List<RegraSistema.Opcao> opcoes,
-                    NumeroDto numero, CorDto cor, List<VigenciaDto> vigencias) {
+                    NumeroDto numero, CorDto cor, TextoDto texto, List<VigenciaDto> vigencias) {
     }
 
     record RegrasDto(boolean podeAlterar, List<RegraDto> regras) {
@@ -80,7 +87,7 @@ class RegraSistemaController {
         return new RegrasDto(
                 requisicao.getAttribute(AcessoUsuario.class.getName()) instanceof AcessoUsuario a && a.administrador(),
                 Arrays.stream(RegraSistema.values()).map(r -> new RegraDto(r, r.grupo(), r.nome(),
-                        r.descricao(), r.opcoes(), NumeroDto.de(r.numero()), CorDto.de(r.cor()),
+                        r.descricao(), r.opcoes(), NumeroDto.de(r.numero()), CorDto.de(r.cor()), TextoDto.de(r.texto()),
                         todas.stream().filter(v -> v.getRegra() == r).map(VigenciaDto::de).toList())).toList());
     }
 
