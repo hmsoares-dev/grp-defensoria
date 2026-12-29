@@ -18,7 +18,7 @@ Documento de arquitetura e modelo de dados: https://claude.ai/artifact/1zdmK9ZfW
 ## Estrutura
 
 ```
-backend/    API Java, um pacote por módulo (comum, receita, orcamento, contratos, obras, frota, imoveis, unidades, licitacoes, portal, tabelas)
+backend/    API Java, um pacote por módulo (comum, receita, orcamento, contratos, obras, frota, imoveis, unidades, licitacoes, portal, controleinterno, tabelas)
 frontend/   Aplicação Vue 3 + Quasar (telas em src/features/<módulo>; o portal do fornecedor, em src/portal)
 infra/      docker-compose de desenvolvimento (PostgreSQL + Keycloak)
 docs/       Decisões de arquitetura (ADRs), regras do banco (docs/banco-de-dados.md) e padrão de tabelas (docs/padrao-tabelas.md)
@@ -91,6 +91,7 @@ cd frontend && npm test          # componentes Vue (Vitest)
 | Imóveis | `/imoveis` | Locações, contas, AVCB/alvarás, vistorias, gastos de adaptação e custo por Unidade |
 | Unidades da Defensoria | `/unidades` | Cadastro das Unidades e das Regionais: endereço completo, Regional, Unidade em que fica e histórico das mudanças. Usado por contratos (gestores e fiscais), imóveis, frota e portal |
 | Portal do fornecedor | `/portal-fornecedor` | Notas fiscais e demais documentos enviados pelos fornecedores, por contrato e mês (conferir ou devolver) e quem tem acesso ao portal. O fornecedor usa outra página, `/portal/` |
+| Controle Interno | `/controle-interno` | Apontamentos do TCE-SP (com processo, prazo, providências e repetição de um ano para outro), pedidos extraordinários e prestação de contas anual por Unidade Gestora |
 | Tabelas | `/tabelas` | Unidades Gestoras, naturezas, fontes, classificações do orçamento, listas de apoio e regras do sistema |
 | Perfis | `/perfis` | Perfis de acesso e usuários |
 | Auditoria | `/auditoria` | Trilha de alterações, estornos, exclusões e mudanças de perfil de todos os módulos |

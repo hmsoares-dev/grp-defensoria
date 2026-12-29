@@ -98,6 +98,11 @@ As migrações ficam em `backend/src/main/resources/db/migration` e rodam sozinh
     só no fim. Horário, pastas e prazos são regras `COPIA_*`. A propriedade `grp.copia.ativa` liga a rotina: ligada no perfil
     `local`, desligada nos servidores, onde a cópia costuma ser do serviço de banco. `infra/recuperar-copia.ps1` monta a cópia num
     banco novo e troca os nomes; o anterior fica como `grp_antes_<data>`.
+15. **Controle Interno (V58, schema `controle_interno`):** apontamento e pedido extraordinário são a mesma tabela,
+    `registro` (`especie`), porque têm prazo, providências, histórico e arquivos iguais. As situações são fixas: elas
+    dizem se o prazo ainda corre e se o registro está encerrado. Tipos, assuntos, origem, quem pede e a lista de documentos
+    da prestação de contas ficam em `comum.item_lista` (listas `TCE_*`). `item_prestacao` copia o nome do documento ao
+    iniciar a prestação, para ela não mudar se a lista mudar. Cada linha de `arquivo` tem um só dono e sai junto com ele.
 
 ## Números que não existem
 
