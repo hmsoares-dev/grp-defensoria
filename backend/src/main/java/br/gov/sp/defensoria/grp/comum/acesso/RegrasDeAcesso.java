@@ -132,6 +132,8 @@ public class RegrasDeAcesso implements AuthorizationManager<RequestAuthorization
                     "/api/v1/listas-sistema"),
             regra(QUALQUER, new Administrador(), "/api/v1/regras-sistema/**", "/api/v1/dias-nao-uteis/**",
                     "/api/v1/tributos-retencao/**", "/api/v1/listas-sistema/**"),
+            // Cópia de segurança: contém todos os dados do GRP
+            regra(QUALQUER, new Administrador(), "/api/v1/copias-seguranca/**"),
             regra(QUALQUER, modulo(TABELAS), "/api/v1/tabelas/**", "/api/v1/naturezas-receita/**", "/api/v1/fontes-recurso/**",
                     "/api/v1/classificacoes-despesa/**", "/api/v1/apoio-contratos/**"),
 

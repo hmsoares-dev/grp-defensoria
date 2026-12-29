@@ -5,6 +5,7 @@ import SeletorTema from './componentes/SeletorTema.vue'
 import { MODULOS, moduloDaRota, type ChaveModulo } from './features/inicio/modulos'
 import { simularPerfil } from './api/cliente'
 import { temNivel, useUsuarioAtual } from './features/inicio/usuario'
+import { useAvisosCopia } from './features/tabelas/copias'
 import { aplicarLetra } from './tema/letras'
 import { aplicarTema, type NomeTema } from './tema/temas'
 
@@ -51,6 +52,9 @@ const secoesMenu = computed(() => {
 })
 
 const menuAberto = ref(false)
+
+/** Cópia de segurança com problema: o Administrador vê em qualquer tela. */
+const avisosCopia = useAvisosCopia()
 
 /** Sai da simulação de perfil (computador local) e volta a ver o GRP como Administrador. */
 function pararSimulacao() {
@@ -137,6 +141,11 @@ function pararSimulacao() {
           <q-icon name="sym_r_preview" size="sm" class="icone-interface" />
           <span>Você está vendo o GRP como o perfil <strong>{{ usuario.data.value.simulacao }}</strong>.</span>
           <q-btn outline dense no-caps color="primary" label="Voltar a ver como Administrador" @click="pararSimulacao" />
+        </div>
+        <div v-if="avisosCopia.length && route.path !== '/tabelas/copia-seguranca'" class="aviso aviso--alerta q-mb-md" role="alert">
+          <q-icon name="sym_r_error" />
+          <span class="col">{{ avisosCopia.join(' ') }}</span>
+          <q-btn to="/tabelas/copia-seguranca" outline dense no-caps color="primary" label="Ver cópia de segurança" />
         </div>
         <section v-if="semAcesso || semNivel" class="q-gutter-y-md">
           <h1 class="titulo-pagina">Acesso não permitido</h1>

@@ -10,3 +10,11 @@ springdoc:
     enabled: true
   swagger-ui:
     enabled: true
+
+# No computador local, o pg_dump roda dentro do contêiner do banco e as cópias ficam em grp-backups, ao lado da
+# pasta do projeto. O backend roda a partir da pasta backend/.
+grp:
+  copia:
+    ativa: ${GRP_COPIA_ATIVA:true}
+    pasta: ${GRP_COPIA_PASTA:../../grp-backups}
+    prefixo: ${GRP_COPIA_PREFIXO:docker,compose,-f,../infra/docker-compose.yml,exec,-T,postgres}
