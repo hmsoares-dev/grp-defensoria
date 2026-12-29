@@ -2,10 +2,13 @@ package br.gov.sp.defensoria.grp;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -97,6 +100,34 @@ class CopiaSegurancaApiIT {
         String sql = "SELECT count(*) FROM receita.natureza_receita";
         assertThat(BANCO.execInContainer("psql", "-U", BANCO.getUsername(), "-d", "volta", "-tAc", sql).getStdout().trim())
                 .isEqualTo(jdbc.queryForObject(sql, String.class)).isNotEqualTo("0");
+    }
+
+    private ResultActions escolher(String qual, Path onde) throws Exception {
+        return mvc.perform(put("/api/v1/copias-seguranca/local").with(papel("ADMINISTRADOR"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(onde == null ? "{\"qual\":\"" + qual + "\"}" : "{\"qual\":\"" + qual + "\",\"pasta\":\"" + onde + "\"}"));
+    }
+
+    @Test
+    void escolheNaTelaOndeGravarETrocaNoMesmoDia() throws Exception {
+        Path nova = pasta.resolve("nova");
+        Path outra = pasta.resolve("outra");
+        escolher("PRINCIPAL", nova).andExpect(status().isOk()).andExpect(jsonPath("$.pasta").value(nova.toString()));
+        escolher("SEGUNDA", nova).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.detail").value(containsString("mesma pasta")));
+        escolher("PRINCIPAL", outra).andExpect(status().isOk()).andExpect(jsonPath("$.pasta").value(outra.toString()));
+        copiar().andExpect(jsonPath("$.arquivo").value(containsString(outra.toString())));
+        escolher("SEGUNDA", nova).andExpect(jsonPath("$.segundaPasta").value(nova.toString()));
+        escolher("SEGUNDA", null).andExpect(jsonPath("$.segundaPasta").isEmpty());
+
+        Path ocupado = Files.writeString(pasta.resolve("nao-e-pasta"), "x");
+        escolher("PRINCIPAL", ocupado).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.detail").value(containsString("não consegue gravar")));
+        mvc.perform(get("/api/v1/copias-seguranca/pastas").param("caminho", pasta.toString()).with(papel("ADMINISTRADOR")))
+                .andExpect(jsonPath("$.pastas[*].nome", hasItem("nova"))).andExpect(jsonPath("$.pastas[*].nome", not(hasItem("nao-e-pasta"))));
+        mvc.perform(get("/api/v1/copias-seguranca/pastas").with(papel("ADMINISTRADOR")))
+                .andExpect(jsonPath("$.pastas").isNotEmpty());
+        mvc.perform(get("/api/v1/copias-seguranca/pastas").with(papel("MASTER"))).andExpect(status().isForbidden());
     }
 
     @Test

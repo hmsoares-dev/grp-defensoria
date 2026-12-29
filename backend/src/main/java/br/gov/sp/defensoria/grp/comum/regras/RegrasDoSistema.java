@@ -66,7 +66,7 @@ public class RegrasDoSistema {
     }
 
     /** Passa a valer a partir de "inicio"; a que valia termina na véspera e fica no histórico. */
-    VigenciaRegra mudar(RegraSistema regra, String informado, LocalDate inicio, String motivo) {
+    public VigenciaRegra mudar(RegraSistema regra, String informado, LocalDate inicio, String motivo) {
         String valor = regra.normalizar(informado);
         if (valor == null) {
             if (regra.cor() != null) {
@@ -89,6 +89,11 @@ public class RegrasDoSistema {
             if (atual.getInicio().isAfter(hoje)) {
                 throw new RegraNegocioException("Já existe uma mudança marcada para " + atual.getInicio().format(DATA)
                         + ". Cancele essa mudança antes de marcar outra.");
+            }
+            // pasta: quem escolheu errado precisa poder trocar no mesmo dia; a anterior fica na trilha de auditoria
+            if (regra.texto() != null && inicio.equals(atual.getInicio()) && !atual.getValor().equals(valor)) {
+                atual.corrigir(valor, motivo.trim());
+                return vigencias.saveAndFlush(atual);
             }
             if (!inicio.isAfter(atual.getInicio())) {
                 throw new RegraNegocioException("A regra atual começou em " + atual.getInicio().format(DATA)

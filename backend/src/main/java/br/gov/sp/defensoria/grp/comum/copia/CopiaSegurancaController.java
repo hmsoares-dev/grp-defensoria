@@ -2,11 +2,16 @@ package br.gov.sp.defensoria.grp.comum.copia;
 
 import br.gov.sp.defensoria.grp.comum.acesso.AcessoUsuario;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import java.time.Instant;
 import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** Cópia de segurança (Tabelas), só do Administrador. O arquivo nunca sai por aqui: ele tem todos os dados do GRP. */
@@ -15,9 +20,11 @@ import org.springframework.web.bind.annotation.RestController;
 class CopiaSegurancaController {
 
     private final CopiasDeSeguranca copias;
+    private final PastasDasCopias pastas;
 
-    CopiaSegurancaController(CopiasDeSeguranca copias) {
+    CopiaSegurancaController(CopiasDeSeguranca copias, PastasDasCopias pastas) {
         this.copias = copias;
+        this.pastas = pastas;
     }
 
     /** @param disponivel se o arquivo continua na pasta */
@@ -56,5 +63,21 @@ class CopiaSegurancaController {
         // no computador local não há login: quem pede vem das regras de acesso
         AcessoUsuario acesso = (AcessoUsuario) requisicao.getAttribute(AcessoUsuario.class.getName());
         return dto(copias.fazerAgora(acesso.login()));
+    }
+
+    /** @param pasta caminho completo; vazio volta à pasta da instalação (principal) ou deixa de usar a segunda */
+    record LocalRequest(@NotNull(message = "Informe qual das pastas") PastasDasCopias.Qual qual, String pasta) {
+    }
+
+    /** Pastas do computador do GRP, para escolher onde gravar. Sem caminho, os lugares por onde começar. */
+    @GetMapping("/pastas")
+    PastasDasCopias.Conteudo pastas(@RequestParam(required = false) String caminho) {
+        return pastas.abrir(caminho);
+    }
+
+    @PutMapping("/local")
+    SituacaoDto escolherLocal(@Valid @RequestBody LocalRequest r) {
+        pastas.escolher(r.qual(), r.pasta());
+        return situacao();
     }
 }

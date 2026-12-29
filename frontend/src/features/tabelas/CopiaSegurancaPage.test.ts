@@ -41,4 +41,25 @@ describe('CopiaSegurancaPage', () => {
     expect(await screen.findByText(/a cópia não é feita pelo GRP/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Fazer cópia agora' })).not.toBeInTheDocument()
   })
+
+  it('escolhe a pasta da segunda cópia navegando pelos discos', async () => {
+    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (u, init) => {
+      const url = String(u)
+      if (init?.method === 'PUT') return new Response(JSON.stringify(situacao))
+      if (url.includes('/pastas?')) return new Response(JSON.stringify({ caminho: 'E:\\', acima: null, pastas: [] }))
+      if (url.endsWith('/pastas')) return new Response(JSON.stringify({ caminho: null, acima: null, pastas: [{ nome: 'Disco E:', caminho: 'E:\\' }] }))
+      return new Response(JSON.stringify(situacao))
+    })
+    await renderizar(CopiaSegurancaPage)
+    await fireEvent.click(await screen.findByRole('button', { name: 'Escolher onde gravar a segunda cópia' }))
+    await fireEvent.click(await screen.findByText('Disco E:'))
+    const campo = await screen.findByLabelText(/Pasta escolhida/)
+    await waitFor(() => expect(campo).toHaveValue('E:\\'))
+    await fireEvent.update(campo, 'E:\\copias')
+    await fireEvent.click(screen.getByRole('button', { name: 'Gravar aqui' }))
+    await waitFor(() => {
+      const envio = fetch.mock.calls.find(([, i]) => i?.method === 'PUT')
+      expect(JSON.parse(String(envio?.[1]?.body))).toEqual({ qual: 'SEGUNDA', pasta: 'E:\\copias' })
+    })
+  })
 })

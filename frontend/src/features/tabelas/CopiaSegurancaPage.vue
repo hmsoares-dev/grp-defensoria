@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { useQuasar } from 'quasar'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
 import { colunasOrdenaveis } from '../../componentes/ordenacao'
-import { type Copia, tamanhoLegivel, useCopias, useFazerCopia } from './copias'
+import { type Copia, type QualPasta, tamanhoLegivel, useCopias, useFazerCopia } from './copias'
+import DialogoPastaCopia from './DialogoPastaCopia.vue'
 
 /** Cópia de segurança do banco: situação, cópias feitas e pedido de uma cópia agora. */
 const $q = useQuasar()
@@ -11,6 +12,14 @@ const consulta = useCopias()
 const fazer = useFazerCopia()
 const situacao = computed(() => consulta.data.value)
 const ultimaBoa = computed(() => situacao.value?.copias.find((c) => !c.erro) ?? null)
+
+/** Qual das pastas está sendo escolhida. */
+const escolhendo = ref<QualPasta | null>(null)
+const dialogo = computed({ get: () => escolhendo.value !== null, set: (v) => { if (!v) escolhendo.value = null } })
+function fechar(salvou: boolean) {
+  escolhendo.value = null
+  if (salvou) $q.notify({ message: 'Pasta salva. A próxima cópia já vai para ela.', color: 'primary', icon: 'sym_r_check_circle', timeout: 2500 })
+}
 
 const dataHora = (iso: string) => new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
 
@@ -73,12 +82,18 @@ const colunas = colunasOrdenaveis([
           <dl class="dados">
             <dt>Quando</dt>
             <dd>{{ situacao.automatica ? `Todo dia, às ${situacao.horario}h. Se o GRP estiver desligado, a cópia é feita quando ele for ligado.` : 'Só quando o Administrador pede.' }}</dd>
-            <dt>Pasta</dt>
-            <dd>{{ situacao.pasta }}</dd>
-            <dt>Segunda pasta</dt>
-            <dd>{{ situacao.segundaPasta ?? 'Nenhuma' }}</dd>
+            <dt>Onde grava</dt>
+            <dd>
+              {{ situacao.pasta }}
+              <q-btn outline dense no-caps size="sm" color="primary" icon="sym_r_folder_open" label="Escolher pasta" class="q-ml-sm q-px-sm" aria-label="Escolher onde gravar a cópia" @click="escolhendo = 'PRINCIPAL'" />
+            </dd>
+            <dt>Segunda cópia</dt>
+            <dd>
+              {{ situacao.segundaPasta ?? 'Nenhuma' }}
+              <q-btn outline dense no-caps size="sm" color="primary" icon="sym_r_folder_open" label="Escolher pasta" class="q-ml-sm q-px-sm" aria-label="Escolher onde gravar a segunda cópia" @click="escolhendo = 'SEGUNDA'" />
+            </dd>
           </dl>
-          <q-btn to="/tabelas/regras-sistema" flat dense no-caps color="primary" icon="sym_r_rule_settings" label="Mudar em Regras do sistema" />
+          <q-btn to="/tabelas/regras-sistema" flat dense no-caps color="primary" icon="sym_r_rule_settings" label="Mudar horário e tempo de guarda" />
         </q-card-section>
       </q-card>
       <p class="texto-secundario q-mb-none">
@@ -102,6 +117,10 @@ const colunas = colunasOrdenaveis([
           </q-tr>
         </template>
       </q-table>
+
+      <q-dialog v-model="dialogo">
+        <DialogoPastaCopia v-if="escolhendo" :qual="escolhendo" :atual="escolhendo === 'PRINCIPAL' ? situacao.pasta : situacao.segundaPasta" @fechar="fechar" />
+      </q-dialog>
     </template>
   </section>
 </template>

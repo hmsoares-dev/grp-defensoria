@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
-import { computed } from 'vue'
-import { getJson, postJson } from '../../api/cliente'
+import { computed, type MaybeRefOrGetter, toValue } from 'vue'
+import { getJson, postJson, putJson } from '../../api/cliente'
 import { useAcesso } from '../inicio/usuario'
 
 /** Cópia de segurança do banco. Horário, pastas e prazos ficam em Regras do sistema. */
@@ -45,6 +45,41 @@ export function useFazerCopia() {
   return useMutation({
     mutationFn: () => postJson<Copia>('/copias-seguranca', {}),
     onSettled: () => cliente.invalidateQueries({ queryKey: CHAVE }),
+  })
+}
+
+export type QualPasta = 'PRINCIPAL' | 'SEGUNDA'
+
+export interface ConteudoPasta {
+  /** Nulo na lista de lugares por onde começar. */
+  caminho: string | null
+  /** Nulo na raiz de um disco. */
+  acima: string | null
+  pastas: { nome: string; caminho: string }[]
+}
+
+/** Pastas do computador em que o GRP roda; sem caminho, os discos e o OneDrive. */
+export function usePastas(caminho: MaybeRefOrGetter<string | null>) {
+  return useQuery({
+    queryKey: [...CHAVE, 'pastas', caminho],
+    queryFn: () => {
+      const c = toValue(caminho)
+      return getJson<ConteudoPasta>(`/copias-seguranca/pastas${c ? `?caminho=${encodeURIComponent(c)}` : ''}`)
+    },
+    retry: false,
+    gcTime: 0,
+  })
+}
+
+/** Pasta nula: volta à da instalação (principal) ou deixa de usar a segunda. */
+export function useEscolherPasta() {
+  const cliente = useQueryClient()
+  return useMutation({
+    mutationFn: (dados: { qual: QualPasta; pasta: string | null }) => putJson<SituacaoCopias>('/copias-seguranca/local', dados, null),
+    onSuccess: () => {
+      void cliente.invalidateQueries({ queryKey: ['regras-sistema'] })
+      return cliente.invalidateQueries({ queryKey: [...CHAVE, 'lista'] })
+    },
   })
 }
 

@@ -32,7 +32,7 @@ docs/       Decisões de arquitetura (ADRs), regras do banco (docs/banco-de-dado
 
 Com o GRP rodando no computador (perfil `local`), ele copia o banco inteiro todo dia para a pasta `grp-backups`, ao lado da pasta do
 projeto, e confere o arquivo. Se o GRP estiver desligado no horário, a cópia sai cerca de um minuto depois de ligar. Falha ou atraso
-aparece em todas as telas do Administrador. A situação fica em Tabelas → Cópia de segurança; horário, segunda pasta e tempo de guarda,
+aparece em todas as telas do Administrador. A situação e a escolha das pastas ficam em Tabelas → Cópia de segurança; horário e tempo de guarda,
 em Tabelas → Regras do sistema. Para voltar a uma cópia, dê dois cliques em `recuperar-copia.cmd`. O arquivo não tem senha.
 
 Num servidor, a rotina nasce desligada (`GRP_COPIA_ATIVA=true` liga; exige `pg_dump` da mesma versão do banco).
