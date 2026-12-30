@@ -54,6 +54,8 @@ public enum Area {
             "Autorizar pessoas a usar o portal em nome de um fornecedor, gerar convite e retirar o acesso."),
     PORTAL_DOCUMENTOS("portal.documentos", "Definir os documentos de cada contrato", PORTAL,
             "Escolher os tipos de documento que o fornecedor deve juntar em cada contrato, a partir de que mês e até quando."),
+    EQUIPAMENTOS("equipamentos", "Licenças e equipamentos", null,
+            "Licenças de software, celulares e modems distribuídos, com os termos de recebimento e de devolução."),
     CONTROLE_INTERNO("controle-interno", "Controle Interno", null,
             "Apontamentos do TCE-SP, pedidos extraordinários e prestação de contas anual."),
     TABELAS("tabelas", "Tabelas", null,

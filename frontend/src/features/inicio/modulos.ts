@@ -1,10 +1,11 @@
 import { LISTAS_CONTROLE } from '../controleInterno/listas'
+import { LISTAS_EQUIPAMENTOS } from '../equipamentos/listas'
 import { TIPOS_APOIO } from '../contratos/contratos'
 import { TIPOS_APOIO as TIPOS_APOIO_IMOVEIS } from '../imoveis/imoveis'
 import { TIPOS_DESPESA } from '../orcamento/orcamento'
 import { TIPOS_TABELA, type TipoTabela } from '../tabelas/tabelas'
 
-export type ChaveModulo = 'receita' | 'orcamento' | 'pca' | 'licitacoes' | 'contratos' | 'atas' | 'despesas' | 'obras' | 'frota' | 'imoveis' | 'unidades' | 'portal' | 'controle-interno' | 'tabelas' | 'perfis' | 'auditoria'
+export type ChaveModulo = 'receita' | 'orcamento' | 'pca' | 'licitacoes' | 'contratos' | 'atas' | 'despesas' | 'obras' | 'frota' | 'imoveis' | 'unidades' | 'portal' | 'equipamentos' | 'controle-interno' | 'tabelas' | 'perfis' | 'auditoria'
 
 export interface ItemMenu {
   /** Identificador do atalho na tela inicial: "<módulo>.<item>". */
@@ -313,6 +314,23 @@ export const MODULOS: Record<ChaveModulo, Modulo> = {
       },
     ],
   },
+  equipamentos: {
+    nome: 'Licenças e equipamentos',
+    curto: 'Equipamentos',
+    descricao: 'Licenças de software, celulares e modems institucionais: com quem está cada um e os termos.',
+    icone: 'sym_r_devices',
+    inicio: '/equipamentos',
+    secoes: [
+      {
+        titulo: 'Licenças e equipamentos',
+        itens: [
+          { id: 'equipamentos.licencas', para: '/equipamentos', rotulo: 'Licenças', icone: 'sym_r_license' },
+          { id: 'equipamentos.celulares', para: '/equipamentos/celulares', rotulo: 'Celulares', icone: 'sym_r_smartphone' },
+          { id: 'equipamentos.modems', para: '/equipamentos/modems', rotulo: 'Modems', icone: 'sym_r_router' },
+        ],
+      },
+    ],
+  },
   'controle-interno': {
     nome: 'Controle Interno',
     curto: 'Controle',
@@ -427,6 +445,10 @@ export const MODULOS: Record<ChaveModulo, Modulo> = {
         ],
       },
       {
+        titulo: 'Licenças e equipamentos',
+        itens: LISTAS_EQUIPAMENTOS.map((l) => ({ id: `tabelas.${l.rota}`, para: `/tabelas/${l.rota}`, rotulo: l.rotulo, icone: l.icone })),
+      },
+      {
         titulo: 'Controle Interno',
         itens: LISTAS_CONTROLE.map((l) => ({ id: `tabelas.${l.rota}`, para: `/tabelas/${l.rota}`, rotulo: l.rotulo, icone: l.icone })),
       },
@@ -480,6 +502,7 @@ export function moduloDaRota(caminho: string): ChaveModulo | null {
   if (caminho === '/imoveis' || caminho.startsWith('/imoveis/')) return 'imoveis'
   if (caminho === '/unidades' || caminho.startsWith('/unidades/')) return 'unidades'
   if (caminho === '/portal-fornecedor' || caminho.startsWith('/portal-fornecedor/')) return 'portal'
+  if (caminho === '/equipamentos' || caminho.startsWith('/equipamentos/')) return 'equipamentos'
   if (caminho === '/controle-interno' || caminho.startsWith('/controle-interno/')) return 'controle-interno'
   if (caminho === '/tabelas' || caminho.startsWith('/tabelas/')) return 'tabelas'
   if (caminho === '/perfis' || caminho.startsWith('/perfis/')) return 'perfis'

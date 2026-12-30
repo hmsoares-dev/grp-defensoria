@@ -32,7 +32,8 @@ final class Descricoes {
 
     /** Campos usados para identificar o registro na descrição, em ordem de preferência. */
     private static final List<String> IDENTIFICADORES =
-            List.of("numero", "codigo", "placa", "nome", "titulo", "numeroDocumento", "numeroNota", "documentoNome", "descricao");
+            List.of("numero", "codigo", "placa", "nome", "titulo", "numeroDocumento", "numeroNota", "documentoNome", "descricao",
+                    "imei", "produto", "responsavel");
 
     private static final Map<String, String> OBJETOS = Map.ofEntries(
             Map.entry("UnidadeGestora", "Unidade Gestora"),
@@ -142,6 +143,11 @@ final class Descricoes {
             Map.entry("ArquivoTce", "Arquivo do Controle Interno"),
             Map.entry("PrestacaoContas", "Prestação de contas anual"),
             Map.entry("ItemPrestacao", "Documento da prestação de contas"),
+            // Licenças e equipamentos
+            Map.entry("Aparelho", "Celular ou modem"),
+            Map.entry("EntregaAparelho", "Entrega de celular ou modem"),
+            Map.entry("Licenca", "Licença de software"),
+            Map.entry("DistribuicaoLicenca", "Entrega de licença de software"),
             // Tabelas
             Map.entry("AssinanteAr", "AR: assinatura"),
             Map.entry("Conta", "Conta"),
@@ -173,7 +179,8 @@ final class Descricoes {
             Map.entry("regiao", "região"), Map.entry("responsavel", "responsável"), Map.entry("revisao", "revisão"),
             Map.entry("situacao", "situação"), Map.entry("termino", "término"), Map.entry("titulo", "título"),
             Map.entry("ultima", "última"), Map.entry("ultimo", "último"), Map.entry("veiculo", "veículo"),
-            Map.entry("vigencia", "vigência"), Map.entry("vistoria", "vistoria"), Map.entry("quilometragem", "quilometragem"));
+            Map.entry("vigencia", "vigência"), Map.entry("acessorios", "acessórios"), Map.entry("matricula", "matrícula"),
+            Map.entry("patrimonio", "patrimônio"), Map.entry("vistoria", "vistoria"), Map.entry("quilometragem", "quilometragem"));
 
     static String objeto(Class<?> classe) {
         return OBJETOS.getOrDefault(classe.getSimpleName(), palavras(classe.getSimpleName()));
@@ -233,6 +240,7 @@ final class Descricoes {
             case "tabelas" -> Area.TABELAS;
             case "unidades" -> Area.UNIDADES;
             case "controleinterno" -> Area.CONTROLE_INTERNO;
+            case "equipamentos" -> Area.EQUIPAMENTOS;
             case "comum" -> nome.equals("Perfil") || nome.equals("Usuario") ? Area.PERFIS : Area.TABELAS;
             default -> Area.TABELAS;
         };

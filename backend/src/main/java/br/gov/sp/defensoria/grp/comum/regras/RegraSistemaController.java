@@ -67,9 +67,21 @@ class RegraSistemaController {
         }
     }
 
-    /** numero, cor e texto: preenchidos na regra de informar um número, uma cor ou uma pasta, que vem sem opções. vigencias: da mais nova para a mais antiga. */
+    record MarcadorDto(String nome, String explicacao) {
+    }
+
+    /** @param marcadores o que pode ser escrito entre chaves */
+    record ModeloDto(int maximo, List<MarcadorDto> marcadores) {
+        static ModeloDto de(ModeloTexto m) {
+            return m == null ? null : new ModeloDto(RegraSistema.TAMANHO_MODELO,
+                    m.marcadores().entrySet().stream().map(e -> new MarcadorDto(e.getKey(), e.getValue())).toList());
+        }
+    }
+
+    /** numero, cor, texto e modelo: preenchidos na regra de informar um número, uma cor, uma pasta ou o texto de um documento, que vem sem opções. vigencias: da mais nova para a mais antiga. */
     record RegraDto(RegraSistema codigo, String modulo, String nome, String descricao, List<RegraSistema.Opcao> opcoes,
-                    NumeroDto numero, CorDto cor, TextoDto texto, List<VigenciaDto> vigencias) {
+                    NumeroDto numero, CorDto cor, TextoDto texto, ModeloDto modelo,
+                    List<VigenciaDto> vigencias) {
     }
 
     record RegrasDto(boolean podeAlterar, List<RegraDto> regras) {
@@ -88,6 +100,7 @@ class RegraSistemaController {
                 requisicao.getAttribute(AcessoUsuario.class.getName()) instanceof AcessoUsuario a && a.administrador(),
                 Arrays.stream(RegraSistema.values()).map(r -> new RegraDto(r, r.grupo(), r.nome(),
                         r.descricao(), r.opcoes(), NumeroDto.de(r.numero()), CorDto.de(r.cor()), TextoDto.de(r.texto()),
+                        ModeloDto.de(r.modelo()),
                         todas.stream().filter(v -> v.getRegra() == r).map(VigenciaDto::de).toList())).toList());
     }
 

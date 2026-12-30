@@ -25,7 +25,7 @@ export async function renderizar(componente: Component, opcoes: { props?: Record
   return { ...r, router }
 }
 
-const MODULOS_NEGOCIO = ['receita', 'orcamento', 'contratos', 'atas', 'despesas', 'obras', 'frota', 'imoveis', 'unidades', 'portal', 'controle-interno']
+const MODULOS_NEGOCIO = ['receita', 'orcamento', 'contratos', 'atas', 'despesas', 'obras', 'frota', 'imoveis', 'unidades', 'portal', 'equipamentos', 'controle-interno']
 const TODAS_AREAS = [
   ...MODULOS_NEGOCIO,
   'receita.fechamento-meses',

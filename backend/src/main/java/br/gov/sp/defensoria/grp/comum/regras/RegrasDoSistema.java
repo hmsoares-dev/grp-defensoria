@@ -76,6 +76,12 @@ public class RegrasDoSistema {
                 throw new RegraNegocioException("Informe o caminho completo da pasta, como E:\\copias-grp, ou "
                         + regra.texto().padrao() + ".");
             }
+            if (regra.modelo() != null) {
+                String errados = String.join(", ", regra.modelo().desconhecidos(informado));
+                throw new RegraNegocioException(errados.isEmpty()
+                        ? "Escreva o texto do modelo, com até " + RegraSistema.TAMANHO_MODELO + " letras."
+                        : "O modelo tem marcador que o GRP não conhece: " + errados + ". Use só os da lista.");
+            }
             throw new RegraNegocioException(regra.numero() == null ? "Opção inválida para esta regra."
                     : "Informe um número de " + texto(regra.numero().minimo()) + " a " + texto(regra.numero().maximo())
                             + (regra.numero().casas() == 0 ? ", sem casas decimais." : ", com até 2 casas decimais."));
@@ -90,8 +96,8 @@ public class RegrasDoSistema {
                 throw new RegraNegocioException("Já existe uma mudança marcada para " + atual.getInicio().format(DATA)
                         + ". Cancele essa mudança antes de marcar outra.");
             }
-            // pasta: quem escolheu errado precisa poder trocar no mesmo dia; a anterior fica na trilha de auditoria
-            if (regra.texto() != null && inicio.equals(atual.getInicio()) && !atual.getValor().equals(valor)) {
+            // pasta e modelo: quem errou precisa poder corrigir no mesmo dia; o anterior fica na trilha de auditoria
+            if ((regra.texto() != null || regra.modelo() != null) && inicio.equals(atual.getInicio()) && !atual.getValor().equals(valor)) {
                 atual.corrigir(valor, motivo.trim());
                 return vigencias.saveAndFlush(atual);
             }
