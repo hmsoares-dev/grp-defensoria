@@ -129,6 +129,10 @@ public class RegrasDeAcesso implements AuthorizationManager<RequestAuthorization
             // Listas para escolher nas telas: todos consultam; incluir/alterar é do módulo Tabelas
             regra(GET, new Catalogo(), "/api/v1/unidades-gestoras", "/api/v1/naturezas-receita", "/api/v1/fontes-recurso",
                     "/api/v1/classificacoes-despesa/**", "/api/v1/apoio-contratos/**", "/api/v1/unidades"),
+            // Preenchimento por CNPJ e CEP: dados públicos, usados nos formulários de vários módulos
+            regra(GET, new Catalogo(), "/api/v1/consultas/**"),
+            // Leitura do XML da nota: nada fica gravado
+            regra(POST, fixo(EDICAO, CONTRATOS, DESPESAS), "/api/v1/notas-fiscais/leitura"),
             // Tabelas do módulo de Imóveis (características, tipos de imóvel...): quem usa Imóveis consulta
             regra(QUALQUER, modulo(List.of(TABELAS), List.of(IMOVEIS)), "/api/v1/apoio-imoveis/**"),
             // Regras e listas do sistema, calendário e retenções: todos consultam; mudar é só do Administrador (nem o acesso completo a Tabelas basta)

@@ -106,8 +106,14 @@ public enum RegraSistema {
                     + "O que cada contrato pede se define em Portal do fornecedor, Documentos por contrato.", Opcoes.DOCUMENTOS_PORTAL),
     PORTAL_PDF_COM_TEXTO(Area.PORTAL, "PDF com texto (editável)",
             "Se o portal aceita documento digitalizado, em que o PDF é só uma imagem.", Opcoes.PDF_COM_TEXTO),
+    PORTAL_XML_NOTA(Area.PORTAL, "Arquivo de dados (XML) da nota fiscal",
+            "Se a nota fiscal só pode ser enviada com o XML, além do PDF. Com ele, o GRP preenche e confere os dados da nota.",
+            Opcoes.XML_DA_NOTA),
+    PORTAL_XML_DIVERGENTE(Area.PORTAL, "Nota diferente do XML",
+            "O que acontece quando número, emissão, valor ou CNPJ do XML não são os informados pelo fornecedor.",
+            Opcoes.XML_DIVERGENTE),
     ARQUIVO_PORTAL(Area.PORTAL, "Tamanho máximo dos arquivos",
-            "Vale para cada PDF.", Numero.inteiro("5", "1", "60", Unidade.MB)),
+            "Vale para cada PDF e para o XML da nota.", Numero.inteiro("5", "1", "60", Unidade.MB)),
     PORTAL_VALIDADE_CONVITE(Area.PORTAL, "Validade do convite",
             "Prazo para o fornecedor usar o link de convite e criar a senha.", Numero.inteiro("7", "1", "60", Unidade.DIAS)),
     PORTAL_SENHA_MINIMA(Area.PORTAL, "Tamanho mínimo da senha", "Vale para as senhas criadas ou trocadas a partir do início da regra.",
@@ -150,6 +156,11 @@ public enum RegraSistema {
             "Preço mais antigo que isso gera aviso (IN SEGES 65/2021, art. 5º).", Numero.inteiro("6", "1", "60", Unidade.MESES)),
     LICITACAO_VALIDADE_NOTA_FISCAL(Area.LICITACOES, "Validade do preço: nota fiscal eletrônica",
             "Preço mais antigo que isso gera aviso (IN SEGES 65/2021, art. 5º).", Numero.inteiro("12", "1", "60", Unidade.MESES)),
+    LICITACAO_PRECOS_ABRANGENCIA(Area.LICITACOES, "Busca automática de preços: onde procurar",
+            "De que lugar são as compras públicas em que o GRP procura preços no Compras.gov.br. O período é o da validade do painel de preços.",
+            Opcoes.PRECOS_ABRANGENCIA),
+    LICITACAO_PRECOS_MAXIMO(Area.LICITACOES, "Busca automática de preços: quantos mostrar",
+            "Se houver mais, o GRP mostra esta quantidade, das compras recentes.", Numero.inteiro("100", "10", "500", Unidade.PRECOS)),
     LICITACAO_DISPENSA_OBRAS(Area.LICITACOES, "Dispensa por valor: obras e serviços de engenharia",
             "Limite do art. 75, I, atualizado todo ano por decreto federal. Acima disso o GRP avisa na fase preparatória.",
             Numero.reais("130984.20")),
@@ -312,6 +323,15 @@ public enum RegraSistema {
     GERAL_EXCLUSAO_LICITACAO(Trava.EXCLUSAO_LICITACAO),
     GERAL_PNCP_PUBLICADO(Trava.PNCP_PUBLICADO),
 
+    CONSULTA_CNPJ(Opcoes.GRUPO_CONSULTAS, "Preencher pelo CNPJ",
+            "Ao digitar o CNPJ do fornecedor, traz razão social, endereço e situação do cadastro público da Receita Federal. "
+                    + "Só o CNPJ sai do GRP.", Opcoes.CONSULTA_EXTERNA),
+    CONSULTA_CEP(Opcoes.GRUPO_CONSULTAS, "Preencher pelo CEP",
+            "Ao digitar o CEP, traz rua, bairro, município e UF. Só o CEP sai do GRP.", Opcoes.CONSULTA_EXTERNA),
+    LEITURA_NOTA_PDF(Opcoes.GRUPO_CONSULTAS, "Preencher pelo PDF da nota fiscal",
+            "No portal do fornecedor e no ateste, lê número, emissão, valor e CNPJ no texto do PDF. O arquivo não sai do GRP.",
+            Opcoes.LEITURA_PDF),
+
     COPIA_AUTOMATICA(Opcoes.GRUPO_COPIA, "Cópia automática todo dia",
             "Se o GRP guarda sozinho, uma vez por dia, uma cópia de todos os dados.", Opcoes.COPIA_AUTOMATICA),
     COPIA_HORARIO(Opcoes.GRUPO_COPIA, "Horário da cópia",
@@ -463,6 +483,24 @@ public enum RegraSistema {
     }
 
     private static final class Opcoes {
+        static final String GRUPO_CONSULTAS = "Preenchimento automático";
+        static final List<Opcao> CONSULTA_EXTERNA = List.of(
+                new Opcao(RegraSistema.PERMITE, "Ligado", "O GRP consulta e preenche os campos vazios. A pessoa confere e pode mudar."),
+                new Opcao(RegraSistema.NAO_PERMITE, "Desligado", "Nada é consultado. Os campos são digitados."));
+        static final List<Opcao> LEITURA_PDF = List.of(
+                new Opcao(RegraSistema.PERMITE, "Ligado", "O GRP lê e preenche os campos vazios. A pessoa confere e pode mudar."),
+                new Opcao(RegraSistema.NAO_PERMITE, "Desligado", "Os dados são digitados. O GRP só lê o XML."));
+        static final List<Opcao> XML_DA_NOTA = List.of(
+                new Opcao(RegraSistema.OPCIONAL, "Opcional", "O fornecedor pode enviar só o PDF."),
+                new Opcao(RegraSistema.OBRIGATORIO, "Obrigatório", "Não envia a nota sem o XML."));
+        static final List<Opcao> XML_DIVERGENTE = List.of(
+                new Opcao(RegraSistema.AVISO, "Aceita e avisa", "A nota é enviada, e a Defensoria vê o que está diferente."),
+                new Opcao(RegraSistema.BLOQUEIA, "Não aceita", "A nota só é enviada quando os dados forem iguais aos do XML."));
+        static final List<Opcao> PRECOS_ABRANGENCIA = List.of(
+                new Opcao(RegraSistema.SP_E_BRASIL, "São Paulo e, se faltar, o Brasil",
+                        "Procura primeiro em São Paulo. Se não achar o mínimo de preços da pesquisa, procura no país todo."),
+                new Opcao(RegraSistema.SP, "Só São Paulo", "Mostra apenas as compras feitas no Estado de São Paulo."),
+                new Opcao(RegraSistema.BRASIL, "Brasil", "Mostra as compras do país todo."));
         static final String GRUPO_COPIA = "Cópia de segurança";
         static final List<Opcao> COPIA_AUTOMATICA = List.of(
                 new Opcao(RegraSistema.PERMITE, "Ligada", "O GRP faz a cópia todo dia, no horário definido."),
@@ -556,6 +594,10 @@ public enum RegraSistema {
     public static final String TODAS = "TODAS";
     public static final String ACEITA = "ACEITA";
     public static final String BLOQUEIA = "BLOQUEIA";
+
+    public static final String SP = "SP";
+    public static final String SP_E_BRASIL = "SP_E_BRASIL";
+    public static final String BRASIL = "BRASIL";
 
     static final int TAMANHO_MODELO = 8000;
 

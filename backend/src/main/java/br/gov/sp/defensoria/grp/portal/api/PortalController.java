@@ -1,6 +1,7 @@
 package br.gov.sp.defensoria.grp.portal.api;
 
 import br.gov.sp.defensoria.grp.comum.api.ArquivoGuardado;
+import br.gov.sp.defensoria.grp.comum.nota.NotaFiscal;
 import br.gov.sp.defensoria.grp.contratos.FornecedoresParaPortal.Pagamento;
 import br.gov.sp.defensoria.grp.portal.aplicacao.Credenciais;
 import br.gov.sp.defensoria.grp.portal.aplicacao.DocumentosContratoService.DocumentoDoMes;
@@ -10,7 +11,7 @@ import br.gov.sp.defensoria.grp.portal.aplicacao.EnviosService.DadosNota;
 import br.gov.sp.defensoria.grp.portal.aplicacao.EnviosService.Destino;
 import br.gov.sp.defensoria.grp.portal.aplicacao.EnviosService.EnvioDto;
 import br.gov.sp.defensoria.grp.portal.aplicacao.EnviosService.Formulario;
-import br.gov.sp.defensoria.grp.portal.aplicacao.EnviosService.Pdf;
+import br.gov.sp.defensoria.grp.portal.aplicacao.EnviosService.Recebido;
 import br.gov.sp.defensoria.grp.portal.aplicacao.FornecedorLogado;
 import br.gov.sp.defensoria.grp.portal.dominio.ArquivoEnvio;
 import jakarta.servlet.http.HttpServletRequest;
@@ -148,20 +149,28 @@ class PortalController {
     @PostMapping(path = "/notas", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     EnvioDto enviarNota(@AuthenticationPrincipal FornecedorLogado f, @Valid @RequestPart("dados") NotaRequest r,
-                        @RequestPart("arquivo") MultipartFile arquivo) throws IOException {
+                        @RequestPart("arquivo") MultipartFile arquivo,
+                        @RequestPart(name = "xml", required = false) MultipartFile xml) throws IOException {
         return envios.enviarNota(f, new Destino(r.contratoId(), r.mesReferencia()),
-                new DadosNota(r.numeroNota(), r.dataEmissao(), r.valorTotal(), r.unidades()), pdf(arquivo));
+                new DadosNota(r.numeroNota(), r.dataEmissao(), r.valorTotal(), r.unidades()), recebido(arquivo),
+                xml == null ? null : recebido(xml));
+    }
+
+    /** Confere e lê o PDF ou o XML da nota assim que é escolhido, antes do envio. Nada fica gravado. */
+    @PostMapping(path = "/notas/leitura", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    NotaFiscal lerNota(@RequestPart("arquivo") MultipartFile arquivo) throws IOException {
+        return envios.lerNota(recebido(arquivo));
     }
 
     @PostMapping(path = "/documentos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     EnvioDto enviarDocumento(@AuthenticationPrincipal FornecedorLogado f, @Valid @RequestPart("dados") DocumentoRequest r,
                              @RequestPart("arquivo") MultipartFile arquivo) throws IOException {
-        return envios.enviarDocumento(f, new Destino(r.contratoId(), r.mesReferencia()), r.tipo(), pdf(arquivo));
+        return envios.enviarDocumento(f, new Destino(r.contratoId(), r.mesReferencia()), r.tipo(), recebido(arquivo));
     }
 
-    private static Pdf pdf(MultipartFile arquivo) throws IOException {
-        return new Pdf(arquivo.getOriginalFilename(), arquivo.getBytes());
+    private static Recebido recebido(MultipartFile arquivo) throws IOException {
+        return new Recebido(arquivo.getOriginalFilename(), arquivo.getBytes());
     }
 
     @GetMapping("/envios")
@@ -172,7 +181,7 @@ class PortalController {
     @GetMapping("/arquivos/{id}")
     ResponseEntity<byte[]> arquivo(@AuthenticationPrincipal FornecedorLogado f, @PathVariable Long id) {
         ArquivoEnvio a = envios.arquivoDoFornecedor(f, id);
-        return ArquivoGuardado.baixar(a.getNomeArquivo(), MediaType.APPLICATION_PDF_VALUE, a.getConteudo());
+        return ArquivoGuardado.baixar(a.getNomeArquivo(), EnviosRecebidosController.tipo(a), a.getConteudo());
     }
 
     @GetMapping("/pagamentos")

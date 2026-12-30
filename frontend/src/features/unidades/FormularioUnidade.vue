@@ -2,6 +2,8 @@
 import { computed, reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
+import AvisoDaConsulta from '../consultas/AvisoDaConsulta.vue'
+import { usePreenchimento } from '../consultas/preenchimento'
 import { formatarData, hojeIso } from '../receita/formato'
 import { useListasSistema, valeEm } from '../tabelas/listas'
 import {
@@ -34,6 +36,8 @@ type Modo = 'incluir' | 'corrigir' | 'mudar'
 const modo = ref<Modo>(!unidade ? 'incluir' : encerrada ? 'mudar' : 'corrigir')
 const form = reactive<DadosUnidade>(unidade ? dadosDaUnidade(unidade, hoje) : unidadeVazia(ehRegional, hoje))
 const erro = ref<string | null>(null)
+const { iniciar, peloCep, avisoCep, consultandoCep } = usePreenchimento(form)
+iniciar()
 
 const titulo = !unidade ? `Nova ${oQue}` : encerrada ? `Voltar a usar ${unidade.nome}` : `Alterar ${unidade.nome}`
 const comData = computed(() => modo.value !== 'corrigir')
@@ -121,13 +125,14 @@ async function gravar() {
 
         <h3 class="titulo-secao">Endereço</h3>
         <div class="row q-col-gutter-md">
-          <q-input v-model="form.cep" class="col-5 col-sm-3" label="CEP" mask="#####-###" outlined dense />
+          <q-input v-model="form.cep" class="col-5 col-sm-3" label="CEP" mask="#####-###" outlined dense :loading="consultandoCep" @update:model-value="peloCep" />
           <q-input v-model="form.logradouro" class="col-12 col-sm-9" label="Logradouro (rua, avenida…)" maxlength="300" outlined dense />
           <q-input v-model="form.numero" class="col-5 col-sm-3" label="Número" maxlength="20" outlined dense />
           <q-input v-model="form.complemento" class="col-7 col-sm-4" label="Complemento" maxlength="100" outlined dense />
           <q-input v-model="form.bairro" class="col-12 col-sm-5" label="Bairro" maxlength="100" outlined dense />
           <q-input v-model="form.municipio" class="col-9 col-sm-10" label="Município" maxlength="100" outlined dense />
           <q-input v-model="form.uf" class="col-3 col-sm-2" label="UF" maxlength="2" outlined dense />
+          <AvisoDaConsulta :aviso="avisoCep" />
         </div>
         <q-input v-model="form.observacao" type="textarea" autogrow label="Observação" maxlength="2000" outlined dense />
         <q-toggle

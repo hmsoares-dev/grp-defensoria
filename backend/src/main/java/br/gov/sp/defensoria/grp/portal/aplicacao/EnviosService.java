@@ -3,6 +3,9 @@ package br.gov.sp.defensoria.grp.portal.aplicacao;
 import br.gov.sp.defensoria.grp.comum.ArquivoRecebido;
 import br.gov.sp.defensoria.grp.comum.RecursoNaoEncontradoException;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
+import br.gov.sp.defensoria.grp.comum.nota.LeitorNotaFiscal;
+import br.gov.sp.defensoria.grp.comum.nota.LeitorNotaPdf;
+import br.gov.sp.defensoria.grp.comum.nota.NotaFiscal;
 import br.gov.sp.defensoria.grp.comum.regras.ListaSistema;
 import br.gov.sp.defensoria.grp.comum.regras.ListasDoSistema;
 import br.gov.sp.defensoria.grp.comum.regras.RegraSistema;
@@ -67,7 +70,7 @@ public class EnviosService {
 
     /** O que a tela de envio precisa saber: as listas e as regras de hoje. */
     public record Formulario(List<Opcao> unidades, String regraDocumentos, boolean exigeTexto,
-                             int tamanhoMaximoMb) {
+                             int tamanhoMaximoMb, boolean exigeXml, boolean recusaDivergencia) {
     }
 
     /** @param meses meses que podem receber envio, do mais novo para o mais antigo */
@@ -81,17 +84,18 @@ public class EnviosService {
     public record DadosNota(String numero, LocalDate dataEmissao, BigDecimal valorTotal, Set<String> unidades) {
     }
 
-    public record Pdf(String nome, byte[] conteudo) {
+    /** Arquivo como chegou, ainda não conferido. */
+    public record Recebido(String nome, byte[] conteudo) {
     }
 
     public record ArquivoDto(Long id, String nome, long tamanho) {
     }
 
-    /** O que o próprio fornecedor vê. Na nota, "documento" é nulo; nos demais, os dados da nota são nulos. */
+    /** O que o próprio fornecedor vê. Na nota, "documento" é nulo; nos demais, os dados da nota e o XML são nulos. */
     public record EnvioDto(Long id, String protocolo, Long contratoId, String contrato, YearMonth mesReferencia,
                            String documentoCodigo, String documento, String numeroNota, LocalDate dataEmissao, BigDecimal valorTotal,
                            List<String> unidades, Envio.Situacao situacao, Instant enviadoEm, Instant analisadoEm,
-                           String motivoDevolucao, ArquivoDto arquivo) {
+                           String motivoDevolucao, ArquivoDto arquivo, ArquivoDto xml, List<String> divergencias) {
     }
 
     /** O que a Defensoria vê, com quem enviou e quem conferiu. */
@@ -106,7 +110,16 @@ public class EnviosService {
         LocalDate hoje = LocalDate.now();
         return new Formulario(Opcao.de(unidadesDaDefensoria.doPortal(hoje)),
                 regras.valor(RegraSistema.PORTAL_DOCUMENTOS, hoje),
-                exigeTexto(hoje), regras.inteiro(RegraSistema.ARQUIVO_PORTAL, hoje));
+                exigeTexto(hoje), regras.inteiro(RegraSistema.ARQUIVO_PORTAL, hoje),
+                exigeXml(hoje), recusaDivergencia(hoje));
+    }
+
+    private boolean exigeXml(LocalDate hoje) {
+        return RegraSistema.OBRIGATORIO.equals(regras.valor(RegraSistema.PORTAL_XML_NOTA, hoje));
+    }
+
+    private boolean recusaDivergencia(LocalDate hoje) {
+        return RegraSistema.BLOQUEIA.equals(regras.valor(RegraSistema.PORTAL_XML_DIVERGENTE, hoje));
     }
 
     private boolean exigeTexto(LocalDate hoje) {
@@ -133,7 +146,7 @@ public class EnviosService {
         return meses;
     }
 
-    public EnvioDto enviarNota(FornecedorLogado quem, Destino destino, DadosNota dados, Pdf pdf) {
+    public EnvioDto enviarNota(FornecedorLogado quem, Destino destino, DadosNota dados, Recebido pdf, Recebido xml) {
         LocalDate hoje = LocalDate.now();
         Envio.Origem origem = origem(quem, destino);
         Map<String, String> unidades = new HashMap<>(unidadesDaDefensoria.doPortal(hoje));
@@ -145,16 +158,54 @@ public class EnviosService {
             throw new RegraNegocioException("A nota " + dados.numero().strip() + " com esta data de emissão já foi enviada. "
                     + "Veja em Meus envios.");
         }
+        ArquivoRecebido arquivoPdf = conferirPdf("Nota fiscal", pdf, true, hoje);
+        ArquivoRecebido arquivoXml = null;
+        List<String> divergencias = List.of();
+        if (xml != null) {
+            regras.conferirTamanho(RegraSistema.ARQUIVO_PORTAL, xml.conteudo());
+            divergencias = ConferenciaDaNota.divergencias(LeitorNotaFiscal.ler(xml.conteudo()), "XML", dados.numero(), dados.dataEmissao(),
+                    dados.valorTotal(), quem.documento());
+            if (!divergencias.isEmpty() && recusaDivergencia(hoje)) {
+                throw new RegraNegocioException("Os dados informados não são os do XML da nota. " + String.join(" ", divergencias));
+            }
+            arquivoXml = ArquivoRecebido.xml(xml.nome(), xml.conteudo());
+        } else if (exigeXml(hoje)) {
+            throw new RegraNegocioException("Junte também o arquivo de dados (XML) da nota fiscal.");
+        } else {
+            // a leitura do PDF pode errar, então a diferença só avisa a Defensoria, sem impedir o envio
+            divergencias = ConferenciaDaNota.divergencias(lerPdf(arquivoPdf, hoje), "PDF", dados.numero(), dados.dataEmissao(),
+                    dados.valorTotal(), quem.documento());
+        }
         return gravar(Envio.nota(origem, new Envio.Nota(dados.numero(), dados.dataEmissao(), dados.valorTotal(),
-                unidades), hoje), "Nota fiscal", pdf);
+                unidades, divergencias), hoje), arquivoPdf, arquivoXml);
     }
 
-    public EnvioDto enviarDocumento(FornecedorLogado quem, Destino destino, String tipo, Pdf pdf) {
+    /** Confere o arquivo da nota assim que é escolhido e lê os dados para preencher a tela. Nada fica gravado. */
+    @Transactional(readOnly = true)
+    public NotaFiscal lerNota(Recebido arquivo) {
+        if (arquivo.nome() != null && arquivo.nome().toLowerCase(java.util.Locale.ROOT).endsWith(".xml")) {
+            return LeitorNotaFiscal.ler(arquivo.conteudo());
+        }
+        LocalDate hoje = LocalDate.now();
+        return lerPdf(conferirPdf("Nota fiscal", arquivo, true, hoje), hoje);
+    }
+
+    private NotaFiscal lerPdf(ArquivoRecebido pdf, LocalDate hoje) {
+        return RegraSistema.PERMITE.equals(regras.valor(RegraSistema.LEITURA_NOTA_PDF, hoje))
+                ? LeitorNotaPdf.ler(pdf.conteudo()) : NotaFiscal.vazia();
+    }
+
+    private ArquivoRecebido conferirPdf(String rotulo, Recebido pdf, boolean nota, LocalDate hoje) {
+        regras.conferirTamanho(RegraSistema.ARQUIVO_PORTAL, pdf.conteudo());
+        return PdfComTexto.conferir(rotulo, pdf.nome(), pdf.conteudo(), exigeTexto(hoje), nota);
+    }
+
+    public EnvioDto enviarDocumento(FornecedorLogado quem, Destino destino, String tipo, Recebido pdf) {
         Envio.Origem origem = origem(quem, destino);
         String nome = documentos.doMes(destino.contratoId(), destino.mesReferencia()).stream().filter(d -> d.codigo().equals(tipo))
                 .findFirst().map(DocumentoDoMes::nome)
                 .orElseThrow(() -> new RegraNegocioException("Escolha um tipo de documento pedido neste contrato e mês."));
-        return gravar(Envio.documento(origem, tipo, nome), nome, pdf);
+        return gravar(Envio.documento(origem, tipo, nome), conferirPdf(nome, pdf, false, LocalDate.now()), null);
     }
 
     /** Os tipos que o fornecedor pode juntar no contrato e mês escolhidos. */
@@ -174,11 +225,12 @@ public class EnviosService {
         return new Envio.Origem(quem.fornecedorId(), quem.acessoId(), contrato.id(), destino.mesReferencia());
     }
 
-    private EnvioDto gravar(Envio envio, String rotulo, Pdf pdf) {
-        regras.conferirTamanho(RegraSistema.ARQUIVO_PORTAL, pdf.conteudo());
-        ArquivoRecebido a = PdfComTexto.conferir(rotulo, pdf.nome(), pdf.conteudo(), exigeTexto(LocalDate.now()));
+    private EnvioDto gravar(Envio envio, ArquivoRecebido pdf, ArquivoRecebido xml) {
         Envio e = envios.saveAndFlush(envio);
-        arquivos.saveAndFlush(new ArquivoEnvio(e.getId(), a.nome(), a.conteudo()));
+        arquivos.saveAndFlush(new ArquivoEnvio(e.getId(), ArquivoEnvio.Tipo.PDF, pdf.nome(), pdf.conteudo()));
+        if (xml != null) {
+            arquivos.saveAndFlush(new ArquivoEnvio(e.getId(), ArquivoEnvio.Tipo.XML, xml.nome(), xml.conteudo()));
+        }
         return montar(List.of(e)).getFirst();
     }
 
@@ -267,12 +319,15 @@ public class EnviosService {
         if (lista.isEmpty()) {
             return List.of();
         }
-        Map<Long, ArquivoDto> porEnvio = arquivos.resumos(lista.stream().map(Envio::getId).toList()).stream()
-                .collect(Collectors.toMap(ArquivoEnvioRepository.Resumo::envioId, r -> new ArquivoDto(r.id(), r.nome(), r.tamanho())));
+        Map<ArquivoEnvio.Tipo, Map<Long, ArquivoDto>> porTipo = arquivos.resumos(lista.stream().map(Envio::getId).toList()).stream()
+                .collect(Collectors.groupingBy(ArquivoEnvioRepository.Resumo::tipo, Collectors.toMap(
+                        ArquivoEnvioRepository.Resumo::envioId, r -> new ArquivoDto(r.id(), r.nome(), r.tamanho()))));
+        Map<Long, ArquivoDto> pdfs = porTipo.getOrDefault(ArquivoEnvio.Tipo.PDF, Map.of());
+        Map<Long, ArquivoDto> xmls = porTipo.getOrDefault(ArquivoEnvio.Tipo.XML, Map.of());
         Map<Long, String> contratos = fornecedores.numerosDosContratos(lista.stream().map(Envio::getContratoId).distinct().toList());
         return lista.stream().map(e -> new EnvioDto(e.getId(), e.protocolo(), e.getContratoId(), contratos.get(e.getContratoId()),
                 YearMonth.from(e.getMesReferencia()), e.getDocumentoCodigo(), e.getDocumentoNome(), e.getNumeroNota(), e.getDataEmissao(),
                 e.getValorTotal(), e.getUnidades(), e.getSituacao(), e.getCriadoEm(), e.getAnalisadoEm(),
-                e.getMotivoDevolucao(), porEnvio.get(e.getId()))).toList();
+                e.getMotivoDevolucao(), pdfs.get(e.getId()), xmls.get(e.getId()), e.getDivergencias())).toList();
     }
 }

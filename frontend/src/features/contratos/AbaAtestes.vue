@@ -5,7 +5,9 @@ import { computed, reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
 import { useAcesso, useAdministradorGeral } from '../inicio/usuario'
 import { formatarData, formatarMoeda, hojeIso, lerValor } from '../receita/formato'
-import { useResponsaveis } from './contratos'
+import LerNota from '../nota/LerNota.vue'
+import { type NotaLida, valorDigitado } from '../nota/nota'
+import { type FornecedorRef, useResponsaveis } from './contratos'
 import { useTiposDocumento } from '../tabelas/listas'
 import { type TipoDocumentoPagamento, useExecucao } from './execucao'
 import {
@@ -26,7 +28,7 @@ import {
   useSalvarAteste,
 } from './fiscalizacao'
 
-const props = defineProps<{ contratoId: number }>()
+const props = defineProps<{ contratoId: number; fornecedores?: FornecedorRef[] }>()
 const $q = useQuasar()
 const { editar: podeEditar, completo: podeCompleto } = useAcesso('contratos')
 const geral = useAdministradorGeral()
@@ -162,6 +164,13 @@ const previa = computed(() => {
     aPagar: atestado === null ? null : Math.round((atestado - multas) * 100) / 100,
   }
 })
+
+/** Número, emissão e valor do XML da nota; o mês do serviço continua com quem atesta. */
+function preencherPelaNota(n: NotaLida) {
+  if (n.numero) form.numeroDocumento = n.numero.slice(0, 30)
+  if (n.emissao) form.dataEmissao = n.emissao
+  if (n.valor !== null) form.valorTexto = valorDigitado(n.valor)
+}
 
 async function enviar(atestarDepois: boolean) {
   const e: Record<string, string> = {}
@@ -366,6 +375,7 @@ const colunas = colunasOrdenaveis([
             <h2 id="titulo-ateste" class="titulo-dialogo">{{ editandoId ? 'Alterar ateste' : 'Atestar fatura' }}</h2>
           </q-card-section>
           <q-card-section class="row q-col-gutter-md">
+            <LerNota :fornecedores="fornecedores" @lida="preencherPelaNota" />
             <q-input
               v-model="form.competencia"
               class="col-6 col-sm-3"

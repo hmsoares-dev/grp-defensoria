@@ -89,7 +89,7 @@ if (router.currentRoute.value.query.salvo === '1') {
           <AbaExecucao :origem="origem" />
         </q-tab-panel>
         <q-tab-panel v-if="origem" name="atestes" class="q-px-none q-pt-lg">
-          <AbaAtestesDespesa :base="origem.base" />
+          <AbaAtestesDespesa :base="origem.base" :fornecedores="despesa?.fornecedores" />
         </q-tab-panel>
         <q-tab-panel v-if="origem" name="anexos" class="q-px-none q-pt-lg">
           <AbaAnexos :base="origem.base" />

@@ -229,6 +229,22 @@ public class ProcessosService {
         return itens.saveAndFlush(i);
     }
 
+    /** Vários preços de uma vez; o que já está na pesquisa do item (mesma referência) não entra de novo. */
+    public ItemProcesso incluirCotacoes(Long processoId, Long itemId, List<Cotacao.Dados> escolhidos) {
+        processo(processoId).exigirPreparatoria();
+        if (escolhidos == null || escolhidos.isEmpty()) {
+            throw new RegraNegocioException("Escolha ao menos um preço.");
+        }
+        ItemProcesso i = item(processoId, itemId);
+        for (Cotacao.Dados d : escolhidos) {
+            if (d.referencia() != null && i.getCotacoes().stream().anyMatch(c -> d.referencia().strip().equals(c.getReferencia()))) {
+                throw new RegraNegocioException("Este preço já está na pesquisa do item: " + d.referencia());
+            }
+            i.incluirCotacao(d, LocalDate.now());
+        }
+        return itens.saveAndFlush(i);
+    }
+
     public ItemProcesso alterarCotacao(Long processoId, Long itemId, Long cotacaoId, Cotacao.Dados d) {
         processo(processoId).exigirPreparatoria();
         ItemProcesso i = item(processoId, itemId);

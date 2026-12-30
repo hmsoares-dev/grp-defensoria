@@ -4,6 +4,7 @@ import { criarOrdenacao, ordenarLista } from '../../componentes/ordenacao'
 import { useQuasar } from 'quasar'
 import { computed, reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
+import DialogoBuscaPrecos from './DialogoBuscaPrecos.vue'
 import { useAcesso, useAdministradorGeral } from '../inicio/usuario'
 import { formatarData, formatarMoeda, hojeIso } from '../receita/formato'
 import {
@@ -156,6 +157,13 @@ async function gravarCotacao() {
   if (ok) dialogoCotacao.value = false
 }
 
+// ---------- Busca de preços ----------
+const buscandoPara = ref<ItemProcesso | null>(null)
+function precosIncluidos(quantos: number) {
+  buscandoPara.value = null
+  $q.notify({ type: 'positive', message: quantos === 1 ? 'Preço incluído na pesquisa.' : `${quantos} preços incluídos na pesquisa.` })
+}
+
 function excluirCotacao(item: ItemProcesso, c: Cotacao) {
   $q.dialog({
     title: 'Apagar este preço?',
@@ -287,11 +295,18 @@ const cotacoesOrdenadas = (cotacoes: Cotacao[]) =>
               </tr>
             </tbody>
           </q-markup-table>
-          <q-btn v-if="editavel" flat no-caps color="primary" icon="sym_r_add" label="Incluir preço pesquisado" @click="abrirCotacao(i, null)" />
+          <template v-if="editavel">
+            <q-btn outline no-caps color="primary" icon="sym_r_travel_explore" label="Buscar preços pagos por outros órgãos" @click="buscandoPara = i" />
+            <q-btn flat no-caps color="primary" icon="sym_r_add" label="Incluir preço pesquisado" @click="abrirCotacao(i, null)" />
+          </template>
         </div>
       </q-expansion-item>
     </q-list>
     <div class="text-right text-weight-bold">Valor estimado da contratação: {{ formatarMoeda(total) }}</div>
+
+    <q-dialog :model-value="!!buscandoPara" @update:model-value="buscandoPara = null">
+      <DialogoBuscaPrecos v-if="buscandoPara" :processo-id="processo.resumo.id" :item="buscandoPara" @fechar="buscandoPara = null" @incluidos="precosIncluidos" />
+    </q-dialog>
 
     <!-- Escolher itens do PCA -->
     <q-dialog v-model="escolhendo">

@@ -2,6 +2,7 @@ package br.gov.sp.defensoria.grp.portal.aplicacao;
 
 import br.gov.sp.defensoria.grp.comum.ArquivoRecebido;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
+import br.gov.sp.defensoria.grp.comum.nota.LeitorNotaPdf;
 import java.io.IOException;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -18,7 +19,8 @@ final class PdfComTexto {
     private PdfComTexto() {
     }
 
-    static ArquivoRecebido conferir(String rotulo, String nome, byte[] conteudo, boolean exigeTexto) {
+    /** @param nota se é uma nota fiscal, que precisa ter o CNPJ e o valor em texto: um carimbo sobre a imagem não basta */
+    static ArquivoRecebido conferir(String rotulo, String nome, byte[] conteudo, boolean exigeTexto, boolean nota) {
         ArquivoRecebido arquivo = ArquivoRecebido.conferir(nome, conteudo);
         if (!"application/pdf".equals(arquivo.tipoConteudo())) {
             throw new RegraNegocioException(rotulo + ": envie o arquivo em PDF.");
@@ -27,8 +29,10 @@ final class PdfComTexto {
             if (pdf.getNumberOfPages() == 0) {
                 throw new RegraNegocioException(rotulo + ": o PDF não tem páginas.");
             }
-            if (exigeTexto && !temTexto(pdf)) {
-                throw new RegraNegocioException(rotulo + ": o arquivo “" + arquivo.nome() + "” é uma imagem digitalizada. "
+            String texto = exigeTexto ? texto(pdf) : null;
+            if (exigeTexto && (!temTexto(texto) || nota && !LeitorNotaPdf.temTextoDeNota(texto))) {
+                throw new RegraNegocioException(rotulo + ": o arquivo “" + arquivo.nome() + "” " + (temTexto(texto)
+                        ? "não traz o CNPJ e o valor da nota em texto. Ele pode ser uma imagem digitalizada. " : "é uma imagem digitalizada. ")
                         + "Envie o PDF original, baixado do site que emitiu o documento, em que dá para selecionar o texto.");
             }
         } catch (InvalidPasswordException e) {
@@ -41,9 +45,13 @@ final class PdfComTexto {
         return arquivo;
     }
 
-    private static boolean temTexto(PDDocument pdf) throws IOException {
+    private static String texto(PDDocument pdf) throws IOException {
         PDFTextStripper leitor = new PDFTextStripper();
         leitor.setEndPage(PAGINAS_OLHADAS);
-        return leitor.getText(pdf).codePoints().filter(Character::isLetterOrDigit).limit(LETRAS_MINIMAS).count() >= LETRAS_MINIMAS;
+        return leitor.getText(pdf);
+    }
+
+    private static boolean temTexto(String texto) {
+        return texto.codePoints().filter(Character::isLetterOrDigit).limit(LETRAS_MINIMAS).count() >= LETRAS_MINIMAS;
     }
 }

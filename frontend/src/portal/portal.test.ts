@@ -12,7 +12,7 @@ import { criarRotas } from './rotas'
 const SESSAO = { nome: 'Rita Souza', email: 'rita@limpeza.example', fornecedor: 'Limpeza Ltda', documento: '90550101000129', pagamentosLiberados: false }
 const FORMULARIO = {
   unidades: [{ codigo: 'U1', nome: 'Unidade Santos' }, { codigo: 'U2', nome: 'Unidade Sorocaba' }],
-  regraDocumentos: 'TODAS', exigeTexto: true, tamanhoMaximoMb: 1,
+  regraDocumentos: 'TODAS', exigeTexto: true, tamanhoMaximoMb: 1, exigeXml: false, recusaDivergencia: false,
 }
 const CONTRATOS = [
   { id: 3, numero: '12/2026', unidadeGestora: 'DPG', objeto: 'Limpeza', vigente: true, meses: ['2026-12', '2026-11'] },
@@ -25,8 +25,10 @@ const DOCUMENTOS = [
 const ENVIO: Envio = {
   id: 7, protocolo: '2026-000007', contratoId: 3, contrato: '12/2026', mesReferencia: '2026-11', documentoCodigo: null, documento: null,
   numeroNota: '55', dataEmissao: '2026-11-30', valorTotal: 1234.56, unidades: ['Unidade Santos'], situacao: 'DEVOLVIDA',
-  enviadoEm: '2026-12-01T12:00:00Z', analisadoEm: null, motivoDevolucao: 'Valor diferente do PDF.', arquivo: { id: 1, nome: 'nota.pdf', tamanho: 10 },
+  enviadoEm: '2026-12-01T12:00:00Z', analisadoEm: null, motivoDevolucao: 'Valor diferente do PDF.', arquivo: { id: 1, nome: 'nota.pdf', tamanho: 10 }, xml: null, divergencias: [],
 }
+
+const NOTA_VAZIA = { modelo: 'Nota', numero: null, emissao: null, valor: null, emitenteDocumento: null, emitenteNome: null, tomadorDocumento: null, tomadorNome: null, chave: null, cancelada: false }
 
 let respostas: Record<string, () => Response>
 const pedidos: { rota: string; corpo: unknown; cabecalhos: Record<string, string> }[] = []
@@ -49,6 +51,7 @@ describe('portal do fornecedor', () => {
       'GET /sessao': () => json(SESSAO), 'GET /envios': () => json([ENVIO]),
       'GET /formulario': () => json(FORMULARIO), 'GET /contratos': () => json(CONTRATOS),
       'GET /contratos/3/documentos?mes=2026-11': () => json(DOCUMENTOS),
+      'POST /notas/leitura': () => json(NOTA_VAZIA),
     }
     vi.stubGlobal('fetch', async (url: string, o: RequestInit) => {
       const rota = `${o.method} ${url.replace('/api/v1/portal', '')}`
@@ -139,12 +142,61 @@ describe('portal do fornecedor', () => {
     expect(pedidos.some((p) => p.rota === 'POST /notas')).toBe(false)
 
     await userEvent.upload(screen.getByLabelText(/PDF da nota fiscal/), pdf('nota.pdf'))
+    expect(await screen.findByText(/PDF aceito: a nota está em texto/)).toHaveTextContent('Digite os dados')
     await userEvent.click(screen.getByRole('button', { name: 'Enviar nota' }))
     expect(await screen.findByText('Nota fiscal 56')).toBeVisible()
     const corpo = pedidos.find((p) => p.rota === 'POST /notas')!.corpo as FormData
     expect(await dadosDe(corpo)).toEqual({
       contratoId: 3, mesReferencia: '2026-11', numeroNota: '56', dataEmissao: hojeIso(), unidades: ['U1', 'U2'], valorTotal: 1234.56,
     })
+  })
+
+  it('o XML da nota preenche os campos e mostra o que ficou diferente', async () => {
+    respostas['GET /formulario'] = () => json({ ...FORMULARIO, exigeXml: true, recusaDivergencia: true })
+    respostas['POST /notas/leitura'] = () =>
+      json({ modelo: 'NFS-e nacional', numero: '77', emissao: '2026-11-30', valor: 1000.5, emitenteDocumento: '90550101000129', emitenteNome: 'Limpeza', tomadorDocumento: null, tomadorNome: null, chave: null, cancelada: false })
+    respostas['POST /notas'] = () => json({ ...ENVIO, id: 8, numeroNota: '77' }, 201)
+    await abrir('/enviar?contrato=3&mes=2026-11')
+    await userEvent.click(await screen.findByRole('button', { name: 'Incluir outra nota fiscal' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Enviar nota' }))
+    expect(await screen.findByText('Junte o XML da nota')).toBeInTheDocument()
+
+    await userEvent.upload(screen.getByLabelText(/XML/), new File(['<NFSe/>'], 'nota.xml', { type: 'text/xml' }))
+    expect(await screen.findByText(/Dados preenchidos pelo XML/)).toBeVisible()
+    expect(screen.getByLabelText('Número da nota fiscal *')).toHaveValue('77')
+    expect(screen.getByLabelText('Data da emissão *')).toHaveValue('2026-11-30')
+    expect(screen.getByLabelText('Valor total *')).toHaveValue('1000,50')
+
+    await userEvent.type(screen.getByLabelText('Valor total *'), '9')
+    expect(await screen.findByText(/a nota não é aceita/)).toHaveTextContent('valor de R$ 1.000,50')
+    await userEvent.type(screen.getByLabelText('Valor total *'), '{backspace}')
+    await userEvent.click(screen.getByLabelText('Unidades do serviço *'))
+    await userEvent.click(await screen.findByRole('option', { name: /Unidade Santos/ }))
+    await userEvent.upload(screen.getByLabelText(/PDF da nota fiscal/), pdf('nota.pdf'))
+    await screen.findByText(/PDF aceito/)
+    await userEvent.click(screen.getByRole('button', { name: 'Enviar nota' }))
+    expect(await screen.findByText('Nota fiscal 77')).toBeVisible()
+    const corpo = pedidos.find((p) => p.rota === 'POST /notas')!.corpo as FormData
+    expect((corpo.get('xml') as File).name).toBe('nota.xml')
+  })
+
+  it('recusa o PDF que é imagem e, aceito o certo, preenche só o que está vazio', async () => {
+    respostas['POST /notas/leitura'] = () => json({ detail: 'Nota fiscal: o arquivo “foto.pdf” é uma imagem digitalizada.' }, 422)
+    await abrir('/enviar?contrato=3&mes=2026-11')
+    await userEvent.click(await screen.findByRole('button', { name: 'Incluir outra nota fiscal' }))
+    await userEvent.type(screen.getByLabelText('Número da nota fiscal *'), '99')
+    await userEvent.upload(screen.getByLabelText(/PDF da nota fiscal/), pdf('foto.pdf'))
+    expect(await screen.findByText(/imagem digitalizada/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Enviar nota' }))
+    expect(await screen.findByText(/imagem digitalizada/)).toBeInTheDocument()
+    expect(pedidos.some((p) => p.rota === 'POST /notas')).toBe(false)
+
+    respostas['POST /notas/leitura'] = () => json({ ...NOTA_VAZIA, numero: '78', valor: 50, emitenteDocumento: SESSAO.documento })
+    await userEvent.upload(screen.getByLabelText(/PDF da nota fiscal/), pdf('nota.pdf'))
+    expect(await screen.findByText(/PDF aceito/)).toHaveTextContent('Digite o que faltou: emissão.')
+    expect(screen.getByLabelText('Valor total *')).toHaveValue('50,00')
+    expect(screen.getByLabelText('Número da nota fiscal *')).toHaveValue('99')
+    expect(screen.getByText(/O PDF tem/)).toHaveTextContent('número 78')
   })
 
   it('clica no tipo de documento, junta o arquivo e atualiza o que falta', async () => {

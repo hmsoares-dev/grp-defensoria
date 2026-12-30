@@ -114,6 +114,10 @@ As migrações ficam em `backend/src/main/resources/db/migration` e rodam sozinh
     em cada equipamento. `envio_termo` guarda cada envio para assinatura: quem enviou, para quem, a resposta e o código
     SHA-256 do texto. Só um envio por termo pode estar aguardando ou assinado. A coluna que diz se houve login existe porque,
     sem login com senha, a assinatura fica registrada mas não comprova quem assinou.
+18. **XML da nota, preços e consultas (V61):** `portal.arquivo_envio.tipo` separa o PDF do XML da nota, no máximo um de cada por
+    envio. `portal.envio.divergencias` guarda, no dia do envio, o que o XML (ou o PDF, sem XML) tinha de diferente do que foi digitado, uma frase
+    por linha; não é recalculado depois. A busca de preços e as consultas de CNPJ e CEP não gravam nada: o que a pessoa
+    escolhe vira uma linha comum em `licitacoes.cotacao`, com a compra de origem em `referencia`.
 
 ## Números que não existem
 

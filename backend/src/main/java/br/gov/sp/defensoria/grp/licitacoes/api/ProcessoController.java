@@ -8,6 +8,7 @@ import br.gov.sp.defensoria.grp.contratos.ContratosParaLicitacoes.Instrumento;
 import br.gov.sp.defensoria.grp.contratos.ContratosParaObras.Pessoa;
 import br.gov.sp.defensoria.grp.licitacoes.aplicacao.DominioPncpService;
 import br.gov.sp.defensoria.grp.licitacoes.aplicacao.DominioPncpService.Tabela;
+import br.gov.sp.defensoria.grp.licitacoes.aplicacao.PesquisaPrecosService;
 import br.gov.sp.defensoria.grp.licitacoes.aplicacao.PncpService;
 import br.gov.sp.defensoria.grp.licitacoes.aplicacao.ProcessosService.LimitesPesquisa;
 import br.gov.sp.defensoria.grp.licitacoes.aplicacao.ProcessosService;
@@ -82,7 +83,8 @@ class ProcessoController {
                    int criterioJulgamento, int tipoBeneficio, boolean orcamentoSigiloso, SituacaoItem situacao,
                    FornecedorDto fornecedor, Integer porteFornecedor, BigDecimal quantidadeHomologada,
                    BigDecimal valorUnitarioHomologado, BigDecimal valorTotalHomologado, LocalDate dataResultado,
-                   boolean pncpResultadoEnviado, String pendenciaPesquisa, List<CotacaoDto> cotacoes, Versao versao) {
+                   boolean pncpResultadoEnviado, String pendenciaPesquisa, List<CotacaoDto> cotacoes, Versao versao,
+                   String pdmCodigo, String pdmNome) {
     }
 
     record FaseDto(Long id, Fase fase, String nome, LocalDate inicio, LocalDate fim, String observacao, String registradoPor) {
@@ -144,9 +146,11 @@ class ProcessoController {
     private final DominioPncpService dominio;
     private final PncpService pncp;
     private final ContratosParaLicitacoes contratos;
+    private final PesquisaPrecosService precos;
 
     ProcessoController(ProcessosService servico, DominioPncpService dominio, PncpService pncp,
-                       ContratosParaLicitacoes contratos) {
+                       ContratosParaLicitacoes contratos, PesquisaPrecosService precos) {
+        this.precos = precos;
         this.servico = servico;
         this.dominio = dominio;
         this.pncp = pncp;
@@ -180,7 +184,9 @@ class ProcessoController {
                 i.getCriterioJulgamento(), i.getTipoBeneficio(), i.isOrcamentoSigiloso(), i.getSituacao(),
                 f == null ? null : new FornecedorDto(i.getFornecedorId(), f.documento(), f.nome()), i.getPorteFornecedor(),
                 i.getQuantidadeHomologada(), i.getValorUnitarioHomologado(), i.valorTotalHomologado(), i.getDataResultado(),
-                i.isPncpResultadoEnviado(), i.pendenciaPesquisa(limites.minimoPrecos()), cot, Versao.de(i));
+                i.isPncpResultadoEnviado(), i.pendenciaPesquisa(limites.minimoPrecos()), cot, Versao.de(i),
+                i.getItemPca() == null ? null : i.getItemPca().getPdmCodigo(),
+                i.getItemPca() == null ? null : i.getItemPca().getPdmDescricao());
     }
 
     private ProcessoDto dto(ProcessoContratacao p) {
@@ -273,6 +279,23 @@ class ProcessoController {
     ProcessoDto incluirCotacao(@PathVariable Long id, @PathVariable Long itemId, @RequestBody Cotacao.Dados d) {
         servico.incluirCotacao(id, itemId, d);
         return dto(servico.processo(id));
+    }
+
+    /** Preços escolhidos na busca automática: entram todos ou nenhum. */
+    @PostMapping("/{id}/itens/{itemId}/cotacoes/lote")
+    @ResponseStatus(HttpStatus.CREATED)
+    ProcessoDto incluirCotacoes(@PathVariable Long id, @PathVariable Long itemId, @RequestBody List<Cotacao.Dados> escolhidos) {
+        servico.incluirCotacoes(id, itemId, escolhidos);
+        return dto(servico.processo(id));
+    }
+
+    /** Procura preços já pagos por outros órgãos. Consulta o Compras.gov.br, por isso fora da transação. */
+    @GetMapping("/{id}/itens/{itemId}/precos-publicos")
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    PesquisaPrecosService.Resultado precosPublicos(@PathVariable Long id, @PathVariable Long itemId,
+            @RequestParam PesquisaPrecosService.Por por, @RequestParam String codigo,
+            @RequestParam(defaultValue = "false") boolean brasil) {
+        return precos.procurar(id, itemId, por, codigo, brasil);
     }
 
     @PutMapping("/{id}/itens/{itemId}/cotacoes/{cotacaoId}")

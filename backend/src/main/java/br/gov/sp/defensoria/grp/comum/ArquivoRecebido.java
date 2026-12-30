@@ -121,6 +121,15 @@ public record ArquivoRecebido(String nome, String tipoConteudo, byte[] conteudo)
         return new ArquivoRecebido(nome, tipo.tipoConteudo, conteudo);
     }
 
+    /** XML de nota fiscal, que quem chama já leu. Não está entre os tipos aceitos para abrir, então sempre é baixado. */
+    public static ArquivoRecebido xml(String nomeOriginal, byte[] conteudo) {
+        String nome = limpar(nomeOriginal);
+        if (!nome.toLowerCase(Locale.ROOT).endsWith(".xml")) {
+            throw new RegraNegocioException("O arquivo de dados da nota precisa ter a extensão .xml.");
+        }
+        return new ArquivoRecebido(nome, "application/xml", conteudo);
+    }
+
     /** O tipo é um dos que o GRP aceita guardar? Arquivos antigos podem ter outro. */
     public static boolean tipoAceito(String tipoConteudo) {
         return Arrays.stream(Tipo.values()).anyMatch(t -> t.tipoConteudo.equals(tipoConteudo));

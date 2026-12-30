@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -128,7 +129,7 @@ class PortalFornecedorApiIT {
     }
 
     private static byte[] pdf() throws IOException {
-        return pdf("Nota fiscal de servico eletronica, prestacao de servicos de limpeza, valor total em reais", null);
+        return pdf("Nota fiscal de servico eletronica, prestacao de servicos de limpeza, CNPJ 90.550.101/0001-29, R$ 1.234,56", null);
     }
 
     private int contrato(int fornecedor, int numero) throws Exception {
@@ -310,6 +311,86 @@ class PortalFornecedorApiIT {
         int nova = ler(nota(a, c, "2026-08", "123", unidade, pdf()).andExpect(status().isCreated()), "$.id");
         assertThat(jdbc.queryForObject("SELECT criado_por FROM portal.envio WHERE id = ?", String.class, nova))
                 .isEqualTo("portal:a@vigilancia.example");
+    }
+
+    private static byte[] xmlDaNota(String cnpj, String numero, String valor) {
+        return """
+                <NFSe xmlns="http://www.sped.fazenda.gov.br/nfse"><infNFSe Id="NFS1"><nNFSe>%s</nNFSe><emit><CNPJ>%s</CNPJ><xNome>Empresa</xNome></emit>
+                <DPS><infDPS><dhEmi>2026-08-31T08:00:00-03:00</dhEmi><valores><vServPrest><vServ>%s</vServ></vServPrest></valores></infDPS></DPS></infNFSe></NFSe>
+                """.formatted(numero, cnpj, valor).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+    }
+
+    private ResultActions notaComXml(Cookie sessao, int contrato, String numero, String unidade, byte[] xml) throws Exception {
+        String dados = """
+                {"contratoId":%d,"mesReferencia":"2026-08","numeroNota":"%s","dataEmissao":"2026-08-31","valorTotal":1234.56,"unidades":["%s"]}
+                """.formatted(contrato, numero, unidade);
+        return mvc.perform(multipart(PORTAL + "/notas").file(new MockMultipartFile("dados", "", "application/json", dados.getBytes()))
+                .file(new MockMultipartFile("arquivo", "nota.pdf", "application/pdf", pdf()))
+                .file(new MockMultipartFile("xml", "nota.xml", "text/xml", xml)).header("X-GRP-Portal", "1").cookie(sessao));
+    }
+
+    @Test
+    void xmlDaNotaPreencheEConfereOsDados() throws Exception {
+        String cnpj = "90550109000195";
+        int empresa = fornecedor(cnpj, "Nota Xml Ltda");
+        int c = contrato(empresa, 9559);
+        Cookie a = ativar(convidar(empresa, "a@xml.example").convite());
+        String unidade = unidade(a);
+
+        MockMultipartFile lido = new MockMultipartFile("arquivo", "nota.xml", "text/xml", xmlDaNota(cnpj, "10", "1234.56"));
+        mvc.perform(multipart(PORTAL + "/notas/leitura").file(lido).header("X-GRP-Portal", "1").cookie(a)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.numero").value("10")).andExpect(jsonPath("$.emissao").value("2026-08-31"))
+                .andExpect(jsonPath("$.valor").value(1234.56)).andExpect(jsonPath("$.emitenteDocumento").value(cnpj));
+        mvc.perform(multipart(PORTAL + "/notas/leitura").file(lido).header("X-GRP-Portal", "1")).andExpect(status().isUnauthorized());
+
+        ResultActions confere = notaComXml(a, c, "010", unidade, xmlDaNota(cnpj, "10", "1234.56")).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.arquivo.nome").value("nota.pdf")).andExpect(jsonPath("$.xml.nome").value("nota.xml"))
+                .andExpect(jsonPath("$.divergencias", hasSize(0)));
+        int arquivoXml = ler(confere, "$.xml.id");
+        mvc.perform(get("/api/v1/envios-fornecedores/arquivos/" + arquivoXml).with(perfil("CONSULTA"))).andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", "application/octet-stream"))
+                .andExpect(header().string("Content-Disposition", containsString("attachment")));
+
+        // diferente: por padrão aceita e mostra à Defensoria; pela regra, recusa
+        int diferente = ler(notaComXml(a, c, "11", unidade, xmlDaNota("90550102000173", "12", "2000.00")).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.divergencias", hasSize(3))), "$.id");
+        mvc.perform(get("/api/v1/envios-fornecedores/" + diferente).with(perfil("CONSULTA")))
+                .andExpect(jsonPath("$.envio.divergencias[1]").value("Valor: informado R$ 1.234,56, no XML R$ 2.000,00."));
+        RegraDeTeste.com(jdbc, "PORTAL_XML_DIVERGENTE", "BLOQUEIA", () ->
+                recusa(notaComXml(a, c, "13", unidade, xmlDaNota(cnpj, "14", "1234.56")), "Número: informado 13, no XML 14."));
+        RegraDeTeste.com(jdbc, "PORTAL_XML_NOTA", "OBRIGATORIO", () -> {
+            mvc.perform(get(PORTAL + "/formulario").cookie(a)).andExpect(jsonPath("$.exigeXml").value(true));
+            recusa(nota(a, c, "2026-08", "15", unidade, pdf()), "arquivo de dados (XML)");
+        });
+        recusa(notaComXml(a, c, "16", unidade, "<a/>".getBytes()), "não é o XML de uma nota fiscal");
+
+        // o PDF é conferido e lido ao ser escolhido: imagem com carimbo não é aceita
+        byte[] emTexto = pdf("Numero da Nota: 77          Data de Emissao: 31/08/2026          Valor dos Servicos: R$ 2.000,00     CNPJ 90.550.109/0001-95", null);
+        MockMultipartFile notaPdf = new MockMultipartFile("arquivo", "nota.pdf", "application/pdf", emTexto);
+        mvc.perform(multipart(PORTAL + "/notas/leitura").file(notaPdf).header("X-GRP-Portal", "1").cookie(a)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.numero").value("77")).andExpect(jsonPath("$.emissao").value("2026-08-31"))
+                .andExpect(jsonPath("$.valor").value(2000.0));
+        MockMultipartFile carimbo = new MockMultipartFile("arquivo", "nota.pdf", "application/pdf",
+                pdf("Documento digitalizado e assinado por Fulano de Tal em 31/08/2026, codigo de verificacao ABC123456789", null));
+        recusa(mvc.perform(multipart(PORTAL + "/notas/leitura").file(carimbo).header("X-GRP-Portal", "1").cookie(a)), "imagem digitalizada");
+        recusa(nota(a, c, "2026-08", "76", unidade, carimbo.getBytes()), "imagem digitalizada");
+        documento(a, c, "2026-08", "FGTS", carimbo.getBytes()).andExpect(status().isCreated());
+        // a diferença com o PDF só avisa, mesmo quando a do XML impede
+        RegraDeTeste.com(jdbc, "PORTAL_XML_DIVERGENTE", "BLOQUEIA", () ->
+                nota(a, c, "2026-08", "78", unidade, emTexto).andExpect(status().isCreated())
+                        .andExpect(jsonPath("$.divergencias[0]").value("Número: informado 78, no PDF 77.")));
+        RegraDeTeste.com(jdbc, "LEITURA_NOTA_PDF", "NAO_PERMITE", () -> {
+            mvc.perform(multipart(PORTAL + "/notas/leitura").file(notaPdf).header("X-GRP-Portal", "1").cookie(a)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.numero").isEmpty());
+            recusa(mvc.perform(multipart("/api/v1/notas-fiscais/leitura").file(notaPdf).with(perfil("OPERADOR"))), "desligada");
+        });
+        mvc.perform(multipart("/api/v1/notas-fiscais/leitura").file(notaPdf).with(perfil("OPERADOR"))).andExpect(jsonPath("$.numero").value("77"));
+        recusa(mvc.perform(multipart("/api/v1/notas-fiscais/leitura").file(carimbo).with(perfil("OPERADOR"))), "não encontrou os dados");
+
+        // o ateste lê o mesmo arquivo; a leitura é de quem altera contratos ou despesas
+        mvc.perform(multipart("/api/v1/notas-fiscais/leitura").file(lido).with(perfil("OPERADOR"))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.modelo").value("NFS-e nacional"));
+        mvc.perform(multipart("/api/v1/notas-fiscais/leitura").file(lido).with(perfil("CONSULTA"))).andExpect(status().isForbidden());
     }
 
     @Test

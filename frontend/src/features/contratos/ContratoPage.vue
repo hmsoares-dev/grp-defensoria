@@ -188,7 +188,7 @@ if (router.currentRoute.value.query.salvo === '1') {
           <AbaImr :contrato-id="contrato.id" />
         </q-tab-panel>
         <q-tab-panel v-if="contrato" name="atestes" class="q-px-none q-pt-lg">
-          <AbaAtestes :contrato-id="contrato.id" />
+          <AbaAtestes :contrato-id="contrato.id" :fornecedores="contrato.fornecedores" />
         </q-tab-panel>
         <q-tab-panel v-if="contrato" name="sancoes" class="q-px-none q-pt-lg">
           <AbaSancoes :contrato="contrato" />

@@ -14,11 +14,14 @@ import {
   useAtestesDespesa,
   useSalvarAtesteDespesa,
 } from '../contratos/fiscalizacao'
+import type { FornecedorRef } from '../contratos/contratos'
+import LerNota from '../nota/LerNota.vue'
+import { type NotaLida, valorDigitado } from '../nota/nota'
 import { useAcesso, useAdministradorGeral } from '../inicio/usuario'
 import { formatarData, formatarMoeda, hojeIso, lerValor } from '../receita/formato'
 
 /** Ateste das faturas da despesa sem contrato: quem atesta é informado por nome e cargo, sem fiscal designado. */
-const props = defineProps<{ base: string }>()
+const props = defineProps<{ base: string; fornecedores?: FornecedorRef[] }>()
 const $q = useQuasar()
 const { editar: podeEditar, completo: podeCompleto } = useAcesso('despesas')
 const geral = useAdministradorGeral()
@@ -74,6 +77,13 @@ const aPagar = computed(() => {
   const v = lerValor(form.valorTexto)
   return Number.isNaN(v) || Number.isNaN(glosa.value) ? null : Math.round((v - glosa.value) * 100) / 100
 })
+
+/** Número, emissão e valor do XML da nota; o mês do serviço continua com quem atesta. */
+function preencherPelaNota(n: NotaLida) {
+  if (n.numero) form.numeroDocumento = n.numero.slice(0, 30)
+  if (n.emissao) form.dataEmissao = n.emissao
+  if (n.valor !== null) form.valorTexto = valorDigitado(n.valor)
+}
 
 async function enviar(atestarDepois: boolean) {
   const e: Record<string, string> = {}
@@ -220,6 +230,7 @@ const colunas = colunasOrdenaveis([
             <h2 id="titulo-ateste-despesa" class="titulo-dialogo">{{ editandoId ? 'Alterar ateste' : 'Atestar fatura' }}</h2>
           </q-card-section>
           <q-card-section class="row q-col-gutter-md">
+            <LerNota :fornecedores="fornecedores" @lida="preencherPelaNota" />
             <q-input v-model="form.competencia" class="col-6 col-sm-3" mask="##/####" placeholder="MM/AAAA" stack-label label="Mês *" outlined dense :error="!!erros.competencia" :error-message="erros.competencia" />
             <q-select
               v-model="form.tipoDocumento"

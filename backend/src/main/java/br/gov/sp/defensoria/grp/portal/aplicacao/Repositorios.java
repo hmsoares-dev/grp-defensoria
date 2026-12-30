@@ -38,12 +38,12 @@ interface DocumentoContratoRepository extends JpaRepository<DocumentoContrato, L
 interface ArquivoEnvioRepository extends JpaRepository<ArquivoEnvio, Long> {
 
     /** Dados do arquivo sem o conteúdo, para as listas. */
-    record Resumo(Long id, Long envioId, String nome, long tamanho) {
+    record Resumo(Long id, Long envioId, ArquivoEnvio.Tipo tipo, String nome, long tamanho) {
     }
 
     @Query("""
             select new br.gov.sp.defensoria.grp.portal.aplicacao.ArquivoEnvioRepository$Resumo(
-                   a.id, a.envioId, a.nomeArquivo, a.tamanho)
+                   a.id, a.envioId, a.tipo, a.nomeArquivo, a.tamanho)
               from ArquivoEnvio a where a.envioId in ?1 order by a.id
             """)
     List<Resumo> resumos(Collection<Long> envios);
