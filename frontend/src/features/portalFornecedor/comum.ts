@@ -3,6 +3,8 @@ import { MESES } from '../receita/formato'
 /** Usado nas telas internas e no portal do fornecedor: não importar nada das telas internas aqui. */
 export type SituacaoEnvio = 'ENVIADA' | 'CONFERIDA' | 'DEVOLVIDA'
 
+export interface ArquivoEnviado { id: number; nome: string; tamanho: number }
+
 /** Uma nota fiscal ou um dos demais documentos, de um contrato e de um mês. */
 export interface Envio {
   id: number
@@ -23,7 +25,11 @@ export interface Envio {
   enviadoEm: string
   analisadoEm: string | null
   motivoDevolucao: string | null
-  arquivo: { id: number; nome: string; tamanho: number }
+  arquivo: ArquivoEnviado
+  /** Só na nota fiscal, quando o fornecedor juntou. */
+  xml: ArquivoEnviado | null
+  /** O que o XML tem de diferente do que foi digitado, uma frase por diferença. */
+  divergencias: string[]
 }
 
 export const SITUACOES: Record<SituacaoEnvio, { rotulo: string; cor: string; icone: string }> = {

@@ -19,6 +19,7 @@ defineProps<{ envio: Envio; comOrigem?: boolean }>()
         <strong v-if="envio.valorTotal !== null">{{ formatarMoeda(envio.valorTotal) }}</strong>
         <q-badge :color="SITUACOES[envio.situacao].cor"><q-icon :name="SITUACOES[envio.situacao].icone" class="q-mr-xs" />{{ SITUACOES[envio.situacao].rotulo }}</q-badge>
         <a :href="`${BASE}/arquivos/${envio.arquivo.id}`" :title="envio.arquivo.nome"><q-icon name="sym_r_download" /> Baixar PDF</a>
+        <a v-if="envio.xml" :href="`${BASE}/arquivos/${envio.xml.id}`" :title="envio.xml.nome"><q-icon name="sym_r_download" /> Baixar XML</a>
       </div>
     </div>
     <p v-if="envio.motivoDevolucao" class="aviso aviso--alerta q-mt-sm q-mb-none">

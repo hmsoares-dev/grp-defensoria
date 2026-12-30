@@ -85,11 +85,16 @@ public class Envio extends EntidadeAuditavel {
     @Column(name = "motivo_devolucao", length = 1000)
     private String motivoDevolucao;
 
+    /** O que o XML da nota tem de diferente do informado, uma diferença por linha; nulo se confere ou se não veio XML. */
+    @Column(updatable = false, length = 2000)
+    private String divergencias;
+
     /** De quem, de que contrato e de que mês é o envio. */
     public record Origem(Long fornecedorId, Long acessoId, Long contratoId, YearMonth mesReferencia) {
     }
 
-    public record Nota(String numero, LocalDate dataEmissao, BigDecimal valorTotal, Map<String, String> unidades) {
+    public record Nota(String numero, LocalDate dataEmissao, BigDecimal valorTotal, Map<String, String> unidades,
+                       List<String> divergencias) {
     }
 
     protected Envio() {
@@ -111,6 +116,7 @@ public class Envio extends EntidadeAuditavel {
         e.dataEmissao = n.dataEmissao();
         e.valorTotal = n.valorTotal();
         e.unidades.putAll(n.unidades());
+        e.divergencias = n.divergencias().isEmpty() ? null : String.join("\n", n.divergencias());
         return e;
     }
 
@@ -157,5 +163,6 @@ public class Envio extends EntidadeAuditavel {
     public Situacao getSituacao() { return situacao; }
     public Instant getAnalisadoEm() { return analisadoEm; }
     public String getAnalisadoPor() { return analisadoPor; }
+    public List<String> getDivergencias() { return divergencias == null ? List.of() : divergencias.lines().toList(); }
     public String getMotivoDevolucao() { return motivoDevolucao; }
 }

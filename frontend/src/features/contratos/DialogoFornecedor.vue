@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
+import AvisoDaConsulta from '../consultas/AvisoDaConsulta.vue'
+import { usePreenchimento } from '../consultas/preenchimento'
 import { cnpjValido, cpfValido, type DadosFornecedor, type Fornecedor, formatarDocumento, useSalvarFornecedor } from './contratos'
 
 /** Sem "fornecedor": inclusão. Com "fornecedor": alteração. */
@@ -35,6 +37,7 @@ function vazio(): DadosFornecedor {
 const form = reactive<DadosFornecedor>(vazio())
 const erros = ref<Record<string, string>>({})
 const erroGeral = ref<string | null>(null)
+const { iniciar, pelaReceita, peloCep, avisoCnpj, avisoCep, consultandoCnpj, consultandoCep, cnpjLigado } = usePreenchimento(form)
 const pj = computed(() => form.tipoPessoa === 'JURIDICA')
 
 let versao: string | null = null
@@ -44,6 +47,7 @@ function preencher() {
   Object.assign(form, vazio(), f ? { ...f, documento: formatarDocumento(f.documento) } : {})
   erros.value = {}
   erroGeral.value = null
+  iniciar(f?.documento)
 }
 
 async function enviar() {
@@ -96,7 +100,15 @@ async function enviar() {
             dense
             :error="!!erros.documento"
             :error-message="erros.documento"
-          />
+            :loading="consultandoCnpj"
+            @update:model-value="(v) => pj && pelaReceita(v, cnpjValido)"
+          >
+            <template v-if="pj && cnpjLigado === 'PERMITE'" #append>
+              <q-btn flat dense round color="primary" icon="sym_r_travel_explore" aria-label="Consultar o CNPJ na Receita Federal" :disable="consultandoCnpj" @click="pelaReceita(form.documento, cnpjValido, true)">
+                <q-tooltip>Consultar na Receita Federal</q-tooltip>
+              </q-btn>
+            </template>
+          </q-input>
           <q-input
             v-model="form.nome"
             class="col-12 col-sm-7"
@@ -107,6 +119,7 @@ async function enviar() {
             :error="!!erros.nome"
             :error-message="erros.nome"
           />
+          <AvisoDaConsulta v-if="pj" :aviso="avisoCnpj" />
           <template v-if="pj">
             <q-input v-model="form.nomeFantasia" class="col-12 col-sm-6" label="Nome fantasia" outlined dense maxlength="200" />
             <q-input v-model="form.inscricaoEstadual" class="col-6 col-sm-3" label="Inscrição estadual" outlined dense maxlength="30" />
@@ -133,6 +146,8 @@ async function enviar() {
             dense
             :error="!!erros.cep"
             :error-message="erros.cep"
+            :loading="consultandoCep"
+            @update:model-value="peloCep"
           />
           <q-input v-model="form.logradouro" class="col-12 col-sm-7" label="Logradouro" outlined dense maxlength="200" />
           <q-input v-model="form.numero" class="col-6 col-sm-2" label="Número" outlined dense maxlength="20" />
@@ -140,6 +155,7 @@ async function enviar() {
           <q-input v-model="form.bairro" class="col-12 col-sm-4" label="Bairro" outlined dense maxlength="100" />
           <q-input v-model="form.municipio" class="col-9 col-sm-3" label="Município" outlined dense maxlength="100" />
           <q-input v-model="form.uf" class="col-3 col-sm-1" label="UF" mask="AA" outlined dense />
+          <AvisoDaConsulta :aviso="avisoCep" />
           <q-checkbox v-if="editando" v-model="form.ativo" class="col-12" label="Ativo (aparece para escolher em novos contratos)" />
           <p v-if="erroGeral" role="alert" class="col-12 aviso aviso--alerta"><q-icon name="sym_r_error" />{{ erroGeral }}</p>
         </q-card-section>

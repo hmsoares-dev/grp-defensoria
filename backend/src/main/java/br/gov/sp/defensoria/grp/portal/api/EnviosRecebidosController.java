@@ -77,7 +77,12 @@ class EnviosRecebidosController {
     @GetMapping("/envios-fornecedores/arquivos/{id}")
     ResponseEntity<byte[]> arquivo(@PathVariable Long id) {
         ArquivoEnvio a = envios.arquivo(id);
-        return ArquivoGuardado.abrir(a.getNomeArquivo(), MediaType.APPLICATION_PDF_VALUE, a.getConteudo());
+        return ArquivoGuardado.abrir(a.getNomeArquivo(), tipo(a), a.getConteudo());
+    }
+
+    /** O XML veio de fora: vai como arquivo comum, só para baixar. */
+    static String tipo(ArquivoEnvio a) {
+        return a.getTipo() == ArquivoEnvio.Tipo.PDF ? MediaType.APPLICATION_PDF_VALUE : MediaType.APPLICATION_OCTET_STREAM_VALUE;
     }
 
     @GetMapping("/acessos-fornecedores")

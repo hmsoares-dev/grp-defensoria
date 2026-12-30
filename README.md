@@ -107,6 +107,21 @@ Requisitante de demandas, Controle Interno e Corregedoria e Consulta.
 Cada perfil tem um "grupo no login" para ligá-lo a um grupo do AD. As regras de cada endereço da API ficam em
 `comum/acesso/RegrasDeAcesso.java`; no frontend, o menu e as telas mostram só o que o perfil enxerga.
 
+## Consultas a sites públicos e leitura da nota
+
+O servidor do GRP precisa alcançar estes sites. Se um deles estiver fora do ar, a pessoa digita à mão.
+
+| Para quê | Site | Trocar o endereço |
+|---|---|---|
+| Preços pagos por outros órgãos e catálogo | `dadosabertos.compras.gov.br` | `grp.compras.endereco` |
+| CNPJ (cadastro da Receita Federal) e CEP, segunda opção | `brasilapi.com.br` | `grp.consultas.brasil-api` |
+| CEP | `viacep.com.br` | `grp.consultas.via-cep` |
+
+- Só o número consultado sai do GRP. O Administrador liga e desliga em Tabelas → Regras do sistema → Preenchimento automático.
+- A busca de preços (`PesquisaPrecosService`) usa as regras de Licitações: validade do painel de preços, onde procurar e quantos mostrar.
+- `comum/nota/LeitorNotaFiscal` lê o XML da NF-e, da NFS-e nacional, da cidade de São Paulo e do padrão ABRASF, no ateste e no
+  portal. Não confere a assinatura digital nem se a nota continua válida na Fazenda ou na prefeitura.
+
 ## Portal do fornecedor
 
 - Página separada (`/portal/`, código em `frontend/src/portal`), com login próprio por e-mail e senha. A Defensoria gera

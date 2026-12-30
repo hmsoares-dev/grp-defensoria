@@ -14,6 +14,10 @@ export interface Formulario {
   regraDocumentos: 'AO_MENOS_UMA' | 'TODAS' | 'OPCIONAL'
   exigeTexto: boolean
   tamanhoMaximoMb: number
+  /** A nota só é aceita com o XML. */
+  exigeXml: boolean
+  /** A nota com dados diferentes dos do XML não é aceita; senão, a Defensoria é avisada. */
+  recusaDivergencia: boolean
 }
 /** Pedido: o contrato cobra este documento no mês. Os outros podem ser juntados, sem cobrança. */
 export interface TipoDocumento extends Opcao {
@@ -116,10 +120,11 @@ export function erroDoPdf(arquivo: File | null, tamanhoMaximoMb: number): string
   return arquivo.size > tamanhoMaximoMb * 1024 * 1024 ? `O arquivo passa de ${tamanhoMaximoMb} MB` : null
 }
 
-export function comArquivo(dados: unknown, arquivo: File): FormData {
+export function comArquivo(dados: unknown, arquivo: File, xml: File | null = null): FormData {
   const corpo = new FormData()
   corpo.append('dados', new Blob([JSON.stringify(dados)], { type: 'application/json' }))
   corpo.append('arquivo', arquivo)
+  if (xml) corpo.append('xml', xml)
   return corpo
 }
 

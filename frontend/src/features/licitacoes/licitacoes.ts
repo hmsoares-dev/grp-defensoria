@@ -647,8 +647,54 @@ export interface ItemProcesso {
   pncpResultadoEnviado: boolean
   pendenciaPesquisa: string | null
   cotacoes: Cotacao[]
+  /** PDM do item do PCA de onde este veio, para a busca de preços. */
+  pdmCodigo: string | null
+  pdmNome: string | null
   /** Devolvida ao gravar, para avisar se outra pessoa alterou antes. */
   versao: string
+}
+
+/** Preço pago por outro órgão, achado no Compras.gov.br, com os textos prontos para virar cotação. */
+export interface PrecoPublico {
+  data: string
+  orgao: string
+  municipio: string | null
+  uf: string | null
+  fornecedor: string | null
+  documento: string | null
+  descricao: string | null
+  marca: string | null
+  quantidade: number | null
+  unidade: string | null
+  valorUnitario: number
+  origem: string
+  referencia: string
+  /** Já está na pesquisa do item. */
+  incluido: boolean
+}
+export interface ResultadoPrecos {
+  precos: PrecoPublico[]
+  total: number
+  desde: string
+  brasil: boolean
+  podeAmpliar: boolean
+}
+
+export const cotacaoDoPreco = (p: PrecoPublico): DadosCotacao => ({
+  fonte: 'PAINEL_PRECOS',
+  origem: p.origem,
+  documento: p.documento,
+  dataCotacao: p.data,
+  valorUnitario: p.valorUnitario,
+  referencia: p.referencia,
+  descartada: false,
+  motivoDescarte: null,
+})
+
+export function mediana(valores: number[]): number {
+  const v = [...valores].sort((a, b) => a - b)
+  const meio = Math.floor(v.length / 2)
+  return v.length % 2 ? v[meio]! : (v[meio - 1]! + v[meio]!) / 2
 }
 
 export interface DadosItemProcesso {

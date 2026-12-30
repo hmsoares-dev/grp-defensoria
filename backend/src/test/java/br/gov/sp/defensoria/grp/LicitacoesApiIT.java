@@ -121,12 +121,36 @@ class LicitacoesApiIT {
         @Bean
         @Primary
         br.gov.sp.defensoria.grp.licitacoes.pncp.ClienteCompras clienteComprasFalso() {
-            return caminho -> caminho.contains("consultarPdmMaterial") ? pdms(caminho)
+            return caminho -> caminho.contains("modulo-pesquisa-preco") ? precos(caminho)
+                    : caminho.contains("consultarPdmMaterial") ? pdms(caminho)
                     : new br.gov.sp.defensoria.grp.licitacoes.pncp.ClientePncp.Resposta(200, caminho.contains("consultarGrupoServico")
                     ? "{\"resultado\":[{\"codigoGrupo\":164,\"nomeGrupo\":\"SERVIÇOS  DE COMPUTAÇÃO EM NUVEM\",\"statusGrupo\":true}],\"paginasRestantes\":0}"
                     : caminho.endsWith("pagina=1")
                     ? "{\"resultado\":[{\"codigoClasse\":7025,\"nomeClasse\":\"EQUIPAMENTOS DE ENTRADA DE DADOS\",\"statusClasse\":true}],\"paginasRestantes\":1}"
                     : "{\"resultado\":[{\"codigoClasse\":8115,\"nomeClasse\":\"CAIXAS, CAIXOTES E ENGRADADOS\",\"statusClasse\":true}],\"paginasRestantes\":0}", null);
+        }
+
+        static final List<String> buscasDePreco = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+        /** Em São Paulo, um preço só e uma linha sem valor; no Brasil, três. */
+        private static br.gov.sp.defensoria.grp.licitacoes.pncp.ClientePncp.Resposta precos(String caminho) {
+            buscasDePreco.add(caminho);
+            if (caminho.contains("codigo=999")) {
+                return new br.gov.sp.defensoria.grp.licitacoes.pncp.ClientePncp.Resposta(500, "", null);
+            }
+            boolean sp = caminho.contains("estado=SP");
+            String corpo = preco("A1", LocalDate.now().minusDays(40), "850.5", "SP") + "," + preco("A0", LocalDate.now(), "0", "SP")
+                    + (sp ? "" : "," + preco("B2", LocalDate.now().minusDays(10), "790", "MG") + "," + preco("C3", LocalDate.now().minusDays(90), "910", "PR"));
+            return new br.gov.sp.defensoria.grp.licitacoes.pncp.ClientePncp.Resposta(200, "{\"resultado\":[" + corpo
+                    + "],\"totalRegistros\":" + (sp ? 2 : 4) + ",\"paginasRestantes\":0}", null);
+        }
+
+        private static String preco(String compra, LocalDate data, String valor, String uf) {
+            return """
+                    {"idCompra":123,"numeroItemCompra":7,"idItemCompra":"%s","dataCompra":"%s","dataResultado":null,"niFornecedor":"90550101000129",
+                     "nomeFornecedor":"Móveis Ltda","marca":"Boa","descricaoItem":"CADEIRA","quantidade":10.0,"precoUnitario":%s,
+                     "nomeUnidadeFornecimento":"CAIXA","capacidadeUnidadeFornecimento":2.0,"siglaUnidadeMedida":"UN",
+                     "nomeUasg":"TRIBUNAL %s","municipio":"X","estado":"%s"}""".formatted(compra, data, valor, uf, uf);
         }
 
         /** PDMs em duas páginas; a segunda falha uma vez, para provar que a leitura tenta de novo. */
@@ -370,6 +394,38 @@ class LicitacoesApiIT {
                 mvc.perform(get("/api/v1/licitacoes/processos/" + proc).with(consulta()))
                         .andExpect(jsonPath("$.foraDaMedia").value(10))
                         .andExpect(jsonPath("$.itens[0].cotacoes[0].destoa").value(true)));
+
+        // Busca automática: São Paulo primeiro; com menos preços que o mínimo, o Brasil. Nada é gravado sem escolha
+        String buscaPrecos = "/api/v1/licitacoes/processos/" + proc + "/itens/" + itemId + "/precos-publicos?por=PDM&codigo=13836";
+        PncpFalso.buscasDePreco.clear();
+        String achados = json(mvc.perform(get(buscaPrecos).with(operador())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.brasil").value(true)).andExpect(jsonPath("$.total").value(4))
+                .andExpect(jsonPath("$.precos", hasSize(3)))
+                .andExpect(jsonPath("$.precos[0].valorUnitario").value(790))
+                .andExpect(jsonPath("$.precos[0].unidade").value("CAIXA 2 UN"))
+                .andExpect(jsonPath("$.precos[0].origem").value("TRIBUNAL MG (MG), fornecedor Móveis Ltda"))
+                .andExpect(jsonPath("$.precos[0].incluido").value(false)));
+        assertThat(PncpFalso.buscasDePreco).hasSize(2).allMatch(b -> b.contains("tipo=codigoPdm&codigo=13836")
+                && b.contains("dataCompraInicio=" + LocalDate.now().minusMonths(12)));
+        assertThat(PncpFalso.buscasDePreco.getFirst()).contains("estado=SP");
+        RegraDeTeste.com(jdbc, "LICITACAO_PRECOS_ABRANGENCIA", "SP", () ->
+                mvc.perform(get(buscaPrecos + "&brasil=true").with(operador())).andExpect(jsonPath("$.precos", hasSize(1)))
+                        .andExpect(jsonPath("$.brasil").value(false)).andExpect(jsonPath("$.podeAmpliar").value(false)));
+        mvc.perform(get(buscaPrecos.replace("13836", "999")).with(operador())).andExpect(status().isUnprocessableContent());
+        mvc.perform(get(buscaPrecos.replace("13836", "1%26a=2")).with(operador())).andExpect(status().isUnprocessableContent());
+
+        String referencia = JsonPath.read(achados, "$.precos[0].referencia");
+        String escolhido = """
+                [{"fonte":"PAINEL_PRECOS","origem":"TRIBUNAL MG (MG)","documento":"90550101000129","dataCotacao":"%s","valorUnitario":790,"referencia":"%s"}]
+                """.formatted(LocalDate.now().minusDays(10), referencia);
+        String comLote = json(enviar(post(base + "/lote"), operador(), escolhido).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.itens[0].cotacoes", hasSize(4))));
+        recusa(post(base + "/lote"), operador(), escolhido, "já está na pesquisa");
+        recusa(post(base + "/lote"), operador(), "[]", "ao menos um preço");
+        enviar(post(base + "/lote"), consulta(), escolhido).andExpect(status().isForbidden());
+        mvc.perform(get(buscaPrecos).with(operador())).andExpect(jsonPath("$.precos[0].incluido").value(true));
+        List<Integer> incluida = JsonPath.read(comLote, "$.itens[0].cotacoes[?(@.valorUnitario == 790)].id");
+        mvc.perform(delete(base + "/" + incluida.getFirst()).with(gestor())).andExpect(status().isNoContent());
 
         // Ainda não sai da preparatória
         String avancar = "{\"fase\":\"DIVULGACAO\",\"data\":\"" + LocalDate.now() + "\"}";

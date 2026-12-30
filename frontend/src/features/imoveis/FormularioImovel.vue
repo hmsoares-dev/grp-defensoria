@@ -4,6 +4,8 @@ import { ErroApi } from '../../api/cliente'
 import { useRegistroAberto } from '../../api/registroAberto'
 import { useAcesso } from '../inicio/usuario'
 import { opcoesRegional, opcoesUnidade, useUnidades } from '../unidades/unidades'
+import AvisoDaConsulta from '../consultas/AvisoDaConsulta.vue'
+import { usePreenchimento } from '../consultas/preenchimento'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
 import {
   dadosDoImovel,
@@ -26,11 +28,16 @@ const caracteristicas = useApoioImoveis('CARACTERISTICA')
 const salvar = useSalvarImovel()
 
 const form = reactive<DadosImovel>(props.imovel ? dadosDoImovel(props.imovel) : imovelVazio())
+const { iniciar, peloCep, avisoCep, consultandoCep } = usePreenchimento(form)
+iniciar()
 const aberto = useRegistroAberto({
   registro: () => props.imovel,
   versao: (r) => r.versao,
   dados: dadosDoImovel,
-  preencher: (r) => Object.assign(form, dadosDoImovel(r)),
+  preencher: (r) => {
+    Object.assign(form, dadosDoImovel(r))
+    iniciar()
+  },
   estado: () => form,
 })
 const erro = ref<string | null>(null)
@@ -153,13 +160,14 @@ async function gravar() {
       <section>
         <h2 class="titulo-secao">Endereço</h2>
         <div class="row q-col-gutter-md">
-          <q-input v-model="form.cep" class="col-6 col-md-2" label="CEP" mask="#####-###" unmasked-value outlined dense />
+          <q-input v-model="form.cep" class="col-6 col-md-2" label="CEP" mask="#####-###" unmasked-value outlined dense :loading="consultandoCep" @update:model-value="peloCep" />
           <q-input v-model="form.logradouro" class="col-12 col-md-6" label="Logradouro" maxlength="200" outlined dense />
           <q-input v-model="form.numero" class="col-6 col-md-2" label="Número" maxlength="20" outlined dense />
           <q-input v-model="form.complemento" class="col-6 col-md-2" label="Complemento" maxlength="100" outlined dense />
           <q-input v-model="form.bairro" class="col-12 col-md-4" label="Bairro" maxlength="100" outlined dense />
           <q-input v-model="form.municipio" class="col-9 col-md-6" label="Município *" maxlength="100" outlined dense />
           <q-input v-model="form.uf" class="col-3 col-md-2" label="UF" maxlength="2" outlined dense />
+          <AvisoDaConsulta :aviso="avisoCep" />
         </div>
       </section>
 
