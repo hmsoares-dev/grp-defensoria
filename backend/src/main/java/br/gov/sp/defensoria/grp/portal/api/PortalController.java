@@ -1,8 +1,7 @@
 package br.gov.sp.defensoria.grp.portal.api;
 
 import br.gov.sp.defensoria.grp.comum.api.ArquivoGuardado;
-import br.gov.sp.defensoria.grp.comum.nota.LeitorNotaFiscal;
-import br.gov.sp.defensoria.grp.comum.nota.NotaFiscalXml;
+import br.gov.sp.defensoria.grp.comum.nota.NotaFiscal;
 import br.gov.sp.defensoria.grp.contratos.FornecedoresParaPortal.Pagamento;
 import br.gov.sp.defensoria.grp.portal.aplicacao.Credenciais;
 import br.gov.sp.defensoria.grp.portal.aplicacao.DocumentosContratoService.DocumentoDoMes;
@@ -157,10 +156,10 @@ class PortalController {
                 xml == null ? null : recebido(xml));
     }
 
-    /** Lê o XML para preencher a tela, antes do envio. Nada fica gravado. */
+    /** Confere e lê o PDF ou o XML da nota assim que é escolhido, antes do envio. Nada fica gravado. */
     @PostMapping(path = "/notas/leitura", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    NotaFiscalXml lerNota(@RequestPart("arquivo") MultipartFile arquivo) throws IOException {
-        return LeitorNotaFiscal.ler(arquivo.getBytes());
+    NotaFiscal lerNota(@RequestPart("arquivo") MultipartFile arquivo) throws IOException {
+        return envios.lerNota(recebido(arquivo));
     }
 
     @PostMapping(path = "/documentos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

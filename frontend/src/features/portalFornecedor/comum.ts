@@ -28,7 +28,7 @@ export interface Envio {
   arquivo: ArquivoEnviado
   /** Só na nota fiscal, quando o fornecedor juntou. */
   xml: ArquivoEnviado | null
-  /** O que o XML tem de diferente do que foi digitado, uma frase por diferença. */
+  /** O que o XML da nota, ou o PDF quando não há XML, tem de diferente do que foi digitado, uma frase por diferença. */
   divergencias: string[]
 }
 

@@ -121,6 +121,9 @@ O servidor do GRP precisa alcançar estes sites. Se um deles estiver fora do ar,
 - A busca de preços (`PesquisaPrecosService`) usa as regras de Licitações: validade do painel de preços, onde procurar e quantos mostrar.
 - `comum/nota/LeitorNotaFiscal` lê o XML da NF-e, da NFS-e nacional, da cidade de São Paulo e do padrão ABRASF, no ateste e no
   portal. Não confere a assinatura digital nem se a nota continua válida na Fazenda ou na prefeitura.
+- `comum/nota/LeitorNotaPdf` lê os mesmos dados no texto do PDF, pelos nomes dos campos e pela chave de acesso. O que não acha,
+  ou acha com dois valores, fica em branco. No portal, o PDF da nota é conferido ao ser escolhido: sem CNPJ e valor em texto, é
+  tratado como imagem e recusado (regra "PDF com texto"). A leitura se desliga em "Preencher pelo PDF da nota fiscal".
 
 ## Portal do fornecedor
 

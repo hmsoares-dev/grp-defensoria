@@ -328,6 +328,9 @@ public enum RegraSistema {
                     + "Só o CNPJ sai do GRP.", Opcoes.CONSULTA_EXTERNA),
     CONSULTA_CEP(Opcoes.GRUPO_CONSULTAS, "Preencher pelo CEP",
             "Ao digitar o CEP, traz rua, bairro, município e UF. Só o CEP sai do GRP.", Opcoes.CONSULTA_EXTERNA),
+    LEITURA_NOTA_PDF(Opcoes.GRUPO_CONSULTAS, "Preencher pelo PDF da nota fiscal",
+            "No portal do fornecedor e no ateste, lê número, emissão, valor e CNPJ no texto do PDF. O arquivo não sai do GRP.",
+            Opcoes.LEITURA_PDF),
 
     COPIA_AUTOMATICA(Opcoes.GRUPO_COPIA, "Cópia automática todo dia",
             "Se o GRP guarda sozinho, uma vez por dia, uma cópia de todos os dados.", Opcoes.COPIA_AUTOMATICA),
@@ -484,6 +487,9 @@ public enum RegraSistema {
         static final List<Opcao> CONSULTA_EXTERNA = List.of(
                 new Opcao(RegraSistema.PERMITE, "Ligado", "O GRP consulta e preenche os campos vazios. A pessoa confere e pode mudar."),
                 new Opcao(RegraSistema.NAO_PERMITE, "Desligado", "Nada é consultado. Os campos são digitados."));
+        static final List<Opcao> LEITURA_PDF = List.of(
+                new Opcao(RegraSistema.PERMITE, "Ligado", "O GRP lê e preenche os campos vazios. A pessoa confere e pode mudar."),
+                new Opcao(RegraSistema.NAO_PERMITE, "Desligado", "Os dados são digitados. O GRP só lê o XML."));
         static final List<Opcao> XML_DA_NOTA = List.of(
                 new Opcao(RegraSistema.OPCIONAL, "Opcional", "O fornecedor pode enviar só o PDF."),
                 new Opcao(RegraSistema.OBRIGATORIO, "Obrigatório", "Não envia a nota sem o XML."));

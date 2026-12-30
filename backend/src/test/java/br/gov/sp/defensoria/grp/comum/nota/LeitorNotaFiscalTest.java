@@ -20,7 +20,7 @@ class LeitorNotaFiscalTest {
               <total><ICMSTot><vProd>1200.00</vProd><vNF>1234.50</vNF></ICMSTot></total>
             </infNFe>""";
 
-    private static NotaFiscalXml ler(String xml) {
+    private static NotaFiscal ler(String xml) {
         return LeitorNotaFiscal.ler(xml.getBytes(StandardCharsets.UTF_8));
     }
 
@@ -32,14 +32,14 @@ class LeitorNotaFiscalTest {
     void notaDeProduto() {
         String xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><nfeProc xmlns=\"http://www.portalfiscal.inf.br/nfe\"><NFe>"
                 + NFE + "</NFe><protNFe/></nfeProc>";
-        assertThat(ler(xml)).isEqualTo(new NotaFiscalXml("NF-e", "456", LocalDate.of(2026, 11, 30), new BigDecimal("1234.50"),
+        assertThat(ler(xml)).isEqualTo(new NotaFiscal("NF-e", "456", LocalDate.of(2026, 11, 30), new BigDecimal("1234.50"),
                 "90550101000129", "Papelaria Boa Ltda", "08036157000189", "DEFENSORIA",
                 "35261190550101000129550010000004561000004567", false));
     }
 
     @Test
     void notaDeServicoNacional() {
-        NotaFiscalXml n = ler("""
+        NotaFiscal n = ler("""
                 <NFSe xmlns="http://www.sped.fazenda.gov.br/nfse"><infNFSe Id="NFS123">
                   <nNFSe>77</nNFSe><emit><CNPJ>12ABC34501DE35</CNPJ><xNome>Limpeza</xNome></emit>
                   <valores><vLiq>900.00</vLiq></valores>
@@ -56,7 +56,7 @@ class LeitorNotaFiscalTest {
 
     @Test
     void notaDeServicoDaCidadeDeSaoPaulo() {
-        NotaFiscalXml n = ler("""
+        NotaFiscal n = ler("""
                 <RetornoConsulta xmlns="http://www.prefeitura.sp.gov.br/nfe"><Cabecalho xmlns="" Versao="1"/><NFe xmlns="">
                   <ChaveNFe><InscricaoPrestador>1</InscricaoPrestador><NumeroNFe>88</NumeroNFe><CodigoVerificacao>ABCD1234</CodigoVerificacao></ChaveNFe>
                   <DataEmissaoNFe>2026-11-15T10:00:00</DataEmissaoNFe><CPFCNPJPrestador><CNPJ>90550101000129</CNPJ></CPFCNPJPrestador>
@@ -71,7 +71,7 @@ class LeitorNotaFiscalTest {
 
     @Test
     void notaDeServicoNoPadraoDasPrefeituras() {
-        NotaFiscalXml n = ler("""
+        NotaFiscal n = ler("""
                 <CompNfse xmlns="http://www.abrasf.org.br/nfse.xsd"><Nfse><InfNfse><Numero>202600000000099</Numero>
                   <CodigoVerificacao>X</CodigoVerificacao><DataEmissao>2026-11-20T09:00:00</DataEmissao>
                   <Servico><Valores><ValorServicos>300.00</ValorServicos></Valores></Servico>
@@ -104,7 +104,7 @@ class LeitorNotaFiscalTest {
 
     @Test
     void valorAbsurdoNaoEhLido() {
-        NotaFiscalXml n = ler("<NFe>" + NFE.replace("1234.50", "1e999999999") + "</NFe>");
+        NotaFiscal n = ler("<NFe>" + NFE.replace("1234.50", "1e999999999") + "</NFe>");
         assertThat(n.valor()).isNull();
         assertThat(n.numero()).isEqualTo("456");
     }

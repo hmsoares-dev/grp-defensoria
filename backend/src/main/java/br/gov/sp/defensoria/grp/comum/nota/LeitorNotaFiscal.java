@@ -30,7 +30,7 @@ public final class LeitorNotaFiscal {
     private LeitorNotaFiscal() {
     }
 
-    public static NotaFiscalXml ler(byte[] conteudo) {
+    public static NotaFiscal ler(byte[] conteudo) {
         Document xml = abrir(conteudo);
         Element e;
         if ((e = unico(xml, "infNFe")) != null) {
@@ -49,28 +49,28 @@ public final class LeitorNotaFiscal {
                 + "Digite os dados da nota.");
     }
 
-    private static NotaFiscalXml nfe(Element n) {
+    private static NotaFiscal nfe(Element n) {
         String emissao = texto(n, "ide/dhEmi");
         return nota("NF-e", texto(n, "ide/nNF"), emissao == null ? texto(n, "ide/dEmi") : emissao, texto(n, "total/ICMSTot/vNF"),
                 documento(n, "emit"), texto(n, "emit/xNome"), documento(n, "dest"), texto(n, "dest/xNome"),
                 n.getAttribute("Id").replaceFirst("^NFe", ""), false);
     }
 
-    private static NotaFiscalXml nacional(Element n) {
+    private static NotaFiscal nacional(Element n) {
         Element dps = elemento(n, "DPS/infDPS");
         return nota("NFS-e nacional", texto(n, "nNFSe"), texto(dps, "dhEmi"), texto(dps, "valores/vServPrest/vServ"),
                 documento(n, "emit"), texto(n, "emit/xNome"), documento(dps, "toma"), texto(dps, "toma/xNome"),
                 n.getAttribute("Id").replaceFirst("^NFS", ""), false);
     }
 
-    private static NotaFiscalXml saoPaulo(Element n) {
+    private static NotaFiscal saoPaulo(Element n) {
         return nota("NFS-e São Paulo", texto(n, "ChaveNFe/NumeroNFe"), texto(n, "DataEmissaoNFe"), texto(n, "ValorServicos"),
                 documento(n, "CPFCNPJPrestador"), texto(n, "RazaoSocialPrestador"), documento(n, "CPFCNPJTomador"),
                 texto(n, "RazaoSocialTomador"), texto(n, "ChaveNFe/CodigoVerificacao"), "C".equals(texto(n, "StatusNFe")));
     }
 
     /** As versões do padrão mudam o lugar do valor, do prestador e do tomador. */
-    private static NotaFiscalXml abrasf(Element n, boolean cancelada) {
+    private static NotaFiscal abrasf(Element n, boolean cancelada) {
         Element prestador = primeiro(n, "PrestadorServico", "Prestador");
         Element tomador = primeiro(n, "TomadorServico", "Tomador");
         Element valor = primeiro(n, "ValorServicos");
@@ -79,9 +79,9 @@ public final class LeitorNotaFiscal {
                 texto(n, "CodigoVerificacao"), cancelada);
     }
 
-    private static NotaFiscalXml nota(String modelo, String numero, String emissao, String valor, String emitente,
+    private static NotaFiscal nota(String modelo, String numero, String emissao, String valor, String emitente,
                                       String nomeEmitente, String tomador, String nomeTomador, String chave, boolean cancelada) {
-        NotaFiscalXml nota = new NotaFiscalXml(modelo, numero, data(emissao), numero(valor), emitente, nomeEmitente, tomador,
+        NotaFiscal nota = new NotaFiscal(modelo, numero, data(emissao), numero(valor), emitente, nomeEmitente, tomador,
                 nomeTomador, chave == null || chave.isBlank() ? null : chave, cancelada);
         if (nota.numero() == null && nota.valor() == null && nota.emitenteDocumento() == null) {
             throw new RegraNegocioException("O XML da nota está incompleto: não traz número, valor nem CNPJ de quem emitiu.");

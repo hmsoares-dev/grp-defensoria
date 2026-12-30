@@ -129,7 +129,7 @@ class PortalFornecedorApiIT {
     }
 
     private static byte[] pdf() throws IOException {
-        return pdf("Nota fiscal de servico eletronica, prestacao de servicos de limpeza, valor total em reais", null);
+        return pdf("Nota fiscal de servico eletronica, prestacao de servicos de limpeza, CNPJ 90.550.101/0001-29, R$ 1.234,56", null);
     }
 
     private int contrato(int fornecedor, int numero) throws Exception {
@@ -363,6 +363,29 @@ class PortalFornecedorApiIT {
             recusa(nota(a, c, "2026-08", "15", unidade, pdf()), "arquivo de dados (XML)");
         });
         recusa(notaComXml(a, c, "16", unidade, "<a/>".getBytes()), "não é o XML de uma nota fiscal");
+
+        // o PDF é conferido e lido ao ser escolhido: imagem com carimbo não é aceita
+        byte[] emTexto = pdf("Numero da Nota: 77          Data de Emissao: 31/08/2026          Valor dos Servicos: R$ 2.000,00     CNPJ 90.550.109/0001-95", null);
+        MockMultipartFile notaPdf = new MockMultipartFile("arquivo", "nota.pdf", "application/pdf", emTexto);
+        mvc.perform(multipart(PORTAL + "/notas/leitura").file(notaPdf).header("X-GRP-Portal", "1").cookie(a)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.numero").value("77")).andExpect(jsonPath("$.emissao").value("2026-08-31"))
+                .andExpect(jsonPath("$.valor").value(2000.0));
+        MockMultipartFile carimbo = new MockMultipartFile("arquivo", "nota.pdf", "application/pdf",
+                pdf("Documento digitalizado e assinado por Fulano de Tal em 31/08/2026, codigo de verificacao ABC123456789", null));
+        recusa(mvc.perform(multipart(PORTAL + "/notas/leitura").file(carimbo).header("X-GRP-Portal", "1").cookie(a)), "imagem digitalizada");
+        recusa(nota(a, c, "2026-08", "76", unidade, carimbo.getBytes()), "imagem digitalizada");
+        documento(a, c, "2026-08", "FGTS", carimbo.getBytes()).andExpect(status().isCreated());
+        // a diferença com o PDF só avisa, mesmo quando a do XML impede
+        RegraDeTeste.com(jdbc, "PORTAL_XML_DIVERGENTE", "BLOQUEIA", () ->
+                nota(a, c, "2026-08", "78", unidade, emTexto).andExpect(status().isCreated())
+                        .andExpect(jsonPath("$.divergencias[0]").value("Número: informado 78, no PDF 77.")));
+        RegraDeTeste.com(jdbc, "LEITURA_NOTA_PDF", "NAO_PERMITE", () -> {
+            mvc.perform(multipart(PORTAL + "/notas/leitura").file(notaPdf).header("X-GRP-Portal", "1").cookie(a)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.numero").isEmpty());
+            recusa(mvc.perform(multipart("/api/v1/notas-fiscais/leitura").file(notaPdf).with(perfil("OPERADOR"))), "desligada");
+        });
+        mvc.perform(multipart("/api/v1/notas-fiscais/leitura").file(notaPdf).with(perfil("OPERADOR"))).andExpect(jsonPath("$.numero").value("77"));
+        recusa(mvc.perform(multipart("/api/v1/notas-fiscais/leitura").file(carimbo).with(perfil("OPERADOR"))), "não encontrou os dados");
 
         // o ateste lê o mesmo arquivo; a leitura é de quem altera contratos ou despesas
         mvc.perform(multipart("/api/v1/notas-fiscais/leitura").file(lido).with(perfil("OPERADOR"))).andExpect(status().isOk())

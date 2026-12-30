@@ -107,7 +107,7 @@ async function concluir(devolver: boolean) {
           <td>{{ r.fornecedor }}<div class="texto-secundario codigo">{{ formatarDocumento(r.documento) }}</div></td>
           <td class="codigo">{{ r.envio.contrato }}</td>
           <td>{{ formatarMes(r.envio.mesReferencia) }}</td>
-          <td class="unidade">{{ tituloDoEnvio(r.envio) }}<div v-if="r.envio.unidades.length" class="texto-secundario">{{ r.envio.unidades.join(', ') }}</div><div v-if="r.envio.divergencias.length" class="texto-alerta"><q-icon name="sym_r_warning" /> Diferente do XML</div></td>
+          <td class="unidade">{{ tituloDoEnvio(r.envio) }}<div v-if="r.envio.unidades.length" class="texto-secundario">{{ r.envio.unidades.join(', ') }}</div><div v-if="r.envio.divergencias.length" class="texto-alerta"><q-icon name="sym_r_warning" /> Diferente do {{ r.envio.xml ? 'XML' : 'PDF' }}</div></td>
           <td class="text-right codigo">{{ r.envio.valorTotal === null ? '—' : formatarMoeda(r.envio.valorTotal) }}</td>
           <td><q-badge :color="SITUACOES[r.envio.situacao].cor" :label="SITUACOES[r.envio.situacao].rotulo" /></td>
         </tr>
@@ -148,12 +148,12 @@ async function concluir(devolver: boolean) {
           <div v-if="aberto.envio.divergencias.length" role="alert" class="aviso aviso--alerta">
             <q-icon name="sym_r_warning" />
             <div>
-              <strong>O XML da nota não bate com o que foi informado.</strong>
+              <strong>O {{ aberto.envio.xml ? 'XML' : 'PDF' }} da nota não bate com o que foi informado.</strong>
               <div v-for="d in aberto.envio.divergencias" :key="d">{{ d }}</div>
             </div>
           </div>
           <p v-else-if="aberto.envio.xml" class="aviso"><q-icon name="sym_r_check_circle" />Número, emissão, valor e CNPJ são os mesmos do XML da nota.</p>
-          <p v-else-if="aberto.envio.numeroNota" class="texto-secundario">Sem o XML da nota: confira os dados pelo PDF.</p>
+          <p v-else-if="aberto.envio.numeroNota" class="texto-secundario">Sem o XML da nota: confira os dados abrindo o PDF.</p>
           <template v-if="doMesmoMes.length">
             <h3 class="subtitulo">Do mesmo contrato e mês</h3>
             <ul class="arquivos">

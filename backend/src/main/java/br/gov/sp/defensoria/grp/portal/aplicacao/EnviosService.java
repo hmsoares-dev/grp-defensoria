@@ -4,6 +4,8 @@ import br.gov.sp.defensoria.grp.comum.ArquivoRecebido;
 import br.gov.sp.defensoria.grp.comum.RecursoNaoEncontradoException;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
 import br.gov.sp.defensoria.grp.comum.nota.LeitorNotaFiscal;
+import br.gov.sp.defensoria.grp.comum.nota.LeitorNotaPdf;
+import br.gov.sp.defensoria.grp.comum.nota.NotaFiscal;
 import br.gov.sp.defensoria.grp.comum.regras.ListaSistema;
 import br.gov.sp.defensoria.grp.comum.regras.ListasDoSistema;
 import br.gov.sp.defensoria.grp.comum.regras.RegraSistema;
@@ -156,11 +158,12 @@ public class EnviosService {
             throw new RegraNegocioException("A nota " + dados.numero().strip() + " com esta data de emissão já foi enviada. "
                     + "Veja em Meus envios.");
         }
+        ArquivoRecebido arquivoPdf = conferirPdf("Nota fiscal", pdf, true, hoje);
         ArquivoRecebido arquivoXml = null;
         List<String> divergencias = List.of();
         if (xml != null) {
             regras.conferirTamanho(RegraSistema.ARQUIVO_PORTAL, xml.conteudo());
-            divergencias = ConferenciaDaNota.divergencias(LeitorNotaFiscal.ler(xml.conteudo()), dados.numero(), dados.dataEmissao(),
+            divergencias = ConferenciaDaNota.divergencias(LeitorNotaFiscal.ler(xml.conteudo()), "XML", dados.numero(), dados.dataEmissao(),
                     dados.valorTotal(), quem.documento());
             if (!divergencias.isEmpty() && recusaDivergencia(hoje)) {
                 throw new RegraNegocioException("Os dados informados não são os do XML da nota. " + String.join(" ", divergencias));
@@ -168,9 +171,33 @@ public class EnviosService {
             arquivoXml = ArquivoRecebido.xml(xml.nome(), xml.conteudo());
         } else if (exigeXml(hoje)) {
             throw new RegraNegocioException("Junte também o arquivo de dados (XML) da nota fiscal.");
+        } else {
+            // a leitura do PDF pode errar, então a diferença só avisa a Defensoria, sem impedir o envio
+            divergencias = ConferenciaDaNota.divergencias(lerPdf(arquivoPdf, hoje), "PDF", dados.numero(), dados.dataEmissao(),
+                    dados.valorTotal(), quem.documento());
         }
         return gravar(Envio.nota(origem, new Envio.Nota(dados.numero(), dados.dataEmissao(), dados.valorTotal(),
-                unidades, divergencias), hoje), "Nota fiscal", pdf, arquivoXml);
+                unidades, divergencias), hoje), arquivoPdf, arquivoXml);
+    }
+
+    /** Confere o arquivo da nota assim que é escolhido e lê os dados para preencher a tela. Nada fica gravado. */
+    @Transactional(readOnly = true)
+    public NotaFiscal lerNota(Recebido arquivo) {
+        if (arquivo.nome() != null && arquivo.nome().toLowerCase(java.util.Locale.ROOT).endsWith(".xml")) {
+            return LeitorNotaFiscal.ler(arquivo.conteudo());
+        }
+        LocalDate hoje = LocalDate.now();
+        return lerPdf(conferirPdf("Nota fiscal", arquivo, true, hoje), hoje);
+    }
+
+    private NotaFiscal lerPdf(ArquivoRecebido pdf, LocalDate hoje) {
+        return RegraSistema.PERMITE.equals(regras.valor(RegraSistema.LEITURA_NOTA_PDF, hoje))
+                ? LeitorNotaPdf.ler(pdf.conteudo()) : NotaFiscal.vazia();
+    }
+
+    private ArquivoRecebido conferirPdf(String rotulo, Recebido pdf, boolean nota, LocalDate hoje) {
+        regras.conferirTamanho(RegraSistema.ARQUIVO_PORTAL, pdf.conteudo());
+        return PdfComTexto.conferir(rotulo, pdf.nome(), pdf.conteudo(), exigeTexto(hoje), nota);
     }
 
     public EnvioDto enviarDocumento(FornecedorLogado quem, Destino destino, String tipo, Recebido pdf) {
@@ -178,7 +205,7 @@ public class EnviosService {
         String nome = documentos.doMes(destino.contratoId(), destino.mesReferencia()).stream().filter(d -> d.codigo().equals(tipo))
                 .findFirst().map(DocumentoDoMes::nome)
                 .orElseThrow(() -> new RegraNegocioException("Escolha um tipo de documento pedido neste contrato e mês."));
-        return gravar(Envio.documento(origem, tipo, nome), nome, pdf, null);
+        return gravar(Envio.documento(origem, tipo, nome), conferirPdf(nome, pdf, false, LocalDate.now()), null);
     }
 
     /** Os tipos que o fornecedor pode juntar no contrato e mês escolhidos. */
@@ -198,11 +225,9 @@ public class EnviosService {
         return new Envio.Origem(quem.fornecedorId(), quem.acessoId(), contrato.id(), destino.mesReferencia());
     }
 
-    private EnvioDto gravar(Envio envio, String rotulo, Recebido pdf, ArquivoRecebido xml) {
-        regras.conferirTamanho(RegraSistema.ARQUIVO_PORTAL, pdf.conteudo());
-        ArquivoRecebido a = PdfComTexto.conferir(rotulo, pdf.nome(), pdf.conteudo(), exigeTexto(LocalDate.now()));
+    private EnvioDto gravar(Envio envio, ArquivoRecebido pdf, ArquivoRecebido xml) {
         Envio e = envios.saveAndFlush(envio);
-        arquivos.saveAndFlush(new ArquivoEnvio(e.getId(), ArquivoEnvio.Tipo.PDF, a.nome(), a.conteudo()));
+        arquivos.saveAndFlush(new ArquivoEnvio(e.getId(), ArquivoEnvio.Tipo.PDF, pdf.nome(), pdf.conteudo()));
         if (xml != null) {
             arquivos.saveAndFlush(new ArquivoEnvio(e.getId(), ArquivoEnvio.Tipo.XML, xml.nome(), xml.conteudo()));
         }

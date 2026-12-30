@@ -1,7 +1,7 @@
 package br.gov.sp.defensoria.grp.portal.aplicacao;
 
 import br.gov.sp.defensoria.grp.comum.Documento;
-import br.gov.sp.defensoria.grp.comum.nota.NotaFiscalXml;
+import br.gov.sp.defensoria.grp.comum.nota.NotaFiscal;
 import java.math.BigDecimal;
 import java.text.NumberFormat;
 import java.time.LocalDate;
@@ -10,7 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/** Compara o que o fornecedor digitou, e a empresa dona do acesso, com o que está no XML da nota. */
+/** Compara o que o fornecedor digitou, e a empresa dona do acesso, com o que está no XML ou no PDF da nota. */
 final class ConferenciaDaNota {
 
     private static final DateTimeFormatter DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
@@ -18,26 +18,27 @@ final class ConferenciaDaNota {
     private ConferenciaDaNota() {
     }
 
-    /** Uma frase por diferença. O que o XML não traz não é comparado. */
-    static List<String> divergencias(NotaFiscalXml xml, String numero, LocalDate emissao, BigDecimal valor, String fornecedor) {
+    /** Uma frase por diferença. O que o arquivo não traz não é comparado. A origem é "XML" ou "PDF". */
+    static List<String> divergencias(NotaFiscal lida, String origem, String numero, LocalDate emissao, BigDecimal valor,
+                                     String fornecedor) {
         List<String> d = new ArrayList<>();
-        if (xml.numero() != null && !semZeros(xml.numero()).equals(semZeros(numero))) {
-            d.add("Número: informado %s, no XML %s.".formatted(numero.strip(), curto(xml.numero())));
+        if (lida.numero() != null && !semZeros(lida.numero()).equals(semZeros(numero))) {
+            d.add("Número: informado %s, no %s %s.".formatted(numero.strip(), origem, curto(lida.numero())));
         }
-        if (xml.emissao() != null && !xml.emissao().equals(emissao)) {
-            d.add("Emissão: informada %s, no XML %s.".formatted(DATA.format(emissao), DATA.format(xml.emissao())));
+        if (lida.emissao() != null && !lida.emissao().equals(emissao)) {
+            d.add("Emissão: informada %s, no %s %s.".formatted(DATA.format(emissao), origem, DATA.format(lida.emissao())));
         }
-        if (xml.valor() != null && xml.valor().compareTo(valor) != 0) {
-            d.add("Valor: informado %s, no XML %s.".formatted(reais(valor), reais(xml.valor())));
+        if (lida.valor() != null && lida.valor().compareTo(valor) != 0) {
+            d.add("Valor: informado %s, no %s %s.".formatted(reais(valor), origem, reais(lida.valor())));
         }
-        if (xml.emitenteDocumento() != null && !xml.emitenteDocumento().equals(Documento.somenteAlfanumericos(fornecedor))) {
-            boolean filial = xml.emitenteDocumento().length() == 14 && fornecedor.length() == 14
-                    && xml.emitenteDocumento().substring(0, 8).equals(fornecedor.substring(0, 8));
-            d.add("CNPJ de quem emitiu: %s%s, diferente do cadastro do fornecedor (%s).".formatted(curto(xml.emitenteDocumento()),
+        if (lida.emitenteDocumento() != null && !lida.emitenteDocumento().equals(Documento.somenteAlfanumericos(fornecedor))) {
+            boolean filial = lida.emitenteDocumento().length() == 14 && fornecedor.length() == 14
+                    && lida.emitenteDocumento().substring(0, 8).equals(fornecedor.substring(0, 8));
+            d.add("CNPJ de quem emitiu: %s%s, diferente do cadastro do fornecedor (%s).".formatted(curto(lida.emitenteDocumento()),
                     filial ? " (outra filial da mesma empresa)" : "", fornecedor));
         }
-        if (xml.cancelada()) {
-            d.add("O XML informa que a nota foi cancelada.");
+        if (lida.cancelada()) {
+            d.add("O " + origem + " informa que a nota foi cancelada" + ("PDF".equals(origem) ? " ou substituída." : "."));
         }
         return d;
     }

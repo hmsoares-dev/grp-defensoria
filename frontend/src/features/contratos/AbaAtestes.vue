@@ -5,8 +5,8 @@ import { computed, reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
 import { useAcesso, useAdministradorGeral } from '../inicio/usuario'
 import { formatarData, formatarMoeda, hojeIso, lerValor } from '../receita/formato'
-import LerXmlNota from '../nota/LerXmlNota.vue'
-import { type NotaXml, valorDigitado } from '../nota/nota'
+import LerNota from '../nota/LerNota.vue'
+import { type NotaLida, valorDigitado } from '../nota/nota'
 import { type FornecedorRef, useResponsaveis } from './contratos'
 import { useTiposDocumento } from '../tabelas/listas'
 import { type TipoDocumentoPagamento, useExecucao } from './execucao'
@@ -166,7 +166,7 @@ const previa = computed(() => {
 })
 
 /** Número, emissão e valor do XML da nota; o mês do serviço continua com quem atesta. */
-function preencherPelaNota(n: NotaXml) {
+function preencherPelaNota(n: NotaLida) {
   if (n.numero) form.numeroDocumento = n.numero.slice(0, 30)
   if (n.emissao) form.dataEmissao = n.emissao
   if (n.valor !== null) form.valorTexto = valorDigitado(n.valor)
@@ -375,7 +375,7 @@ const colunas = colunasOrdenaveis([
             <h2 id="titulo-ateste" class="titulo-dialogo">{{ editandoId ? 'Alterar ateste' : 'Atestar fatura' }}</h2>
           </q-card-section>
           <q-card-section class="row q-col-gutter-md">
-            <LerXmlNota :fornecedores="fornecedores" @lida="preencherPelaNota" />
+            <LerNota :fornecedores="fornecedores" @lida="preencherPelaNota" />
             <q-input
               v-model="form.competencia"
               class="col-6 col-sm-3"
