@@ -1,4 +1,5 @@
 import { LISTAS_CONTROLE } from './features/controleInterno/listas'
+import { LISTAS_EQUIPAMENTOS } from './features/equipamentos/listas'
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { TIPOS_APOIO, type TipoItemApoio } from './features/contratos/contratos'
 import { TIPOS_DESPESA, type TipoClassificacaoDespesa } from './features/orcamento/orcamento'
@@ -254,6 +255,27 @@ rotas.push(
   },
 )
 
+// ---------- Módulo Licenças e equipamentos ----------
+rotas.push(
+  { path: '/equipamentos', component: () => import('./features/equipamentos/LicencasPage.vue') },
+  {
+    path: '/equipamentos/licencas/:id(\\d+)',
+    component: () => import('./features/equipamentos/LicencaPage.vue'),
+    props: (r) => ({ id: Number(r.params.id) }),
+  },
+  ...(['CELULAR', 'MODEM'] as const).flatMap((especie): RouteRecordRaw[] => {
+    const rota = especie === 'CELULAR' ? '/equipamentos/celulares' : '/equipamentos/modems'
+    return [
+      { path: rota, component: () => import('./features/equipamentos/AparelhosPage.vue'), props: { especie } },
+      {
+        path: `${rota}/:id(\\d+)`,
+        component: () => import('./features/equipamentos/AparelhoPage.vue'),
+        props: (r) => ({ id: Number(r.params.id), especie }),
+      },
+    ]
+  }),
+)
+
 // ---------- Módulo Controle Interno ----------
 rotas.push(
   { path: '/controle-interno', component: () => import('./features/controleInterno/RegistrosPage.vue'), props: { especie: 'APONTAMENTO' } },
@@ -340,7 +362,7 @@ rotas.push(
     component: () => import('./features/tabelas/ListasSistemaPage.vue'),
     props: { lista: 'DOCUMENTO_PORTAL' },
   },
-  ...LISTAS_CONTROLE.map((l) => ({
+  ...[...LISTAS_CONTROLE, ...LISTAS_EQUIPAMENTOS].map((l) => ({
     path: `/tabelas/${l.rota}`,
     component: () => import('./features/tabelas/ListasSistemaPage.vue'),
     props: { lista: l.lista },

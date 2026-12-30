@@ -17,7 +17,8 @@ import java.util.Locale;
  * no próprio registro o resultado, para que uma mudança futura não altere o que já foi feito.
  * <p>
  * A regra é de escolher uma opção, de informar um número ({@link Numero}), com mínimo, máximo e unidade, de escolher
- * uma cor ({@link Cor}), com contraste mínimo em relação às outras cores do tema, ou de informar uma pasta ({@link Texto}).
+ * uma cor ({@link Cor}), com contraste mínimo em relação às outras cores do tema, de informar uma pasta ({@link Texto})
+ * ou de escrever o texto de um documento ({@link ModeloTexto}).
  */
 public enum RegraSistema {
 
@@ -330,6 +331,23 @@ public enum RegraSistema {
             "Depois de quantos dias sem cópia o GRP avisa os administradores. Cópia que falha é avisada na hora.",
             Numero.inteiro("2", "1", "30", Unidade.DIAS)),
 
+    EQUIPAMENTO_TERMO_RECEBIMENTO(Area.EQUIPAMENTOS, "Modelo do termo de recebimento",
+            "Texto do termo que a pessoa assina ao receber o celular ou o modem. Vale para as entregas feitas a partir da mudança.",
+            ModeloTexto.TERMO_RECEBIMENTO),
+    EQUIPAMENTO_TERMO_DEVOLUCAO(Area.EQUIPAMENTOS, "Modelo do termo de devolução",
+            "Texto do termo de quando o aparelho volta para a Defensoria. Vale para as devoluções feitas a partir da mudança.",
+            ModeloTexto.TERMO_DEVOLUCAO),
+    EQUIPAMENTO_AVISO_SEI(Area.EQUIPAMENTOS, "Aviso de termo sem número do SEI",
+            "Quantos dias depois da entrega ou da devolução o termo sem o número do SEI aparece como atrasado.",
+            Numero.inteiro("5", "0", "120", Unidade.DIAS)),
+    EQUIPAMENTO_CONFERE_IMEI(Area.EQUIPAMENTOS, "Conferência do IMEI",
+            "O último algarismo do IMEI confere os outros e mostra erro de digitação.", Opcoes.CONFERE_IMEI),
+    LICENCA_AVISO_VENCIMENTO(Area.EQUIPAMENTOS, "Aviso de licença a vencer",
+            "Quantos dias antes do fim da validade a licença de software aparece como vencendo.",
+            Numero.inteiro("60", "1", "365", Unidade.DIAS)),
+    LICENCA_ACIMA_DO_SALDO(Area.EQUIPAMENTOS, "Distribuir mais licenças do que as contratadas",
+            "O que acontece quando a entrega passa da quantidade contratada.", Opcoes.LICENCA_ACIMA_DO_SALDO),
+
     LETRA_DAS_TELAS(Opcoes.GRUPO_APARENCIA, "Tipo de fonte das telas",
             "A letra usada em todas as telas e na impressão, para todos os usuários.", LetraTela.opcoes()),
     TEMA_ESCURO_DISPONIVEL(Opcoes.GRUPO_APARENCIA, "Tema escuro",
@@ -495,6 +513,12 @@ public enum RegraSistema {
         static final List<Opcao> PRESTACAO_COMPLETA = List.of(
                 new Opcao(RegraSistema.EXIGE, "Todos resolvidos", "Não registra o envio enquanto faltar documento."),
                 new Opcao(RegraSistema.NAO_EXIGE, "Pode faltar documento", "Registra o envio, e os documentos que faltam continuam à vista."));
+        static final List<Opcao> CONFERE_IMEI = List.of(
+                new Opcao(RegraSistema.EXIGE, "Recusa o IMEI que não confere", "O cadastro só é gravado com o número certo."),
+                new Opcao(RegraSistema.NAO_EXIGE, "Aceita qualquer número", "Confere só se tem 15 algarismos."));
+        static final List<Opcao> LICENCA_ACIMA_DO_SALDO = List.of(
+                new Opcao(RegraSistema.BLOQUEIA, "Não deixa", "A entrega só é gravada se houver licença disponível."),
+                new Opcao(RegraSistema.ACEITA, "Deixa e avisa", "Grava a entrega, e a licença aparece com saldo negativo."));
         static final List<Opcao> PDF_COM_TEXTO = List.of(
                 new Opcao(RegraSistema.EXIGE, "Só aceita PDF com texto", "Recusa o PDF digitalizado, que é só uma imagem."),
                 new Opcao(RegraSistema.NAO_EXIGE, "Aceita qualquer PDF", "Aceita também o documento digitalizado."));
@@ -523,6 +547,8 @@ public enum RegraSistema {
     public static final String ACEITA = "ACEITA";
     public static final String BLOQUEIA = "BLOQUEIA";
 
+    static final int TAMANHO_MODELO = 8000;
+
     private final String grupo;
     private final String nome;
     private final String descricao;
@@ -530,6 +556,11 @@ public enum RegraSistema {
     private final Numero numero;
     private final Cor cor;
     private final Texto texto;
+    private final ModeloTexto modelo;
+
+    RegraSistema(Area modulo, String nome, String descricao, ModeloTexto modelo) {
+        this(modulo.nome(), nome, descricao, List.of(), null, null, null, modelo);
+    }
 
     RegraSistema(Area modulo, String nome, String descricao, List<Opcao> opcoes) {
         this(modulo.nome(), nome, descricao, opcoes);
@@ -566,6 +597,12 @@ public enum RegraSistema {
     }
 
     RegraSistema(String grupo, String nome, String descricao, List<Opcao> opcoes, Numero numero, Cor cor, Texto texto) {
+        this(grupo, nome, descricao, opcoes, numero, cor, texto, null);
+    }
+
+    RegraSistema(String grupo, String nome, String descricao, List<Opcao> opcoes, Numero numero, Cor cor, Texto texto,
+                 ModeloTexto modelo) {
+        this.modelo = modelo;
         this.texto = texto;
         this.numero = numero;
         this.cor = cor;
@@ -594,12 +631,18 @@ public enum RegraSistema {
     /** Pasta do servidor; null nas outras regras. */
     public Texto texto() { return texto; }
 
+    /** Texto de documento, com marcadores; null nas outras regras. */
+    public ModeloTexto modelo() { return modelo; }
+
     public String padrao() {
         if (cor != null) {
             return cor.padrao();
         }
         if (texto != null) {
             return texto.padrao();
+        }
+        if (modelo != null) {
+            return modelo.padrao();
         }
         return numero == null ? opcoes.getFirst().valor() : numero.padrao().stripTrailingZeros().toPlainString();
     }
@@ -611,6 +654,11 @@ public enum RegraSistema {
         }
         if (texto != null) {
             return texto.normalizar(valor);
+        }
+        if (modelo != null) {
+            // as quebras de linha do Windows viram uma só
+            String v = valor.replace("\r\n", "\n").strip();
+            return v.isEmpty() || v.length() > TAMANHO_MODELO || !modelo.desconhecidos(v).isEmpty() ? null : v;
         }
         if (numero != null) {
             return numero.normalizar(valor);

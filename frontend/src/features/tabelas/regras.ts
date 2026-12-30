@@ -52,6 +52,8 @@ export interface RegraSistema {
   cor?: CorRegra | null
   /** Só na regra de informar uma pasta; "padrao" é a palavra aceita no lugar dela (PADRAO, NENHUMA). */
   texto?: { padrao: string; maximo: number } | null
+  /** Só na regra de escrever o texto de um documento: o que pode ir entre chaves. */
+  modelo?: { maximo: number; marcadores: { nome: string; explicacao: string }[] } | null
   /** Da mais nova para a mais antiga. */
   vigencias: VigenciaRegra[]
 }
@@ -101,6 +103,8 @@ const PALAVRAS: Record<string, string | undefined> = { PADRAO: 'Pasta definida n
 export function opcaoDe(regra: RegraSistema, valor: string | undefined): OpcaoRegra {
   if (regra.numero) return { valor: valor ?? '', nome: valor ? numeroComUnidade(regra.numero, Number(valor)) : '—', explicacao: '' }
   if (regra.texto) return { valor: valor ?? '', nome: valor ? (PALAVRAS[valor] ?? valor) : '—', explicacao: '' }
+  // do texto do documento aparece só a primeira linha; ele inteiro fica em "Ver o texto"
+  if (regra.modelo) return { valor: valor ?? '', nome: valor?.split('\n')[0] ?? '—', explicacao: '' }
   if (regra.cor) return { valor: valor ?? '', nome: valor ?? '—', explicacao: '' }
   return regra.opcoes.find((o) => o.valor === valor) ?? regra.opcoes[0]
 }

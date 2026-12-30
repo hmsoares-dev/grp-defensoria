@@ -17,7 +17,7 @@ public class VigenciaRegra extends EntidadeAuditavel {
     @Column(nullable = false, updatable = false, length = 60)
     private RegraSistema regra;
 
-    @Column(nullable = false, length = 250)
+    @Column(nullable = false, length = 8000)
     private String valor;
 
     @Column(nullable = false, updatable = false)
@@ -42,7 +42,7 @@ public class VigenciaRegra extends EntidadeAuditavel {
         this.fim = ultimoDia;
     }
 
-    /** Só para pasta trocada no próprio dia em que começou. */
+    /** Só para pasta ou modelo trocado no próprio dia em que começou. */
     void corrigir(String novo, String novoMotivo) {
         this.valor = novo;
         this.motivo = novoMotivo;

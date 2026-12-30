@@ -103,6 +103,11 @@ As migrações ficam em `backend/src/main/resources/db/migration` e rodam sozinh
     dizem se o prazo ainda corre e se o registro está encerrado. Tipos, assuntos, origem, quem pede e a lista de documentos
     da prestação de contas ficam em `comum.item_lista` (listas `TCE_*`). `item_prestacao` copia o nome do documento ao
     iniciar a prestação, para ela não mudar se a lista mudar. Cada linha de `arquivo` tem um só dono e sai junto com ele.
+16. **Licenças e equipamentos (V59, schema `equipamentos`):** celular e modem são a mesma tabela, `aparelho` (`especie`).
+    `entrega_aparelho` guarda cada entrega e a devolução dela; só uma pode estar aberta por aparelho, e a mesma linha não
+    fica em dois aparelhos ativos. O texto dos termos é montado com o modelo de Tabelas em vigor na data (regras
+    `EQUIPAMENTO_TERMO_*`, enum `ModeloTexto`) e copiado na entrega. Com o número do SEI preenchido, o termo já foi assinado e
+    não é refeito. `licenca` e `distribuicao_licenca` guardam só a conta de quem usa: nunca senha nem chave de ativação.
 
 ## Números que não existem
 

@@ -110,4 +110,26 @@ describe('RegrasSistemaPage', () => {
       expect(JSON.parse(String(envio?.[1]?.body)).valor).toBe('#FFFFFF')
     })
   })
+
+  it('no texto de um documento, põe o dado na posição do cursor e manda o texto inteiro', async () => {
+    const termo = {
+      codigo: 'EQUIPAMENTO_TERMO_RECEBIMENTO', modulo: 'Licenças e equipamentos', nome: 'Modelo do termo', descricao: '', opcoes: [],
+      modelo: { maximo: 8000, marcadores: [{ nome: 'cargo', explicacao: 'Cargo da pessoa' }] },
+      vigencias: [{ ...inicial, valor: 'TERMO\nEu, {responsavel}.' }],
+    }
+    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) =>
+      init?.method === 'POST' ? new Response(JSON.stringify(inicial), { status: 201 }) : new Response(JSON.stringify({ podeAlterar: true, regras: [termo] })))
+    await renderizar(RegrasSistemaPage)
+    expect((await screen.findAllByText('Ver o texto')).length).toBeGreaterThan(0)
+    await fireEvent.click(screen.getByRole('button', { name: /Mudar regra/ }))
+    const campo = (await screen.findByLabelText('Novo texto *')) as HTMLTextAreaElement
+    campo.setSelectionRange(5, 5)
+    await fireEvent.click(screen.getByRole('button', { name: 'Pôr no texto: Cargo da pessoa' }))
+    await fireEvent.update(screen.getByLabelText(/Motivo \*/), 'Orientação')
+    await fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
+    await waitFor(() => {
+      const envio = fetch.mock.calls.find(([, init]) => init?.method === 'POST')
+      expect(JSON.parse(String(envio?.[1]?.body)).valor).toBe('TERMO{cargo}\nEu, {responsavel}.')
+    })
+  })
 })

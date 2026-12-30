@@ -5,6 +5,7 @@ import static br.gov.sp.defensoria.grp.comum.acesso.Area.AUDITORIA;
 import static br.gov.sp.defensoria.grp.comum.acesso.Area.CONTRATOS;
 import static br.gov.sp.defensoria.grp.comum.acesso.Area.CONTROLE_INTERNO;
 import static br.gov.sp.defensoria.grp.comum.acesso.Area.DESPESAS;
+import static br.gov.sp.defensoria.grp.comum.acesso.Area.EQUIPAMENTOS;
 import static br.gov.sp.defensoria.grp.comum.acesso.Area.FROTA;
 import static br.gov.sp.defensoria.grp.comum.acesso.Area.IMOVEIS;
 import static br.gov.sp.defensoria.grp.comum.acesso.Area.LICITACOES;
@@ -214,7 +215,10 @@ public class RegrasDeAcesso implements AuthorizationManager<RequestAuthorization
             regra(QUALQUER, modulo(PORTAL_ACESSOS), "/api/v1/acessos-fornecedores/**"),
 
             // Controle Interno: apontamentos do TCE-SP, pedidos e prestação de contas anual
-            regra(QUALQUER, modulo(CONTROLE_INTERNO), "/api/v1/controle-interno/**"));
+            regra(QUALQUER, modulo(CONTROLE_INTERNO), "/api/v1/controle-interno/**"),
+
+            // Licenças de software, celulares e modems
+            regra(QUALQUER, modulo(EQUIPAMENTOS), "/api/v1/equipamentos/**"));
 
     private final ServicoAcesso servico;
 
