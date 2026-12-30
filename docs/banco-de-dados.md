@@ -103,11 +103,17 @@ As migrações ficam em `backend/src/main/resources/db/migration` e rodam sozinh
     dizem se o prazo ainda corre e se o registro está encerrado. Tipos, assuntos, origem, quem pede e a lista de documentos
     da prestação de contas ficam em `comum.item_lista` (listas `TCE_*`). `item_prestacao` copia o nome do documento ao
     iniciar a prestação, para ela não mudar se a lista mudar. Cada linha de `arquivo` tem um só dono e sai junto com ele.
-16. **Licenças e equipamentos (V59, schema `equipamentos`):** celular e modem são a mesma tabela, `aparelho` (`especie`).
+16. **Licenças e equipamentos (V59, schema `equipamentos`):** todo equipamento fica na mesma tabela, `aparelho`.
     `entrega_aparelho` guarda cada entrega e a devolução dela; só uma pode estar aberta por aparelho, e a mesma linha não
     fica em dois aparelhos ativos. O texto dos termos é montado com o modelo de Tabelas em vigor na data (regras
     `EQUIPAMENTO_TERMO_*`, enum `ModeloTexto`) e copiado na entrega. Com o número do SEI preenchido, o termo já foi assinado e
     não é refeito. `licenca` e `distribuicao_licenca` guardam só a conta de quem usa: nunca senha nem chave de ativação.
+17. **Tipos de equipamento e assinatura (V60, schema `equipamentos`):** `aparelho.tipo_id` aponta para `tipo_equipamento` (celular é 1
+    e modem é 2). O nome, o menu e as opções do tipo ficam em `vigencia_tipo`, e os dos campos em `vigencia_campo`, cada
+    linha com início, fim e motivo. O formato do campo não muda depois de criado. `valor_campo` guarda o que foi preenchido
+    em cada equipamento. `envio_termo` guarda cada envio para assinatura: quem enviou, para quem, a resposta e o código
+    SHA-256 do texto. Só um envio por termo pode estar aguardando ou assinado. A coluna que diz se houve login existe porque,
+    sem login com senha, a assinatura fica registrada mas não comprova quem assinou.
 
 ## Números que não existem
 

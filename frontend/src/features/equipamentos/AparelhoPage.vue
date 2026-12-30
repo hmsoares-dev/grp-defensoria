@@ -5,44 +5,60 @@ import { useRouter } from 'vue-router'
 import { useAcesso } from '../inicio/usuario'
 import { formatarData } from '../receita/formato'
 import DialogoTermo from './DialogoTermo.vue'
-import { type DetalheAparelho, type Entrega, ESPECIES, type EspecieAparelho, formatarLinha, type SituacaoAparelho, SITUACOES, useAparelho, useGravar } from './equipamentos'
+import { type DetalheAparelho, type Entrega, formatarLinha, formatarMomento, type SituacaoAparelho, SITUACOES, TERMOS, type TipoTermo, useAparelho, useGravar } from './equipamentos'
 import FormularioAparelho from './FormularioAparelho.vue'
 import FormularioDevolucao from './FormularioDevolucao.vue'
 import FormularioEntrega from './FormularioEntrega.vue'
-import SeiTexto from './SeiTexto.vue'
+import TermoTexto from './TermoTexto.vue'
+import { atual, camposDeHoje, exibirValor, rotaTipo, useTipos } from './tipos'
 
-/** Página do celular ou modem: os dados, com quem está, os termos e todas as entregas. */
-const props = defineProps<{ id: number; especie: EspecieAparelho }>()
+/** Página do equipamento: os dados, com quem está, os termos e todas as entregas. */
+const props = defineProps<{ id: number }>()
 const router = useRouter()
 const $q = useQuasar()
 const { editar: podeEditar, completo: podeExcluir } = useAcesso('equipamentos')
 const consulta = useAparelho(() => props.id)
 const { gravar, gravando } = useGravar()
-const nomes = computed(() => ESPECIES[props.especie])
 
 const detalhe = computed(() => consulta.data.value)
 const a = computed(() => detalhe.value?.aparelho)
 const entregas = computed(() => detalhe.value?.entregas ?? [])
+const tipos = useTipos()
+const tipo = computed(() => tipos.data.value?.tipos.find((t) => t.id === a.value?.tipoId))
+const nomes = computed(() => (tipo.value ? atual(tipo.value.periodos) : null))
+/** Campos em uso hoje, mesmo vazios, e depois os que saíram de uso e ainda têm valor. */
+const campos = computed(() => {
+  const hoje = camposDeHoje(tipo.value)
+  const antigos = (tipo.value?.campos ?? []).filter((c) => a.value?.valores[c.id] && !hoje.some((h) => h.campo === c)).map((campo) => ({ campo, regra: atual(campo.periodos) }))
+  return [...hoje, ...antigos].map(({ campo, regra }) => {
+    const v = a.value?.valores[campo.id]
+    return { id: campo.id, nome: regra.nome, valor: v ? exibirValor(campo.formato, v) : '' }
+  }).filter((c) => c.valor)
+})
+
+const SITUACOES_ENVIO = { AGUARDANDO: 'Aguardando assinatura', ASSINADO: 'Assinado', RECUSADO: 'Recusado', CANCELADO: 'Cancelado' }
 
 const alterando = ref(false)
 const entregando = reactive<{ aberto: boolean; entrega?: Entrega }>({ aberto: false })
 const devolvendo = reactive<{ aberto: boolean; entrega?: Entrega }>({ aberto: false })
-const termo = reactive<{ aberto: boolean; entrega?: Entrega; devolucao: boolean }>({ aberto: false, devolucao: false })
+const termo = reactive<{ aberto: boolean; entrega?: Entrega; qual: TipoTermo }>({ aberto: false, qual: 'RECEBIMENTO' })
+/** A entrega como está agora: enviar ou assinar muda o termo com ele aberto. */
+const entregaDoTermo = computed(() => entregas.value.find((e) => e.id === termo.entrega?.id) ?? termo.entrega)
 const abrirEntrega = (entrega?: Entrega) => Object.assign(entregando, { aberto: true, entrega })
 const abrirDevolucao = (entrega: Entrega) => Object.assign(devolvendo, { aberto: true, entrega })
-const abrirTermo = (entrega: Entrega, devolucao: boolean) => Object.assign(termo, { aberto: true, entrega, devolucao })
+const abrirTermo = (entrega: Entrega, qual: TipoTermo) => Object.assign(termo, { aberto: true, entrega, qual })
 
-/** Depois de registrar, o termo novo já aparece para ser levado ao SEI. */
+/** Depois de registrar, o termo novo já aparece para ser enviado. */
 function entregaSalva(d: DetalheAparelho) {
   const nova = !entregando.entrega
   entregando.aberto = false
-  if (nova) abrirTermo(d.entregas[0], false)
+  if (nova) abrirTermo(d.entregas[0], 'RECEBIMENTO')
 }
 function devolucaoSalva(d: DetalheAparelho) {
   const antes = devolvendo.entrega!
   devolvendo.aberto = false
   const e = d.entregas.find((x) => x.id === antes.id)
-  if (!antes.desfecho && e?.termoDevolucao) abrirTermo(e, true)
+  if (!antes.desfecho && e?.termoDevolucao) abrirTermo(e, 'DEVOLUCAO')
 }
 
 // ---------- Situação ----------
@@ -75,23 +91,23 @@ function confirmar(title: string, message: string, rotulo: string, caminho: stri
   }).onOk(async () => {
     const { erro } = await gravar({ metodo: 'DELETE', caminho }, sair)
     if (erro) $q.notify({ message: erro, color: 'negative' })
-    else if (sair) void router.push(nomes.value.rota)
+    else if (sair) void router.push(rotaTipo(a.value!.tipoId))
   })
 }
 const excluir = () => confirmar(`Excluir “${a.value?.modelo}”?`, 'Só para cadastro feito por engano. Para tirar de uso, mude a situação para baixado.', 'Excluir', `/aparelhos/${props.id}`, true)
 const excluirEntrega = (e: Entrega) =>
-  confirmar('Excluir a entrega?', `Só para entrega registrada por engano. Se ${e.responsavel} já devolveu o aparelho, registre a devolução.`, 'Excluir', `/entregas/${e.id}`)
+  confirmar('Excluir a entrega?', `Só para entrega registrada por engano. Se ${e.responsavel} já devolveu o equipamento, registre a devolução.`, 'Excluir', `/entregas/${e.id}`)
 const cancelarDevolucao = (e: Entrega) =>
-  confirmar('Cancelar o que foi registrado?', `O aparelho volta a constar com ${e.responsavel}.${e.termoDevolucao ? ' O termo de devolução é apagado.' : ''}`, 'Cancelar o registro', `/entregas/${e.id}/devolucao`)
+  confirmar('Cancelar o que foi registrado?', `O equipamento volta a constar com ${e.responsavel}.${e.termoDevolucao ? ' O termo de devolução é apagado.' : ''}`, 'Cancelar o registro', `/entregas/${e.id}/devolucao`)
 </script>
 
 <template>
   <section class="q-gutter-y-md">
     <header>
-      <q-btn flat dense no-caps color="primary" icon="sym_r_arrow_back" :label="nomes.muitos" :to="nomes.rota" />
-      <p class="sobretitulo q-mt-sm">{{ especie === 'CELULAR' ? 'Celular' : 'Modem' }} institucional</p>
+      <q-btn flat dense no-caps color="primary" icon="sym_r_arrow_back" :label="nomes?.plural ?? 'Equipamentos'" :to="a ? rotaTipo(a.tipoId) : '/equipamentos'" />
+      <p class="sobretitulo q-mt-sm">{{ nomes?.nome ?? 'Equipamento' }}</p>
       <div class="cabecalho">
-        <h1 class="titulo-pagina">{{ a?.modelo ?? nomes.muitos }}</h1>
+        <h1 class="titulo-pagina">{{ a?.modelo ?? 'Equipamento' }}</h1>
         <div v-if="a" class="botoes">
           <q-btn v-if="podeExcluir && !entregas.length" flat no-caps color="negative" icon="sym_r_delete" label="Excluir" @click="excluir" />
           <template v-if="podeEditar">
@@ -112,15 +128,16 @@ const cancelarDevolucao = (e: Entrega) =>
     <template v-else-if="a">
       <dl class="dados bg-creme">
         <div><dt>Situação</dt><dd><strong>{{ SITUACOES[a.situacao] }}</strong></dd></div>
-        <div><dt>Número da linha</dt><dd>{{ formatarLinha(a.linha) || 'Sem linha' }}{{ a.operadoraNome ? `, ${a.operadoraNome}` : '' }}</dd></div>
-        <div><dt>IMEI</dt><dd>{{ a.imei }}<template v-if="a.imei2"><br />{{ a.imei2 }}</template></dd></div>
+        <div v-if="nomes?.usaLinha || a.linha"><dt>Número da linha</dt><dd>{{ formatarLinha(a.linha) || 'Sem linha' }}{{ a.operadoraNome ? `, ${a.operadoraNome}` : '' }}</dd></div>
+        <div v-if="a.imei"><dt>IMEI</dt><dd>{{ a.imei }}<template v-if="a.imei2"><br />{{ a.imei2 }}</template></dd></div>
+        <div v-for="c in campos" :key="c.id"><dt>{{ c.nome }}</dt><dd class="texto-livre">{{ c.valor }}</dd></div>
         <div v-if="a.patrimonio"><dt>Patrimônio</dt><dd>{{ a.patrimonio }}</dd></div>
         <div v-if="a.contrato"><dt>Contrato</dt><dd>{{ a.contrato }}</dd></div>
         <template v-if="a.atual">
           <div><dt>Responsável</dt><dd><strong>{{ a.atual.responsavel }}</strong></dd></div>
           <div v-if="a.atual.unidadeNome"><dt>Unidade</dt><dd>{{ a.atual.unidadeNome }}</dd></div>
           <div><dt>Entregue em</dt><dd>{{ formatarData(a.atual.dataEntrega) }}</dd></div>
-          <div><dt>Termo de recebimento no SEI</dt><dd><SeiTexto :sei="a.atual.sei" :falta="a.atual.faltaSei" /></dd></div>
+          <div><dt>Termo de recebimento</dt><dd><TermoTexto :estado="a.atual.termoRecebimentoEstado" :sei="a.atual.sei" /></dd></div>
         </template>
         <div v-if="a.motivoSituacao" class="largo"><dt>Motivo da situação</dt><dd class="texto-livre">{{ a.motivoSituacao }}</dd></div>
         <div v-if="a.observacao" class="largo"><dt>Observação</dt><dd class="texto-livre">{{ a.observacao }}</dd></div>
@@ -128,10 +145,10 @@ const cancelarDevolucao = (e: Entrega) =>
 
       <section>
         <h2 class="titulo-secao">Entregas ({{ entregas.length }})</h2>
-        <p v-if="!entregas.length" class="texto-secundario">Este aparelho ainda não foi entregue a ninguém.</p>
+        <p v-if="!entregas.length" class="texto-secundario">Este equipamento ainda não foi entregue a ninguém.</p>
         <q-card v-for="(e, i) in entregas" :key="e.id" flat bordered class="q-mb-md">
           <q-card-section class="cabecalho q-pb-none">
-            <h3 class="nome">{{ e.responsavel }}<span v-if="!e.desfecho" class="texto-secundario"> · está com o aparelho</span></h3>
+            <h3 class="nome">{{ e.responsavel }}<span v-if="!e.desfecho" class="texto-secundario"> · está com o equipamento</span></h3>
             <span class="texto-secundario detalhe">Registrada por {{ e.registradoPor }}</span>
           </q-card-section>
           <q-card-section class="lados">
@@ -143,12 +160,12 @@ const cancelarDevolucao = (e: Entrega) =>
                 <div v-if="e.linha"><dt>Linha</dt><dd>{{ formatarLinha(e.linha) }}</dd></div>
                 <div v-if="e.acessorios"><dt>Acessórios</dt><dd>{{ e.acessorios }}</dd></div>
                 <div v-if="e.estado"><dt>Estado</dt><dd>{{ e.estado }}</dd></div>
-                <div><dt>Termo no SEI</dt><dd><SeiTexto :sei="e.sei" :falta="e.faltaSei" /></dd></div>
+                <div><dt>Termo</dt><dd><TermoTexto :estado="e.termoRecebimentoEstado" :sei="e.sei" /></dd></div>
                 <div v-if="e.observacao"><dt>Observação</dt><dd class="texto-livre">{{ e.observacao }}</dd></div>
               </dl>
               <div class="botoes">
-                <q-btn outline dense no-caps class="q-px-sm" color="primary" icon="sym_r_description" label="Termo de recebimento" @click="abrirTermo(e, false)" />
-                <q-btn v-if="podeEditar" flat dense no-caps color="primary" icon="sym_r_edit" :label="e.sei ? 'Alterar entrega' : 'Alterar ou informar o SEI'" @click="abrirEntrega(e)" />
+                <q-btn outline dense no-caps class="q-px-sm" color="primary" icon="sym_r_description" label="Termo de recebimento" @click="abrirTermo(e, 'RECEBIMENTO')" />
+                <q-btn v-if="podeEditar" flat dense no-caps color="primary" icon="sym_r_edit" label="Alterar entrega" @click="abrirEntrega(e)" />
                 <q-btn v-if="podeExcluir && !e.desfecho" flat dense no-caps color="primary" icon="sym_r_delete" label="Excluir entrega" @click="excluirEntrega(e)" />
               </div>
             </div>
@@ -158,24 +175,35 @@ const cancelarDevolucao = (e: Entrega) =>
                 <div v-if="e.recebedor"><dt>Recebido por</dt><dd>{{ e.recebedor }}</dd></div>
                 <div v-if="e.acessoriosDevolvidos"><dt>Acessórios</dt><dd>{{ e.acessoriosDevolvidos }}</dd></div>
                 <div v-if="e.estadoDevolucao"><dt>Estado</dt><dd>{{ e.estadoDevolucao }}</dd></div>
-                <div v-if="e.seiDevolucao || e.faltaSeiDevolucao">
-                  <dt>{{ e.termoDevolucao ? 'Termo no SEI' : 'SEI' }}</dt><dd><SeiTexto :sei="e.seiDevolucao" :falta="e.faltaSeiDevolucao" /></dd>
+                <div v-if="e.seiDevolucao || e.termoDevolucaoEstado">
+                  <dt>{{ e.termoDevolucao ? 'Termo' : 'SEI' }}</dt><dd><TermoTexto :estado="e.termoDevolucaoEstado" :sei="e.seiDevolucao" /></dd>
                 </div>
                 <div v-if="e.observacaoDevolucao"><dt>Observação</dt><dd class="texto-livre">{{ e.observacaoDevolucao }}</dd></div>
               </dl>
               <div class="botoes">
-                <q-btn v-if="e.termoDevolucao" outline dense no-caps class="q-px-sm" color="primary" icon="sym_r_description" label="Termo de devolução" @click="abrirTermo(e, true)" />
-                <q-btn v-if="podeEditar" flat dense no-caps color="primary" icon="sym_r_edit" :label="e.seiDevolucao ? 'Alterar' : 'Alterar ou informar o SEI'" @click="abrirDevolucao(e)" />
+                <q-btn v-if="e.termoDevolucao" outline dense no-caps class="q-px-sm" color="primary" icon="sym_r_description" label="Termo de devolução" @click="abrirTermo(e, 'DEVOLUCAO')" />
+                <q-btn v-if="podeEditar" flat dense no-caps color="primary" icon="sym_r_edit" label="Alterar" @click="abrirDevolucao(e)" />
                 <q-btn v-if="podeExcluir && i === 0" flat dense no-caps color="primary" icon="sym_r_undo" label="Cancelar o registro" @click="cancelarDevolucao(e)" />
               </div>
             </div>
+          </q-card-section>
+          <q-card-section v-if="e.envios.length" class="q-pt-none">
+            <h4 class="titulo-lado">Envios para assinatura</h4>
+            <ul class="envios">
+              <li v-for="x in e.envios" :key="x.id">
+                {{ TERMOS[x.termo] }}, enviado por {{ x.enviadoPor }} para {{ x.nome }} ({{ x.login }}) em {{ formatarMomento(x.enviadoEm) }}.
+                <strong>{{ SITUACOES_ENVIO[x.situacao] }}<template v-if="x.respondidoEm"> em {{ formatarMomento(x.respondidoEm) }}</template></strong>.
+                <template v-if="x.motivo"> Motivo: {{ x.motivo }}</template>
+                <template v-if="x.identidadeConfirmada === false"> Feito sem login no GRP.</template>
+              </li>
+            </ul>
           </q-card-section>
         </q-card>
       </section>
     </template>
 
     <q-dialog v-model="alterando">
-      <FormularioAparelho v-if="detalhe" :especie="detalhe.aparelho.especie" :detalhe="detalhe" @fechar="alterando = false" @salvo="alterando = false" />
+      <FormularioAparelho v-if="detalhe && tipo" :tipo="tipo" :detalhe="detalhe" @fechar="alterando = false" @salvo="alterando = false" />
     </q-dialog>
     <q-dialog v-model="entregando.aberto">
       <FormularioEntrega :aparelho-id="id" :entrega="entregando.entrega" @fechar="entregando.aberto = false" @salvo="entregaSalva" />
@@ -184,7 +212,16 @@ const cancelarDevolucao = (e: Entrega) =>
       <FormularioDevolucao v-if="devolvendo.entrega" :entrega="devolvendo.entrega" @fechar="devolvendo.aberto = false" @salvo="devolucaoSalva" />
     </q-dialog>
     <q-dialog v-model="termo.aberto">
-      <DialogoTermo v-if="termo.entrega" :entrega="termo.entrega" :devolucao="termo.devolucao" @fechar="termo.aberto = false" />
+      <DialogoTermo
+        v-if="entregaDoTermo"
+        :entrega-id="entregaDoTermo.id"
+        :termo="termo.qual"
+        :texto="(termo.qual === 'DEVOLUCAO' ? entregaDoTermo.termoDevolucao : entregaDoTermo.termoRecebimento) ?? ''"
+        :sei="termo.qual === 'DEVOLUCAO' ? entregaDoTermo.seiDevolucao : entregaDoTermo.sei"
+        :estado="(termo.qual === 'DEVOLUCAO' ? entregaDoTermo.termoDevolucaoEstado : null) ?? entregaDoTermo.termoRecebimentoEstado"
+        :assina="termo.qual === 'DEVOLUCAO' ? entregaDoTermo.recebedor : entregaDoTermo.responsavel"
+        @fechar="termo.aberto = false"
+      />
     </q-dialog>
     <q-dialog v-model="mudando">
       <q-card class="dialogo" role="dialog" aria-labelledby="titulo-situacao">
@@ -219,5 +256,6 @@ const cancelarDevolucao = (e: Entrega) =>
 .lados { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; }
 .linhas { display: grid; gap: 8px; margin: 0 0 12px; }
 .linhas > div { display: grid; grid-template-columns: 130px 1fr; gap: 8px; align-items: baseline; }
+.envios { margin: 0; padding-left: 18px; }
 .texto-livre { white-space: pre-line; }
 </style>

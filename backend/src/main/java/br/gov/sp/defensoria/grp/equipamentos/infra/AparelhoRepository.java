@@ -2,11 +2,12 @@ package br.gov.sp.defensoria.grp.equipamentos.infra;
 
 import br.gov.sp.defensoria.grp.equipamentos.dominio.Aparelho;
 import br.gov.sp.defensoria.grp.equipamentos.dominio.EntregaAparelho;
-import br.gov.sp.defensoria.grp.equipamentos.dominio.EspecieAparelho;
+import br.gov.sp.defensoria.grp.equipamentos.dominio.EnvioTermo;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.QueryHint;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -14,10 +15,33 @@ import org.springframework.data.jpa.repository.QueryHints;
 
 public interface AparelhoRepository extends JpaRepository<Aparelho, Long> {
 
-    @Query("SELECT DISTINCT a FROM Aparelho a LEFT JOIN FETCH a.entregas WHERE a.especie = :especie")
-    List<Aparelho> daEspecie(EspecieAparelho especie);
+    @Query("SELECT DISTINCT a FROM Aparelho a LEFT JOIN FETCH a.entregas WHERE a.tipo.id = :tipoId")
+    List<Aparelho> doTipo(Long tipoId);
 
-    /** Segura o aparelho até o fim da gravação: duas pessoas não entregam o mesmo ao mesmo tempo. */
+    @Query("SELECT DISTINCT a.tipo.id FROM Aparelho a")
+    Set<Long> tiposComEquipamento();
+
+    @Query("SELECT DISTINCT KEY(v).id FROM Aparelho a JOIN a.valores v")
+    Set<Long> camposPreenchidos();
+
+    @Query("SELECT e FROM EntregaAparelho e JOIN FETCH e.aparelho a JOIN FETCH a.tipo")
+    List<EntregaAparelho> todasEntregas();
+
+    @Query("SELECT x FROM EnvioTermo x JOIN FETCH x.entrega e JOIN FETCH e.aparelho a JOIN FETCH a.tipo WHERE x.login = :login "
+            + "AND x.situacao <> br.gov.sp.defensoria.grp.equipamentos.dominio.EnvioTermo.Situacao.CANCELADO ORDER BY x.id DESC")
+    List<EnvioTermo> enviosPara(String login);
+
+    @Query("SELECT x FROM EnvioTermo x JOIN FETCH x.entrega e JOIN FETCH e.aparelho a JOIN FETCH a.tipo "
+            + "WHERE x.situacao <> br.gov.sp.defensoria.grp.equipamentos.dominio.EnvioTermo.Situacao.CANCELADO ORDER BY x.id DESC")
+    List<EnvioTermo> enviosDeTodos();
+
+    @Query("SELECT x FROM EnvioTermo x WHERE x.id = :id")
+    Optional<EnvioTermo> envio(Long id);
+
+    @Query("SELECT x.entrega.aparelho.id FROM EnvioTermo x WHERE x.id = :envioId")
+    Optional<Long> doEnvio(Long envioId);
+
+    /** Segura o equipamento até o fim da gravação: duas pessoas não entregam o mesmo ao mesmo tempo. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT a FROM Aparelho a WHERE a.id = :id")
     Optional<Aparelho> travar(Long id);
@@ -35,4 +59,8 @@ public interface AparelhoRepository extends JpaRepository<Aparelho, Long> {
 
     @QueryHints(@QueryHint(name = "org.hibernate.flushMode", value = "COMMIT"))
     List<Aparelho> findByLinha(String linha);
+
+    @QueryHints(@QueryHint(name = "org.hibernate.flushMode", value = "COMMIT"))
+    @Query("SELECT a FROM Aparelho a JOIN a.valores v WHERE KEY(v).id = :campoId AND lower(VALUE(v)) = lower(:valor)")
+    List<Aparelho> comValor(Long campoId, String valor);
 }

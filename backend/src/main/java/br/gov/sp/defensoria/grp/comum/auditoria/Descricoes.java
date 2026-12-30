@@ -144,8 +144,13 @@ final class Descricoes {
             Map.entry("PrestacaoContas", "Prestação de contas anual"),
             Map.entry("ItemPrestacao", "Documento da prestação de contas"),
             // Licenças e equipamentos
-            Map.entry("Aparelho", "Celular ou modem"),
-            Map.entry("EntregaAparelho", "Entrega de celular ou modem"),
+            Map.entry("Aparelho", "Equipamento"),
+            Map.entry("EntregaAparelho", "Entrega de equipamento"),
+            Map.entry("EnvioTermo", "Termo enviado para assinatura"),
+            Map.entry("TipoEquipamento", "Tipo de equipamento"),
+            Map.entry("VigenciaTipo", "Período do tipo de equipamento"),
+            Map.entry("CampoEquipamento", "Campo do tipo de equipamento"),
+            Map.entry("VigenciaCampo", "Período do campo do tipo de equipamento"),
             Map.entry("Licenca", "Licença de software"),
             Map.entry("DistribuicaoLicenca", "Entrega de licença de software"),
             // Tabelas
@@ -157,7 +162,8 @@ final class Descricoes {
 
     /** Cadastros de apoio que ficam no módulo Tabelas, embora a classe more em outro pacote. */
     private static final Set<String> DE_TABELAS = Set.of("UnidadeGestora", "NaturezaReceita", "FonteRecurso", "NomenclaturaFonte",
-            "FiltroReceita", "ClassificacaoDespesa", "ItemApoio", "ItemApoioImovel", "TributoRetencao", "VigenciaTributo");
+            "FiltroReceita", "ClassificacaoDespesa", "ItemApoio", "ItemApoioImovel", "TributoRetencao", "VigenciaTributo",
+            "TipoEquipamento", "VigenciaTipo", "CampoEquipamento", "VigenciaCampo");
 
     /** Palavras com acento, para os nomes dos campos (o nome no código é sem acento). */
     private static final Map<String, String> ACENTOS = Map.ofEntries(

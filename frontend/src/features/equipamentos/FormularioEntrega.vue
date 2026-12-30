@@ -6,7 +6,7 @@ import { opcoesUnidade, useUnidades } from '../unidades/unidades'
 import CampoSugestoes from './CampoSugestoes.vue'
 import { copiarCampos, type DadosEntrega, type DetalheAparelho, type Entrega, useGravar, useOpcoesEquipamentos } from './equipamentos'
 
-/** Entrega o aparelho a alguém ou corrige uma entrega. Sem "entrega", registra uma nova. */
+/** Entrega o equipamento a alguém ou corrige uma entrega. Sem "entrega", registra uma nova. */
 const props = defineProps<{ aparelhoId: number; entrega?: Entrega }>()
 const emit = defineEmits<{ salvo: [detalhe: DetalheAparelho]; fechar: [] }>()
 
@@ -38,21 +38,21 @@ async function salvar() {
   <q-card class="dialogo" role="dialog" aria-labelledby="titulo-entrega">
     <q-form novalidate @submit.prevent="salvar">
       <q-card-section>
-        <h2 id="titulo-entrega" class="titulo-dialogo">{{ entrega ? 'Alterar a entrega' : 'Entregar o aparelho' }}</h2>
+        <h2 id="titulo-entrega" class="titulo-dialogo">{{ entrega ? 'Alterar a entrega' : 'Entregar o equipamento' }}</h2>
         <p class="texto-secundario q-mb-none">
-          {{ entrega?.sei ? 'O termo já tem número do SEI e não muda com esta correção.' : 'Ao salvar, o GRP monta o termo de recebimento com estes dados.' }}
+          {{ entrega && !entrega.termoRecebimentoEstado.falta ? 'O termo já foi assinado e não muda com esta correção.' : 'Ao salvar, o GRP monta o termo de recebimento com estes dados.' }}
         </p>
       </q-card-section>
       <q-card-section class="q-pt-none corpo">
         <div class="row q-col-gutter-md">
-          <q-input v-model="form.responsavel" class="col-12 col-sm-8" label="Responsável pela linha *" maxlength="150" outlined dense />
+          <q-input v-model="form.responsavel" class="col-12 col-sm-8" label="Responsável *" maxlength="150" outlined dense />
           <q-input v-model="form.matricula" class="col-12 col-sm-4" label="Matrícula" maxlength="30" outlined dense />
           <q-input v-model="form.cargo" class="col-12 col-sm-5" label="Cargo" maxlength="150" outlined dense />
           <SelectPesquisavel v-model="form.unidadeId as number | null" class="col-12 col-sm-7" :opcoes="opcoesUnidade(unidades.data.value, form.unidadeId)" rotulo="Unidade da Defensoria" />
           <q-input v-model="form.dataEntrega" class="col-12 col-sm-5" type="date" stack-label label="Entregue em *" :max="hoje" outlined dense />
-          <q-input v-model="form.sei" class="col-12 col-sm-7" label="Nº do SEI com o termo de recebimento" maxlength="50" hint="Pode preencher depois da assinatura" outlined dense />
+          <q-input v-model="form.sei" class="col-12 col-sm-7" label="Nº do SEI com o termo de recebimento" maxlength="50" hint="Só se o termo for para o SEI" outlined dense />
           <CampoSugestoes v-model="form.acessorios" class="col-12" rotulo="Acessórios entregues" :sugestoes="acessorios" :maximo="500" varios />
-          <CampoSugestoes v-model="form.estado" class="col-12" rotulo="Estado do aparelho" :sugestoes="estados" :maximo="200" />
+          <CampoSugestoes v-model="form.estado" class="col-12" rotulo="Estado do equipamento" :sugestoes="estados" :maximo="200" />
           <q-input v-model="form.observacao" class="col-12" type="textarea" rows="2" label="Observação" maxlength="1000" outlined dense />
         </div>
         <p v-if="erro" role="alert" class="aviso aviso--alerta q-mt-md"><q-icon name="sym_r_error" />{{ erro }}</p>
