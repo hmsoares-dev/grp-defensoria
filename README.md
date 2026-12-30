@@ -91,7 +91,7 @@ cd frontend && npm test          # componentes Vue (Vitest)
 | Imóveis | `/imoveis` | Locações, contas, AVCB/alvarás, vistorias, gastos de adaptação e custo por Unidade |
 | Unidades da Defensoria | `/unidades` | Cadastro das Unidades e das Regionais: endereço completo, Regional, Unidade em que fica e histórico das mudanças. Usado por contratos (gestores e fiscais), imóveis, frota e portal |
 | Portal do fornecedor | `/portal-fornecedor` | Notas fiscais e demais documentos enviados pelos fornecedores, por contrato e mês (conferir ou devolver) e quem tem acesso ao portal. O fornecedor usa outra página, `/portal/` |
-| Licenças e equipamentos | `/equipamentos` | Licenças de software, celulares e modems institucionais: com quem está cada um, saldo e validade das licenças, termos de recebimento e de devolução para levar ao SEI |
+| Licenças e equipamentos | `/equipamentos` | Licenças de software, celulares, modems e outros equipamentos (tipos e campos definidos em Tabelas): com quem está cada um, saldo e validade das licenças, termos de recebimento e de devolução enviados para a pessoa assinar em `/meus-termos` |
 | Controle Interno | `/controle-interno` | Apontamentos do TCE-SP (com processo, prazo, providências e repetição de um ano para outro), pedidos extraordinários e prestação de contas anual por Unidade Gestora |
 | Tabelas | `/tabelas` | Unidades Gestoras, naturezas, fontes, classificações do orçamento, listas de apoio e regras do sistema |
 | Perfis | `/perfis` | Perfis de acesso e usuários |

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useMeusTermos } from '../equipamentos/meusTermos'
 import { CARTOES } from './cartoes'
 import DialogoPersonalizar from './DialogoPersonalizar.vue'
 import { MODULOS } from './modulos'
@@ -9,6 +10,8 @@ import { useSalvarTelaInicial, useUsuarioAtual } from './usuario'
 const { data: usuario, isLoading, isError } = useUsuarioAtual()
 const salvar = useSalvarTelaInicial()
 const personalizando = ref(false)
+const meusTermos = useMeusTermos()
+const paraAssinar = computed(() => (meusTermos.data.value?.termos ?? []).filter((t) => t.situacao === 'AGUARDANDO').length)
 
 const modulos = computed(() => (usuario.value?.modulos ?? []).map((m) => ({ chave: m.chave, ...MODULOS[m.chave] })))
 const perfis = computed(() => (usuario.value?.perfis ?? []).join(', ') || 'nenhum')
@@ -48,6 +51,12 @@ function desafixar(id: string) {
         />
       </div>
     </header>
+
+    <div v-if="paraAssinar" class="aviso q-mb-lg" role="status">
+      <q-icon name="sym_r_signature" />
+      <span class="col">{{ meusTermos.data.value?.semLogin ? 'Há' : 'Você tem' }} {{ paraAssinar }} {{ paraAssinar === 1 ? 'termo de equipamento' : 'termos de equipamentos' }} para assinar.</span>
+      <q-btn to="/meus-termos" unelevated dense no-caps color="primary" class="q-px-md" label="Ler e assinar" />
+    </div>
 
     <p v-if="isLoading" class="texto-secundario">Carregando…</p>
     <p v-else-if="isError" class="aviso aviso--alerta" role="alert">

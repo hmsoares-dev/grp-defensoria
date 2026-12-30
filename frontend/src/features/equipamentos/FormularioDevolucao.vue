@@ -32,7 +32,7 @@ const destinos = (['DISPONIVEL', 'MANUTENCAO', 'BAIXADO'] as const).map((value) 
 async function salvar() {
   const faltam = [
     [form.data, 'a data'],
-    [extravio.value || form.recebedor?.trim(), 'quem recebeu o aparelho'],
+    [extravio.value || form.recebedor?.trim(), 'quem recebeu o equipamento'],
     [!extravio.value || form.observacao?.trim(), 'o que aconteceu'],
   ].filter(([v]) => !v)
   if (faltam.length) return void (erro.value = `Informe ${faltam.map(([, n]) => n).join(' e ')}.`)
@@ -48,7 +48,7 @@ async function salvar() {
     <q-form novalidate @submit.prevent="salvar">
       <q-card-section>
         <h2 id="titulo-devolucao" class="titulo-dialogo">{{ corrigindo ? (extravio ? 'Alterar o extravio' : 'Alterar a devolução') : 'Registrar a devolução' }}</h2>
-        <p class="texto-secundario q-mb-none">Aparelho com {{ e.responsavel }}.</p>
+        <p class="texto-secundario q-mb-none">Equipamento com {{ e.responsavel }}.</p>
       </q-card-section>
       <q-card-section class="q-pt-none corpo">
         <div v-if="!corrigindo" role="radiogroup" aria-label="O que aconteceu" class="q-mb-md">
@@ -60,15 +60,15 @@ async function salvar() {
           <q-input v-if="!extravio" v-model="form.recebedor" class="col-12 col-sm-7" label="Quem recebeu na Defensoria *" maxlength="150" outlined dense />
           <template v-if="!extravio">
             <CampoSugestoes v-model="form.acessorios" class="col-12" rotulo="Acessórios devolvidos" :sugestoes="acessorios" :maximo="500" varios />
-            <CampoSugestoes v-model="form.estado" class="col-12" rotulo="Estado do aparelho" :sugestoes="estados" :maximo="200" />
-            <q-select v-if="!corrigindo" v-model="form.destino" class="col-12 col-sm-5" :options="destinos" label="O aparelho fica *" emit-value map-options outlined dense />
+            <CampoSugestoes v-model="form.estado" class="col-12" rotulo="Estado do equipamento" :sugestoes="estados" :maximo="200" />
+            <q-select v-if="!corrigindo" v-model="form.destino" class="col-12 col-sm-5" :options="destinos" label="O equipamento fica *" emit-value map-options outlined dense />
           </template>
           <q-input
             v-model="form.sei"
             class="col-12 col-sm-7"
             :label="extravio ? 'Nº do SEI do extravio' : 'Nº do SEI com o termo de devolução'"
             maxlength="50"
-            :hint="extravio ? undefined : 'Pode preencher depois da assinatura'"
+            :hint="extravio ? undefined : 'Só se o termo for para o SEI'"
             outlined
             dense
           />

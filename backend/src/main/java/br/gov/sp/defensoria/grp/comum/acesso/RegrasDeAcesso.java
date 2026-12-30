@@ -120,6 +120,8 @@ public class RegrasDeAcesso implements AuthorizationManager<RequestAuthorization
     private static final List<Regra> REGRAS = List.of(
             // Do próprio usuário
             regra(QUALQUER, new Logado(), "/api/v1/usuario-atual", "/api/v1/usuario-atual/**"),
+            // Termos enviados para a própria pessoa assinar: quem recebe um equipamento pode não ter perfil no GRP
+            regra(QUALQUER, new Logado(), "/api/v1/meus-termos", "/api/v1/meus-termos/**"),
             // Perfis de acesso e usuários
             regra(QUALQUER, modulo(PERFIS), "/api/v1/perfis/**", "/api/v1/usuarios/**", "/api/v1/acesso/**"),
             // Painel de Auditoria Unificada: só consulta (a trilha nunca é alterada pela API)
@@ -131,9 +133,9 @@ public class RegrasDeAcesso implements AuthorizationManager<RequestAuthorization
             regra(QUALQUER, modulo(List.of(TABELAS), List.of(IMOVEIS)), "/api/v1/apoio-imoveis/**"),
             // Regras e listas do sistema, calendário e retenções: todos consultam; mudar é só do Administrador (nem o acesso completo a Tabelas basta)
             regra(GET, new Catalogo(), "/api/v1/regras-sistema", "/api/v1/dias-nao-uteis", "/api/v1/tributos-retencao",
-                    "/api/v1/listas-sistema"),
+                    "/api/v1/listas-sistema", "/api/v1/tipos-equipamento"),
             regra(QUALQUER, new Administrador(), "/api/v1/regras-sistema/**", "/api/v1/dias-nao-uteis/**",
-                    "/api/v1/tributos-retencao/**", "/api/v1/listas-sistema/**"),
+                    "/api/v1/tributos-retencao/**", "/api/v1/listas-sistema/**", "/api/v1/tipos-equipamento/**"),
             // Cópia de segurança: contém todos os dados do GRP
             regra(QUALQUER, new Administrador(), "/api/v1/copias-seguranca/**"),
             regra(QUALQUER, modulo(TABELAS), "/api/v1/tabelas/**", "/api/v1/naturezas-receita/**", "/api/v1/fontes-recurso/**",
@@ -217,7 +219,8 @@ public class RegrasDeAcesso implements AuthorizationManager<RequestAuthorization
             // Controle Interno: apontamentos do TCE-SP, pedidos e prestação de contas anual
             regra(QUALQUER, modulo(CONTROLE_INTERNO), "/api/v1/controle-interno/**"),
 
-            // Licenças de software, celulares e modems
+            // Licenças de software e equipamentos. Os nomes dos usuários só servem para quem envia termos.
+            regra(GET, fixo(EDICAO, EQUIPAMENTOS), "/api/v1/equipamentos/destinatarios"),
             regra(QUALQUER, modulo(EQUIPAMENTOS), "/api/v1/equipamentos/**"));
 
     private final ServicoAcesso servico;

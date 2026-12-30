@@ -25,6 +25,9 @@ export interface Modulo {
   secoes: { titulo: string; itens: ItemMenu[] }[]
 }
 
+/** Seção do menu de Licenças e equipamentos com um item para cada tipo. */
+export const SECAO_TIPOS = 'Equipamentos'
+
 const ICONES_DESPESA: Record<string, string> = {
   FUNCAO: 'sym_r_account_tree',
   SUBFUNCAO: 'sym_r_lan',
@@ -317,7 +320,7 @@ export const MODULOS: Record<ChaveModulo, Modulo> = {
   equipamentos: {
     nome: 'Licenças e equipamentos',
     curto: 'Equipamentos',
-    descricao: 'Licenças de software, celulares e modems institucionais: com quem está cada um e os termos.',
+    descricao: 'Licenças de software, celulares, modems e outros equipamentos: com quem está cada um e os termos.',
     icone: 'sym_r_devices',
     inicio: '/equipamentos',
     secoes: [
@@ -325,8 +328,15 @@ export const MODULOS: Record<ChaveModulo, Modulo> = {
         titulo: 'Licenças e equipamentos',
         itens: [
           { id: 'equipamentos.licencas', para: '/equipamentos', rotulo: 'Licenças', icone: 'sym_r_license' },
-          { id: 'equipamentos.celulares', para: '/equipamentos/celulares', rotulo: 'Celulares', icone: 'sym_r_smartphone' },
-          { id: 'equipamentos.modems', para: '/equipamentos/modems', rotulo: 'Modems', icone: 'sym_r_router' },
+          { id: 'equipamentos.termos', para: '/equipamentos/termos', rotulo: 'Termos', icone: 'sym_r_signature' },
+        ],
+      },
+      {
+        // o menu troca estes pelos tipos que estão em Tabelas (App.vue); aqui ficam os que já vêm com o GRP, para os atalhos
+        titulo: SECAO_TIPOS,
+        itens: [
+          { id: 'equipamentos.celulares', para: '/equipamentos/tipos/1', rotulo: 'Celulares', icone: 'sym_r_smartphone' },
+          { id: 'equipamentos.modems', para: '/equipamentos/tipos/2', rotulo: 'Modems', icone: 'sym_r_router' },
         ],
       },
     ],
@@ -446,7 +456,10 @@ export const MODULOS: Record<ChaveModulo, Modulo> = {
       },
       {
         titulo: 'Licenças e equipamentos',
-        itens: LISTAS_EQUIPAMENTOS.map((l) => ({ id: `tabelas.${l.rota}`, para: `/tabelas/${l.rota}`, rotulo: l.rotulo, icone: l.icone })),
+        itens: [
+          { id: 'tabelas.tipos-equipamento', para: '/tabelas/tipos-equipamento', rotulo: 'Tipos de equipamento', icone: 'sym_r_devices_other' },
+          ...LISTAS_EQUIPAMENTOS.map((l) => ({ id: `tabelas.${l.rota}`, para: `/tabelas/${l.rota}`, rotulo: l.rotulo, icone: l.icone })),
+        ],
       },
       {
         titulo: 'Controle Interno',

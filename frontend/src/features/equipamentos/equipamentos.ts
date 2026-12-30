@@ -5,17 +5,23 @@ import { hojeIso } from '../receita/formato'
 import { useListasSistema, valeEm } from '../tabelas/listas'
 import type { ListaEquipamentos } from './listas'
 
-/** Celulares, modems e licenças de software: com quem está cada um, e os termos de recebimento e de devolução. */
-export type EspecieAparelho = 'CELULAR' | 'MODEM'
+/** Equipamentos e licenças de software: com quem está cada um, e os termos de recebimento e de devolução. */
 export type SituacaoAparelho = 'DISPONIVEL' | 'EM_USO' | 'MANUTENCAO' | 'EXTRAVIADO' | 'BAIXADO'
 export type Desfecho = 'DEVOLVIDO' | 'EXTRAVIADO'
-/** Termo sem número do SEI. ATRASADO: passou dos dias definidos em Tabelas. */
-export type FaltaSei = 'PENDENTE' | 'ATRASADO'
+/** Termo que falta assinar. ATRASADO: passou dos dias definidos em Tabelas. */
+export type FaltaTermo = 'PENDENTE' | 'ATRASADO'
+export type TipoTermo = 'RECEBIMENTO' | 'DEVOLUCAO'
+export type SituacaoTermo = 'A_ENVIAR' | 'RECUSADO' | 'AGUARDANDO' | 'FALTA_SEI' | 'ASSINADO' | 'SEI'
 export type Validade = 'VENCIDA' | 'VENCENDO' | 'EM_DIA'
 
-export const ESPECIES: Record<EspecieAparelho, { um: string; muitos: string; rota: string }> = {
-  CELULAR: { um: 'celular', muitos: 'Celulares', rota: '/equipamentos/celulares' },
-  MODEM: { um: 'modem', muitos: 'Modems', rota: '/equipamentos/modems' },
+export const TERMOS: Record<TipoTermo, string> = { RECEBIMENTO: 'Termo de recebimento', DEVOLUCAO: 'Termo de devolução' }
+export const SITUACOES_TERMO: Record<SituacaoTermo, string> = {
+  A_ENVIAR: 'Falta enviar para assinatura',
+  AGUARDANDO: 'Aguardando assinatura',
+  RECUSADO: 'Recusado',
+  FALTA_SEI: 'Falta o nº do SEI',
+  ASSINADO: 'Assinado no GRP',
+  SEI: 'Assinado no SEI',
 }
 export const SITUACOES: Record<SituacaoAparelho, string> = {
   DISPONIVEL: 'Disponível',
@@ -25,16 +31,43 @@ export const SITUACOES: Record<SituacaoAparelho, string> = {
   BAIXADO: 'Baixado',
 }
 
+/** Um termo enviado para alguém assinar no GRP. */
+export interface EnvioTermo {
+  id: number
+  termo: TipoTermo
+  nome: string
+  login: string
+  situacao: 'AGUARDANDO' | 'ASSINADO' | 'RECUSADO' | 'CANCELADO'
+  enviadoEm: string
+  enviadoPor: string
+  respondidoEm: string | null
+  /** Da recusa ou do cancelamento. */
+  motivo: string | null
+  /** O que vai no fim do termo assinado. */
+  assinatura: string | null
+  /** Falso quando quem respondeu estava em um GRP sem login. */
+  identidadeConfirmada: boolean | null
+}
+export interface EstadoTermo {
+  situacao: SituacaoTermo
+  /** Nulo quando já está assinado. */
+  falta: FaltaTermo | null
+  envio: EnvioTermo | null
+  podeEnviar: boolean
+}
+
 export interface DadosAparelho {
-  especie: EspecieAparelho
+  tipoId: number
   modelo: string
-  imei: string
+  imei: string | null
   imei2: string | null
   linha: string | null
   operadora: string | null
   patrimonio: string | null
   contrato: string | null
   observacao: string | null
+  /** Campos próprios do tipo, pelo número do campo. */
+  valores: Record<string, string | null>
 }
 export interface DadosEntrega {
   responsavel: string
@@ -50,20 +83,23 @@ export interface DadosEntrega {
 export interface Entrega extends DadosEntrega {
   id: number
   unidadeNome: string | null
-  /** A linha que estava no aparelho durante esta entrega. */
+  /** A linha que estava no equipamento durante esta entrega. */
   linha: string | null
-  faltaSei: FaltaSei | null
   termoRecebimento: string
-  /** Nulo enquanto o aparelho está com a pessoa. */
+  termoRecebimentoEstado: EstadoTermo
+  /** Nulo enquanto o equipamento está com a pessoa. */
   desfecho: Desfecho | null
   dataDevolucao: string | null
   recebedor: string | null
   acessoriosDevolvidos: string | null
   estadoDevolucao: string | null
   seiDevolucao: string | null
-  faltaSeiDevolucao: FaltaSei | null
   observacaoDevolucao: string | null
   termoDevolucao: string | null
+  /** Nulo sem devolução ou no extravio, que não tem termo. */
+  termoDevolucaoEstado: EstadoTermo | null
+  /** Todos, do mais novo para o mais antigo. */
+  envios: EnvioTermo[]
   registradoPor: string
   versao: string
 }
@@ -73,7 +109,24 @@ export interface Aparelho extends DadosAparelho {
   situacao: SituacaoAparelho
   motivoSituacao: string | null
   atual: Entrega | null
-  faltaSei: FaltaSei | null
+  faltaTermo: FaltaTermo | null
+}
+/** Linha da tela Termos. */
+export interface Termo {
+  entregaId: number
+  termo: TipoTermo
+  aparelhoId: number
+  tipoId: number
+  tipoNome: string
+  modelo: string
+  responsavel: string
+  recebedor: string | null
+  unidadeNome: string | null
+  /** Da entrega ou da devolução. */
+  data: string
+  sei: string | null
+  texto: string
+  estado: EstadoTermo
 }
 export interface DetalheAparelho {
   aparelho: Aparelho
@@ -135,8 +188,10 @@ function consulta<T>(caminho: MaybeRefOrGetter<string>) {
   const c = computed(() => toValue(caminho))
   return useQuery({ queryKey: [CHAVE, c], queryFn: () => getJson<T>(`${BASE}${c.value}`) })
 }
-export const useAparelhos = (especie: MaybeRefOrGetter<EspecieAparelho>) => consulta<Aparelho[]>(() => `/aparelhos?especie=${toValue(especie)}`)
+export const useAparelhos = (tipo: MaybeRefOrGetter<number>) => consulta<Aparelho[]>(() => `/aparelhos?tipo=${toValue(tipo)}`)
 export const useAparelho = (id: MaybeRefOrGetter<number>) => consulta<DetalheAparelho>(() => `/aparelhos/${toValue(id)}`)
+export const useTermos = () => consulta<Termo[]>('/termos')
+export const useDestinatarios = () => consulta<{ login: string; nome: string }[]>('/destinatarios')
 export const useLicencas = () => consulta<Licenca[]>('/licencas')
 export const useLicenca = (id: MaybeRefOrGetter<number>) => consulta<DetalheLicenca>(() => `/licencas/${toValue(id)}`)
 
@@ -159,6 +214,8 @@ export function useGravar() {
     try {
       const resposta = await m.mutateAsync(g)
       void cliente.invalidateQueries({ queryKey: [CHAVE], refetchType: saiu ? 'none' : 'active' })
+      void cliente.invalidateQueries({ queryKey: ['meus-termos'] })
+      void cliente.invalidateQueries({ queryKey: ['tipos-equipamento'] })
       return { resposta, erro: null }
     } catch (e) {
       return { erro: e instanceof ErroApi ? e.message : 'Não foi possível salvar.' }
@@ -191,6 +248,12 @@ export function formatarLinha(linha: string | null): string {
   if (!linha) return ''
   if (linha.length !== 10 && linha.length !== 11) return linha
   return `(${linha.slice(0, 2)}) ${linha.slice(2, -4)}-${linha.slice(-4)}`
+}
+
+/** "30/12/2026 às 09:15", no fuso de quem está vendo. */
+export function formatarMomento(instante: string): string {
+  const d = new Date(instante)
+  return `${d.toLocaleDateString('pt-BR')} às ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
 }
 
 export const semAcento = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()

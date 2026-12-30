@@ -1,5 +1,6 @@
 import { LISTAS_CONTROLE } from './features/controleInterno/listas'
 import { LISTAS_EQUIPAMENTOS } from './features/equipamentos/listas'
+import { rotaEquipamento, rotaTipo, TIPO_CELULAR, TIPO_MODEM } from './features/equipamentos/tipos'
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { TIPOS_APOIO, type TipoItemApoio } from './features/contratos/contratos'
 import { TIPOS_DESPESA, type TipoClassificacaoDespesa } from './features/orcamento/orcamento'
@@ -263,17 +264,23 @@ rotas.push(
     component: () => import('./features/equipamentos/LicencaPage.vue'),
     props: (r) => ({ id: Number(r.params.id) }),
   },
-  ...(['CELULAR', 'MODEM'] as const).flatMap((especie): RouteRecordRaw[] => {
-    const rota = especie === 'CELULAR' ? '/equipamentos/celulares' : '/equipamentos/modems'
-    return [
-      { path: rota, component: () => import('./features/equipamentos/AparelhosPage.vue'), props: { especie } },
-      {
-        path: `${rota}/:id(\\d+)`,
-        component: () => import('./features/equipamentos/AparelhoPage.vue'),
-        props: (r) => ({ id: Number(r.params.id), especie }),
-      },
-    ]
-  }),
+  { path: '/equipamentos/termos', component: () => import('./features/equipamentos/TermosPage.vue') },
+  {
+    path: '/equipamentos/tipos/:id(\\d+)',
+    component: () => import('./features/equipamentos/AparelhosPage.vue'),
+    props: (r) => ({ tipoId: Number(r.params.id) }),
+  },
+  {
+    path: '/equipamentos/aparelhos/:id(\\d+)',
+    component: () => import('./features/equipamentos/AparelhoPage.vue'),
+    props: (r) => ({ id: Number(r.params.id) }),
+  },
+  // endereços antigos (antes dos tipos em Tabelas)
+  { path: '/equipamentos/celulares', redirect: rotaTipo(TIPO_CELULAR) },
+  { path: '/equipamentos/modems', redirect: rotaTipo(TIPO_MODEM) },
+  { path: '/equipamentos/:antigo(celulares|modems)/:id(\\d+)', redirect: (r) => rotaEquipamento(Number(r.params.id)) },
+  // fora de módulo: quem recebe um termo pode não ter perfil no GRP
+  { path: '/meus-termos', component: () => import('./features/equipamentos/MeusTermosPage.vue') },
 )
 
 // ---------- Módulo Controle Interno ----------
@@ -367,6 +374,7 @@ rotas.push(
     component: () => import('./features/tabelas/ListasSistemaPage.vue'),
     props: { lista: l.lista },
   })),
+  { path: '/tabelas/tipos-equipamento', component: () => import('./features/equipamentos/TiposEquipamentoPage.vue') },
   { path: '/tabelas/assinatura-ar', component: () => import('./features/tabelas/AssinantesArPage.vue') },
   { path: '/tabelas/substituicao-ar', component: () => import('./features/tabelas/SubstituicoesArPage.vue') },
   ...(Object.entries(TIPOS_TABELA) as [TipoTabela, (typeof TIPOS_TABELA)[TipoTabela]][]).map(([tipo, c]) => ({

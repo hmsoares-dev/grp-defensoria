@@ -2,7 +2,9 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import SeletorTema from './componentes/SeletorTema.vue'
-import { MODULOS, moduloDaRota, type ChaveModulo } from './features/inicio/modulos'
+import { useMeusTermos } from './features/equipamentos/meusTermos'
+import { itensDeTipos, useTipos } from './features/equipamentos/tipos'
+import { MODULOS, moduloDaRota, SECAO_TIPOS, type ChaveModulo } from './features/inicio/modulos'
 import { simularPerfil } from './api/cliente'
 import { temNivel, useUsuarioAtual } from './features/inicio/usuario'
 import { useAvisosCopia } from './features/tabelas/copias'
@@ -39,8 +41,16 @@ const semNivel = computed(() => {
 
 /** Menu do módulo; no módulo Receita, quem tem a tarefa "Exclusão de lançamentos" também vê o Histórico de exclusões. */
 const veExclusoes = computed(() => temNivel(usuario.data.value, 'receita.exclusao', 'CONSULTA'))
+/** No módulo Licenças e equipamentos, cada tipo de Tabelas tem um item. */
+const tipos = useTipos(() => moduloAtual.value === 'equipamentos' && modulosAcessiveis.value.includes('equipamentos'))
+const meusTermos = useMeusTermos()
+const termosParaAssinar = computed(() => (meusTermos.data.value?.termos ?? []).filter((t) => t.situacao === 'AGUARDANDO').length)
 const secoesMenu = computed(() => {
   if (!modulo.value) return []
+  if (moduloAtual.value === 'equipamentos' && tipos.data.value) {
+    const itens = itensDeTipos(tipos.data.value.tipos)
+    return modulo.value.secoes.map((s) => (s.titulo === SECAO_TIPOS ? { ...s, itens } : s))
+  }
   if (moduloAtual.value !== 'receita' || !veExclusoes.value) return modulo.value.secoes
   return [
     ...modulo.value.secoes,
@@ -92,6 +102,18 @@ function pararSimulacao() {
             :class="{ 'modulos__item--ativo': route.path === '/' }"
             :aria-current="route.path === '/' ? 'page' : undefined"
           />
+          <q-btn
+            v-if="meusTermos.data.value?.termos?.length"
+            to="/meus-termos"
+            flat
+            no-caps
+            label="Meus termos"
+            class="modulos__item"
+            :class="{ 'modulos__item--ativo': route.path === '/meus-termos' }"
+            :aria-current="route.path === '/meus-termos' ? 'page' : undefined"
+          >
+            <q-badge v-if="termosParaAssinar" color="negative" class="q-ml-xs" :label="termosParaAssinar" :aria-label="`${termosParaAssinar} para assinar`" />
+          </q-btn>
           <q-btn
             v-for="chave in modulosAcessiveis"
             :key="chave"

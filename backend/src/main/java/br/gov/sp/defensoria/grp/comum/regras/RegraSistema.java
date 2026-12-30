@@ -332,13 +332,15 @@ public enum RegraSistema {
             Numero.inteiro("2", "1", "30", Unidade.DIAS)),
 
     EQUIPAMENTO_TERMO_RECEBIMENTO(Area.EQUIPAMENTOS, "Modelo do termo de recebimento",
-            "Texto do termo que a pessoa assina ao receber o celular ou o modem. Vale para as entregas feitas a partir da mudança.",
+            "Texto do termo que a pessoa assina ao receber o equipamento. Vale para as entregas feitas a partir da mudança.",
             ModeloTexto.TERMO_RECEBIMENTO),
     EQUIPAMENTO_TERMO_DEVOLUCAO(Area.EQUIPAMENTOS, "Modelo do termo de devolução",
-            "Texto do termo de quando o aparelho volta para a Defensoria. Vale para as devoluções feitas a partir da mudança.",
+            "Texto do termo de quando o equipamento volta para a Defensoria. Vale para as devoluções feitas a partir da mudança.",
             ModeloTexto.TERMO_DEVOLUCAO),
-    EQUIPAMENTO_AVISO_SEI(Area.EQUIPAMENTOS, "Aviso de termo sem número do SEI",
-            "Quantos dias depois da entrega ou da devolução o termo sem o número do SEI aparece como atrasado.",
+    EQUIPAMENTO_ASSINATURA(Area.EQUIPAMENTOS, "Onde o termo é assinado",
+            "Vale para os termos das entregas e devoluções feitas a partir da mudança.", Opcoes.ASSINATURA_TERMO),
+    EQUIPAMENTO_AVISO_SEI(Area.EQUIPAMENTOS, "Aviso de termo sem assinatura",
+            "Quantos dias depois da entrega ou da devolução o termo que falta assinar aparece como atrasado.",
             Numero.inteiro("5", "0", "120", Unidade.DIAS)),
     EQUIPAMENTO_CONFERE_IMEI(Area.EQUIPAMENTOS, "Conferência do IMEI",
             "O último algarismo do IMEI confere os outros e mostra erro de digitação.", Opcoes.CONFERE_IMEI),
@@ -516,6 +518,10 @@ public enum RegraSistema {
         static final List<Opcao> CONFERE_IMEI = List.of(
                 new Opcao(RegraSistema.EXIGE, "Recusa o IMEI que não confere", "O cadastro só é gravado com o número certo."),
                 new Opcao(RegraSistema.NAO_EXIGE, "Aceita qualquer número", "Confere só se tem 15 algarismos."));
+        static final List<Opcao> ASSINATURA_TERMO = List.of(
+                new Opcao(RegraSistema.ASSINATURA_GRP, "No GRP", "A pessoa recebe o termo no GRP e assina. O número do SEI é opcional e também vale como assinado."),
+                new Opcao(RegraSistema.ASSINATURA_GRP_E_SEI, "No GRP, e guardar no SEI", "Depois de assinado no GRP, o termo só fica resolvido com o número do SEI."),
+                new Opcao(RegraSistema.ASSINATURA_SEI, "Só no SEI", "O termo é copiado para o SEI e assinado lá. Não há envio pelo GRP."));
         static final List<Opcao> LICENCA_ACIMA_DO_SALDO = List.of(
                 new Opcao(RegraSistema.BLOQUEIA, "Não deixa", "A entrega só é gravada se houver licença disponível."),
                 new Opcao(RegraSistema.ACEITA, "Deixa e avisa", "Grava a entrega, e a licença aparece com saldo negativo."));
@@ -537,6 +543,10 @@ public enum RegraSistema {
     public static final String NAO_EXIGE = "NAO_EXIGE";
     public static final String PERMITE = "PERMITE";
     public static final String NAO_PERMITE = "NAO_PERMITE";
+
+    public static final String ASSINATURA_GRP = "GRP";
+    public static final String ASSINATURA_GRP_E_SEI = "GRP_E_SEI";
+    public static final String ASSINATURA_SEI = "SEI";
 
     public static final String OBRIGATORIO = "OBRIGATORIO";
     public static final String AVISO = "AVISO";
