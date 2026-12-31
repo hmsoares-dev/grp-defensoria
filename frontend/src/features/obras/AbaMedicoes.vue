@@ -6,7 +6,7 @@ import { computed, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
 import { useRegistroAberto } from '../../api/registroAberto'
 import { useAcesso } from '../inicio/usuario'
-import { formatarData, formatarMoeda, hojeIso } from '../receita/formato'
+import { formatarData, formatarMoeda, hojeIso, lerValor } from '../receita/formato'
 import {
   type BoletimMedicao,
   type LinhaMedicao,
@@ -66,10 +66,7 @@ const grupos = computed(() => {
 })
 
 function lerQuantidade(t: string | undefined): number {
-  if (!t || !t.trim()) return 0
-  const limpo = t.trim().replace(/\s/g, '')
-  const n = limpo.includes(',') ? limpo.replace(/\./g, '').replace(',', '.') : limpo
-  return /^\d+(\.\d{1,2})?$/.test(n) ? Number(n) : NaN
+  return t?.trim() ? lerValor(t) : 0
 }
 const nesta = (l: LinhaMedicao) => lerQuantidade(quantidades.value[l.itemId])
 const acumulado = (l: LinhaMedicao) => Math.round((l.anterior + (nesta(l) || 0)) * 100) / 100

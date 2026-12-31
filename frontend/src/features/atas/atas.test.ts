@@ -1,14 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { moduloDaRota, MODULOS } from '../inicio/modulos'
-import { filtrosVazios, formatarQuantidade, lerNumero, numeroParaTexto, parametros } from './atas'
+import { lerNumero } from '../receita/formato'
+import { filtrosVazios, formatarQuantidade, numeroParaTexto, parametros } from './atas'
 
 describe('atas', () => {
-  it('lê quantidades e preços com casas decimais limitadas', () => {
-    expect(lerNumero('1.234,5678', 4)).toBe(1234.5678)
-    expect(lerNumero('23,87', 4)).toBe(23.87)
-    expect(lerNumero('2,5', 3)).toBe(2.5)
-    expect(lerNumero('1,23456', 4)).toBeNaN()
-    expect(lerNumero('abc', 3)).toBeNaN()
+  it('lê de volta o mesmo número que a tela mostra', () => {
+    for (const n of [300, 1500, 12345, 1234.5, 1_000_000, 0.5]) expect(lerNumero(numeroParaTexto(n, 3), 3)).toBe(n)
     expect(numeroParaTexto(1234.5, 3)).toBe('1.234,5')
     expect(formatarQuantidade(300)).toBe('300')
   })

@@ -32,9 +32,12 @@ const origem = computed(() => (lidas.xml ? 'XML' : 'PDF'))
 type Campo = 'numeroNota' | 'dataEmissao' | 'valor'
 const preenchidos: Partial<Record<Campo, string>> = {}
 
-/** O XML preenche por cima. O PDF só preenche o que está vazio ou veio de uma leitura anterior. */
-function preencher(nota: NotaLida, porCima: boolean) {
-  const dados: Record<Campo, string> = { numeroNota: nota.numero?.slice(0, 30) ?? '', dataEmissao: nota.emissao ?? '', valor: nota.valor === null ? '' : valorDigitado(nota.valor) }
+/**
+ * O XML preenche por cima. O PDF só preenche o que está vazio ou veio de uma leitura anterior. Sem nota, limpa o que
+ * veio de leitura e mantém o que foi digitado.
+ */
+function preencher(nota: NotaLida | null, porCima = false) {
+  const dados: Record<Campo, string> = { numeroNota: nota?.numero?.slice(0, 30) ?? '', dataEmissao: nota?.emissao ?? '', valor: nota?.valor == null ? '' : valorDigitado(nota.valor) }
   for (const campo of Object.keys(dados) as Campo[]) {
     const daLeitura = !form[campo] || form[campo] === preenchidos[campo]
     if (!daLeitura && !(porCima && dados[campo])) continue
@@ -49,6 +52,8 @@ async function ler(campo: 'xml' | 'arquivo', arquivo: File | null) {
   lendo[campo] = false
   delete erros.value[campo]
   if (campo === 'arquivo') recusa.value = null
+  // o arquivo anterior saiu: os dados dele não podem ficar nos campos
+  preencher(lida.value)
   if (!arquivo) return
   const atual = () => (campo === 'xml' ? xml.value : form.arquivo) === arquivo
   const doArquivo = campo === 'arquivo' ? erroDoPdf(arquivo, props.opcoes.tamanhoMaximoMb)

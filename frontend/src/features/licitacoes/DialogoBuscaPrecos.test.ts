@@ -54,3 +54,52 @@ it('busca, avisa unidades diferentes e inclui só os preços marcados', async ()
   await fireEvent.click(screen.getByRole('button', { name: 'Procurar no Brasil todo' }))
   await waitFor(() => expect(pedidos.at(-1)).toContain('brasil=true'))
 })
+
+it('mostra até 4 casas e, ao trocar o código, limpa os preços e ignora a resposta atrasada', async () => {
+  const espera: Record<string, () => void> = {}
+  const lotes: unknown[] = []
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+    const u = String(url)
+    if (init?.method === 'POST') {
+      lotes.push(JSON.parse(String(init.body)))
+      return new Response('{}', { status: 201 })
+    }
+    const codigo = /precos-publicos.*codigo=(\d+)/.exec(u)?.[1]
+    if (!codigo) return new Response(JSON.stringify(u.endsWith('/usuario-atual') ? usuarioTeste('ADMINISTRADOR') : []))
+    if (codigo !== '150001') await new Promise<void>((ok) => (espera[codigo] = ok))
+    return new Response(JSON.stringify({
+      precos: [preco(1, { orgao: `CÓDIGO ${codigo}`, valorUnitario: 0.011 }), preco(2, { orgao: `CÓDIGO ${codigo}`, valorUnitario: 0.0149 })],
+      total: 2, desde: '2025-12-30', brasil: false, podeAmpliar: false,
+    }))
+  })
+  await renderizar(DialogoBuscaPrecos, { props: { processoId: 9, item } })
+  await fireEvent.click(screen.getByRole('button', { name: 'Buscar' }))
+  await fireEvent.click(await screen.findByRole('checkbox', { name: /0,011, CÓDIGO 150001/ }))
+  await fireEvent.click(screen.getByRole('checkbox', { name: /0,0149, CÓDIGO 150001/ }))
+  expect(screen.getByRole('cell', { name: /^R\$\s0,0149$/ })).toBeInTheDocument()
+  expect(await screen.findByText(/Mediana dos marcados/)).toHaveTextContent('0,013')
+
+  const campo = screen.getByLabelText(/Código do item/)
+  const buscar = async (codigo: string) => {
+    await fireEvent.update(campo, codigo)
+    await fireEvent.submit(campo.closest('form')!)
+  }
+  await fireEvent.update(campo, '777')
+  await waitFor(() => expect(screen.queryByText(/CÓDIGO 150001/)).toBeNull())
+  expect(screen.getByRole('button', { name: 'Incluir na pesquisa' })).toBeDisabled()
+
+  await buscar('777')
+  await waitFor(() => expect(espera['777']).toBeDefined())
+  await buscar('888')
+  await waitFor(() => expect(espera['888']).toBeDefined())
+  espera['888']!()
+  expect(await screen.findAllByText(/CÓDIGO 888/)).toHaveLength(2)
+  espera['777']!()
+  await new Promise((ok) => setTimeout(ok, 30))
+  expect(screen.queryByText(/CÓDIGO 777/)).toBeNull()
+
+  await fireEvent.click(screen.getByRole('checkbox', { name: /0,0149, CÓDIGO 888/ }))
+  await fireEvent.click(screen.getByRole('button', { name: 'Incluir 1 preço(s) na pesquisa' }))
+  await waitFor(() => expect(lotes).toHaveLength(1))
+  expect(lotes[0]).toMatchObject([{ valorUnitario: 0.0149 }])
+})

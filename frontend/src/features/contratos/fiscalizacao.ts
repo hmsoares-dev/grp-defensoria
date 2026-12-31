@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, type MaybeRefOrGetter, toValue } from 'vue'
 import { deleteJson, getJson, postJson, putJson } from '../../api/cliente'
+import { lerNumero as lerDigitado } from '../receita/formato'
 import type { PapelResponsavel } from './contratos'
 import type { TipoDocumentoPagamento } from './execucao'
 
@@ -16,10 +17,7 @@ export interface ResponsavelRef {
 
 /** Aceita "92,5", "92.5", "-3" ou "1.234,5678" (até 4 casas). Devolve NaN se não for número. */
 export function lerNumero(texto: string | null | undefined): number {
-  const limpo = (texto ?? '').trim().replace(/\s|%/g, '')
-  if (!limpo) return NaN
-  const normalizado = limpo.includes(',') ? limpo.replace(/\./g, '').replace(',', '.') : limpo
-  return /^-?\d+(\.\d{1,4})?$/.test(normalizado) ? Number(normalizado) : NaN
+  return lerDigitado(texto?.replace('%', ''), 4, true)
 }
 
 /** 2.5 → "2,5%". */

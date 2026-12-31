@@ -6,7 +6,7 @@ import { computed, reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
 import DialogoBuscaPrecos from './DialogoBuscaPrecos.vue'
 import { useAcesso, useAdministradorGeral } from '../inicio/usuario'
-import { formatarData, formatarMoeda, hojeIso } from '../receita/formato'
+import { formatarData, formatarMoeda, formatarPrecoUnitario, hojeIso } from '../receita/formato'
 import {
   type Cotacao,
   type DadosCotacao,
@@ -167,7 +167,7 @@ function precosIncluidos(quantos: number) {
 function excluirCotacao(item: ItemProcesso, c: Cotacao) {
   $q.dialog({
     title: 'Apagar este preço?',
-    message: `${c.origem}: ${formatarMoeda(c.valorUnitario)}. Para manter o registro, prefira “desconsiderar”.`,
+    message: `${c.origem}: ${formatarPrecoUnitario(c.valorUnitario)}. Para manter o registro, prefira “desconsiderar”.`,
     cancel: { label: 'Cancelar', outline: true, color: 'primary' },
     ok: { label: 'Apagar', unelevated: true, color: 'negative' },
   }).onOk(() => executar('DELETE', `/itens/${item.id}/cotacoes/${c.id}`))
@@ -229,7 +229,7 @@ const cotacoesOrdenadas = (cotacoes: Cotacao[]) =>
             </q-item-label>
           </q-item-section>
           <q-item-section side class="text-right">
-            <div class="codigo">{{ i.valorUnitarioEstimado != null ? formatarMoeda(i.valorUnitarioEstimado) : '—' }} / un.</div>
+            <div class="codigo">{{ i.valorUnitarioEstimado != null ? formatarPrecoUnitario(i.valorUnitarioEstimado) : '—' }} / un.</div>
             <div class="texto-secundario codigo">{{ i.valorTotalEstimado != null ? formatarMoeda(i.valorTotalEstimado) : '' }}</div>
           </q-item-section>
         </template>
@@ -281,7 +281,7 @@ const cotacoesOrdenadas = (cotacoes: Cotacao[]) =>
                   <div v-if="c.documento" class="texto-secundario">{{ c.documento }}</div>
                 </td>
                 <td>{{ formatarData(c.dataCotacao) }}</td>
-                <td class="text-right codigo">{{ formatarMoeda(c.valorUnitario) }}</td>
+                <td class="text-right codigo">{{ formatarPrecoUnitario(c.valorUnitario) }}</td>
                 <td class="quebra">
                   <q-badge v-if="c.descartada" color="grey-7" label="desconsiderado" />
                   <q-badge v-else-if="c.antiga" color="grey-7" label="fora do prazo de validade" />

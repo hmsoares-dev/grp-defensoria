@@ -1,5 +1,6 @@
 package br.gov.sp.defensoria.grp.licitacoes.aplicacao;
 
+import br.gov.sp.defensoria.grp.comum.NumeroDigitado;
 import br.gov.sp.defensoria.grp.licitacoes.aplicacao.DominioPncpService.Codigo;
 import br.gov.sp.defensoria.grp.licitacoes.aplicacao.PlanejamentoService.ExecucaoItem;
 import br.gov.sp.defensoria.grp.licitacoes.dominio.Demanda;
@@ -445,17 +446,9 @@ public final class PlanilhasPca {
         }
     }
 
-    /** Aceita "1.234,56", "1234,56", "1234.56" e "R$ 10,00". */
+    /** Aceita "1.234,56", "1234,56", "1234.56", "1.234" e "R$ 10,00". */
     static BigDecimal lerNumero(String texto) {
-        String t = texto.replace("R$", "").replace(" ", "").replace("\u00a0", "");
-        if (t.contains(",")) {
-            t = t.replace(".", "").replace(",", ".");
-        }
-        try {
-            return new BigDecimal(t);
-        } catch (NumberFormatException e) {
-            return null;
-        }
+        return NumeroDigitado.ler(texto);
     }
 
     // ---------- Modelo ----------

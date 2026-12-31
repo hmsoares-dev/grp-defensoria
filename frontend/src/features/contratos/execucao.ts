@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, type MaybeRefOrGetter, toValue } from 'vue'
 import { deleteJson, getJson, postJson, putJson } from '../../api/cliente'
+import { lerValor } from '../receita/formato'
 import type { Contrato } from './contratos'
 
 /**
@@ -351,10 +352,7 @@ export function useMovimentarExecucao(item: ItemExecucao) {
 
 /** Lê número digitado com vírgula ("1.234,56"); NaN se inválido. Vazio vira null. */
 export function lerNumeroOuNulo(texto: string): number | null {
-  const limpo = texto.trim().replace(/\s|R\$/g, '')
-  if (!limpo) return null
-  const n = limpo.includes(',') ? limpo.replace(/\./g, '').replace(',', '.') : limpo
-  return /^\d+(\.\d{1,2})?$/.test(n) ? Number(n) : NaN
+  return texto.trim() ? lerValor(texto) : null
 }
 
 export function textoValor(v: number | null | undefined): string {

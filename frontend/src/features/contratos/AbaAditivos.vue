@@ -5,7 +5,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import { ErroApi } from '../../api/cliente'
 import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
 import { useAcesso, useAdministradorGeral } from '../inicio/usuario'
-import { formatarData, formatarMoeda, lerValor } from '../receita/formato'
+import { formatarData, formatarMoeda, lerNumero, lerValor } from '../receita/formato'
 import {
   type Aditivo,
   type Contrato,
@@ -80,10 +80,7 @@ const decimal = (n: number | null, casas = 2) =>
 
 /** Número com vírgula e até 4 casas (percentual do índice pode ser 4,5678). */
 function lerDecimal(texto: string): number {
-  const limpo = texto.trim().replace(/\s|%/g, '')
-  if (!limpo) return NaN
-  const n = limpo.includes(',') ? limpo.replace(/\./g, '').replace(',', '.') : limpo
-  return /^-?\d+(\.\d{1,4})?$/.test(n) ? Number(n) : NaN
+  return lerNumero(texto.replace('%', ''), 4, true)
 }
 
 function sugerirNome(especie: EspecieAditivo): string {

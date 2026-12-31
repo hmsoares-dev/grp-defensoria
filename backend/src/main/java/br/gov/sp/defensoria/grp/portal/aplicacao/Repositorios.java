@@ -25,7 +25,7 @@ interface EnvioRepository extends JpaRepository<Envio, Long> {
 
     @Query(nativeQuery = true, value = """
             SELECT EXISTS (SELECT 1 FROM portal.envio WHERE fornecedor_id = :fornecedor AND situacao <> 'DEVOLVIDA'
-               AND ltrim(upper(numero_nota), '0') = ltrim(upper(:numero), '0') AND data_emissao = :emissao)
+               AND comum.chave_documento(numero_nota) = comum.chave_documento(:numero) AND data_emissao = :emissao)
             """)
     boolean jaEnviada(Long fornecedor, String numero, LocalDate emissao);
 }

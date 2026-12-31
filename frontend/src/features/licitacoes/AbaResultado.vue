@@ -7,7 +7,7 @@ import SelectPesquisavel from '../../componentes/SelectPesquisavel.vue'
 import { formatarDocumento, useFornecedores } from '../contratos/contratos'
 import DialogoFornecedor from '../contratos/DialogoFornecedor.vue'
 import { useAcesso, useAdministradorGeral } from '../inicio/usuario'
-import { formatarData, formatarMoeda, hojeIso } from '../receita/formato'
+import { formatarData, formatarMoeda, formatarPrecoUnitario, hojeIso } from '../receita/formato'
 import {
   type ItemProcesso,
   percentualEconomia,
@@ -133,8 +133,8 @@ const { linhas: itensOrdenados, ordenacao } = useOrdenacao(() => props.processo.
             </template>
           </td>
           <td class="text-right">{{ (i.quantidadeHomologada ?? i.quantidade).toLocaleString('pt-BR') }}</td>
-          <td class="text-right codigo">{{ i.valorUnitarioEstimado != null ? formatarMoeda(i.valorUnitarioEstimado) : '—' }}</td>
-          <td class="text-right codigo">{{ i.valorUnitarioHomologado != null ? formatarMoeda(i.valorUnitarioHomologado) : '—' }}</td>
+          <td class="text-right codigo">{{ i.valorUnitarioEstimado != null ? formatarPrecoUnitario(i.valorUnitarioEstimado) : '—' }}</td>
+          <td class="text-right codigo">{{ i.valorUnitarioHomologado != null ? formatarPrecoUnitario(i.valorUnitarioHomologado) : '—' }}</td>
           <td class="text-right codigo">{{ i.valorTotalHomologado != null ? formatarMoeda(i.valorTotalHomologado) : '—' }}</td>
           <td>{{ i.pncpResultadoEnviado ? 'enviado' : '' }}</td>
           <td v-if="editavel" class="text-right">

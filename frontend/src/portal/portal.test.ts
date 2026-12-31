@@ -199,6 +199,36 @@ describe('portal do fornecedor', () => {
     expect(screen.getByText(/O PDF tem/)).toHaveTextContent('número 78')
   })
 
+  it('ao retirar o XML, volta aos dados do PDF e mantém o que foi digitado', async () => {
+    const nota = (numero: string, emissao: string, valor: number) => () => json({ ...NOTA_VAZIA, numero, emissao, valor, emitenteDocumento: SESSAO.documento })
+    respostas['POST /notas'] = () => json({ ...ENVIO, id: 8, numeroNota: '10' }, 201)
+    respostas['POST /notas/leitura'] = nota('10', '2026-11-10', 100)
+    await abrir('/enviar?contrato=3&mes=2026-11')
+    await userEvent.click(await screen.findByRole('button', { name: 'Incluir outra nota fiscal' }))
+    await userEvent.upload(screen.getByLabelText(/PDF da nota fiscal/), pdf('a.pdf'))
+    await screen.findByText(/PDF aceito/)
+    respostas['POST /notas/leitura'] = nota('20', '2026-11-20', 200)
+    await userEvent.upload(screen.getByLabelText(/XML/), new File(['<a/>'], 'b.xml', { type: 'text/xml' }))
+    await screen.findByText(/preenchidos pelo XML/)
+    const valor = screen.getByLabelText('Valor total *')
+    await userEvent.clear(valor)
+    await userEvent.type(valor, '150,00')
+    // o "x" que retira o arquivo não tem nome acessível no Quasar
+    await userEvent.click(screen.getByLabelText(/XML/).closest('.q-field')!.querySelector('.q-field__focusable-action')!)
+    await waitFor(() => expect(screen.getByLabelText('Número da nota fiscal *')).toHaveValue('10'))
+    expect(screen.getByLabelText('Data da emissão *')).toHaveValue('2026-11-10')
+    expect(valor).toHaveValue('150,00')
+    expect(screen.getByText(/O PDF tem/)).toHaveTextContent('valor de R$ 100,00')
+
+    await userEvent.click(screen.getByLabelText('Unidades do serviço *'))
+    await userEvent.click(await screen.findByRole('option', { name: /Unidade Santos/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Enviar nota' }))
+    await waitFor(() => expect(pedidos.some((p) => p.rota === 'POST /notas')).toBe(true))
+    const corpo = pedidos.find((p) => p.rota === 'POST /notas')!.corpo as FormData
+    expect(await dadosDe(corpo)).toMatchObject({ numeroNota: '10', dataEmissao: '2026-11-10', valorTotal: 150 })
+    expect(corpo.get('xml')).toBeNull()
+  })
+
   it('clica no tipo de documento, junta o arquivo e atualiza o que falta', async () => {
     respostas['POST /documentos'] = () =>
       json({ ...ENVIO, id: 9, documentoCodigo: 'FGTS', documento: 'FGTS (CRF)', numeroNota: null, dataEmissao: null, valorTotal: null, unidades: [], situacao: 'ENVIADA', motivoDevolucao: null }, 201)

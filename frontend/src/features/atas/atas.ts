@@ -360,19 +360,6 @@ export function formatarQuantidade(q: number): string {
   return q.toLocaleString('pt-BR', { maximumFractionDigits: 3 })
 }
 
-/** Preço unitário registrado (até 4 casas). */
-export function formatarPrecoUnitario(v: number): string {
-  return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 4 })
-}
-
-/** Como lerValor, mas aceita até `casas` casas decimais ("1.234,5678" → 1234.5678). NaN se inválido. */
-export function lerNumero(texto: string, casas: number): number {
-  const limpo = texto.trim().replace(/\s|R\$/g, '')
-  if (!limpo) return NaN
-  const normalizado = limpo.includes(',') ? limpo.replace(/\./g, '').replace(',', '.') : limpo
-  return new RegExp(`^\\d+(\\.\\d{1,${casas}})?$`).test(normalizado) ? Number(normalizado) : NaN
-}
-
 /** 1234.5 → "1.234,5" (para preencher um campo de texto numérico). */
 export function numeroParaTexto(n: number | null | undefined, casas: number): string {
   return n == null ? '' : n.toLocaleString('pt-BR', { maximumFractionDigits: casas })

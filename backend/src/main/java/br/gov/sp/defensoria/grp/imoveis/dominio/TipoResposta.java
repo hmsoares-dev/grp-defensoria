@@ -1,5 +1,6 @@
 package br.gov.sp.defensoria.grp.imoveis.dominio;
 
+import br.gov.sp.defensoria.grp.comum.NumeroDigitado;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
 import java.math.BigDecimal;
 
@@ -25,15 +26,11 @@ public enum TipoResposta {
                 throw new RegraNegocioException("Responda sim ou não em " + caracteristica + ".");
             }
             case NUMERO -> {
-                try {
-                    BigDecimal n = new BigDecimal(v.replace(',', '.'));
-                    if (n.signum() < 0) {
-                        throw new NumberFormatException();
-                    }
-                    yield n.stripTrailingZeros().toPlainString();
-                } catch (NumberFormatException e) {
+                BigDecimal n = NumeroDigitado.ler(v);
+                if (n == null || n.signum() < 0) {
                     throw new RegraNegocioException("Informe um número em " + caracteristica + ".");
                 }
+                yield n.stripTrailingZeros().toPlainString();
             }
             case TEXTO -> {
                 if (v.length() > 200) {
