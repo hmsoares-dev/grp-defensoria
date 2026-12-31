@@ -5,12 +5,11 @@ import { useQuasar } from 'quasar'
 import { computed, reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
 import { useAcesso } from '../inicio/usuario'
-import { formatarData, formatarMoeda, hojeIso } from '../receita/formato'
+import { formatarData, formatarMoeda, hojeIso, lerNumero } from '../receita/formato'
 import {
   type Ata,
   formatarPrecoUnitario,
   formatarQuantidade,
-  lerNumero,
   type PedidoAta,
   useExcluirPedido,
   useIncluirPedido,

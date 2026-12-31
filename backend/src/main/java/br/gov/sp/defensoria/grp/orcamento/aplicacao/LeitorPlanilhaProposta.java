@@ -1,5 +1,6 @@
 package br.gov.sp.defensoria.grp.orcamento.aplicacao;
 
+import br.gov.sp.defensoria.grp.comum.NumeroDigitado;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -207,16 +208,11 @@ public final class LeitorPlanilhaProposta {
                 || (c.getCellType() == CellType.FORMULA && c.getCachedFormulaResultType() == CellType.NUMERIC))) {
             return BigDecimal.valueOf(c.getNumericCellValue()).setScale(2, RoundingMode.HALF_UP);
         }
-        String limpo = texto.replaceAll("[R$\\s]", "");
-        if (limpo.isEmpty()) throw new IllegalArgumentException("valor vazio");
-        String n = limpo.contains(",") ? limpo.replace(".", "").replace(",", ".") : limpo;
-        try {
-            BigDecimal v = new BigDecimal(n).setScale(2, RoundingMode.HALF_UP);
-            if (v.signum() < 0) throw new IllegalArgumentException("valor negativo");
-            return v;
-        } catch (NumberFormatException e) {
-            throw new IllegalArgumentException("valor \"" + texto + "\" não é número");
-        }
+        if (texto.isBlank()) throw new IllegalArgumentException("valor vazio");
+        BigDecimal v = NumeroDigitado.ler(texto);
+        if (v == null) throw new IllegalArgumentException("valor \"" + texto + "\" não é número");
+        if (v.signum() < 0) throw new IllegalArgumentException("valor negativo");
+        return v.setScale(2, RoundingMode.HALF_UP);
     }
 
     static String normalizar(String s) {

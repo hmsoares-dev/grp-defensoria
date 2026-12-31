@@ -1,5 +1,6 @@
 package br.gov.sp.defensoria.grp.obras.aplicacao;
 
+import br.gov.sp.defensoria.grp.comum.NumeroDigitado;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
 import br.gov.sp.defensoria.grp.obras.dominio.ItemPlanilha.Linha;
 import java.io.ByteArrayInputStream;
@@ -62,7 +63,6 @@ public final class PlanilhaFaro {
     private static final BigDecimal CEM = new BigDecimal("100");
     private static final Pattern DATA_BASE = Pattern.compile("^(\\d{4})\\s*[/.-]\\s*(\\d{1,2})$");
     private static final Pattern DATA_BASE_INVERTIDA = Pattern.compile("^(\\d{1,2})\\s*[/.-]\\s*(\\d{4})$");
-    private static final Pattern MILHAR = Pattern.compile("^-?\\d{1,3}(\\.\\d{3})+$");
 
     private PlanilhaFaro() {
     }
@@ -266,20 +266,7 @@ public final class PlanilhaFaro {
 
     /** "1.234,56", "1234,56", "1234.56", "1.234", "15%" → número. */
     static BigDecimal lerNumero(String texto) {
-        String t = texto == null ? "" : texto.replace("R$", "").replace("%", "").replace("\u00a0", "").replace(" ", "").trim();
-        if (t.isEmpty()) {
-            return null;
-        }
-        if (t.contains(",")) {
-            t = t.replace(".", "").replace(",", ".");
-        } else if (MILHAR.matcher(t).matches()) {
-            t = t.replace(".", "");
-        }
-        try {
-            return new BigDecimal(t);
-        } catch (NumberFormatException e) {
-            return null;
-        }
+        return NumeroDigitado.ler(texto);
     }
 
     /** Conferências de conta (avisos, não impedem a importação): totais e preço com BDI. */

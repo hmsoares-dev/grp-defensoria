@@ -10,13 +10,25 @@ export function formatarData(iso: string): string {
   return `${dia}/${mes}/${ano}`
 }
 
-/** Aceita "1.234,56", "1234,56" ou "1234.56". Devolve NaN se não for número. */
-export function lerValor(texto: string): number {
-  const limpo = texto.trim().replace(/\s|R\$/g, '')
-  if (!limpo) return NaN
-  const normalizado = limpo.includes(',') ? limpo.replace(/\./g, '').replace(',', '.') : limpo
-  return /^\d+(\.\d{1,2})?$/.test(normalizado) ? Number(normalizado) : NaN
+const BRASILEIRO = /^-?([1-9]\d{0,2}(\.\d{3})+|\d+)(,(\d+))?$/
+const COM_PONTO = /^-?\d+(\.(\d+))?$/
+
+/**
+ * Número digitado, com até `casas` decimais: "1.234,56", "1234,56" ou "1234.56". "1.500" é mil e quinhentos, como as
+ * telas mostram. NaN se vazio, negativo (sem `negativo`) ou fora do formato, como "12.34,56".
+ */
+export function lerNumero(texto: string | null | undefined, casas = 2, negativo = false): number {
+  const limpo = (texto ?? '').replace(/\s|R\$/g, '')
+  if (!negativo && limpo.startsWith('-')) return NaN
+  const brasileiro = BRASILEIRO.exec(limpo)
+  const decimais = (brasileiro ? brasileiro[4] : COM_PONTO.exec(limpo)?.[2]) ?? ''
+  if (decimais.length > casas) return NaN
+  if (brasileiro) return Number(limpo.replace(/\./g, '').replace(',', '.'))
+  return COM_PONTO.test(limpo) ? Number(limpo) : NaN
 }
+
+/** Valor em reais: até 2 casas. */
+export const lerValor = (texto: string): number => lerNumero(texto)
 
 export const MESES = [
   'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
