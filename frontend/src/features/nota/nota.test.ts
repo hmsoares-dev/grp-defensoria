@@ -21,6 +21,7 @@ describe('nota fiscal em XML ou PDF', () => {
     ])
     expect(mesmoNumero('000.123', '123')).toBe(true)
     expect(mesmoNumero('0', '000')).toBe(true)
+    expect(mesmoNumero('123-1', '1231')).toBe(false)
     expect(faltaNaNota(NOTA)).toBe('')
     expect(faltaNaNota({ ...NOTA, numero: null, valor: null })).toBe('número e valor')
   })

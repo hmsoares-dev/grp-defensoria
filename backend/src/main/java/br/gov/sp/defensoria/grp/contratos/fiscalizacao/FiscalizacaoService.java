@@ -1,6 +1,7 @@
 package br.gov.sp.defensoria.grp.contratos.fiscalizacao;
 
 import br.gov.sp.defensoria.grp.comum.Liberacao;
+import br.gov.sp.defensoria.grp.comum.NumeroDocumento;
 import br.gov.sp.defensoria.grp.comum.RecursoNaoEncontradoException;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
 import br.gov.sp.defensoria.grp.comum.Trava;
@@ -282,7 +283,7 @@ class FiscalizacaoService {
     }
 
     private void exigirDocumentoUnico(Long contratoId, DadosAteste d, Long id) {
-        if (atestes.existsByContratoIdAndTipoDocumentoAndNumeroDocumentoAndIdNot(contratoId, d.tipoDocumento(),
+        if (atestes.documentoRepetidoNoContrato(contratoId, d.tipoDocumento(),
                 d.numeroDocumento().trim(), id)) {
             throw new RegraNegocioException("Este documento já tem ateste neste contrato.");
         }
@@ -369,7 +370,7 @@ class FiscalizacaoService {
                     + "). Estorne a diferença na nota de lançamento antes de atestar.");
         }
         doDono.stream().filter(g -> g.getAtesteId() == null && g.getTipoDocumento().equals(a.getTipoDocumento())
-                && g.getNumeroDocumento().equalsIgnoreCase(a.getNumeroDocumento())).forEach(g -> g.ligarAteste(a.getId()));
+                && NumeroDocumento.mesmo(g.getNumeroDocumento(), a.getNumeroDocumento())).forEach(g -> g.ligarAteste(a.getId()));
         BigDecimal pago = doDono.stream().filter(g -> a.getId().equals(g.getAtesteId())).map(Pagamento::getValorPago)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         if (pago.compareTo(a.getValorAPagar()) > 0) {
@@ -450,7 +451,7 @@ class FiscalizacaoService {
     }
 
     private void exigirDocumentoUnicoNaDespesa(Long despesaId, DadosAteste d, Long id) {
-        if (atestes.existsByDespesaIdAndTipoDocumentoAndNumeroDocumentoAndIdNot(despesaId, d.tipoDocumento(),
+        if (atestes.documentoRepetidoNaDespesa(despesaId, d.tipoDocumento(),
                 d.numeroDocumento().trim(), id)) {
             throw new RegraNegocioException("Este documento já tem ateste nesta despesa.");
         }

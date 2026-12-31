@@ -25,11 +25,17 @@ interface AtesteRepository extends JpaRepository<Ateste, Long> {
 
     List<Ateste> findAllByDespesaIdOrderByCompetenciaDescIdDesc(Long despesaId);
 
-    boolean existsByDespesaIdAndTipoDocumentoAndNumeroDocumentoAndIdNot(Long despesaId,
-            String tipo, String numero, Long id);
+    @Query(nativeQuery = true, value = """
+            SELECT EXISTS (SELECT 1 FROM contratos.ateste WHERE despesa_id = :despesaId AND tipo_documento = :tipo AND id <> :id
+               AND comum.chave_documento(numero_documento) = comum.chave_documento(:numero))
+            """)
+    boolean documentoRepetidoNaDespesa(Long despesaId, String tipo, String numero, Long id);
 
-    boolean existsByContratoIdAndTipoDocumentoAndNumeroDocumentoAndIdNot(Long contratoId,
-            String tipo, String numero, Long id);
+    @Query(nativeQuery = true, value = """
+            SELECT EXISTS (SELECT 1 FROM contratos.ateste WHERE contrato_id = :contratoId AND tipo_documento = :tipo AND id <> :id
+               AND comum.chave_documento(numero_documento) = comum.chave_documento(:numero))
+            """)
+    boolean documentoRepetidoNoContrato(Long contratoId, String tipo, String numero, Long id);
 
     @Query("select count(a) > 0 from Ateste a join a.resultados r where r.indicador.id = :indicadorId")
     boolean existsResultadoDoIndicador(Long indicadorId);

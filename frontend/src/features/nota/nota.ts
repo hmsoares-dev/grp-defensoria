@@ -22,9 +22,9 @@ export function faltaNaNota(n: NotaLida): string {
 
 export const mesmaEmpresa = (a: string, b: string) => a.length === 14 && b.length === 14 && a.slice(0, 8) === b.slice(0, 8)
 
-/** "000.123" e "123" são o mesmo número de nota. */
+/** "000.123" e "123" são o mesmo número de nota; "123-1" (número e série) e "1231" não são. */
 export const mesmoNumero = (a: string, b: string) => semZeros(a) === semZeros(b)
-const semZeros = (n: string) => n.toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^0+(?=.)/, '')
+const semZeros = (n: string) => n.toUpperCase().replace(/[^A-Z0-9/-]/g, '').replace(/^0+/, '')
 
 /** 1234.5 → "1234,50", como se digita nos formulários. */
 export const valorDigitado = (v: number) => v.toFixed(2).replace('.', ',')

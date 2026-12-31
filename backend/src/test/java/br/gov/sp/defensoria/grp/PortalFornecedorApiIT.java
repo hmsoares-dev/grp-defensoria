@@ -273,6 +273,7 @@ class PortalFornecedorApiIT {
         int id = ler(enviada, "$.id");
         int arquivo = ler(enviada, "$.arquivo.id");
         recusa(nota(a, c, "2026-09", "123", unidade, pdf()), "já foi enviada");
+        recusa(nota(a, c, "2026-09", "00.123", unidade, pdf()), "já foi enviada");
         // a mesma nota pode se referir a mais de uma Unidade
         nota(a, c, "2026-08", "125", "", pdf()).andExpect(status().isBadRequest());
         recusa(nota(a, c, "2026-08", "125", "SOROCABA,NAO_EXISTE", pdf()), "Escolha as Unidades na lista.");

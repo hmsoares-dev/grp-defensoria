@@ -1,6 +1,7 @@
 package br.gov.sp.defensoria.grp.contratos.aplicacao;
 
 import br.gov.sp.defensoria.grp.comum.Liberacao;
+import br.gov.sp.defensoria.grp.comum.NumeroDocumento;
 import br.gov.sp.defensoria.grp.comum.RecursoNaoEncontradoException;
 import br.gov.sp.defensoria.grp.comum.RegraNegocioException;
 import br.gov.sp.defensoria.grp.comum.Trava;
@@ -644,7 +645,7 @@ public class ExecucaoService {
         List<AtesteParaPagar> doDono = origem instanceof Contrato ? atestes.doContrato(origem.getId())
                 : atestes.daDespesa(origem.getId());
         AtesteParaPagar existente = doDono.stream().filter(a -> a.tipoDocumento().equals(d.tipoDocumento())
-                && a.numeroDocumento().equalsIgnoreCase(d.numeroDocumento().trim())).findFirst().orElse(null);
+                && NumeroDocumento.mesmo(a.numeroDocumento(), d.numeroDocumento())).findFirst().orElse(null);
         if (existente != null && existente.atestado()) {
             throw new RegraNegocioException("A fatura " + existente.numeroDocumento() + " já foi atestada: escolha-a na lista.");
         }

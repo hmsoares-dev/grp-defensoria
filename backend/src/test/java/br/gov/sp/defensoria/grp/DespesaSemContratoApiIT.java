@@ -166,6 +166,7 @@ class DespesaSemContratoApiIT {
                 """;
         long a = criar(atestes, operador(), ateste.formatted(""));
         recusa(post(atestes), ateste.formatted(""), "Este documento já tem ateste nesta despesa.");
+        recusa(post(atestes), ateste.formatted("").replace("\"77\"", "\"0.077\""), "Este documento já tem ateste nesta despesa.");
         recusa(post(atestes + "/" + a + "/atestado"), "", "Informe quem atesta e a data do ateste.");
         String pagar = "/api/v1/programacoes-desembolso/" + pd + "/pagamentos";
         String pagamento = """
