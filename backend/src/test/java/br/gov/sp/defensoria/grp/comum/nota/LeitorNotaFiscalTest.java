@@ -29,6 +29,16 @@ class LeitorNotaFiscalTest {
     }
 
     @Test
+    void recusaNotasDeModelosDiferentesNoMesmoArquivo() {
+        recusa("<lote>" + NFE + "<InfNfse><Numero>99</Numero></InfNfse></lote>", "mais de uma nota fiscal");
+    }
+
+    @Test
+    void recusaChaveSolta() {
+        recusa("<ChaveNFe><NumeroNFe>1</NumeroNFe></ChaveNFe>", "não é o XML de uma nota fiscal que o GRP conhece");
+    }
+
+    @Test
     void notaDeProduto() {
         String xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><nfeProc xmlns=\"http://www.portalfiscal.inf.br/nfe\"><NFe>"
                 + NFE + "</NFe><protNFe/></nfeProc>";

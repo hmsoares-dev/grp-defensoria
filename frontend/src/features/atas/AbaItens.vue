@@ -5,11 +5,10 @@ import { computed, reactive, ref } from 'vue'
 import { ErroApi } from '../../api/cliente'
 import { opcoesApoio, useItensApoio } from '../contratos/contratos'
 import { useAcesso } from '../inicio/usuario'
-import { formatarMoeda, lerNumero } from '../receita/formato'
+import { formatarMoeda, formatarPrecoUnitario, lerNumero } from '../receita/formato'
 import {
   type Ata,
   type DadosItemAta,
-  formatarPrecoUnitario,
   formatarQuantidade,
   type ItemAta,
   numeroParaTexto,

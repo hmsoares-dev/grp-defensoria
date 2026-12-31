@@ -360,11 +360,6 @@ export function formatarQuantidade(q: number): string {
   return q.toLocaleString('pt-BR', { maximumFractionDigits: 3 })
 }
 
-/** Preço unitário registrado (até 4 casas). */
-export function formatarPrecoUnitario(v: number): string {
-  return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 4 })
-}
-
 /** 1234.5 → "1.234,5" (para preencher um campo de texto numérico). */
 export function numeroParaTexto(n: number | null | undefined, casas: number): string {
   return n == null ? '' : n.toLocaleString('pt-BR', { maximumFractionDigits: casas })

@@ -4,6 +4,11 @@ export function formatarMoeda(valor: number): string {
   return moeda.format(valor)
 }
 
+/** Preço unitário, com até 4 casas: 0.0149 → "R$ 0,0149"; 10 → "R$ 10,00". */
+export function formatarPrecoUnitario(v: number): string {
+  return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 4 })
+}
+
 /** "2026-11-10" → "10/11/2026" (sem passar por Date, para não sofrer com fuso horário). */
 export function formatarData(iso: string): string {
   const [ano, mes, dia] = iso.split('-')

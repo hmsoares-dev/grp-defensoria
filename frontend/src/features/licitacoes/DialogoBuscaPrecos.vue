@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { ErroApi, getJson } from '../../api/cliente'
 import { formatarDocumento } from '../../componentes/documento'
 import { useOrdenacao } from '../../componentes/ordenacao'
 import ThOrdenavel from '../../componentes/ThOrdenavel.vue'
 import CampoPdm from '../pca/CampoPdm.vue'
-import { formatarData, formatarMoeda } from '../receita/formato'
+import { formatarData, formatarPrecoUnitario } from '../receita/formato'
 import { cotacaoDoPreco, type ItemProcesso, mediana, type PrecoPublico, type ResultadoPrecos, useAcaoProcesso } from './licitacoes'
 
 /** Procura preços já pagos por outros órgãos no Compras.gov.br. Só entra na pesquisa o que a pessoa marcar. */
@@ -26,22 +26,33 @@ const termo = ref<string | null>(null)
 const buscando = ref(false)
 const erro = ref<string | null>(null)
 
-async function buscar(brasil = false) {
-  const c = (por.value === 'PDM' ? pdmCodigo.value : codigo.value)?.trim() ?? ''
-  erro.value = null
-  if (!/^\d{1,10}$/.test(c)) return void (erro.value = por.value === 'PDM' ? 'Escolha o PDM.' : 'Informe o código, só com números.')
-  buscando.value = true
+/** Muda a cada busca e a cada troca de código: uma resposta atrasada, de outro código, é ignorada. */
+let consulta = 0
+function limpar() {
+  consulta++
   resultado.value = null
   marcados.value = []
   unidade.value = null
+  buscando.value = false
+  erro.value = null
+}
+watch([por, codigo, pdmCodigo], limpar)
+
+async function buscar(brasil = false) {
+  const c = (por.value === 'PDM' ? pdmCodigo.value : codigo.value)?.trim() ?? ''
+  limpar()
+  const minha = consulta
+  if (!/^\d{1,10}$/.test(c)) return void (erro.value = por.value === 'PDM' ? 'Escolha o PDM.' : 'Informe o código, só com números.')
+  buscando.value = true
   try {
-    resultado.value = await getJson<ResultadoPrecos>(
+    const r = await getJson<ResultadoPrecos>(
       `/licitacoes/processos/${props.processoId}/itens/${props.item.id}/precos-publicos?por=${por.value}&codigo=${c}${brasil ? '&brasil=true' : ''}`,
     )
+    if (minha === consulta) resultado.value = r
   } catch (e) {
-    erro.value = e instanceof ErroApi ? e.message : 'Não foi possível buscar os preços.'
+    if (minha === consulta) erro.value = e instanceof ErroApi ? e.message : 'Não foi possível buscar os preços.'
   } finally {
-    buscando.value = false
+    if (minha === consulta) buscando.value = false
   }
 }
 
@@ -126,7 +137,7 @@ async function incluir() {
               <tr v-for="p in linhas" :key="p.referencia">
                 <td>
                   <q-icon v-if="p.incluido" name="sym_r_check" color="positive" size="20px"><q-tooltip>Já está na pesquisa</q-tooltip></q-icon>
-                  <q-checkbox v-else v-model="marcados" :val="p.referencia" dense :aria-label="`Escolher ${formatarMoeda(p.valorUnitario)}, ${p.orgao}`" />
+                  <q-checkbox v-else v-model="marcados" :val="p.referencia" dense :aria-label="`Escolher ${formatarPrecoUnitario(p.valorUnitario)}, ${p.orgao}`" />
                 </td>
                 <td>{{ formatarData(p.data) }}</td>
                 <td class="quebra">
@@ -137,7 +148,7 @@ async function incluir() {
                 <td class="quebra descricao"><div class="limite" :title="p.descricao ?? undefined">{{ p.descricao ?? '—' }}</div><div v-if="p.marca" class="texto-secundario">Marca: {{ p.marca }}</div></td>
                 <td class="quebra">{{ p.unidade ?? '—' }}</td>
                 <td class="text-right codigo">{{ p.quantidade?.toLocaleString('pt-BR') ?? '—' }}</td>
-                <td class="text-right codigo">{{ formatarMoeda(p.valorUnitario) }}</td>
+                <td class="text-right codigo">{{ formatarPrecoUnitario(p.valorUnitario) }}</td>
               </tr>
             </tbody>
           </q-markup-table>
@@ -149,7 +160,7 @@ async function incluir() {
       <p v-if="erro" role="alert" class="aviso aviso--alerta q-mt-md q-mb-none"><q-icon name="sym_r_error" />{{ erro }}</p>
     </q-card-section>
     <q-card-actions align="right">
-      <span v-if="escolhidos.length" class="texto-secundario q-mr-md">Mediana dos marcados: <strong class="codigo">{{ formatarMoeda(mediana(escolhidos.map((p) => p.valorUnitario))) }}</strong></span>
+      <span v-if="escolhidos.length" class="texto-secundario q-mr-md">Mediana dos marcados: <strong class="codigo">{{ formatarPrecoUnitario(mediana(escolhidos.map((p) => p.valorUnitario))) }}</strong></span>
       <q-btn outline color="primary" label="Fechar" @click="emit('fechar')" />
       <q-btn unelevated color="primary" :disable="!escolhidos.length" :loading="acao.isPending.value" :label="escolhidos.length ? `Incluir ${escolhidos.length} preço(s) na pesquisa` : 'Incluir na pesquisa'" @click="incluir" />
     </q-card-actions>

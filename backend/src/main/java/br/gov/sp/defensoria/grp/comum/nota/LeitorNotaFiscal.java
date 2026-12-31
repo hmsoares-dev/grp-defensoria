@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
+import java.util.List;
 import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
@@ -27,23 +28,32 @@ public final class LeitorNotaFiscal {
 
     private static final int TAMANHO_MAXIMO = 5 * 1024 * 1024;
 
+    /** O elemento que marca a nota em cada modelo: NF-e, NFS-e nacional, NFS-e de São Paulo e ABRASF. */
+    private static final List<String> MODELOS = List.of("infNFe", "infNFSe", "ChaveNFe", "InfNfse");
+
     private LeitorNotaFiscal() {
     }
 
     public static NotaFiscal ler(byte[] conteudo) {
         Document xml = abrir(conteudo);
-        Element e;
-        if ((e = unico(xml, "infNFe")) != null) {
-            return nfe(e);
-        }
-        if ((e = unico(xml, "infNFSe")) != null) {
-            return nacional(e);
-        }
-        if ((e = unico(xml, "ChaveNFe")) != null) {
-            return saoPaulo((Element) e.getParentNode());
-        }
-        if ((e = unico(xml, "InfNfse")) != null) {
-            return abrasf(e, xml.getElementsByTagNameNS("*", "NfseCancelamento").getLength() > 0);
+        Element e = unica(xml);
+        switch (e == null ? "" : e.getLocalName()) {
+            case "infNFe" -> {
+                return nfe(e);
+            }
+            case "infNFSe" -> {
+                return nacional(e);
+            }
+            case "ChaveNFe" -> {
+                if (e.getParentNode() instanceof Element nota) {
+                    return saoPaulo(nota);
+                }
+            }
+            case "InfNfse" -> {
+                return abrasf(e, xml.getElementsByTagNameNS("*", "NfseCancelamento").getLength() > 0);
+            }
+            default -> {
+            }
         }
         throw new RegraNegocioException("O arquivo não é o XML de uma nota fiscal que o GRP conhece (NF-e ou NFS-e). "
                 + "Digite os dados da nota.");
@@ -116,12 +126,17 @@ public final class LeitorNotaFiscal {
         }
     }
 
-    private static Element unico(Document xml, String nome) {
-        NodeList achados = xml.getElementsByTagNameNS("*", nome);
-        if (achados.getLength() > 1) {
-            throw new RegraNegocioException("O arquivo tem mais de uma nota fiscal. Envie o XML de uma nota só.");
+    /** A nota do arquivo, de qualquer modelo; nulo se não houver. */
+    private static Element unica(Document xml) {
+        Element achada = null;
+        for (String modelo : MODELOS) {
+            NodeList notas = xml.getElementsByTagNameNS("*", modelo);
+            if (notas.getLength() > 1 || notas.getLength() == 1 && achada != null) {
+                throw new RegraNegocioException("O arquivo tem mais de uma nota fiscal. Envie o XML de uma nota só.");
+            }
+            achada = notas.getLength() == 1 ? (Element) notas.item(0) : achada;
         }
-        return (Element) achados.item(0);
+        return achada;
     }
 
     /** O elemento no caminho informado, filho a filho; nulo se faltar algum. */
