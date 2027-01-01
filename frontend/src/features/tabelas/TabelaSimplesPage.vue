@@ -114,6 +114,7 @@ const colunas = computed(() => colunasOrdenaveis([
         <q-btn v-if="podeEditar" unelevated color="primary" icon="sym_r_add" label="Adicionar" @click="abrir(null)" />
       </div>
     </header>
+    <p v-if="config.explicacao" class="texto-secundario q-mb-none">{{ config.explicacao }}</p>
     <p class="texto-secundario q-mb-none">
       Itens inativos não aparecem para escolher em novos registros, mas continuam nos registros antigos.
     </p>

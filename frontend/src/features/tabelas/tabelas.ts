@@ -26,9 +26,26 @@ export type TipoTabela =
   | 'SETOR_PARCERIA'
   | 'EVENTO_PAGAMENTO'
 
-export const TIPOS_TABELA: Record<TipoTabela, { titulo: string; singular: string; rota: string; icone: string }> = {
-  MODULO: { titulo: 'Módulos', singular: 'módulo', rota: '/tabelas/modulos', icone: 'sym_r_widgets' },
-  STATUS: { titulo: 'Status', singular: 'status', rota: '/tabelas/status', icone: 'sym_r_toggle_on' },
+export const TIPOS_TABELA: Record<
+  TipoTabela,
+  { titulo: string; singular: string; rota: string; icone: string; explicacao?: string }
+> = {
+  MODULO: {
+    titulo: 'Módulos para status e vigência',
+    singular: 'módulo',
+    rota: '/tabelas/modulos',
+    icone: 'sym_r_widgets',
+    explicacao:
+      'Opções do campo “Módulo” nas tabelas Status e Períodos de vigência. Não é a lista de módulos do GRP: incluir um item aqui não cria módulo nem dá acesso a ninguém.',
+  },
+  STATUS: {
+    titulo: 'Status',
+    singular: 'status',
+    rota: '/tabelas/status',
+    icone: 'sym_r_toggle_on',
+    explicacao:
+      'Lista trazida do sistema antigo, só para consulta. Contratos, Atas e Despesas usam as situações próprias do GRP, que não mudam por aqui.',
+  },
   TIPO_CONTA: { titulo: 'Tipos de conta', singular: 'tipo de conta', rota: '/tabelas/tipos-conta', icone: 'sym_r_account_balance_wallet' },
   TIPO_CENTRO_CUSTO: {
     titulo: 'Tipos de centro de custo',

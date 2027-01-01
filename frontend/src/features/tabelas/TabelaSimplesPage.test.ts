@@ -49,6 +49,13 @@ describe('TabelaSimplesPage', () => {
     expect(chamadas.some((c) => c.metodo === 'POST')).toBe(false)
   })
 
+  it('a tabela de módulos explica que não é a lista de módulos do GRP', async () => {
+    simularApi('ADMINISTRADOR')
+    await renderizar(TabelaSimplesPage, { props: { tipo: 'MODULO' } })
+    expect(await screen.findByRole('heading', { name: 'Módulos para status e vigência' })).toBeInTheDocument()
+    expect(screen.getByText(/Não é a lista de módulos do GRP/)).toBeInTheDocument()
+  })
+
   it('Gestor só consulta (sem Adicionar e sem Alterar)', async () => {
     simularApi('GESTOR')
     await renderizar(TabelaSimplesPage, { props: { tipo: 'STATUS' } })
